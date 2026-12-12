@@ -15,5 +15,11 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 7 | Balance | Default scenario: crane waits ~30 min/call for tractors with 5 tractors; review tractor count once dispatch is manual (Phase 2). |
 | 8 | Saves | Snapshot + replay-tail saves when careers get long or sim changes break old saves (decisions 2026-12-12). |
 | 9 | Phone | Phone camera: sensible default zoom/follow on small screens (with backlog #6). |
+| 10 | Yard | Dual moves: drop an export and collect an import on one truck visit. |
+| 11 | Yard | Reefers (plugs) and dangerous goods (IMDG segregation) in the block. |
+| 12 | Gate | More out-gate lanes; gate opening hours and time-of-day truck peaks (A-017, A-018). |
+| 13 | Gate | Terminal hold realism: storage charges past free time, paid online before the visit (A-018). |
+| 14 | Gate | Imports become available the shift after discharge, not at once (A-018). |
+| 15 | Yard | Housekeeping (pre-marshalling) moves planned between peaks. |
 
 ## Closed (most recent first)

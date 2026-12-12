@@ -15,7 +15,10 @@ export class GameLoop {
   private acc = 0;
 
   constructor(readonly scenarioId: string, readonly seed: number) {
-    this.sim = createSim(scenarioById(scenarioId), seed);
+    const sc = scenarioById(scenarioId);
+    this.sim = createSim(sc, seed);
+    // Stints start with the terminal already running: warm up (everything automatic) until the player takes over.
+    if (sc.stint) { this.speed = sc.stint.speed; while (this.sim.t < sc.stint.start - 1e-9) this.sim.step(); }
   }
 
   /** Rebuild a game by replaying its command log up to `tick`. */

@@ -47,3 +47,26 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-12 · Playtest tags point at `main` as playtested
 - **Why**: `v0.1-playtest` = Phase 0 + testing foundations, the build the owner actually plays. Tags are created by the owner in GitHub Releases (the session proxy blocks tag pushes).
+
+## 2026-12-12 · One reach stacker order vocabulary for player and automation
+- **What**: RS work is `take` (truck/tractor → stack), `give` (stack → truck/tractor), `shift` (stack → stack). The automatic driver produces the same orders the player queues; both pass `validateRsOrder` when queued and again when executed.
+- **Why**: one code path to test; the bot and the player cannot do anything the other can't; automation stays overridable.
+
+## 2026-12-12 · Trucks and tractors share yard transfer points
+- **Why**: real reach-stacker blocks serve both sides from the same aisle. A client abstraction (tractor or truck at a stand) keeps RS code unchanged.
+- **Alternatives**: separate landside TPs (simpler, less realistic, no conflict to manage).
+
+## 2026-12-12 · Landside layout bolts onto the Phase 0 map
+- **What**: gate east of the block, trouble window between gate and yard, out-gate to the west. Phase 0 geometry is unchanged when the scenario has no landside.
+- **Why**: Phase 0 saves, fixtures and soak tests stay valid.
+
+## 2026-12-12 · Buttons fire on pointer down/up, not `click`
+- **Why**: the panel re-renders several times a second; a `click` whose target was replaced in between is lost, which made taps feel dead on phones. Keyboard activation (`click` with `detail === 0`) still works.
+
+## 2026-12-12 · Deadlock invariant uses wait-for chains
+- **What**: each blocked vehicle points at the vehicle holding the cell it needs. Cycle > 2 min = deadlock. A chain ending at a vehicle at its stop (clerk, crane, reach stacker) or moving is a real queue. Anything else blocked > 10 min = stuck. Anything blocked > 3 h = error.
+- **Why**: trucks legitimately queue for long times at the gate and trouble window; a flat timeout gave false alarms and could hide real gridlock.
+
+## 2026-12-12 · Stints prewarm, then hand over
+- **What**: a stint scenario runs everything automatically until `stint.start`, then the player's seat goes manual. Saves replay from the same prewarm, so they stay deterministic.
+- **Why**: the player starts in a working terminal, not an empty one.

@@ -23,6 +23,7 @@
     <button data-action="save.export" title="Download the save as a JSON file">Export save</button>
     <button data-action="save.import" title="Load a save file">Import save</button>
     <input id="importFile" type="file" accept=".json,application/json" hidden />
+    <button data-action="codex.open" title="All the terms, explained">Codex</button>
     <button id="devBtn" data-action="dev.toggleMenu" hidden>Dev</button>
   </header>
   <main>
@@ -32,6 +33,7 @@
     <aside id="panel"></aside>
   </main>
   <div id="tip" hidden></div>
+  <div id="modal" hidden><div class="sheet" id="sheet"></div></div>
   <script type="module" src="./src/view/main.ts"></script>
 </body>
 </html>

@@ -16,3 +16,17 @@ describe('headless sim check: 8 h x seeds x scenarios', () => {
     }
   }
 });
+
+/** Phase 1 stints: the player's seat is played by a bot (good on seeds 1-2, careless on seed 3). */
+describe('headless stint check: 8 h x seeds, bot in the seat', () => {
+  for (const scenario of ['gate-stint', 'yard-stint']) {
+    for (const seed of [1, 2, 3]) {
+      test(`${scenario} seed ${seed}`, () => {
+        const { sim, violations } = runChecked(scenario, seed, { hours: 8, bot: seed === 3 ? 'fuzz' : 'good' });
+        expect(violations).toEqual([]);
+        expect(sim.landside!.stats.arrived).toBeGreaterThan(40);
+        if (scenario === 'yard-stint') expect(sim.kpi.craneMovesTotal).toBeGreaterThan(50);
+      });
+    }
+  }
+});

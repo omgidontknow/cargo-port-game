@@ -1,7 +1,11 @@
 import { SCENARIOS } from '../sim/scenarios';
 import { checkInvariants } from '../sim/invariants';
 import { formatContainerNumber } from '../sim/iso6346';
-import { TERMS } from '../data/terms';
+import { TERMS, TERM_CATS } from '../data/terms';
+import { stintReport } from '../sim/stint';
+import { makeBot, Bot } from '../game/bots';
+import { gateConsoleHtml, gateSelect, GateUi, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import type { GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
 import { GameLoop } from '../game/loop';
@@ -24,6 +28,12 @@ let prev = new Map<number, VehPose>();
 let prevRs = new Map<number, number>();
 let prevCrane: { x: number; y: number; z: number } | null = null;
 let violation: string | null = null;
+// View-only UI state (selections). Never part of the simulation.
+const gateUi: GateUi = { sel: null };
+const yardUi: YardUi = { job: null, src: null, hint: false };
+let debriefShown = false;
+let lastRejectT = -1;
+let autoplay: Bot | null = null;
 
 // ---- preview builds (branch deploys live under /preview/<branch>/)
 const pm = location.pathname.match(/\/preview\/([^/]+)\//);
@@ -70,6 +80,37 @@ actions.on('dev.toggleMenu', () => { if (!DEV_MENU) return; $('dev').hidden = !$
 actions.on('dev.loadFixture', (a) => { const f = FIXTURES.find((x) => x.id === a.s); if (f) { startFromSave(f.save); toast(`Fixture: ${f.name}`); } });
 actions.on('dev.rung', (a) => { const r = RUNGS.find((x) => x.id === a.s); if (r?.built && r.scenario) newGame(r.scenario, 1); else toast(`${r?.name ?? a.s}: not built yet (Phase ${r?.phase})`); });
 actions.on('dev.grant', () => toast('No economy yet: cash and reputation arrive with Phases 6–7.'));
+actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
+
+// ---- stints (brief, debrief) and the codex
+actions.on('stint.begin', () => { closeModal(); game.paused = false; syncButtons(); });
+actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButtons(); });
+actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
+actions.on('stint.debrief', () => showDebrief());
+actions.on('codex.open', (a) => showCodex(a.s));
+actions.on('codex.close', () => closeModal());
+
+// ---- gate clerk
+const send = (cmd: Parameters<GameLoop['command']>[0]) => { game.command(cmd); if (game.paused) stepSim(1); renderPanel(true); };
+actions.on('gate.select', (a) => { gateUi.sel = a.n ?? null; renderPanel(true); });
+const gateTruck = () => (game.sim.landside ? gateSelect(game.sim, gateUi) : null);
+actions.on('gate.fix', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
+actions.on('gate.admit', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); });
+actions.on('gate.trouble', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); });
+actions.on('gate.refuse', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); });
+
+// ---- yard operator
+const myRs = () => game.sim.scenario.stint?.rs ?? 0;
+actions.on('yard.job', (a) => { yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
+actions.on('yard.stack', (a) => {
+  if (game.sim.scenario.stint?.role !== 'yard') return;
+  const [bay, row] = (a.s ?? '').split('-').map(Number);
+  const o = yardTapStack(game.sim, yardUi, { bay, row });
+  if (o) send({ type: 'RS_ORDER', rs: myRs(), order: o }); else renderPanel(true);
+});
+actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
+actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
+actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
 actions.on('dev.copyState', async () => {
   const s = makeSave(game);
   const text = JSON.stringify({ bug: 'paste into an issue', seed: s.seed, scenario: s.scenario, tick: s.tick, gameTime: hhmmss(game.sim.t), url: location.href, save: s });
@@ -113,7 +154,42 @@ document.addEventListener('mouseover', (e) => showTip((e.target as HTMLElement).
 document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') showTip((e.target as HTMLElement).closest('[data-term]') as HTMLElement | null); });
 const term = (key: string, label?: string) => `<span class="term" data-term="${key}">${label ?? key}</span>`;
 
-$('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor <i style="background:${COLORS.rs}"></i>reach stacker · drag to pan, wheel/pinch to zoom`;
+function legend(): void {
+  const land = !!game?.sim.layout.land;
+  $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · drag to pan, wheel/pinch to zoom`;
+}
+
+// ---- modal sheets: stint brief, debrief, codex
+const modal = $('modal'), sheet = $('sheet');
+function openModal(html: string): void { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; }
+function closeModal(): void { modal.hidden = true; }
+function showBrief(): void {
+  const st = game.sim.scenario.stint!;
+  openModal(`<div class="kicker">Act I · hands-on stint</div><h2>${st.title}</h2>
+    <p class="dim">${game.sim.scenario.blurb}</p>
+    <ul>${st.brief.map((b) => `<li>${b}</li>`).join('')}</ul>
+    <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
+    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`);
+}
+function showDebrief(): void {
+  const r = stintReport(game.sim);
+  if (!r) { toast('The stint has not started yet.'); return; }
+  game.paused = true; syncButtons();
+  openModal(`<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span></h2>
+    <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
+    ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
+    ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m) => `<li>${m}</li>`).join('')}</ul>` : ''}
+    <p class="dim small">Score is a game measure (INVENTED, see ASSUMPTIONS A-022). The KPI names are real.</p>
+    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`);
+}
+function showCodex(key?: string): void {
+  const groups = TERM_CATS.map((cat) => {
+    const items = Object.entries(TERMS).filter(([, t]) => t.cat === cat).map(([k, t]) => `<div class="cx ${k === key ? 'hit' : ''}" id="cx-${k}"><b>${t.term}</b> <span class="tag t${t.tag}">${t.tag}</span><div>${t.def}</div></div>`).join('');
+    return `<h3>${cat}</h3>${items}`;
+  }).join('');
+  openModal(`<div class="kicker">Codex</div><h2>Terms of the trade</h2><p class="dim small">REAL = how real terminals do it; SIMPLIFIED = real idea, simplified here; INVENTED = a game device.</p>${groups}<div class="btns"><button class="primary" data-action="codex.close">Close</button></div>`);
+  if (key) document.getElementById(`cx-${key}`)?.scrollIntoView({ block: 'center' });
+}
 
 // ---- dev menu (?dev=1)
 function renderDev(): void {
@@ -128,6 +204,8 @@ function renderDev(): void {
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
     <h4>Time</h4>
     <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button></div>
+    <h4>Autoplay</h4>
+    <div class="row"><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button></div>
     <h4>Grant</h4>
     <div class="row"><button data-action="dev.grant:cash" class="stub">+ cash (stub)</button><button data-action="dev.grant:rep" class="stub">+ reputation (stub)</button></div>
     <h4>Overlays</h4>
@@ -140,8 +218,9 @@ function renderDev(): void {
 // ---- game lifecycle
 function newGame(scenario: string, seed: number): void {
   const g = new GameLoop(scenario, seed);
-  g.speed = game?.speed ?? Number(params.get('speed') ?? 5);
+  if (!g.sim.scenario.stint) g.speed = game?.speed ?? Number(params.get('speed') ?? 5);
   attach(g);
+  if (g.sim.scenario.stint && !params.has('t')) { g.paused = true; syncButtons(); showBrief(); }
   const t0 = Number(params.get('t') ?? 0);
   if (t0 > 0) { params.delete('t'); stepSim(Math.round(t0 / g.sim.dt)); }
 }
@@ -153,14 +232,36 @@ function startFromSave(s: Save): void {
 function attach(g: GameLoop): void {
   game = g;
   prev = new Map(); prevRs = new Map(); prevCrane = null; violation = null;
+  gateUi.sel = null; yardUi.job = null; yardUi.src = null; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
+  autoplay = null;
+  closeModal();
   $('banner').hidden = true;
+  const role = g.sim.scenario.stint?.role;
+  document.body.dataset.role = role ?? '';
+  renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
+  renderer.focus = role === 'gate' ? [150, 80, 610, 236] : role === 'yard' ? [168, 60, 448, 152] : g.sim.layout.land ? [-30, -48, 620, 236] : [-30, -48, 470, 137];
+  panelHtml = { c: '', i: '' };
+  legend();
   renderer.fit();
   syncButtons();
   renderPanel();
 }
 
+/** Called after every tick: invariants in dev builds; stop at the end of a stint for the debrief. */
+function afterTick(): boolean {
+  if (CHECK_INVARIANTS && !checkNow()) return false;
+  if (autoplay) autoplay.step(game.sim, (c) => game.command(c));
+  if (game.sim.scenario.stint && !debriefShown && game.sim.stintEnded) return false;
+  return true;
+}
 function stepSim(n: number): void {
-  game.stepTicks(n, snapshot, () => !CHECK_INVARIANTS || checkNow());
+  game.stepTicks(n, snapshot, afterTick);
+  afterSteps();
+}
+function afterSteps(): void {
+  const sim = game.sim;
+  if (sim.scenario.stint && !debriefShown && sim.stintEnded) { debriefShown = true; game.paused = true; syncButtons(); showDebrief(); }
+  if (sim.lastReject && sim.lastReject.t !== lastRejectT) { lastRejectT = sim.lastReject.t; toast(`Not possible: ${sim.lastReject.msg}`); }
 }
 function checkNow(): boolean {
   const errs = checkInvariants(game.sim);
@@ -170,7 +271,7 @@ function checkNow(): boolean {
 
 function snapshot(): void {
   const sim = game.sim;
-  prev = new Map(sim.tractors.map((t) => [t.veh.id, sim.traffic.pose(t.veh, 6)]));
+  prev = new Map(sim.traffic.vehicles.map((v) => [v.id, sim.traffic.pose(v, 6)]));
   prevRs = new Map(sim.rs.map((r) => [r.id, r.x]));
   prevCrane = { x: sim.crane.x, y: sim.crane.trolleyY, z: sim.crane.hoistZ };
 }
@@ -188,7 +289,7 @@ function frame(now: number): void {
   const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!violation) {
-    try { game.advance(realDt, snapshot, () => !CHECK_INVARIANTS || checkNow()); }
+    try { if (game.advance(realDt, snapshot, afterTick)) afterSteps(); }
     catch (e) { fail(`Simulation error: ${(e as Error).message}`); }
   }
   renderer.draw(game.sim, prev, game.alpha, prevRs, prevCrane);
@@ -205,10 +306,69 @@ window.addEventListener('pagehide', doAutosave);
 function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
 const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)' };
 
-function renderPanel(): void {
+let panelHtml = { c: '', i: '' };
+const TSTATE: Record<string, string> = {
+  outside: 'queuing outside', toGateLine: '→ gate', atGateLine: 'waiting for a lane', toGate: '→ gate lane', atGate: 'at the gate',
+  waitTrouble: 'waiting for trouble bay', toTrouble: '→ trouble window', atTrouble: 'at trouble window', toYardLine: '→ yard',
+  atYardLine: 'waiting for a TP', toTP: '→ TP', atTP: 'at TP', toOutGate: '→ out-gate', atOutGate: 'out-gate', leaving: 'leaving',
+};
+
+/** The panel has an interactive console (re-rendered only when it changes) and an info section. */
+function renderPanel(force = false): void {
   if (!game) return;
   const sim = game.sim;
   $('clock').textContent = hhmmss(sim.t);
+  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; }
+  const role = sim.scenario.stint?.role;
+  let c = '';
+  if (sim.scenario.stint) c += stintHud();
+  if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
+  else if (role === 'yard') c += yardConsoleHtml(sim, yardUi, renderer.hl);
+  const i = role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml();
+  const pc = $('pc'), pi = $('pi');
+  if (force || c !== panelHtml.c) { pc.innerHTML = c; panelHtml.c = c; }
+  if (i !== panelHtml.i) {
+    const scrollWi = pi.querySelector('.wis')?.scrollTop ?? null;
+    pi.innerHTML = i; panelHtml.i = i;
+    const wis = pi.querySelector('.wis') as HTMLElement | null;
+    if (wis) {
+      if (scrollWi !== null) wis.scrollTop = scrollWi;
+      const active = wis.querySelector('tr.active') as HTMLElement | null;
+      if (active && !wis.matches(':hover')) wis.scrollTop = active.offsetTop - 60;
+    }
+  }
+}
+
+function stintHud(): string {
+  const sim = game.sim;
+  const st = sim.scenario.stint!;
+  const left = st.start + st.length - sim.t;
+  return `<div class="hud"><b>${st.title}</b> · ${left > 0 ? `${Math.ceil(left / 60)} min left in the shift` : 'shift over (free play)'}
+    <button data-action="stint.debrief">${left > 0 ? 'Debrief so far' : 'Debrief'}</button></div>`;
+}
+
+function gateInfo(): string {
+  return truckTable() + logHtml(['gate', 'edi', 'stint', 'cmd']);
+}
+
+function truckTable(): string {
+  const ls = game.sim.landside!;
+  const st = ls.stats;
+  const turn = st.turnN ? (st.turnSum / st.turnN / 60).toFixed(0) : '–';
+  const rows = ls.trucks.filter((k) => k.state !== 'outside').map((k) => `<tr><td>${k.plate}</td><td>${k.kind === 'DROP' ? 'drop' : 'pick'}</td><td>${TSTATE[k.state] ?? k.state}</td><td>${k.load ? formatContainerNumber(k.load) : ''}</td></tr>`).join('');
+  return `<h3>Trucks in the terminal</h3>
+    <div class="dim">${st.gateOut} through the out-gate · average ${term('TurnTime', 'turn time')} ${turn} min · ${st.troubleTickets} ${term('Trouble', 'trouble tickets')}</div>
+    <table>${rows || '<tr><td class="dim">none</td></tr>'}</table>`;
+}
+
+function logHtml(kinds?: string[]): string {
+  const ev = [...game.sim.events].reverse().filter((e) => !kinds || kinds.includes(e.kind)).slice(0, 80);
+  const rows = ev.map((e) => `<div class="k-${e.kind}"><span class="t">${hhmmss(e.t)}</span>${e.msg.replace(/([A-Z]{4})(\d{6})(\d)/g, '$1 $2 $3')}</div>`).join('');
+  return `<h3>Event log (${term('COARRI')}, ${term('CODECO')}…)</h3><div class="log">${rows}</div>`;
+}
+
+function vesselInfo(full: boolean): string {
+  const sim = game.sim;
   const call = sim.calls[sim.activeCall];
   const k = sim.kpi;
   const gcr = call ? sim.gcr(call) : 0;
@@ -219,28 +379,11 @@ function renderPanel(): void {
   const act = cr.program?.current?.label ?? 'idle';
   const curWi = cr.wi >= 0 ? sim.wis[cr.wi] : null;
   const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
-
-  const tractorRows = sim.tractors.map((t) => {
-    const wi = t.wi >= 0 ? sim.wis[t.wi] : null;
-    return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn">${t.waitReason ?? ''}</td></tr>`;
-  }).join('');
-  const rsRows = sim.rs.map((r) => `<tr><td>${r.name}</td><td>${r.job ? r.job.label.replace(/[A-Z]{4}\d{7}/, (m) => formatContainerNumber(m)) : 'idle'}</td><td>${r.program?.current?.label ?? ''}</td></tr>`).join('');
-
-  const wiRows = sim.craneSeq.map((id) => {
-    const w = sim.wis[id];
-    const che = [w.tractor >= 0 ? sim.tractors[w.tractor].name : '', w.kind.startsWith('HATCH') ? '' : ''].join('');
-    const cls = w.status === 'DONE' ? 'done' : id === cr.wi ? 'active' : '';
-    return `<tr class="${cls}"><td>${w.seq + 1}</td><td>${w.kind}</td><td>${w.container ? formatContainerNumber(w.container) : w.kind.startsWith('HATCH') ? '(hatch cover)' : w.category ? `class ${w.category}` : ''}</td><td>${w.from}</td><td>${w.to}</td><td>STS1${che ? ' · ' + che : ''}</td><td>${w.status}</td></tr>`;
-  }).join('');
-
-  const logRows = [...sim.events].reverse().slice(0, 80).map((e) => `<div class="k-${e.kind}"><span class="t">${hhmmss(e.t)}</span>${e.msg.replace(/([A-Z]{4})(\d{6})(\d)/g, '$1 $2 $3')}</div>`).join('');
-
-  const scrollWi = panel.querySelector('.wis')?.scrollTop ?? null;
-  panel.innerHTML = `
+  const head = `
     <h3>Vessel</h3>
     <div class="status">${call ? `<b>${call.name}</b> ${call.voyage} · ${call.line}<br>Status: <b>${call.status}</b> · moves ${call.moves}/${total || '–'}` : 'No vessel'}<br>
-    ${term('STS')} STS1: ${cr.held ? '<span class="warn">ON HOLD</span> · ' : ''}${curWi ? `${curWi.kind} #${curWi.seq + 1} · ` : ''}${act}${cr.waitReason ? ` · <span class="warn">${cr.waitReason}</span>` : ''}<br>
-    <button data-action="crane.toggleHold" title="key H">${cr.held ? 'Release crane' : 'Hold crane'}</button></div>
+    ${term('STS')} STS1: ${cr.held ? '<span class="warn">ON HOLD</span> · ' : ''}${curWi ? `${curWi.kind} #${curWi.seq + 1} · ` : ''}${act}${cr.waitReason ? ` · <span class="warn">${cr.waitReason}</span>` : ''}
+    ${full ? `<br><button data-action="crane.toggleHold" title="key H">${cr.held ? 'Release crane' : 'Hold crane'}</button>` : ''}</div>
     <h3>KPIs</h3>
     <div class="kpis">
       <div class="kpi"><div class="v">${gcr.toFixed(1)}</div><div class="l">${term('GCR')} moves/h</div></div>
@@ -249,21 +392,27 @@ function renderPanel(): void {
       <div class="kpi"><div class="v">${(k.craneWaitTractor / 60).toFixed(0)}<small> min</small></div><div class="l">crane waiting for tractor (${term('Starvation', 'starved')})</div></div>
       <div class="kpi"><div class="v">${k.rehandles}</div><div class="l">${term('Rehandle', 'rehandles')}</div></div>
       <div class="kpi"><div class="v">${rsUtil.toFixed(0)}%</div><div class="l">${term('RS', 'reach stacker')} busy</div></div>
-    </div>
-    <h3>Tractors</h3>
-    <table><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>
+    </div>`;
+  if (!full) return head;
+  const tractorRows = sim.tractors.map((t) => {
+    const wi = t.wi >= 0 ? sim.wis[t.wi] : null;
+    return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn">${t.waitReason ?? ''}</td></tr>`;
+  }).join('');
+  const rsRows = sim.rs.map((r) => `<tr><td>${r.name}</td><td>${r.job ? r.job.label.replace(/[A-Z]{4}\d{7}/, (m) => formatContainerNumber(m)) : 'idle'}</td><td>${r.program?.current?.label ?? ''}</td></tr>`).join('');
+  const wiRows = sim.craneSeq.map((id) => {
+    const w = sim.wis[id];
+    const che = w.tractor >= 0 ? sim.tractors[w.tractor].name : '';
+    const cls = w.status === 'DONE' ? 'done' : id === cr.wi ? 'active' : '';
+    return `<tr class="${cls}"><td>${w.seq + 1}</td><td>${w.kind}</td><td>${w.container ? formatContainerNumber(w.container) : w.kind.startsWith('HATCH') ? '(hatch cover)' : w.category ? `class ${w.category}` : ''}</td><td>${w.from}</td><td>${w.to}</td><td>STS1${che ? ' · ' + che : ''}</td><td>${w.status}</td></tr>`;
+  }).join('');
+  return head + `
+    ${sim.tractors.length ? `<h3>Tractors</h3><table><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>` : ''}
     <h3>Yard: ${term('RS', 'reach stackers')}</h3>
     <table>${rsRows}</table>
     <div class="dim" style="margin-top:4px">Yard ${sim.yard.count()}/${sim.yard.capacity()} slots (${((sim.yard.count() / sim.yard.capacity()) * 100).toFixed(0)}%) · positions like ${term('Yardpos', 'A-05-2-3')} · tractors park at ${term('TP', 'TPs')} and wait in the ${term('Pool', 'pool')}</div>
-    <h3>Crane work instructions (${term('WI', 'WI')} list)</h3>
+    ${wiRows ? `<h3>Crane work instructions (${term('WI', 'WI')} list)</h3>
     <div class="wis"><table><tr><th>#</th><th>type</th><th>container</th><th>from</th><th>to</th><th>CHE</th><th>status</th></tr>${wiRows}</table></div>
-    <div class="dim" style="margin-top:4px">Ship positions are ${term('Bay', 'bay-row-tier')}; ${term('Hatch', 'hatch covers')} come off before the hold is worked.</div>
-    <h3>Event log (${term('COARRI')}, ${term('MOVINS')}…)</h3>
-    <div class="log">${logRows}</div>`;
-  const wis = panel.querySelector('.wis') as HTMLElement;
-  if (scrollWi !== null) wis.scrollTop = scrollWi;
-  const active = wis.querySelector('tr.active') as HTMLElement | null;
-  if (active && !wis.matches(':hover')) wis.scrollTop = active.offsetTop - 60;
+    <div class="dim" style="margin-top:4px">Ship positions are ${term('Bay', 'bay-row-tier')}; ${term('Hatch', 'hatch covers')} come off before the hold is worked.</div>` : ''}`;
 }
 
 // ---- boot: URL scenario > fixture > autosave > default

@@ -1,0 +1,35 @@
+# Phase 1 playtest note
+
+**Build:** Act I. Two hands-on stints at Coldharbour: **Gate clerk** and **Yard operator (reach stacker)**. Each stint is one game hour (~12 real minutes at ×5), then a debrief.
+
+## How to start
+- Pick the scenario "Act I: Gate clerk" or "Act I: Yard operator" in the top bar, or open `?scenario=gate-stint` / `?scenario=yard-stint`.
+- Read the brief, press **Start the shift**. The terminal is already running; you take over.
+- **Codex** (top bar) explains every underlined word.
+- Dev: `?dev=1`, then rungs Gate / Yard, fixtures `gate-mid` / `yard-mid`, and Autoplay (a bot plays your seat).
+
+## Gate clerk: what to try
+1. Tap a lane (Gate 1 / Gate 2). Compare the door camera with the OCR read: a red check digit means a misread. Press **Fix OCR read from image**, then decide.
+2. Drop-offs: check booking, VGM and seal. Pick-ups: check customs, line and terminal holds and whether the box is in the yard.
+3. **Admit**, **Trouble ticket** (reason) or **Refuse** (reason). Try admitting a held box once: the debrief explains why it costs points.
+4. Watch trucks queue at the gate, the trouble window and the yard line. Report any overlap or stuck truck.
+
+## Yard operator: what to try
+1. Pick a job (truck or tractor at a TP). Drop-off: tap the stack to put the box on. Pick-up: if the box is buried, tap stacks to move the boxes on top (rehandles), then it goes to the truck.
+2. Keep imports off exports and heavy exports low: good slots reduce rehandles later.
+3. **Undo** removes the last queued order; **Tip** shows what an expert would do.
+
+## Expected (good bot, seeds 1–3)
+| Stint | Score | Notes |
+|---|---|---|
+| Gate | A (~100) | ~35 transactions/h, turn time ~13 min |
+| Yard | A (~99) | ~15 moves/h, 0–2 rehandles |
+| Careless bot | C at the gate, B/A in the yard | |
+
+## Screenshots
+`docs/playtest/phase1/`: gate desktop, gate debrief, yard desktop, gate phone, yard phone.
+
+## Realism review
+- New tags: A-017 to A-024 in `ASSUMPTIONS.md`.
+- INVENTED: problem mix for the stint (a bad night, A-021), score (A-022), blocked-box metric (A-023), "no appointment = refused" house rule (A-018).
+- Open question for you: should no-VGM trucks be refused outright (some terminals) or ticketed (current)?

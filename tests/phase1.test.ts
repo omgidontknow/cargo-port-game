@@ -1,0 +1,101 @@
+import { describe, expect, test } from 'vitest';
+import { GameLoop } from '../src/game/loop';
+import { loadSave, makeSave, parseSave } from '../src/game/save';
+import { makeBot } from '../src/game/bots';
+import { stintReport } from '../src/sim/stint';
+import { checkDigitOk, EXPECTED } from '../src/sim/landside';
+import { Truck } from '../src/sim/types';
+
+function untilAtGate(g: GameLoop, pred: (k: Truck) => boolean, maxMin = 120): Truck {
+  const end = g.sim.t + maxMin * 60;
+  while (g.sim.t < end) {
+    const at = g.sim.landside!.trucks.filter((x) => x.state === 'atGate' && !x.decision);
+    const k = at.find(pred);
+    if (k) return k;
+    for (const x of at) { const e = EXPECTED[x.gcase]; if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' }); g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined }); }
+    g.sim.step();
+  }
+  throw new Error('no matching truck reached the gate');
+}
+
+describe('Phase 1: gate stint', () => {
+  test('the player is in charge from the stint start; the auto clerk stops deciding', () => {
+    const g = new GameLoop('gate-stint', 1);
+    expect(g.sim.stintActive).toBe(true);
+    const k = untilAtGate(g, () => true);
+    expect(k.decision).toBeNull();
+    for (let i = 0; i < 600; i++) g.sim.step(); // 5 min: the auto clerk would have decided by now
+    expect(k.decision).toBeNull();
+  });
+
+  test('admitting a held box is a wrong admit, penalised and explained in the debrief', () => {
+    const g = new GameLoop('gate-stint', 2);
+    const k = untilAtGate(g, (x) => x.gcase === 'CUSTOMS_HOLD' || x.gcase === 'LINE_HOLD');
+    g.command({ type: 'GATE', truck: k.id, action: 'ADMIT' });
+    g.sim.step();
+    expect(k.decision?.kind).toBe('wrongAdmit');
+    const r = stintReport(g.sim)!;
+    expect(r.penalties.some((p) => p.points > 0)).toBe(true);
+    expect(r.mistakes.join(' ')).toContain(k.plate);
+  });
+
+  test('the expected handling refuses holds and tickets fixable problems', () => {
+    expect(EXPECTED.CUSTOMS_HOLD.action).toBe('REFUSE');
+    expect(EXPECTED.CLEAN.action).toBe('ADMIT');
+    expect(EXPECTED.SEAL_MISMATCH.action).toBe('TROUBLE');
+  });
+
+  test('an OCR misread fails the check digit and can be corrected', () => {
+    const g = new GameLoop('gate-stint', 3);
+    const k = untilAtGate(g, (x) => x.gcase === 'OCR_MISREAD', 240);
+    expect(checkDigitOk(k.ocr!.read)).toBe(false);
+    expect(checkDigitOk(k.box)).toBe(true);
+    g.command({ type: 'GATE', truck: k.id, action: 'FIX' });
+    g.sim.step();
+    expect(k.ocr!.read).toBe(k.box);
+  });
+
+  test('good bot scores well; careless bot scores worse', () => {
+    const play = (kind: 'good' | 'fuzz') => {
+      const g = new GameLoop('gate-stint', 2); const bot = makeBot(kind, 2);
+      while (!g.sim.stintEnded) { bot.step(g.sim, (c) => g.command(c)); g.sim.step(); }
+      return stintReport(g.sim)!;
+    };
+    const good = play('good'), fuzz = play('fuzz');
+    expect(good.grade).toMatch(/[AB]/);
+    expect(fuzz.score).toBeLessThan(good.score);
+  });
+});
+
+describe('Phase 1: yard stint', () => {
+  test('RS orders are validated: outside the zone and nonsense moves are rejected', () => {
+    const g = new GameLoop('yard-stint', 1);
+    g.sim.step();
+    const r = g.sim.rs[0];
+    expect(r.manual).toBe(true);
+    expect(g.sim.validateRsOrder(r, { k: 'shift', from: { bay: 0, row: 0 }, to: { bay: 0, row: 0 } }, true)).toBe('same stack');
+    expect(g.sim.validateRsOrder(r, { k: 'shift', from: { bay: 0, row: 0 }, to: { bay: 30, row: 0 } }, true)).toMatch(/outside/);
+    g.command({ type: 'RS_ORDER', rs: 0, order: { k: 'shift', from: { bay: 0, row: 0 }, to: { bay: 0, row: 0 } } });
+    g.sim.step();
+    expect(g.sim.lastReject?.msg).toBe('same stack');
+  });
+
+  test('good bot finishes the stint with a debrief', () => {
+    const g = new GameLoop('yard-stint', 2); const bot = makeBot('good', 2);
+    while (!g.sim.stintEnded) { bot.step(g.sim, (c) => g.command(c)); g.sim.step(); }
+    const r = stintReport(g.sim)!;
+    expect(r.role).toBe('yard');
+    expect(r.over).toBe(true);
+    expect(r.score).toBeGreaterThan(60);
+  });
+
+  test('save and resume mid-stint restores the exact state', () => {
+    const g = new GameLoop('yard-stint', 4); const bot = makeBot('good', 4);
+    for (let i = 0; i < 2400; i++) { bot.step(g.sim, (c) => g.command(c)); g.sim.step(); }
+    const h = loadSave(parseSave(JSON.stringify(makeSave(g))));
+    expect(h.sim.fingerprint()).toBe(g.sim.fingerprint());
+    const b1 = makeBot('good', 4), b2 = makeBot('good', 4);
+    for (let i = 0; i < 1200; i++) { b1.step(g.sim, (c) => g.command(c)); g.sim.step(); b2.step(h.sim, (c) => h.command(c)); h.sim.step(); }
+    expect(h.sim.fingerprint()).toBe(g.sim.fingerprint());
+  });
+});

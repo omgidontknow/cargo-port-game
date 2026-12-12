@@ -38,7 +38,7 @@ export interface Stand {
   name: string;
   link: number;
   stopS: number; // front-of-vehicle stop position on the link
-  kind: 'yard' | 'pool';
+  kind: 'yard' | 'pool' | 'gate' | 'trouble';
   zone: number; // yard zone index, -1 for pool
   x: number; // world x of stand centre
   bookedBy: number; // vehicle id or -1

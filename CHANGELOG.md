@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Phase 1: Act I stints (gate clerk, yard operator)
+- Landside: public road, two-lane in-gate with OCR and door camera, four-bay trouble window, yard line, one out-gate. Road trucks with VBS slots, drop-offs and pick-ups, dry runs, CODECO and EIR events.
+- Gate cases: clean, OCR misread (check digit fails), seal mismatch, no booking, no VGM, no appointment, customs / line / terminal hold, box not available.
+- Gate clerk stint (`gate-stint`): pick a lane, read the card, Admit / Trouble ticket / Refuse with a reason. Wrong admits of held boxes are penalised and explained.
+- Yard operator stint (`yard-stint`): drive RS1 by hand. Pick a job, tap a stack in the block plan; rehandles cost visible time. Undo, hint, tip.
+- Reach stacker orders (take / give / shift) shared by player and automation; trucks and tractors share the transfer points.
+- Stint flow: brief, warm-up, 60 game-minutes (~12 min at ×5), debrief with real KPI names, score and grade (A-022), codex links.
+- Codex v1: 34 terms in five groups, reachable from the top bar and every underlined word.
+- Dev: rungs Gate and Yard built; fixtures `gate-mid`, `yard-mid`; good/careless bots; harness runs both stints 8 h × 3 seeds.
+- Invariants: wait-for chain deadlock check (a queue behind a vehicle at its stop is legitimate; a cycle or a wait behind a free vehicle is a bug).
+- Input: buttons react on pointer down/up, so live panel updates never eat a tap.
+
 ### Foundations (before Phase 1)
 - Game loop with a command log; saves = scenario + seed + commands, replayed. Schema v1 with a migration chain.
 - Auto-save to localStorage (every 30 s and on tab hide); JSON export/import; resume on load.

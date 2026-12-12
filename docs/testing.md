@@ -25,6 +25,12 @@
 
 Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
 
+## Bots (Phase 1)
+- `src/game/bots.ts`: `makeBot('good' | 'fuzz', seed)` plays the player's seat in a stint (gate decisions after a 15–55 s think; manual RS orders). `fuzz` makes random choices 35% of the time at the gate and random shifts in the yard.
+- The harness runs `gate-stint` and `yard-stint` 8 h × seeds 1–3 with a bot (seed 3 careless). `tests/phase1.test.ts` checks scoring, wrong admits, OCR fix, RS order validation and mid-stint save/resume.
+- Dev menu "Autoplay" lets the good bot take the seat in the browser.
+- Fixtures `gate-mid` and `yard-mid` load a stint 25 / 20 minutes in.
+
 ## CI and previews
 - `.github/workflows/checks.yml` runs `npm run check` on every push.
 - `.github/workflows/pages.yml` runs after a successful check run. It builds `main` at the site root and every other branch at `/preview/<branch-slug>/`. The index is at `/preview/`.

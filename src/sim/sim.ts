@@ -6,7 +6,9 @@ import { Traffic, Vehicle } from './traffic';
 import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
 import { bayPos, bayWorkSequence, emptyBays, fillOrder, LoadSlot, rowY, slotBaseZ, VESSEL_CLASS } from './vessel';
-import type { Container, LogEvent, Tractor, TractorLeg, VesselCall, WeightClass, WI } from './types';
+import type { Container, GateAction, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI } from './types';
+import { Landside, TRUCK_ID0 } from './landside';
+import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
 
 const V = <T>(x: { value: T }) => x.value;
@@ -16,7 +18,21 @@ const Z_CHASSIS = 1.5; // box bottom on a chassis
 const Z_HATCH_SHIP = 1.0;
 const RS_CARRY_Z = 1.0;
 
-export type Command = { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' };
+export type Spot = { bay: number; row: number };
+/** A reach-stacker order: the same vocabulary for the player and the automatic driver. */
+export type RsOrder =
+  | { k: 'take'; stand: number; to: Spot } // lift the box off the vehicle at a transfer point, land it on a stack
+  | { k: 'give'; from: Spot; stand: number } // top box of a stack onto the vehicle at a transfer point
+  | { k: 'shift'; from: Spot; to: Spot }; // move a top box to another stack (rehandle / housekeeping)
+
+export type Command =
+  | { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' }
+  | { type: 'RS_ORDER'; rs: number; order: RsOrder }
+  | { type: 'RS_CANCEL'; rs: number } // drop the last queued order
+  | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason };
+
+export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
+export { TRUCK_ID0 };
 
 export interface Crane {
   id: number; name: string;
@@ -36,6 +52,15 @@ export interface RS {
   program: Program | null;
   job: { kind: 'DROP' | 'PICK' | 'DIG'; wi: number; label: string } | null;
   reachRow: number; // row being worked (for drawing)
+  /** Player-driven (yard stint): works its order queue instead of choosing jobs itself. */
+  manual: boolean;
+  orders: RsOrder[];
+  current: RsOrder | null;
+  lastError: string | null;
+  idle: number;
+  stats: { takes: number; gives: number; shifts: number };
+  /** Progress of the current order: 0 nothing changed yet, 1 box lifted, 2 box landed. */
+  phase: number;
 }
 
 export interface Kpi {
@@ -51,7 +76,12 @@ export interface Kpi {
   lastCallGcr: number;
   departedBoxes: number;
   createdBoxes: number;
+  /** Seconds a vehicle stood ready at a transfer point waiting for the reach stacker, per yard zone. */
+  tpWait: number[];
 }
+
+/** Snapshot taken when the player takes over, so the debrief counts only the stint. */
+export interface StintSnap { t: number; kpi: Kpi; rsStats: RS['stats'][]; rsIdle: number[]; blocked: number[] }
 
 interface PendingCall { id: number; arriveAt: number }
 
@@ -75,7 +105,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneHeld: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0 };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneHeld: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0] };
   commandLog: { t: number; cmd: Command }[] = [];
   private pendingCmds: Command[] = [];
   private nextOrder = 0;
@@ -86,12 +116,17 @@ export class Sim {
   private leaving: { stand: number; veh: number }[] = [];
   /** Last time anything progressed (for the stall detector). */
   lastProgressT = 0;
+  landside: Landside | null = null;
+  /** Last command rejected (for the UI). */
+  lastReject: { t: number; msg: string } | null = null;
+  stintSnap: StintSnap | null = null;
+  private stintOverLogged = false;
 
   constructor(public scenario: Scenario, public seed: number | string) {
     this.rng = Rng.create(seed);
     this.rngGen = this.rng.fork('gen');
     this.rngOps = this.rng.fork('ops');
-    this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors) });
+    this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside });
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
     this.crane = { id: 0, name: 'STS1', x: 125, trolleyY: this.layout.laneY.service, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null };
@@ -99,7 +134,7 @@ export class Sim {
     // Reach stackers, one per zone; bodies cannot overlap because zones don't overlap.
     const half = 2.5;
     this.layout.block.zones.forEach((z, i) => {
-      this.rs.push({ id: i, name: `RS${i + 1}`, zone: i, x: (z.x0 + z.x1) / 2, z: RS_CARRY_Z, xmin: z.x0 + half + 0.5, xmax: z.x1 - half - 0.5, load: null, program: null, job: null, reachRow: 0 });
+      this.rs.push({ id: i, name: `RS${i + 1}`, zone: i, x: (z.x0 + z.x1) / 2, z: RS_CARRY_Z, xmin: z.x0 + half + 0.5, xmax: z.x1 - half - 0.5, load: null, program: null, job: null, reachRow: 0, manual: false, orders: [], current: null, lastError: null, idle: 0, stats: { takes: 0, gives: 0, shifts: 0 }, phase: 0 });
     });
 
     // Tractors start parked in the pool.
@@ -112,7 +147,8 @@ export class Sim {
     }
 
     this.seedYard();
-    this.createCall(0, 0);
+    if (scenario.calls > 0) this.createCall(0, 0);
+    if (scenario.landside) this.landside = new Landside(this, scenario.landside);
   }
 
   // ---------------------------------------------------------------- public API
@@ -121,17 +157,25 @@ export class Sim {
   step(): void {
     for (const c of this.pendingCmds) this.applyCommand(c);
     this.pendingCmds = [];
+    this.stintTick();
     this.vesselLifecycle();
     this.stepCrane();
     for (const r of this.rs) this.stepRS(r);
     if (!this.scenario.instantLandside) this.dispatchTractors();
+    this.landside?.beforeTraffic();
     this.traffic.step(this.t, {
       beforeBox: (v, cell) => this.beforeBox(v, cell),
       mayEnterBox: (v, cell) => this.mayEnterBox(v, cell),
       onBoxAcquired: (v, cell) => this.onBoxAcquired(v, cell),
     });
     for (const tr of this.tractors) this.tractorArrivals(tr);
+    this.landside?.afterTraffic();
     this.unbookLeftStands();
+    for (const st of this.layout.net.stands) {
+      if (st.kind !== 'yard' || st.bookedBy < 0) continue;
+      const c = this.clientAt(st.id);
+      if (c && this.clientReady(c) && (this.clientDrop(c) || this.clientWants(c))) this.kpi.tpWait[st.zone] += DT;
+    }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
     this.tick++;
     this.t = this.tick * DT;
@@ -153,10 +197,40 @@ export class Sim {
     this.commandLog.push({ t: this.t, cmd: c });
     if (c.type === 'HOLD_CRANE' && !this.crane.held) { this.crane.held = true; this.log('ops', 'Controller: STS1 on hold (finishes current move)'); }
     if (c.type === 'RELEASE_CRANE' && this.crane.held) { this.crane.held = false; this.log('ops', 'Controller: STS1 released'); }
+    if (c.type === 'RS_ORDER') {
+      const r = this.rs[c.rs];
+      if (!r) return this.reject('no such reach stacker');
+      const err = this.validateRsOrder(r, c.order, true);
+      if (err) return this.reject(err);
+      r.orders.push(c.order);
+    }
+    if (c.type === 'RS_CANCEL') { const r = this.rs[c.rs]; if (r && r.orders.length) r.orders.pop(); }
+    if (c.type === 'GATE') {
+      const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player') : 'no gate';
+      if (err) this.reject(err);
+    }
+  }
+
+  private reject(msg: string): void { this.lastReject = { t: this.t, msg }; this.log('cmd', `Not possible: ${msg}`); }
+
+  // ---------------------------------------------------------------- stints
+  /** Stint state: who is in charge of what (the player takes over at stint.start). */
+  get stintActive(): boolean { const s = this.scenario.stint; return !!s && this.t >= s.start; }
+  get stintEnded(): boolean { const s = this.scenario.stint; return !!s && this.t >= s.start + s.length; }
+  private stintTick(): void {
+    const s = this.scenario.stint;
+    if (!s) return;
+    if (!this.stintSnap && this.t >= s.start - 1e-9) {
+      if (s.role === 'yard' && s.rs !== undefined) { this.rs[s.rs].manual = true; }
+      if (s.role === 'gate' && this.landside) this.landside.manualGate = true;
+      this.stintSnap = { t: this.t, kpi: { ...this.kpi, tpWait: [...this.kpi.tpWait] }, rsStats: this.rs.map((r) => ({ ...r.stats })), rsIdle: this.rs.map((r) => r.idle), blocked: this.rs.map((r) => blockedBoxes(this, r.zone)) };
+      this.log('stint', `${s.title} stint started: you are in charge`);
+    }
+    if (!this.stintOverLogged && this.t >= s.start + s.length - 1e-9) { this.stintOverLogged = true; this.log('stint', `${s.title} stint over: debrief`); }
   }
 
   // ---------------------------------------------------------------- containers
-  private newContainer(flow: Container['flow'], outCall: number, line: string, pod: string): Container {
+  newContainer(flow: Container['flow'], outCall: number, line: string, pod: string): Container {
     const owner = line === 'Northwind Lines' ? 'NWL' : line === 'Tidewater Feeders' ? 'TDW' : 'KST';
     const id = makeContainerNumber(owner, this.serial++);
     const grossKg = Math.round((4000 + this.rngGen.next() * 26000) / 10) * 10;
@@ -318,7 +392,7 @@ export class Sim {
     }
   }
 
-  private depart(id: string): void {
+  depart(id: string): void {
     const c = this.containers.get(id);
     if (!c) return;
     c.loc = { k: 'gone' };
@@ -478,7 +552,7 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- tractors & dispatch
-  private setLeg(t: Tractor, leg: TractorLeg): void { t.leg = leg; t.legSince = this.t; }
+  setLeg(t: Tractor, leg: TractorLeg): void { t.leg = leg; t.legSince = this.t; }
 
   private craneStopS(wi: WI): number {
     const call = this.calls[wi.call];
@@ -503,6 +577,9 @@ export class Sim {
     if (t.stand >= 0) { this.leaving.push({ stand: t.stand, veh: t.veh.id }); t.stand = -1; }
   }
 
+  /** A vehicle is leaving a stand: the booking is released once its body has left the stand. */
+  vacateStand(standId: number, vehId: number): void { this.leaving.push({ stand: standId, veh: vehId }); }
+
   private unbookLeftStands(): void {
     const net = this.layout.net;
     this.leaving = this.leaving.filter(({ stand, veh }) => {
@@ -521,7 +598,7 @@ export class Sim {
     t.stand = standId;
   }
 
-  private standFree(standId: number): boolean {
+  standFree(standId: number): boolean {
     const st = this.layout.net.stands[standId];
     return st.bookedBy === -1 && !this.leaving.some((l) => l.stand === standId);
   }
@@ -542,7 +619,7 @@ export class Sim {
     this.goToStand(t, st.id, 'toPool');
   }
 
-  private goToCrane(t: Tractor, wi: WI): void {
+  goToCrane(t: Tractor, wi: WI): void {
     this.leaveStand(t);
     t.decided = -1;
     // Never a shortcut along the crane lane: crane-bound tractors must pass the holding area in order.
@@ -642,9 +719,10 @@ export class Sim {
     return best ? { box: best.box, stand: best.stand } : null;
   }
 
-  private rsBacklog(zone: number): number {
+  rsBacklog(zone: number): number {
     let n = 0;
     for (const t of this.tractors) if (t.stand >= 0) { const st = this.layout.net.stands[t.stand]; if (st.kind === 'yard' && st.zone === zone) n++; }
+    if (this.landside) for (const k of this.landside.trucks) if (k.stand >= 0) { const st = this.layout.net.stands[k.stand]; if (st.kind === 'yard' && st.zone === zone) n++; }
     return n;
   }
 
@@ -665,10 +743,11 @@ export class Sim {
     return true;
   }
 
-  private pendingInbound(zone: number): number {
+  pendingInbound(zone: number): number {
     let n = 0;
     for (const t of this.tractors) if (t.load && t.stand >= 0) { const st = this.layout.net.stands[t.stand]; if (st.kind === 'yard' && st.zone === zone && this.containers.get(t.load)?.loc.k === 'tractor' && (t.leg === 'toDrop' || t.leg === 'atDrop')) n++; }
     for (const r of this.rs) if (r.zone === zone && r.load && r.job?.kind === 'DROP') n++;
+    if (this.landside) for (const k of this.landside.trucks) if (k.kind === 'DROP' && k.load && k.stand >= 0) { const st = this.layout.net.stands[k.stand]; if (st.kind === 'yard' && st.zone === zone) n++; }
     return n;
   }
 
@@ -718,7 +797,7 @@ export class Sim {
   private tractorOf(v: Vehicle): Tractor { return this.tractors[v.id]; }
 
   private beforeBox(v: Vehicle, cell: number): boolean {
-    if (cell !== this.layout.firstPoolBox) return false;
+    if (cell !== this.layout.firstPoolBox || v.id >= TRUCK_ID0) return false;
     const t = this.tractorOf(v);
     if (t.leg !== 'toCrane' || t.decided === cell) return false;
     if (this.layout.poolStandLinks.has(v.route[v.route.length - 1])) return false; // already heading to a pool stand
@@ -734,6 +813,7 @@ export class Sim {
   }
 
   private mayEnterBox(v: Vehicle, _cell: number): true | string {
+    if (v.id >= TRUCK_ID0) return true;
     const t = this.tractorOf(v);
     if (t.leg !== 'toCrane') return true;
     const cur = this.traffic.currentLink(v);
@@ -744,6 +824,7 @@ export class Sim {
   }
 
   private onBoxAcquired(v: Vehicle, cell: number): void {
+    if (v.id >= TRUCK_ID0) return;
     const t = this.tractorOf(v);
     if (t.leg !== 'toCrane') return;
     const wi = this.wis[t.wi];
@@ -760,35 +841,123 @@ export class Sim {
 
   private stepRS(r: RS): void {
     if (!r.program) {
-      const job = this.chooseRsJob(r);
-      if (!job) return;
-      r.program = job;
+      let o: RsOrder | null = null;
+      if (r.manual) {
+        while (r.orders.length && !o) {
+          const head = r.orders.shift()!;
+          const err = this.validateRsOrder(r, head, false);
+          if (err) { r.lastError = err; this.log('yard', `${r.name}: order cancelled: ${err}`); } else o = head;
+        }
+      } else o = this.autoRsOrder(r);
+      if (!o) { r.idle += DT; return; }
+      r.program = this.rsProgram(r, o);
+      r.current = o;
+      r.phase = 0;
     }
     r.program.step(DT);
     this.kpi.rsBusy += DT;
     this.lastProgressT = this.t;
-    if (r.program.done) { r.program = null; r.job = null; }
+    if (r.program.done) { r.program = null; r.job = null; r.current = null; }
   }
 
-  private chooseRsJob(r: RS): Program | null {
-    const cands: { order: number; make: () => Program }[] = [];
-    for (const t of this.tractors) {
-      if (t.stand < 0) continue;
-      const st = this.layout.net.stands[t.stand];
+  // ----- yard clients: whoever is booked on a transfer point (tractor or truck)
+  clientAt(standId: number): Client | null {
+    const st = this.layout.net.stands[standId];
+    if (st.kind !== 'yard' || st.bookedBy < 0) return null;
+    if (st.bookedBy < TRUCK_ID0) { const t = this.tractors[st.bookedBy]; return t && t.stand === standId ? { kind: 'tractor', t, stand: standId } : null; }
+    const k = this.landside?.truck(st.bookedBy);
+    return k && k.stand === standId ? { kind: 'truck', k, stand: standId } : null;
+  }
+  /** Box the client has brought for the yard (or null). */
+  clientDrop(c: Client): string | null {
+    if (c.kind === 'tractor') return c.t.load && c.t.wi >= 0 && (c.t.leg === 'atDrop' || c.t.leg === 'toDrop') ? c.t.load : null;
+    return c.k.kind === 'DROP' && c.k.load && (c.k.state === 'atTP' || c.k.state === 'toTP') ? c.k.load : null;
+  }
+  /** Box the client has come to collect (or null). */
+  clientWants(c: Client): string | null {
+    if (c.kind === 'tractor') { const wi = c.t.wi >= 0 ? this.wis[c.t.wi] : null; return wi && wi.kind === 'LOAD' && !c.t.load && (c.t.leg === 'atPickup' || c.t.leg === 'toPickup') ? wi.container : null; }
+    return c.k.kind === 'PICK' && !c.k.load && (c.k.state === 'atTP' || c.k.state === 'toTP') ? c.k.box : null;
+  }
+  clientReady(c: Client): boolean {
+    if (c.kind === 'tractor') return (c.t.leg === 'atDrop' || c.t.leg === 'atPickup') && this.traffic.atStop(c.t.veh);
+    return c.k.state === 'atTP' && !!c.k.veh && this.traffic.atStop(c.k.veh);
+  }
+  clientName(c: Client): string { return c.kind === 'tractor' ? c.t.name : c.k.plate; }
+  /** Auto priority: waterside (crane order) first; a truck waiting over 15 min jumps the queue (INVENTED, A-024). */
+  private clientKey(c: Client): number {
+    if (c.kind === 'tractor') return c.t.wi >= 0 ? this.wis[c.t.wi].order : 1e5;
+    const since = c.k.tTP >= 0 ? c.k.tTP : this.t;
+    return this.t - since > 900 ? -1e6 + since : 1e6 + since;
+  }
+
+  zoneSpots(zone: number): { bay: number; row: number }[] {
+    const out: { bay: number; row: number }[] = [];
+    for (const bay of this.yard.baysInZone(zone)) for (let row = 0; row < this.yard.g.rows; row++) out.push({ bay, row });
+    return out;
+  }
+
+  /** The automatic reach-stacker driver: the same orders a player would give. */
+  autoRsOrder(r: RS): RsOrder | null {
+    const cands: { key: number; o: () => RsOrder }[] = [];
+    for (const st of this.layout.net.stands) {
       if (st.kind !== 'yard' || st.zone !== r.zone) continue;
-      const wi = t.wi >= 0 ? this.wis[t.wi] : null;
-      if (t.leg === 'atDrop' && t.load && wi) cands.push({ order: wi.order, make: () => this.rsDrop(r, t, wi) });
-      if ((t.leg === 'atPickup' || t.leg === 'toPickup') && wi && wi.container) {
-        const c = this.containers.get(wi.container)!;
-        if (c.loc.k !== 'yard') continue;
-        const stack = this.yard.stacks[c.loc.bay][c.loc.row];
-        if (stack.length - 1 > c.loc.tier) cands.push({ order: wi.order, make: () => this.rsDig(r, c, wi) });
-        else if (t.leg === 'atPickup') cands.push({ order: wi.order, make: () => this.rsPick(r, t, c, wi) });
+      const c = this.clientAt(st.id);
+      if (!c) continue;
+      const drop = this.clientDrop(c);
+      if (drop && this.clientReady(c)) {
+        const box = this.containers.get(drop)!;
+        cands.push({ key: this.clientKey(c), o: () => ({ k: 'take', stand: st.id, to: this.chooseStack(r, st.x, null, box) }) });
+      }
+      const want = this.clientWants(c);
+      if (want) {
+        const box = this.containers.get(want);
+        if (!box || box.loc.k !== 'yard') continue;
+        const loc = box.loc;
+        const stack = this.yard.stacks[loc.bay][loc.row];
+        if (stack.length - 1 > loc.tier) {
+          const top = this.containers.get(stack[stack.length - 1])!;
+          cands.push({ key: this.clientKey(c), o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top) }) });
+        } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
       }
     }
     if (!cands.length) return null;
-    cands.sort((a, b) => a.order - b.order);
-    return cands[0].make();
+    let best = cands[0];
+    for (const c of cands) if (c.key < best.key) best = c;
+    return best.o();
+  }
+
+  private inZone(r: RS, s: { bay: number; row: number }): boolean {
+    return s.bay >= 0 && s.bay < this.yard.g.bays && s.row >= 0 && s.row < this.yard.g.rows && this.yard.zoneOfBay(s.bay) === r.zone;
+  }
+
+  /** Why an order cannot be carried out (null = fine). `queued` = checking when the player queues it. */
+  validateRsOrder(r: RS, o: RsOrder, queued: boolean): string | null {
+    const stackOf = (s: { bay: number; row: number }) => this.yard.stacks[s.bay][s.row];
+    const pos = (s: { bay: number; row: number }) => `A-${String(s.bay + 1).padStart(2, '0')}-${s.row + 1}`;
+    if (o.k === 'take' || o.k === 'give') {
+      const st = this.layout.net.stands[o.stand];
+      if (!st || st.kind !== 'yard' || st.zone !== r.zone) return `${st?.name ?? 'stand'} is not one of ${r.name}'s transfer points`;
+      const c = this.clientAt(o.stand);
+      if (!c) return `nobody at ${st.name}`;
+      if (o.k === 'take') {
+        if (!this.clientDrop(c)) return `${this.clientName(c)} at ${st.name} has nothing to drop`;
+        if (!this.inZone(r, o.to)) return `${pos(o.to)} is outside ${r.name}'s bays`;
+        if (stackOf(o.to).length >= this.yard.maxTiers[o.to.row]) return `${pos(o.to)} is full`;
+        if (!queued && !this.clientReady(c) && c.kind === 'truck' && c.k.state !== 'toTP') return `${this.clientName(c)} is not at ${st.name}`;
+      } else {
+        const want = this.clientWants(c);
+        if (!want) return `${this.clientName(c)} at ${st.name} is not collecting a box`;
+        if (!this.inZone(r, o.from)) return `${pos(o.from)} is outside ${r.name}'s bays`;
+        const stack = stackOf(o.from);
+        if (queued ? !stack.includes(want) : stack[stack.length - 1] !== want) return queued ? `${formatContainerNumber(want)} is not in ${pos(o.from)}` : `${formatContainerNumber(want)} is not on top of ${pos(o.from)}`;
+      }
+      return null;
+    }
+    if (!this.inZone(r, o.from) || !this.inZone(r, o.to)) return `outside ${r.name}'s bays`;
+    if (o.from.bay === o.to.bay && o.from.row === o.to.row) return 'same stack';
+    if (!queued && stackOf(o.from).length === 0) return `${pos(o.from)} is empty`;
+    if (!queued && stackOf(o.to).length >= this.yard.maxTiers[o.to.row]) return `${pos(o.to)} is full`;
+    return null;
   }
 
   private rsMoves(r: RS) {
@@ -811,14 +980,14 @@ export class Sim {
   }
 
   /** Choose a stack in the zone for a box: avoid burying boxes due out, keep near, prefer lower stacks. */
-  private chooseStack(r: RS, nearX: number, exclude: { bay: number; row: number } | null, incoming: Container): { bay: number; row: number } {
+  chooseStack(r: RS, nearX: number, exclude: { bay: number; row: number } | null, incoming: Container): { bay: number; row: number } {
     let best: { bay: number; row: number; score: number } | null = null;
     for (const bay of this.yard.baysInZone(r.zone)) for (let row = 0; row < this.yard.g.rows; row++) {
       if (exclude && exclude.bay === bay && exclude.row === row) continue;
       const st = this.yard.stacks[bay][row];
       if (st.length >= this.yard.maxTiers[row]) continue;
       let bound = 0, outbound = 0;
-      for (const id of st) { const c = this.containers.get(id)!; if (c.boundWi >= 0) bound++; if (c.outCall >= 0 && c.outCall !== incoming.outCall) outbound++; }
+      for (const id of st) { const c = this.containers.get(id)!; if (c.boundWi >= 0 || (c.truckRef ?? -1) >= 0) bound++; if (c.outCall >= 0 && c.outCall !== incoming.outCall) outbound++; }
       const score = bound * 10000 + (incoming.outCall >= 0 ? 0 : outbound * 300) + st.length * 8 + Math.abs(this.yard.bayX(bay) - nearX) / 6 + row * 2;
       if (!best || score < best.score) best = { bay, row, score };
     }
@@ -826,23 +995,40 @@ export class Sim {
     return best;
   }
 
-  private rsDrop(r: RS, t: Tractor, wi: WI): Program {
-    const st = this.layout.net.stands[t.stand];
-    const c = this.containers.get(t.load!)!;
-    const dest = this.chooseStack(r, st.x, null, c);
+  private rsProgram(r: RS, o: RsOrder): Program {
+    if (o.k === 'take') return this.rsTake(r, this.clientAt(o.stand)!, o.to);
+    if (o.k === 'give') return this.rsGive(r, this.clientAt(o.stand)!, o.from);
+    return this.rsShift(r, o.from, o.to);
+  }
+
+  private waitClient(acts: Action[], c: Client): void {
+    acts.push({ label: 'wait for vehicle', dur: 0, waitReason: 'waiting for vehicle', until: () => this.clientReady(c) });
+  }
+
+  /** Lift a box off a tractor/truck chassis and land it in the yard. */
+  private rsTake(r: RS, cl: Client, dest: { bay: number; row: number }): Program {
+    const st = this.layout.net.stands[cl.stand];
+    const boxId = this.clientDrop(cl)!;
+    const c = this.containers.get(boxId)!;
     const { acts, travel, lift, maneuver } = this.rsMoves(r);
-    r.job = { kind: 'DROP', wi: wi.id, label: `drop ${c.id} from ${t.name}` };
+    const wi = cl.kind === 'tractor' ? this.wis[cl.t.wi] : null;
+    r.job = { kind: 'DROP', wi: wi?.id ?? -1, label: `drop ${c.id} from ${this.clientName(cl)}` };
     travel(st.x, false);
-    maneuver('approach tractor');
+    this.waitClient(acts, cl);
+    maneuver('approach vehicle');
     lift(Z_CHASSIS, false);
     acts.push({ label: 'lock', dur: V(EQ.reachStacker.lockSeconds), onEnd: () => {
-      if (t.load !== c.id || !this.traffic.atStop(t.veh)) throw new Error('RS drop: tractor not ready');
-      t.load = null; r.load = c.id; c.loc = { k: 'rs', id: r.id };
+      if (!this.clientReady(cl) || this.clientDrop(cl) !== c.id) throw new Error('RS drop: vehicle not ready');
+      if (cl.kind === 'tractor') cl.t.load = null; else cl.k.load = null;
+      r.load = c.id; c.loc = { k: 'rs', id: r.id }; r.phase = 1;
     } });
     lift(RS_CARRY_Z + 0.6, true);
     acts.push({ label: 'clear', dur: 1, onEnd: () => {
-      wi.to = this.yard.pos(dest.bay, dest.row, this.yard.stacks[dest.bay][dest.row].length);
-      t.wi = -1; this.setLeg(t, 'idle'); this.kpi.rsProductive++;
+      this.kpi.rsProductive++; r.stats.takes++;
+      if (cl.kind === 'tractor') {
+        wi!.to = this.yard.pos(dest.bay, dest.row, this.yard.stacks[dest.bay][dest.row].length);
+        cl.t.wi = -1; this.setLeg(cl.t, 'idle');
+      } else this.landside!.served(cl.k);
     } });
     travel(this.yard.bayX(dest.bay), true);
     maneuver('approach stack');
@@ -850,53 +1036,59 @@ export class Sim {
     lift(stack.length * 2.59, true);
     acts.push({ label: 'reach & unlock', dur: V(EQ.reachStacker.unlockSeconds) + dest.row * 3, onStart: () => { r.reachRow = dest.row; }, onEnd: () => {
       if (stack.length >= this.yard.maxTiers[dest.row]) throw new Error('RS drop: stack full');
-      stack.push(c.id); r.load = null; c.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: stack.length - 1 };
+      stack.push(c.id); r.load = null; c.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: stack.length - 1 }; r.phase = 2;
     } });
     lift(RS_CARRY_Z, false);
     return new Program(acts);
   }
 
-  private rsPick(r: RS, t: Tractor, c: Container, wi: WI): Program {
-    const st = this.layout.net.stands[t.stand];
-    const loc = c.loc as { bay: number; row: number; tier: number };
-    const stack = this.yard.stacks[loc.bay][loc.row];
+  /** Pick the top box of a stack and land it on a tractor/truck chassis. */
+  private rsGive(r: RS, cl: Client, from: { bay: number; row: number }): Program {
+    const st = this.layout.net.stands[cl.stand];
+    const stack = this.yard.stacks[from.bay][from.row];
+    const boxId = stack[stack.length - 1];
+    const c = this.containers.get(boxId)!;
+    const tier = stack.length - 1;
     const { acts, travel, lift, maneuver } = this.rsMoves(r);
-    r.job = { kind: 'PICK', wi: wi.id, label: `pick ${c.id} for ${t.name}` };
-    travel(this.yard.bayX(loc.bay), false);
+    const wi = cl.kind === 'tractor' ? this.wis[cl.t.wi] : null;
+    r.job = { kind: 'PICK', wi: wi?.id ?? -1, label: `pick ${c.id} for ${this.clientName(cl)}` };
+    travel(this.yard.bayX(from.bay), false);
     maneuver('approach stack');
-    lift(loc.tier * 2.59, false);
-    acts.push({ label: 'reach & lock', dur: V(EQ.reachStacker.lockSeconds) + loc.row * 3, onStart: () => { r.reachRow = loc.row; }, onEnd: () => {
+    lift(tier * 2.59, false);
+    acts.push({ label: 'reach & lock', dur: V(EQ.reachStacker.lockSeconds) + from.row * 3, onStart: () => { r.reachRow = from.row; }, onEnd: () => {
       if (stack[stack.length - 1] !== c.id) throw new Error('RS pick: box not on top');
-      stack.pop(); r.load = c.id; c.loc = { k: 'rs', id: r.id };
+      stack.pop(); r.load = c.id; c.loc = { k: 'rs', id: r.id }; r.phase = 1;
     } });
     lift(RS_CARRY_Z, true);
     travel(st.x, true);
-    maneuver('approach tractor');
+    this.waitClient(acts, cl);
+    maneuver('approach vehicle');
     lift(Z_CHASSIS, true);
     acts.push({ label: 'unlock', dur: V(EQ.reachStacker.unlockSeconds), onEnd: () => {
-      if (!this.traffic.atStop(t.veh) || t.leg !== 'atPickup') throw new Error('RS pick: tractor not ready');
-      t.load = c.id; r.load = null; c.loc = { k: 'tractor', id: t.id }; this.kpi.rsProductive++;
+      if (!this.clientReady(cl) || this.clientWants(cl) !== c.id) throw new Error('RS pick: vehicle not ready');
+      r.load = null; this.kpi.rsProductive++; r.stats.gives++; r.phase = 2;
+      if (cl.kind === 'tractor') { cl.t.load = c.id; c.loc = { k: 'tractor', id: cl.t.id }; }
+      else { cl.k.load = c.id; c.loc = { k: 'truck', id: cl.k.id }; }
     } });
     lift(RS_CARRY_Z + 0.6, false);
-    acts.push({ label: 'clear', dur: 1, onEnd: () => { this.goToCrane(t, wi); } });
+    acts.push({ label: 'clear', dur: 1, onEnd: () => { if (cl.kind === 'tractor') this.goToCrane(cl.t, wi!); else this.landside!.served(cl.k); } });
     lift(RS_CARRY_Z, false);
     return new Program(acts);
   }
 
-  private rsDig(r: RS, target: Container, wi: WI): Program {
-    const loc = target.loc as { bay: number; row: number };
-    const stack = this.yard.stacks[loc.bay][loc.row];
+  /** Move a box from one stack to another (a rehandle when digging, housekeeping otherwise). */
+  private rsShift(r: RS, from: { bay: number; row: number }, dest: { bay: number; row: number }): Program {
+    const stack = this.yard.stacks[from.bay][from.row];
     const topId = stack[stack.length - 1];
     const top = this.containers.get(topId)!;
-    const dest = this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top);
     const { acts, travel, lift, maneuver } = this.rsMoves(r);
-    r.job = { kind: 'DIG', wi: wi.id, label: `rehandle ${topId}` };
-    travel(this.yard.bayX(loc.bay), false);
+    r.job = { kind: 'DIG', wi: -1, label: `rehandle ${topId}` };
+    travel(this.yard.bayX(from.bay), false);
     maneuver('approach stack');
     lift((stack.length - 1) * 2.59, false);
-    acts.push({ label: 'reach & lock', dur: V(EQ.reachStacker.lockSeconds) + loc.row * 3, onStart: () => { r.reachRow = loc.row; }, onEnd: () => {
+    acts.push({ label: 'reach & lock', dur: V(EQ.reachStacker.lockSeconds) + from.row * 3, onStart: () => { r.reachRow = from.row; }, onEnd: () => {
       if (stack[stack.length - 1] !== topId) throw new Error('RS dig: top changed');
-      stack.pop(); r.load = topId; top.loc = { k: 'rs', id: r.id };
+      stack.pop(); r.load = topId; top.loc = { k: 'rs', id: r.id }; r.phase = 1;
     } });
     lift(RS_CARRY_Z, true);
     travel(this.yard.bayX(dest.bay), true);
@@ -905,9 +1097,9 @@ export class Sim {
     lift(ds.length * 2.59, true);
     acts.push({ label: 'reach & unlock', dur: V(EQ.reachStacker.unlockSeconds) + dest.row * 3, onStart: () => { r.reachRow = dest.row; }, onEnd: () => {
       if (ds.length >= this.yard.maxTiers[dest.row]) throw new Error('RS dig: stack full');
-      ds.push(topId); r.load = null; top.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: ds.length - 1 };
-      this.kpi.rehandles++;
-      this.log('yard', `${r.name}: rehandle ${formatContainerNumber(topId)} to ${this.yard.pos(dest.bay, dest.row, ds.length - 1)} (digging for ${formatContainerNumber(target.id)})`);
+      ds.push(topId); r.load = null; top.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: ds.length - 1 }; r.phase = 2;
+      this.kpi.rehandles++; r.stats.shifts++;
+      this.log('yard', `${r.name}: rehandle ${formatContainerNumber(topId)} to ${this.yard.pos(dest.bay, dest.row, ds.length - 1)}`);
     } });
     lift(RS_CARRY_Z, false);
     return new Program(acts);

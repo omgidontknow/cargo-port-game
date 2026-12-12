@@ -20,17 +20,28 @@ export interface Camera { x: number; y: number; scale: number } // world point a
 
 export interface VehPose { front: Vec; heading: number; spine: Vec[] }
 
+/** Things the UI wants emphasised (selected truck, target stack...). View-only. */
+export interface Highlights { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null }
+
+const HAULIER_CAB: Record<string, string> = {
+  'Brackwater Haulage': '#e8e8e8', 'Ostley & Sons': '#8fb3c9', 'Northgate Carriers': '#b9a3c9', 'Fenmoor Freight': '#a9c99b', 'Saltmarsh Transport': '#d9b38c',
+};
+
 export class WorldRenderer {
   cam: Camera = { x: -30, y: -48, scale: 2.6 };
   overlays = new Set<string>();
+  hl: Highlights = { vehicles: new Set(), stacks: [], zone: null };
+  /** World rectangle to fit on screen: [x0, y0, x1, y1]. */
+  focus: [number, number, number, number] = [-30, -48, 470, 137];
   constructor(public canvas: HTMLCanvasElement) {}
 
   fit(): void {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const sx = w / 500, sy = h / 185;
-    this.cam.scale = Math.min(sx, sy);
-    this.cam.x = -30 - (w / this.cam.scale - 500) / 2;
-    this.cam.y = -48 - Math.max(0, h / this.cam.scale - 185) / 2;
+    const [x0, y0, x1, y1] = this.focus;
+    const fw = x1 - x0, fh = y1 - y0;
+    this.cam.scale = Math.min(w / fw, h / fh);
+    this.cam.x = x0 - (w / this.cam.scale - fw) / 2;
+    this.cam.y = y0 - Math.max(0, h / this.cam.scale - fh) / 2;
   }
 
   draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
@@ -54,6 +65,21 @@ export class WorldRenderer {
     line(g, -10, L.laneY.railSea, 450, L.laneY.railSea); line(g, -10, L.laneY.railLand, 450, L.laneY.railLand);
     // Hatch landing strip
     g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(-10, 5.5, 460, 7);
+
+    if (L.land) {
+      // Outside the terminal fence: public roads.
+      g.fillStyle = '#20262a';
+      g.fillRect(545, 50, 600, 400); g.fillRect(-500, 50, 486, 400); g.fillRect(-500, 236, 1600, 300);
+      g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
+      line(g, -14, 50, -14, 145); line(g, -14, 155, -14, 236); line(g, -14, 236, 545, 236);
+      line(g, 545, 50, 545, 208); line(g, 545, 222, 545, 236);
+      g.setLineDash([]);
+      // Zone shading for the player's reach stacker.
+    }
+    if (this.hl.zone !== null) {
+      const z = sim.yard.g.zones[this.hl.zone];
+      g.fillStyle = 'rgba(86,180,233,0.07)'; g.fillRect(z.x0, 100, z.x1 - z.x0, 26);
+    }
 
     // Lanes
     const net = L.net;
@@ -81,11 +107,18 @@ export class WorldRenderer {
     for (const st of net.stands) {
       const link = net.links[st.link];
       const a = link.line.pts[0], b = link.line.pts[link.line.pts.length - 1];
-      g.strokeStyle = st.kind === 'yard' ? '#9aa5ad' : '#59646d'; g.lineWidth = 0.25;
-      g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
+      g.strokeStyle = st.kind === 'yard' ? '#9aa5ad' : st.kind === 'gate' ? '#c9b458' : st.kind === 'trouble' ? '#c98a58' : '#59646d'; g.lineWidth = 0.25;
       g.fillStyle = '#8796a3';
-      g.fillText(st.name, Math.min(a.x, b.x) + 0.6, a.y + (st.kind === 'yard' ? 4.6 : (a.y < L.laneY.road ? -2.2 : 4.6)));
+      if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) {
+        g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
+        if (st.kind === 'gate') continue;
+        g.fillText(st.name, Math.min(a.x, b.x) + 0.6, a.y + (st.kind === 'yard' ? 4.6 : (a.y < L.laneY.road ? -2.2 : 4.6)));
+      } else {
+        g.strokeRect(a.x - 1.6, Math.min(a.y, b.y), 3.2, Math.abs(b.y - a.y));
+        g.fillText(st.name, a.x - 2.6, Math.max(a.y, b.y) + 3);
+      }
     }
+    if (L.land) this.drawLandside(g, sim);
     g.fillStyle = '#8796a3';
     g.font = '3px sans-serif';
     g.fillText('Holding area (pool)', 42, 70);
@@ -106,6 +139,10 @@ export class WorldRenderer {
       if (s > 4) { g.fillStyle = '#10151a'; g.font = '1.9px sans-serif'; g.fillText(String(st.length), x0 + 5.6, y0 + 1.9); }
     }
     for (const z of y.g.zones) { g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
+    for (const h of this.hl.stacks) {
+      g.strokeStyle = h.color; g.lineWidth = 0.6;
+      g.strokeRect(y.bayX(h.bay) - 6.4, y.rowY(h.row) - 1.5, 12.8, 3.0);
+    }
 
     // Ship
     const call = sim.calls[sim.activeCall];
@@ -125,9 +162,20 @@ export class WorldRenderer {
       this.drawTractor(g, spine, t.load ? sim.containers.get(t.load) : undefined, t.name, s);
     }
 
+    if (sim.landside) for (const k of sim.landside.trucks) {
+      if (!k.veh) continue;
+      const cur = sim.traffic.pose(k.veh, 6);
+      const p = prev.get(k.veh.id);
+      const spine = p ? cur.spine.map((q, i) => lerpV(p.spine[i] ?? q, q, alpha)) : cur.spine;
+      if (this.hl.vehicles.has(k.id)) {
+        g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 5; g.lineCap = 'round'; poly(g, spine); g.stroke(); g.lineCap = 'butt';
+      }
+      this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused);
+    }
+
+    const pathVehicles = [...sim.tractors.map((t) => t.veh), ...(sim.landside?.trucks.flatMap((k) => (k.veh ? [k.veh] : [])) ?? [])];
     if (this.overlays.has('paths')) {
-      for (const t of sim.tractors) {
-        const v = t.veh;
+      for (const v of pathVehicles) {
         const end = Math.min(v.stopS, sim.traffic.routeLength(v));
         if (end - v.s < 1) continue;
         const pts: Vec[] = [];
@@ -143,6 +191,13 @@ export class WorldRenderer {
       for (const t of sim.tractors) {
         const p = sim.traffic.pose(t.veh, 2).front;
         const label = `${t.name} ${t.leg}${t.wi >= 0 ? ' #' + (sim.wis[t.wi].seq + 1) : ''}${t.veh.blockedBy ? ' [' + t.veh.blockedBy + ']' : ''}`;
+        g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(p.x - 1, p.y - 6.2, label.length * 1.15 + 2, 3);
+        g.fillStyle = '#fff'; g.fillText(label, p.x, p.y - 4);
+      }
+      if (sim.landside) for (const k of sim.landside.trucks) {
+        if (!k.veh) continue;
+        const p = sim.traffic.pose(k.veh, 2).front;
+        const label = `${k.plate} ${k.state}${k.veh.blockedBy ? ' [' + k.veh.blockedBy + ']' : ''}`;
         g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(p.x - 1, p.y - 6.2, label.length * 1.15 + 2, 3);
         g.fillStyle = '#fff'; g.fillText(label, p.x, p.y - 4);
       }
@@ -165,6 +220,27 @@ export class WorldRenderer {
 
     // STS crane on top
     this.drawCrane(g, sim, prevCrane, alpha);
+  }
+
+  private drawLandside(g: CanvasRenderingContext2D, sim: Sim): void {
+    const land = sim.layout.land!;
+    // In-gate canopy and booths.
+    g.fillStyle = 'rgba(201,180,88,0.10)'; g.fillRect(land.gateX - 13, 203, 26, 24);
+    g.strokeStyle = '#c9b458'; g.lineWidth = 0.3; g.strokeRect(land.gateX - 13, 203, 26, 24);
+    g.fillStyle = '#c9b458'; g.fillRect(land.gateX - 1.5, 213.5, 3, 3);
+    // Trouble window office.
+    g.fillStyle = '#5a4636'; g.fillRect(450, 173, 10, 16); g.strokeStyle = '#c98a58'; g.strokeRect(450, 173, 10, 16);
+    // Out-gate OCR portal.
+    g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, 100, 145.5, 100, 154.5);
+    g.fillStyle = '#c9b458'; g.fillRect(99, 144, 2, 1.5); g.fillRect(99, 154.5, 2, 1.5);
+    g.fillStyle = '#b7c2ca'; g.font = '3px sans-serif';
+    g.fillText('In-gate', land.gateX - 6, 200.5);
+    g.fillText('Trouble window', 448, 170.5);
+    g.fillText('Out-gate (OCR)', 92, 142.5);
+    g.fillText('Public road', 560, 211);
+    g.fillText('to the motorway', -60, 146);
+    g.font = '2.4px sans-serif'; g.fillStyle = '#8796a3';
+    g.fillText('Gate 1', land.gateX + 14, 209.4); g.fillText('Gate 2', land.gateX + 14, 222.4);
   }
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
@@ -199,7 +275,7 @@ export class WorldRenderer {
     g.fillText(`${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8);
   }
 
-  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number): void {
+  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, cab = COLORS.tractor, refused = false): void {
     const n = spine.length - 1;
     const front = spine[n], back = spine[0];
     const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
@@ -208,8 +284,9 @@ export class WorldRenderer {
     poly(g, spine); g.stroke();
     // cab at the front
     g.save(); g.translate(front.x, front.y); g.rotate(h);
-    g.fillStyle = COLORS.tractor; g.fillRect(-3.6, -1.25, 4.8, 2.5);
+    g.fillStyle = cab; g.fillRect(-3.6, -1.25, 4.8, 2.5);
     g.fillStyle = '#333'; g.fillRect(0.2, -1.05, 0.8, 2.1);
+    if (refused) { g.fillStyle = '#d55e00'; g.fillRect(-3.6, -1.25, 1, 2.5); }
     g.restore();
     if (box) {
       // box on the chassis (rear 12.2 m of the spine)

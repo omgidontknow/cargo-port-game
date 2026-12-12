@@ -128,3 +128,62 @@ Real world: transhipment (ship → yard → ship) is real (domain §1), but not 
 Game: the soak scenario has back-to-back calls where each ship's discharge is the next ship's load, so the yard stays in steady state for multi-day tests. Not a gameplay mode.
 Confidence: high
 Status: verified
+
+## A-017 Trucks: size, speed and arrivals
+Tag: SIMPLIFIED
+Real world: road tractor + 40' chassis is about 16.5–17.5 m long and up to 2.55 m wide (EU/UK limit). Arrivals follow appointment slots plus walk-ins, peaking by time of day.
+Game: every truck is 17.5 × 2.55 m with one speed profile. Arrivals are Poisson at a fixed rate per scenario (30/h gate stint, 14/h yard stint). No time-of-day peaks yet.
+Confidence: medium
+Status: open
+
+## A-018 Coldharbour gate layout and policy
+Tag: SIMPLIFIED / INVENTED (layout)
+Real world: gates have several in-lanes, a trouble window/parking, and several out-lanes. Many terminals refuse trucks without a VBS appointment; others take walk-ins in spare slots.
+Game: two in-gate lanes with a remote clerk (camera + OCR), four trouble-window bays, one out-gate lane. **Coldharbour policy: no appointment = refused** (INVENTED house rule, flagged as such in the codex). Import boxes become available as soon as they are discharged (real: often the next shift or business day). The clerk checks the seal from the door camera.
+Source: ABB OCR gate and remote clerk: https://www.abb.com/gb/en/industries/ports/solutions/ocr-systems/gate-solutions; https://www.worldcargonews.com/automation/2024/04/what-does-gate-automation-look-like-for-the-people-involved/
+Confidence: medium
+Status: open
+
+## A-019 Gate: expected handling of each problem
+Tag: SIMPLIFIED
+Real world (domain §8): holds (customs, line) stop a pick-up at the gate; missing VGM means no gate-in ("No VGM, no load", SOLAS); seal discrepancies, missing bookings and unpaid terminal charges go to the trouble window; an OCR misread is corrected by the clerk; a pick-up for a box that is not in the yard is a **dry run**.
+Game: admit = clean or OCR-corrected; trouble ticket = seal, no booking, no VGM, terminal hold; refuse = customs hold, line hold, no appointment, box not available. Some real terminals refuse no-VGM trucks outright rather than ticket them.
+Source: domain §8.1–8.3; Maersk SOLAS VGM: https://eascpcd.maersk.com/news/articles/2020/04/22/solas-vgm-requirement; Hapag-Lloyd terminal VGM: https://www.hapag-lloyd.com/fr/services-information/cargo-fleet/vgm/terminal-vgm.html; EIR: https://www.portcast.io/glossary/eir-equipment-interchange-receipt; dry run: https://www.wearewarp.com/glossary/dry-run
+Confidence: medium
+Status: open
+
+## A-020 Trouble window: times and outcomes
+Tag: INVENTED (numbers), REAL (that tickets cost a lot of time)
+Real world: PierPass reports trouble tickets on roughly 5% of LA/LB transactions; top causes are booking/release and documentation problems; each costs tens of minutes.
+Game: seal 20–45 min then admit; no booking 20–50 min, 70% admitted; no VGM 15–40 min then admit; terminal hold 10–25 min (paid) then admit; a needless ticket (clean truck) 10–20 min then admit; a ticket for a refusable case 10–20 min then refuse. Automatic clerk decides in 60–150 s (+40 s for an OCR fix).
+Source: PierPass trouble tickets report: https://www.pierpass.org/resources/trouble-tickets-report-3/; https://www.pierpass.org/news/trouble-tickets-terminal-example/; ABB remote clerk (transaction ~10 → 2.5 min): https://new.abb.com/news/detail/130845/transforming-terminal-operations-by-embracing-technology
+Confidence: low
+Status: open
+
+## A-021 Stint problem mix
+Tag: INVENTED
+Real world: ~5% of gate transactions have a problem (PierPass).
+Game: the 'normal' mix is ~5% problems. The gate stint uses a deliberately bad night (~48% problems) so every case shows up in 15 minutes of play. The brief says so.
+Confidence: high (it is a game choice)
+Status: open
+
+## A-022 Stint score and grade
+Tag: INVENTED
+Real world: terminals judge clerks and operators on KPIs (turn time, errors, moves/h, rehandles), not a 0–100 score.
+Game: score = 100 − penalties, graded A–E. Gate: wrong admit 15, held box released 10, inventory error 10, wrong refusal 6, needless ticket 4, slow-but-safe 2, wrong reason 2, slow gate (avg − 2 min) × 4/min; cap 40 per group. Yard: rehandles 1.5 each (cap 30), truck wait over 4 min × 3/min, productivity under 12 moves/h × 3, blocked boxes added × 1 (cap 20). The debrief shows the real KPIs next to the score.
+Confidence: high (it is a game choice)
+Status: open
+
+## A-023 Blocked-box metric
+Tag: INVENTED
+Real world: yard planners watch "digging" risk informally, or via TOS stacking rules.
+Game: a box counts as blocked when a box due out later sits on top of it, or an import sits on an export (imports leave by truck at unknown times). The debrief compares the count at stint start and end.
+Confidence: medium
+Status: open
+
+## A-024 Automatic reach stacker priority
+Tag: INVENTED
+Real world: TOS job priority rules vary by terminal; waterside work usually comes first to protect crane productivity.
+Game: the automatic driver serves waterside jobs (crane order) first; a truck waiting more than 15 min jumps the queue. In the yard stint the player sets the order manually.
+Confidence: medium
+Status: open

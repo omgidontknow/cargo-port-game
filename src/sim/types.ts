@@ -9,6 +9,7 @@ export type Loc =
   | { k: 'tractor'; id: number }
   | { k: 'sts'; id: number }
   | { k: 'rs'; id: number }
+  | { k: 'truck'; id: number }
   | { k: 'gone' };
 
 export interface Container {
@@ -24,6 +25,12 @@ export interface Container {
   loc: Loc;
   /** Bound to a load WI (picked for loading). */
   boundWi: number;
+  /** Import release status (domain §8.3). Undefined = fully released. */
+  holds?: { customs: boolean; line: boolean; terminal: boolean };
+  /** Truck visit that will collect this box, or -1. */
+  truckRef?: number;
+  /** Seal number on the door (exports). */
+  seal?: string;
 }
 
 export type WiKind = 'DSCH' | 'LOAD' | 'HATCH_OFF' | 'HATCH_ON' | 'SHIFT';
@@ -99,3 +106,57 @@ export interface Tractor {
 }
 
 export interface LogEvent { t: number; kind: string; msg: string }
+
+// ---------------------------------------------------------------- landside (Phase 1)
+export type TruckKind = 'DROP' | 'PICK';
+/** What is wrong with a gate transaction (one issue per truck visit). */
+export type GateCase =
+  | 'CLEAN' | 'OCR_MISREAD' | 'SEAL_MISMATCH' | 'NO_BOOKING' | 'NO_VGM' | 'NO_APPOINTMENT'
+  | 'CUSTOMS_HOLD' | 'LINE_HOLD' | 'TERMINAL_HOLD' | 'NOT_AVAILABLE';
+export type GateAction = 'ADMIT' | 'TROUBLE' | 'REFUSE';
+export type GateReason = 'SEAL' | 'NO_BOOKING' | 'NO_VGM' | 'TERMINAL_HOLD' | 'CUSTOMS_HOLD' | 'LINE_HOLD' | 'NO_APPOINTMENT' | 'NOT_AVAILABLE';
+export type TruckState =
+  | 'outside' | 'toGateLine' | 'atGateLine' | 'toGate' | 'atGate' | 'waitTrouble' | 'toTrouble' | 'atTrouble'
+  | 'toYardLine' | 'atYardLine' | 'toTP' | 'atTP' | 'toOutGate' | 'atOutGate' | 'leaving' | 'gone';
+
+export interface TruckDocs {
+  containerNo: string; // number on the pickup order / delivery documents (the true box number)
+  booking: string | null; // export booking (COPARN) or import release / pickup reference
+  line: string;
+  pod: string;
+  vessel: string;
+  sealDoc: string | null; // seal on the documents (exports)
+  sealOnDoor: string | null; // seal the camera / clerk sees on the door
+  vgmKg: number | null;
+  slot: string | null; // VBS appointment window, e.g. "02:00-03:00"
+}
+
+export interface GateDecision {
+  action: GateAction; reason: GateReason | null; by: 'player' | 'auto'; t: number;
+  correct: boolean; verdict: string; expected: string;
+  kind: 'ok' | 'wrongAdmit' | 'wrongRefuse' | 'needlessTicket' | 'wrongReason' | 'inventory' | 'slowButSafe';
+}
+
+export interface Truck {
+  id: number; // vehicle id (>= 1000)
+  plate: string;
+  haulier: string;
+  kind: TruckKind;
+  box: string; // carried (DROP) or to collect (PICK)
+  gcase: GateCase;
+  docs: TruckDocs;
+  ocr: { read: string; fixed: boolean } | null; // DROP only: OCR read of the box on the chassis
+  state: TruckState;
+  stateSince: number;
+  veh: Vehicle | null;
+  stand: number;
+  load: string | null;
+  tArrive: number; tGate: number; tDecision: number; tTP: number; tOut: number;
+  decision: GateDecision | null;
+  trouble: { until: number; outcome: 'ADMIT' | 'REFUSE' } | null;
+  autoAt: number;
+  refused: boolean;
+  dryRun: boolean;
+  served: boolean;
+  waitReason: string | null;
+}

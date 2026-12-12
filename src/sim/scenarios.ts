@@ -1,3 +1,27 @@
+/** External trucks through the gate (Phase 1). */
+export interface LandsideConfig {
+  trucksPerHour: number;
+  /** Share of visits that drop an export (the rest collect an import). */
+  exportShare: number;
+  /** 'normal' ~ real trouble rates (~5%); 'stint' = a bad night with many problems (INVENTED, A-021). */
+  problemMix: 'normal' | 'stint';
+}
+
+/** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
+export interface StintConfig {
+  role: 'gate' | 'yard';
+  title: string;
+  /** Game seconds simulated before the player takes over (warm-up, everything automatic). */
+  start: number;
+  /** Stint length in game seconds; then the debrief. */
+  length: number;
+  /** Suggested game speed. */
+  speed: number;
+  /** Yard stint: the reach stacker the player drives (by index). */
+  rs?: number;
+  brief: string[];
+}
+
 export interface Scenario {
   id: string;
   name: string;
@@ -15,6 +39,8 @@ export interface Scenario {
   instantLandside: boolean;
   /** Import boxes already in the yard from earlier ships. */
   backgroundImports: number;
+  landside?: LandsideConfig;
+  stint?: StintConfig;
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -41,6 +67,40 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
     tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: true, backgroundImports: 0,
+  },
+  {
+    id: 'gate-stint', name: 'Act I: Gate clerk (night shift)',
+    blurb: 'No ship tonight. Trucks keep coming: drop exports, collect imports. You run the in-gate.',
+    tractors: 0, reachStackers: 2, discharge: 0, load: 0, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 80,
+    landside: { trucksPerHour: 30, exportShare: 0.5, problemMix: 'stint' },
+    stint: {
+      role: 'gate', title: 'Gate clerk', start: 8 * 60, length: 60 * 60, speed: 5,
+      brief: [
+        'You are the in-gate clerk at Coldharbour tonight. Every truck stops at a gate lane and waits for you.',
+        'Drop-offs (exports): check the OCR read of the box number (the check digit flags misreads), the booking, the VGM and the seal on the door.',
+        'Pick-ups (imports): check the box is in the yard and released by customs, the line and the terminal.',
+        'Admit clean trucks. Send fixable problems to the trouble window. Refuse what cannot be fixed tonight.',
+        'Keep the queue moving, but never admit a box that should not come in or go out.',
+      ],
+    },
+  },
+  {
+    id: 'yard-stint', name: 'Act I: Yard operator (reach stacker)',
+    blurb: 'A feeder is working and trucks are coming through the gate. You drive RS1 in Block A, bays 01-08.',
+    tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal' },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0,
+      brief: [
+        'You drive reach stacker RS1 in Block A, bays 01-08. RS2 (automatic) runs bays 09-16.',
+        'Tractors bring discharged boxes and fetch boxes for loading. Trucks drop exports and collect imports.',
+        'Pick a job, then tap where the box goes. Buried boxes must be dug out first: every box you move out of the way is a rehandle.',
+        'Stack with the future in mind: exports for the next ship should not sit under imports, and heavy exports are loaded first.',
+        'The crane is king: a tractor waiting for you means the ship waits too.',
+      ],
+    },
   },
 ];
 

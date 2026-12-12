@@ -8,7 +8,11 @@ export type ActionId =
   | 'view.zoom' | 'view.pan' | 'view.fit'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
-  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant';
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay'
+  | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief'
+  | 'codex.open' | 'codex.close'
+  | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse'
+  | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.hint';
 
 export interface ActionArgs {
   /** Numeric argument: speed, zoom factor, etc. */
@@ -58,4 +62,5 @@ export const KEY_BINDINGS: Record<string, string> = {
   '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit',
   ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',
   '`': 'dev.toggleMenu',
+  a: 'gate.admit', f: 'gate.fix', Escape: 'yard.clear',
 };

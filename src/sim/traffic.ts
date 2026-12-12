@@ -30,6 +30,8 @@ export interface Vehicle {
   /** Set while blocked: why (for the progress invariant and the UI). */
   blockedBy: string | null;
   blockedSince: number;
+  /** Cell we are waiting for while blocked (-1 if none), for the deadlock check. */
+  blockedCell: number;
 }
 
 export interface TrafficHooks {
@@ -51,7 +53,7 @@ export class Traffic {
   spawn(id: number, name: string, len: number, width: number, vmax: number, link: number, frontS: number): Vehicle {
     const v: Vehicle = {
       id, name, len, width, route: [link], linkStart: [0], cells: [], s: frontS, v: 0, firstHeld: 0, nextIdx: 0,
-      stopS: frontS, vmax, blockedBy: null, blockedSince: 0,
+      stopS: frontS, vmax, blockedBy: null, blockedSince: 0, blockedCell: -1,
     };
     this.buildCells(v);
     // Reserve cells overlapping the body.
@@ -121,6 +123,16 @@ export class Traffic {
     }
   }
 
+  /** Take a vehicle off the network (it has left the terminal). Frees its cells and queue places. */
+  remove(v: Vehicle): void {
+    for (const c of this.net.cells) {
+      if (c.owner === v.id) c.owner = -1;
+      const qi = c.queue.indexOf(v.id);
+      if (qi >= 0) c.queue.splice(qi, 1);
+    }
+    this.vehicles.splice(this.vehicles.indexOf(v), 1);
+  }
+
   atStop(v: Vehicle): boolean { return v.v === 0 && Math.abs(v.s - v.stopS) < 0.05; }
 
   step(now: number, hooks: TrafficHooks): void {
@@ -137,6 +149,7 @@ export class Traffic {
 
     const look = v.s + (v.v * v.v) / (2 * decel) + v.v * dt * 2 + gap + 3;
     let blocked: string | null = null;
+    let blockedCell = -1;
     let guard = 0;
     while (v.nextIdx < v.cells.length && guard++ < 50) {
       const cov = this.coverageEnd(v);
@@ -177,11 +190,13 @@ export class Traffic {
           for (const i of need) if (net.cells[v.cells[i].cell].kind === 'box') hooks.onBoxAcquired?.(v, v.cells[i].cell);
         } else {
           blocked = q[0] !== v.id ? `queue:${cell.name}` : `space:${cell.name}`;
+          blockedCell = rc.cell;
+          if (q[0] === v.id) { const busy = need.find((i) => { const o = net.cells[v.cells[i].cell].owner; return o !== -1 && o !== v.id; }); if (busy !== undefined) blockedCell = v.cells[busy].cell; }
           break;
         }
       } else {
         if (cell.owner === -1 || cell.owner === v.id) { cell.owner = v.id; v.nextIdx++; }
-        else { blocked = `space:${cell.name}`; break; }
+        else { blocked = `space:${cell.name}`; blockedCell = rc.cell; break; }
       }
     }
 
@@ -219,10 +234,11 @@ export class Traffic {
       const kind = (r: string | null) => (r ? r.split(':')[0] : null);
       if (!v.blockedBy || kind(v.blockedBy) !== kind(reason)) v.blockedSince = now;
       v.blockedBy = reason;
+      v.blockedCell = blockedCell;
     } else this.clearBlocked(v);
   }
 
-  private clearBlocked(v: Vehicle): void { v.blockedBy = null; }
+  private clearBlocked(v: Vehicle): void { v.blockedBy = null; v.blockedCell = -1; }
 
   /** World pose of the vehicle front and its body spine (rear..front), for rendering and geometry checks. */
   pose(v: Vehicle, samples = 6): { front: Vec; heading: number; spine: Vec[] } {

@@ -1,6 +1,6 @@
 # Phase 1 plan: Act I stints (Gate clerk, Yard operator)
 
-Source: `05_BUILD_PLAN.md` Phase 1, brief §3 Act I, domain §7–8. **Status: waiting for owner go-ahead.**
+Source: `05_BUILD_PLAN.md` Phase 1, brief §3 Act I, domain §7–8. **Status: built (2026-12-12), awaiting playtest.**
 
 ## Scope IN
 **Shared sim (headless, deterministic, tested)**

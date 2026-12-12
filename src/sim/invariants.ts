@@ -34,7 +34,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // 2. Geometric double-check: no two vehicle bodies closer than their widths.
   if (opt.geometry) {
     const poses = tr.vehicles.map((v) => tr.pose(v, 5));
-    for (const p of poses) if (p.front.x < -60 || p.front.x > 520 || p.front.y < -60 || p.front.y > 200) errs.push('vehicle outside world');
+    for (const p of poses) if (p.front.x < -110 || p.front.x > 650 || p.front.y < -60 || p.front.y > 240) errs.push('vehicle outside world');
     for (let i = 0; i < tr.vehicles.length; i++) for (let j = i + 1; j < tr.vehicles.length; j++) {
       const a = tr.vehicles[i], b = tr.vehicles[j];
       const fa = poses[i].front, fb = poses[j].front;
@@ -72,14 +72,47 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     st.forEach((id, t) => { mark(id, 'yard'); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'yard' || l.bay !== b || l.row !== r || l.tier !== t) errs.push(`yard loc mismatch ${id}`); });
   }));
   for (const t of sim.tractors) if (t.load) { mark(t.load, t.name); const l = sim.containers.get(t.load)?.loc; if (!l || l.k !== 'tractor' || l.id !== t.id) errs.push(`tractor loc mismatch ${t.load}`); }
+  if (sim.landside) for (const k of sim.landside.trucks) if (k.load) { mark(k.load, k.plate); const l = sim.containers.get(k.load)?.loc; if (!l || l.k !== 'truck' || l.id !== k.id) errs.push(`truck loc mismatch ${k.load}`); }
   if (sim.crane.load && sim.crane.load !== 'HATCH') mark(sim.crane.load, 'STS1');
   for (const r of sim.rs) if (r.load) mark(r.load, r.name);
   if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
   if (sim.kpi.createdBoxes - sim.kpi.departedBoxes !== sim.containers.size) errs.push(`conservation: created ${sim.kpi.createdBoxes} - departed ${sim.kpi.departedBoxes} != ${sim.containers.size}`);
 
   // 4. Progress: no tractor blocked in traffic for long without a real-world reason; no global stall.
+  // Wait-for chains: a blocked vehicle waits for the owner of a cell (or the head of a box queue). A chain that
+  // ends at a vehicle parked at its stop (waiting for the clerk, a crane, a reach stacker) is a real-world queue.
+  // A cycle is a deadlock; a long wait behind a vehicle that is free to move is a bug.
+  const byId = new Map(tr.vehicles.map((v) => [v.id, v]));
+  const blocker = (v: typeof tr.vehicles[number]): number => {
+    if (!v.blockedBy || v.blockedCell < 0) return -1;
+    const cell = net.cells[v.blockedCell];
+    if (cell.owner !== -1 && cell.owner !== v.id) return cell.owner;
+    const h = cell.queue[0];
+    if (h !== undefined && h !== v.id) return h;
+    return -2; // the cell was freed later in this same tick (its owner moved on): it is taken on the next tick
+  };
   for (const v of tr.vehicles) {
-    if (v.blockedBy && !v.blockedBy.startsWith('release') && sim.t - v.blockedSince > opt.maxTrafficWait) errs.push(`${v.name} stuck in traffic for ${(sim.t - v.blockedSince).toFixed(0)}s (${v.blockedBy})`);
+    if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
+    const waited = sim.t - v.blockedSince;
+    if (waited > opt.maxTrafficWait * 18) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
+    const seen = new Set<number>([v.id]);
+    let cur = v, cycle = false, end = v, freed = false;
+    for (let i = 0; i < 200; i++) {
+      const b = blocker(cur);
+      if (b === -2) { freed = true; end = cur; break; }
+      if (b < 0) { end = cur; break; }
+      if (seen.has(b)) { cycle = true; break; }
+      seen.add(b);
+      cur = byId.get(b)!;
+      if (!cur) break;
+      end = cur;
+    }
+    if (cycle && waited > 120) errs.push(`deadlock: ${v.name} in a wait cycle for ${waited.toFixed(0)}s`);
+    else if (!cycle && waited > opt.maxTrafficWait) {
+      const legit = freed || end !== v && (!end.blockedBy ? (tr.atStop(end) || end.v > 0) : end.blockedBy.startsWith('release'));
+      if (!legit && end === v && waited > opt.maxTrafficWait) errs.push(`${v.name} stuck in traffic for ${waited.toFixed(0)}s (${v.blockedBy})`);
+      else if (!legit && end !== v) errs.push(`${v.name} stuck for ${waited.toFixed(0)}s behind ${end.name}, which could move (${v.blockedBy})`);
+    }
   }
   const call = sim.calls[sim.activeCall];
   if (call && call.status === 'working' && !sim.crane.held && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
