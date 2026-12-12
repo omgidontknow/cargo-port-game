@@ -2,26 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stack Overflow: Coldharbour (Phase 0 debug view)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stack Overflow: Coldharbour</title>
   <link rel="stylesheet" href="./src/view/style.css" />
 </head>
 <body>
   <header id="bar">
-    <strong class="title">Stack Overflow <span class="dim">Coldharbour · Phase 0 debug view</span></strong>
+    <strong class="title">Stack Overflow <span class="dim">Coldharbour</span></strong>
+    <span id="preview" class="previewTag" hidden></span>
     <label>Scenario <select id="scenario"></select></label>
     <label>Seed <input id="seed" type="number" value="1" min="1" /></label>
-    <button id="restart">Restart</button>
+    <button data-action="game.new">New game</button>
     <span class="sep"></span>
-    <button id="play" title="Space">⏸ Pause</button>
-    <button id="stepBtn" title="Advance one tick (0.5 s)">Step</button>
-    <button id="minBtn" title="Advance one game minute">+1 min</button>
+    <button id="play" data-action="time.togglePause" title="Space">⏸ Pause</button>
+    <button data-action="time.step" title="One tick (0.5 s) · key .">Step</button>
+    <button data-action="time.minute" title="One game minute · key ,">+1 min</button>
     <span id="speeds"></span>
     <span class="clock" id="clock">00:00:00</span>
-    <label class="opt"><input type="checkbox" id="showCells" /> reservations</label>
+    <span class="sep"></span>
+    <button data-action="save.export" title="Download the save as a JSON file">Export save</button>
+    <button data-action="save.import" title="Load a save file">Import save</button>
+    <input id="importFile" type="file" accept=".json,application/json" hidden />
+    <button id="devBtn" data-action="dev.toggleMenu" hidden>Dev</button>
   </header>
   <main>
-    <div id="worldWrap"><canvas id="world"></canvas><div id="banner" hidden></div><div id="legend"></div></div>
+    <div id="worldWrap"><canvas id="world"></canvas><div id="banner" hidden></div><div id="toast" hidden></div><div id="legend"></div>
+      <div id="dev" hidden></div>
+    </div>
     <aside id="panel"></aside>
   </main>
   <div id="tip" hidden></div>

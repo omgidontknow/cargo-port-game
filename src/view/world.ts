@@ -22,7 +22,7 @@ export interface VehPose { front: Vec; heading: number; spine: Vec[] }
 
 export class WorldRenderer {
   cam: Camera = { x: -30, y: -48, scale: 2.6 };
-  showCells = false;
+  overlays = new Set<string>();
   constructor(public canvas: HTMLCanvasElement) {}
 
   fit(): void {
@@ -30,7 +30,7 @@ export class WorldRenderer {
     const sx = w / 500, sy = h / 185;
     this.cam.scale = Math.min(sx, sy);
     this.cam.x = -30 - (w / this.cam.scale - 500) / 2;
-    this.cam.y = -48;
+    this.cam.y = -48 - Math.max(0, h / this.cam.scale - 185) / 2;
   }
 
   draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
@@ -65,7 +65,7 @@ export class WorldRenderer {
       g.stroke();
     }
     g.setLineDash([]);
-    if (this.showCells) {
+    if (this.overlays.has('reservations')) {
       for (const link of net.links) for (const c of link.cells) {
         const cell = net.cells[c.cell];
         if (cell.owner < 0) continue;
@@ -123,6 +123,34 @@ export class WorldRenderer {
       const p = prev.get(t.veh.id);
       const spine = p ? cur.spine.map((q, i) => lerpV(p.spine[i] ?? q, q, alpha)) : cur.spine;
       this.drawTractor(g, spine, t.load ? sim.containers.get(t.load) : undefined, t.name, s);
+    }
+
+    if (this.overlays.has('paths')) {
+      for (const t of sim.tractors) {
+        const v = t.veh;
+        const end = Math.min(v.stopS, sim.traffic.routeLength(v));
+        if (end - v.s < 1) continue;
+        const pts: Vec[] = [];
+        for (let d = v.s; d < end; d += 4) pts.push(sim.traffic.pointAt(v, d).p);
+        pts.push(sim.traffic.pointAt(v, end).p);
+        g.strokeStyle = 'rgba(240,228,66,0.55)'; g.lineWidth = 0.6; g.setLineDash([2, 1.5]);
+        poly(g, pts); g.stroke(); g.setLineDash([]);
+        const e = pts[pts.length - 1]; g.fillStyle = 'rgba(240,228,66,0.8)'; g.beginPath(); g.arc(e.x, e.y, 1, 0, Math.PI * 2); g.fill();
+      }
+    }
+    if (this.overlays.has('states')) {
+      g.font = '2.2px sans-serif';
+      for (const t of sim.tractors) {
+        const p = sim.traffic.pose(t.veh, 2).front;
+        const label = `${t.name} ${t.leg}${t.wi >= 0 ? ' #' + (sim.wis[t.wi].seq + 1) : ''}${t.veh.blockedBy ? ' [' + t.veh.blockedBy + ']' : ''}`;
+        g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(p.x - 1, p.y - 6.2, label.length * 1.15 + 2, 3);
+        g.fillStyle = '#fff'; g.fillText(label, p.x, p.y - 4);
+      }
+      for (const r of sim.rs) {
+        const label = `${r.name} ${r.job ? r.job.kind : 'idle'} ${r.program?.current?.label ?? ''}`;
+        g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(r.x - 6, y.g.aisleY + 8, label.length * 1.15 + 2, 3);
+        g.fillStyle = '#fff'; g.fillText(label, r.x - 5, y.g.aisleY + 10.2);
+      }
     }
 
     // Reach stackers
@@ -213,6 +241,15 @@ export class WorldRenderer {
     else if (c.load) { g.fillStyle = boxColor(sim.containers.get(c.load)); g.fillRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     g.fillStyle = '#fff'; g.font = 'bold 2.6px sans-serif'; g.fillText(c.name, x - 3, 48);
+  }
+
+  panPx(dx: number, dy: number): void { this.cam.x += dx / this.cam.scale; this.cam.y += dy / this.cam.scale; }
+  zoomAt(f: number, px?: number, py?: number): void {
+    const cx = px ?? this.canvas.clientWidth / 2, cy = py ?? this.canvas.clientHeight / 2;
+    const before = this.screenToWorld(cx, cy);
+    this.cam.scale = Math.max(0.8, Math.min(20, this.cam.scale * f));
+    const after = this.screenToWorld(cx, cy);
+    this.cam.x += before.x - after.x; this.cam.y += before.y - after.y;
   }
 
   screenToWorld(px: number, py: number): Vec { return { x: this.cam.x + px / this.cam.scale, y: this.cam.y + py / this.cam.scale }; }

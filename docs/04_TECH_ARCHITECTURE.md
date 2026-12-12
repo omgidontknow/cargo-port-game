@@ -59,6 +59,7 @@ CHANGELOG.md
 
 ## 5. Dev workflow with Claude
 - **Hybrid branching.** Work happens on a working branch. When a task is done and all checks pass, merge into `main` and push. `main` is always playable and is the only thing playtested; playtestable builds are tagged on `main` (e.g. `v0.1-playtest`). Big experiments stay on their own branch until the owner says "merge it" or "bin it".
+- Checks: `npm run check` before every merge (CI runs it on every push); `npm run soak` before merging sim changes. Each branch gets a Pages preview at `/preview/<slug>/`. Details in `docs/testing.md`; decisions in `docs/decisions.md`; status in `docs/progress.md`.
 - Each phase updates `ASSUMPTIONS.md`, `CHANGELOG.md` and adds scenario tests.
 - `BACKLOG.md` is numbered; "do N" builds item N.
 - Keep experiments (e.g. RTG Operator, Block Plan, Gate In) as separate folders/branches or chat artifacts; port proven mechanics into `/src/sim` deliberately, not by copy-paste of whole prototypes.

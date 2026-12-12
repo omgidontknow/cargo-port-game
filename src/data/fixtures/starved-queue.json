@@ -1,0 +1,2 @@
+{ "id": "starved-queue", "name": "One reach stacker: tractors queuing at TPs", "schema": 1, "game": "stack-overflow", "savedAt": "", "build": "fixture",
+  "scenario": "starved", "seed": 1, "tick": 15600, "speed": 5, "commands": [] }

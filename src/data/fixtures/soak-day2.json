@@ -1,0 +1,2 @@
+{ "id": "soak-day2", "name": "Back-to-back calls, day 2", "schema": 1, "game": "stack-overflow", "savedAt": "", "build": "fixture",
+  "scenario": "soak", "seed": 3, "tick": 345600, "speed": 30, "commands": [] }

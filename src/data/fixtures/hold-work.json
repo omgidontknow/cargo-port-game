@@ -1,0 +1,2 @@
+{ "id": "hold-work", "name": "Crane working the hold, bay 02", "schema": 1, "game": "stack-overflow", "savedAt": "", "build": "fixture",
+  "scenario": "default", "seed": 1, "tick": 7200, "speed": 5, "commands": [] }

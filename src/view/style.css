@@ -44,3 +44,28 @@ tr.done td { color: #5d6b76; }
 #tip { position: fixed; max-width: 320px; background: #222c34; border: 1px solid #3a4853; padding: 8px 10px; border-radius: 4px; z-index: 10; font-size: 12px; line-height: 1.45; pointer-events: none; }
 #tip b { color: var(--accent); }
 #tip .tag { display: inline-block; margin-top: 4px; font-size: 10px; color: var(--dim); }
+.previewTag { background: #cc79a7; color: #111; font-weight: 700; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+#toast { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #24445a; border: 1px solid var(--accent); padding: 6px 12px; border-radius: 4px; z-index: 5; }
+#dev { position: absolute; top: 8px; right: 8px; width: 320px; max-height: calc(100% - 16px); overflow-y: auto; background: rgba(22,29,35,.96); border: 1px solid #3a4853; border-radius: 6px; padding: 8px 10px; z-index: 6; }
+#dev h4 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+#dev .devhead { display: flex; gap: 8px; align-items: center; } #dev .devhead button { margin-left: auto; }
+#dev .grid { display: grid; grid-template-columns: 1fr; gap: 4px; } #dev .grid button { text-align: left; }
+#dev .row { display: flex; flex-wrap: wrap; gap: 4px; }
+#dev .stub { opacity: .6; }
+.small { font-size: 11px; margin-top: 8px; }
+button { min-height: 30px; }
+/* Phone / narrow: world on top, TOS panel below, everything scrolls */
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  #bar { gap: 6px; padding: 6px 8px; }
+  #bar label { font-size: 12px; }
+  #bar .sep, #bar .title .dim { display: none; }
+  main { flex-direction: column; height: auto; }
+  #worldWrap { height: 58vh; flex: none; }
+  #panel { width: 100%; border-left: none; border-top: 1px solid var(--line); }
+  #legend { display: none; }
+  #dev { width: auto; left: 8px; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .wis { max-height: 40vh; }
+  button { min-height: 36px; }
+}

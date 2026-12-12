@@ -1,0 +1,34 @@
+# Testing and dev tools
+
+## Saves
+- **Auto-save** to `localStorage` (`stack-overflow/autosave`) every 30 s and when the tab is hidden or closed. The game resumes it on load. Use "New game" or `?new=1` to start fresh.
+- **Export / import**: JSON file via the top bar.
+- **Format** (`src/game/save.ts`): scenario + seed + command log + tick. A save is loaded by replaying the log, since the sim is deterministic. The schema is versioned (`schema`), with an append-only `MIGRATIONS` chain (n → n+1). Newer or foreign saves are rejected with a clear message.
+- Caveat: replay assumes the same sim code. When the sim changes, an old save replays to a different state. That's fine for testing, but snapshot saves may be needed once real progress exists (see `decisions.md`).
+
+## Dev menu: `?dev=1`
+- **Jump to rung**: list in `src/data/rungs.ts`. Rungs not built yet are stubs showing their phase.
+- **Preset scenarios**: JSON fixtures in `src/data/fixtures/`, each a save with `id` and `name`. Direct link: `?fixture=<id>`.
+- **Time**: pause, 1× / 4× / 16×, single step. The game bar keeps the design speeds ×1 / ×5 / ×30 / ×300.
+- **Grant cash / reputation**: stubs until the economy exists (Phases 6–7).
+- **Debug overlays**: paths, reservations, vehicle states.
+- **Copy state**: puts seed + save JSON on the clipboard, for bug reports. Paste it into a file and import it, or add it as a fixture.
+- Invariants are checked every tick while in dev mode. A violation pauses the game and shows a red banner.
+- Other URL options: `?scenario=…&seed=…&t=<sec>&speed=…&paused=1&devmenu=1`.
+
+## Headless tests
+| Command | What | When |
+|---|---|---|
+| `npm test` | Unit tests, save round-trip, fixtures, actions, **harness**: default / starved / soak scenarios × seeds 1–3 × 8 simulated hours, invariants every tick (no overlaps, no deadlock/stuck agents, containers conserved), plus a fuzz run | Every commit |
+| `npm run check` | Type-check + `npm test` + production build | **Before every merge** (also CI on every push) |
+| `npm run soak` | 20 seeds × 7 days + stress | Before merging a change to `src/sim` |
+
+Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
+
+## CI and previews
+- `.github/workflows/checks.yml` runs `npm run check` on every push.
+- `.github/workflows/pages.yml` runs after a successful check run. It builds `main` at the site root and every other branch at `/preview/<branch-slug>/`. The index is at `/preview/`.
+- Live site: `https://omgidontknow.github.io/cargo-port-game/`.
+
+## No accounts
+The game is a static site: no authentication, no server, saves are local only.

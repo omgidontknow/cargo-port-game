@@ -1,0 +1,2 @@
+{ "id": "crane-held", "name": "Crane held by controller, tractors queue", "schema": 1, "game": "stack-overflow", "savedAt": "", "build": "fixture",
+  "scenario": "default", "seed": 2, "tick": 6000, "speed": 5, "commands": [{ "tick": 5400, "cmd": { "type": "HOLD_CRANE" } }] }

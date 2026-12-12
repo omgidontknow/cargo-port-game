@@ -85,7 +85,7 @@ Each subsystem has a ladder from manual to automated (see `03_SYSTEMS_SPEC.md` �
 - Difficulty dials: arrival variability, breakdown rate, customs strictness, labour availability.
 
 ## 10. Visual & UI direction
-- **Desktop-first** (1920×1080 target), mouse + keyboard shortcuts. Phone-friendly layouts are a bonus for specific screens, not a requirement.
+- **Desktop-first** (1920×1080 target), mouse + keyboard shortcuts, and the full game. **Phone**: hands-on rungs fully supported; management layers get a check-in mode; every screen must load and be usable on a phone. See `docs/platforms.md`.
 - World view: clean, readable **illustrated top-down/isometric** style; colour-coded containers by status (import/export/empty/reefer/DG) togglable to a "data colouring" mode (by POD, weight class, line, dwell).
 - Control view: TOS-like panels — berth Gantt, bay plan grid, yard block cross-sections, work queues as **"job strips"** (ATC flight-strip analogue), EDI inbox, KPI dashboard.
 - Visual style shifts with role: illustrated and close-up in Act I, increasingly abstract and data-dense higher up, connected by zoom and a shared visual vocabulary.

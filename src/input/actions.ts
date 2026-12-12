@@ -1,0 +1,61 @@
+/**
+ * Input is separate from actions: keyboard, mouse buttons and touch all trigger the same named actions.
+ * Handlers are registered by the game (sim commands via GameLoop.command, or view-only changes).
+ */
+export type ActionId =
+  | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
+  | 'crane.toggleHold'
+  | 'view.zoom' | 'view.pan' | 'view.fit'
+  | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
+  | 'overlay.toggle'
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant';
+
+export interface ActionArgs {
+  /** Numeric argument: speed, zoom factor, etc. */
+  n?: number;
+  /** Second numeric argument (e.g. pan dy, zoom anchor y). */
+  m?: number;
+  /** Extra numbers (zoom anchor x/y). */
+  x?: number;
+  y?: number;
+  /** String argument: overlay name, fixture id, rung id. */
+  s?: string;
+}
+
+export type Handler = (args: ActionArgs) => void;
+
+export class Actions {
+  private handlers = new Map<ActionId, Handler>();
+  /** Every triggered action, newest last (dev menu / tests). */
+  readonly history: { id: ActionId; args: ActionArgs; source: string }[] = [];
+
+  on(id: ActionId, h: Handler): void { this.handlers.set(id, h); }
+
+  trigger(id: ActionId, args: ActionArgs = {}, source = 'code'): boolean {
+    const h = this.handlers.get(id);
+    this.history.push({ id, args, source });
+    if (this.history.length > 200) this.history.shift();
+    if (!h) return false;
+    h(args);
+    return true;
+  }
+}
+
+/** Parse a data-action attribute like "time.speed:30" or "overlay.toggle:paths". */
+export function parseActionAttr(attr: string): { id: ActionId; args: ActionArgs } {
+  const [id, arg] = attr.split(':');
+  const args: ActionArgs = {};
+  if (arg !== undefined) { if (/^-?\d+(\.\d+)?$/.test(arg)) args.n = Number(arg); else args.s = arg; }
+  return { id: id as ActionId, args };
+}
+
+/** Default keyboard bindings. Key = KeyboardEvent.key. */
+export const KEY_BINDINGS: Record<string, string> = {
+  ' ': 'time.togglePause',
+  '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:30', '4': 'time.speed:300',
+  '.': 'time.step', ',': 'time.minute',
+  h: 'crane.toggleHold', H: 'crane.toggleHold',
+  '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit',
+  ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',
+  '`': 'dev.toggleMenu',
+};

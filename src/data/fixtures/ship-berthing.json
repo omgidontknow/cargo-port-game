@@ -1,0 +1,2 @@
+{ "id": "ship-berthing", "name": "Ship berthing (start)", "schema": 1, "game": "stack-overflow", "savedAt": "", "build": "fixture",
+  "scenario": "default", "seed": 1, "tick": 0, "speed": 30, "commands": [] }
