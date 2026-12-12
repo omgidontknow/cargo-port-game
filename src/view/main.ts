@@ -47,6 +47,9 @@ let cardLockMs = 1000; // after the card changes by itself; shorter when the pla
 
 // ---- preview builds (branch deploys live under /preview/<branch>/)
 const pm = location.pathname.match(/\/preview\/([^/]+)\//);
+$('build').textContent = `build ${BUILD}`;
+const syncPlainBtn = () => { const b = $('plainBtn'); b.textContent = `Plain English: ${gateUi.plain ? 'on' : 'off'}`; b.classList.toggle('on', gateUi.plain); };
+syncPlainBtn();
 if (pm) { const el = $('preview'); el.textContent = `PREVIEW: ${decodeURIComponent(pm[1])} · ${BUILD}`; el.hidden = false; }
 
 // ---- actions: every input (mouse, keyboard, touch) goes through here
@@ -93,7 +96,7 @@ actions.on('dev.grant', () => toast('No economy yet: cash and reputation arrive 
 actions.on('dev.plain', () => {
   gateUi.plain = yardUi.plain = !gateUi.plain;
   try { localStorage.setItem(PLAIN_KEY, gateUi.plain ? '1' : '0'); } catch { /* private mode */ }
-  toast(gateUi.plain ? 'Plain-English helper on' : 'Plain-English helper off'); renderDev(); renderPanel(true);
+  toast(gateUi.plain ? 'Plain-English helper on' : 'Plain-English helper off'); syncPlainBtn(); renderDev(); renderPanel(true);
 });
 actions.on('gate.answer', () => { const k = gateTruck(); gateUi.answer = k && gateUi.answer !== k.id ? k.id : null; renderPanel(true); });
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });

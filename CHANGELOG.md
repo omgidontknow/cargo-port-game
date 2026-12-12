@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Build tag and Plain English button
+- Top bar shows the build (`main@<commit>` on the live site, `<branch>@<commit>` on previews) so you can tell which version is loaded.
+- **Plain English** on/off button in the top bar (no dev link needed).
+
 ### Camera image, card screenshots, double-tap guard, tap-outside to close (playtest feedback)
 - The door camera is now a picture (canvas → PNG): painted box number with boxed check digit, ISO type code, and a close-up of the bolt seal tag. Not text fields.
 - The whole clerk card is frozen as an image when it first appears and again at the moment you decide. The review shows those screenshots (this browser session only; not in saves).

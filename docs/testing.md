@@ -25,8 +25,11 @@
 
 Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
 
+## Build tag
+The top bar shows `build main@<commit>` (previews: `<branch>@<commit>`). Claude quotes this when a change is live, so you can check you have the new version (reload if not).
+
 ## Plain-English helper
-- `?plain=1` or Dev menu → Plain-English helper (remembered in `localStorage`). Adds everyday explanations to the gate card, yard console and stint brief, plus a "What should I do?" button at the gate showing the right call and why.
+- **Plain English** button in the top bar, `?plain=1`, or Dev menu → Plain-English helper (remembered in `localStorage`). Adds everyday explanations to the gate card, yard console and stint brief, plus a "What should I do?" button at the gate showing the right call and why.
 - For testers who don't know ports. It is the seed of the brief's "Ask the old hand" mentor (§8).
 
 ## Bots (Phase 1)

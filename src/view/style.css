@@ -166,3 +166,6 @@ button.small { padding: 2px 8px; font-size: 12px; min-height: 0; margin-left: 4p
 img.shot { display: block; width: 100%; border: 1px solid #3a4853; border-radius: 6px; margin: 4px 0 8px; }
 .shotcap { font-size: 12px; margin-top: 2px; }
 details summary { cursor: pointer; font-size: 12px; margin: 6px 0; }
+
+.buildTag { font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: var(--dim); border: 1px solid #33404a; border-radius: 4px; padding: 1px 6px; }
+#plainBtn.on { background: #1f5a3f; border-color: #5fd0a8; }
