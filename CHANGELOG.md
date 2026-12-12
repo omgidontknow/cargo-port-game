@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Camera image, card screenshots, double-tap guard, tap-outside to close (playtest feedback)
+- The door camera is now a picture (canvas → PNG): painted box number with boxed check digit, ISO type code, and a close-up of the bolt seal tag. Not text fields.
+- The whole clerk card is frozen as an image when it first appears and again at the moment you decide. The review shows those screenshots (this browser session only; not in saves).
+- **Bug fixed**: after a decision the card jumps to the next truck; a quick second tap (or a phone double-tap) decided that next truck unseen. Decisions are now ignored for 1 s after the card changes by itself, with a "New truck on the card" notice and a highlight.
+- Pop-ups close when you tap outside them, or press Escape (brief → start the shift; debrief → back to work).
+
 ### Gate card UX pass + plain-English helper (playtest feedback)
 - Gate card: one-line summary at the top ("✓ All checks pass", "✗ 1 problem: seal", or "⚠ OCR read fails its check digit…").
 - Every check shows ✓/✗. Seal shows door vs booking side by side with match/different.

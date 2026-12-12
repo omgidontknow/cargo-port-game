@@ -4,7 +4,9 @@ import { formatContainerNumber } from '../sim/iso6346';
 import { TERMS, TERM_CATS } from '../data/terms';
 import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
-import { gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import type { ActionId } from '../input/actions';
+import { snapshotElement } from './snapshot';
+import { gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
 import type { GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
@@ -36,6 +38,12 @@ const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
+// Gate: frozen screenshots of the clerk's card (view memory only, this session) and the card-switch guard.
+const shots = new Map<number, CardShots>();
+let cardTruck: number | null = null;
+let cardSwitchAt = 0;
+let cardLock = 1000;
+let cardLockMs = 1000; // after the card changes by itself; shorter when the player picked the lane
 
 // ---- preview builds (branch deploys live under /preview/<branch>/)
 const pm = location.pathname.match(/\/preview\/([^/]+)\//);
@@ -100,14 +108,33 @@ actions.on('codex.close', () => actions.trigger('gate.reviewClose'));
 
 // ---- gate clerk
 const send = (cmd: Parameters<GameLoop['command']>[0]) => { game.command(cmd); if (game.paused) stepSim(1); renderPanel(true); };
-actions.on('gate.select', (a) => { gateUi.sel = a.n ?? null; renderPanel(true); });
+actions.on('gate.select', (a) => { gateUi.sel = a.n ?? null; cardLockMs = 300; renderPanel(true); cardLockMs = 1000; });
 const gateTruck = () => (game.sim.landside ? gateSelect(game.sim, gateUi) : null);
-actions.on('gate.fix', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
-actions.on('gate.admit', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); });
-actions.on('gate.trouble', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); });
+/** The truck on the card, if it has been on screen long enough to have been read (stops a double tap deciding the next truck). */
+function decidable(): ReturnType<typeof gateTruck> {
+  const k = gateTruck();
+  if (!k) return null;
+  if (k.id !== cardTruck || performance.now() - cardSwitchAt < cardLock) { toast(`New truck on the card: ${k.plate}. Check it first.`); return null; }
+  return k;
+}
+function captureCard(kind: 'first' | 'decided'): void {
+  const el = document.getElementById('gatecard');
+  if (!el) return;
+  const id = Number(el.dataset.truck);
+  const s = shots.get(id) ?? {};
+  if (kind === 'first' && s.first) return;
+  const shot = snapshotElement(el);
+  if (!shot) return;
+  s[kind] = { url: shot.url, t: game.sim.t };
+  shots.set(id, s);
+  if (shots.size > 80) shots.delete(shots.keys().next().value as number);
+}
+actions.on('gate.fix', () => { const k = decidable(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
+actions.on('gate.admit', () => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); } });
+actions.on('gate.trouble', (a) => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); } });
 actions.on('gate.review', (a) => showReview(a));
 actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { game.paused = false; resumeAfterReview = false; syncButtons(); } });
-actions.on('gate.refuse', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); });
+actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
 
 // ---- yard operator
 const myRs = () => game.sim.scenario.stint?.rs ?? 0;
@@ -171,7 +198,11 @@ function legend(): void {
 
 // ---- modal sheets: stint brief, debrief, codex
 const modal = $('modal'), sheet = $('sheet');
-function openModal(html: string): void { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; }
+let modalDismiss: ActionId = 'codex.close';
+/** Open a sheet. `dismiss` runs when the player taps outside it or presses Escape. */
+function openModal(html: string, dismiss: ActionId = 'codex.close'): void { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; modalDismiss = dismiss; }
+modal.addEventListener('click', (e) => { if (e.target === modal) actions.trigger(modalDismiss, {}, 'backdrop'); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) { e.stopImmediatePropagation(); e.preventDefault(); actions.trigger(modalDismiss, {}, 'keyboard'); } }, true);
 function closeModal(): void { modal.hidden = true; }
 function showBrief(): void {
   const st = game.sim.scenario.stint!;
@@ -182,7 +213,7 @@ function showBrief(): void {
     ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
     : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
     <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
-    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`);
+    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`, 'stint.begin');
 }
 function showDebrief(): void {
   const r = stintReport(game.sim);
@@ -193,7 +224,7 @@ function showDebrief(): void {
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
     ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m, i) => `<li>${m}${r.mistakeRefs[i] !== undefined ? ` <button class="small" data-action="gate.review:d${r.mistakeRefs[i]}">Review</button>` : ''}</li>`).join('')}</ul>` : ''}
     <p class="dim small">Score is a game measure (INVENTED, see ASSUMPTIONS A-022). The KPI names are real.</p>
-    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`);
+    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`, 'stint.continue');
 }
 /** Review pop-up for one gate decision ("gate.review:<truck>" from the console, ":d<truck>" from the debrief). */
 let resumeAfterReview = false;
@@ -203,7 +234,7 @@ function showReview(a: { n?: number; s?: string }): void {
   const e = game.sim.landside?.decisions.find((x) => x.truck === id && x.d.by === 'player');
   if (!e) { toast('That decision is no longer in the log.'); return; }
   if (!fromDebrief && !game.paused) { game.paused = true; resumeAfterReview = true; syncButtons(); }
-  openModal(decisionReviewHtml(e.d, fromDebrief));
+  openModal(decisionReviewHtml(e.d, fromDebrief, shots.get(e.truck)), 'gate.reviewClose');
 }
 function showCodex(key?: string): void {
   const groups = TERM_CATS.map((cat) => {
@@ -353,6 +384,14 @@ function renderPanel(force = false): void {
   const i = role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml();
   const pc = $('pc'), pi = $('pi');
   if (force || c !== panelHtml.c) { pc.innerHTML = c; panelHtml.c = c; }
+  if (role === 'gate') {
+    const card = document.getElementById('gatecard');
+    const id = card ? Number(card.dataset.truck) : null;
+    if (id !== cardTruck) {
+      cardTruck = id; cardSwitchAt = performance.now(); cardLock = cardLockMs;
+      if (card) { card.classList.add('fresh'); requestAnimationFrame(() => captureCard('first')); }
+    }
+  }
   if (i !== panelHtml.i) {
     const scrollWi = pi.querySelector('.wis')?.scrollTop ?? null;
     pi.innerHTML = i; panelHtml.i = i;

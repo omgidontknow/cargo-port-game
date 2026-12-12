@@ -83,3 +83,12 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-12 · Light teaching layer now; full onboarding stays Phase 9
 - **Doc conflict flagged**: brief §8 makes the teaching layer (codex, debrief, "Ask the old hand") core to Act I; build plan puts onboarding in Phase 9.
 - **Decision**: a plain-English helper (dev switch, `?plain=1`) and "What should I do?" ship now so non-experts can playtest; its text becomes the old-hand mentor later. Guided onboarding flow stays in Phase 9.
+
+## 2026-12-12 · Camera stills and card screenshots are view-only images
+- **What**: the door camera is a canvas-drawn PNG per truck; the clerk card is captured (DOM clone with inlined styles → SVG image) when shown and when decided. Kept in memory for the session, not in saves.
+- **Why**: owner wants proof of what was on screen, and a camera that is a picture rather than text. The sim snapshot (`GateDecision.shown`) stays the record of data; the screenshots are the record of pixels.
+- **Alternatives**: html2canvas-style library (extra dependency); storing images in saves (large).
+
+## 2026-12-12 · Card-switch guard at the gate
+- **What**: gate decisions are ignored for 1 s (0.3 s after the player picks a lane) after the card changes truck.
+- **Why**: a double tap decided a second, unseen truck. Likely cause of the owner's "the fields differed" report.

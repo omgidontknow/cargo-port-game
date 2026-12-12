@@ -3,10 +3,12 @@ import type { Truck, GateReason, GateShown, GateCase, GateDecision } from '../si
 import { formatContainerNumber as fmt, isValidContainerNumber } from '../sim/iso6346';
 import { EXPECTED, REASON_LABEL } from '../sim/landside';
 import type { Highlights } from './world';
+import { doorPhoto } from './camera';
 
 /** Shared little UI helpers. */
 export const term = (key: string, label?: string) => `<span class="term" data-term="${key}">${label ?? key}</span>`;
 export const mins = (sec: number) => `${Math.max(0, sec / 60).toFixed(sec < 600 ? 1 : 0)} min`;
+export const hhmmss = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const hhmm = (t: number) => `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
@@ -83,7 +85,7 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
       : '<div class="row1"><button data-action="gate.answer">What should I do?</button></div>';
   }
   return `
-    <div class="card">
+    <div class="card" id="gatecard" data-truck="${k.id}">
       ${cardView(v, ui.plain)}
       <div class="decide">
         ${answer}
@@ -147,9 +149,10 @@ function cardView(v: GateShown, plain = false): string {
   const d = v.docs;
   const slotOk = !!d.slot;
   const { lines, summary, summaryState } = cardLines(v);
+  const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS') : '';
   const cam = v.kind === 'DROP'
-    ? `<div class="cam"><div class="door"><div class="plateNo">${fmt(v.box)}</div><div class="iso">45G1</div><div class="sealTag">SEAL ${d.sealOnDoor ?? '—'}</div></div>
-        <div class="camcap dim">Camera: rear doors</div></div>${plainLine(plain, 'A photo of the box\'s doors: the real box number and the seal (tamper lock) number.')}`
+    ? `<div class="cam">${photo ? `<img class="camimg" src="${photo}" alt="Camera image of the rear doors" draggable="false">` : `<div class="dim">[camera image: ${fmt(v.box)}, seal ${d.sealOnDoor ?? 'none'}]</div>`}
+        <div class="camcap dim">Camera: rear doors and seal close-up</div></div>${plainLine(plain, 'A photo of the box\'s doors: the real box number is painted on the right door; the yellow tag is the seal (tamper lock) with its number.')}`
     : '';
   return `
       <div class="txhead"><b class="big">${v.plate}</b> <span class="dim">${v.haulier}</span><br>
@@ -224,7 +227,10 @@ function reasonNote(d: GateDecision): string {
 const actionText = (d: GateDecision) => d.action === 'ADMIT' ? 'Admit' : `${d.action === 'TROUBLE' ? 'Trouble ticket' : 'Refuse'}: ${REASON_LABEL[d.reason!]}`;
 
 /** Full review of one decision: the card as it was, each comparison, what you did, what was right and why. */
-export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean): string {
+export interface CardShot { url: string; t: number }
+export interface CardShots { first?: CardShot; decided?: CardShot }
+
+export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean, shots?: CardShots): string {
   const v = d.shown;
   const checks = checksFor(v).map((c) => `<tr class="${c.ok === false ? 'bad' : ''}"><td class="mk">${c.ok === null ? '·' : c.ok ? '✓' : '✗'}</td><td><b>${c.what}</b><br>${c.saw === c.result ? c.saw : `<span class="dim">${c.saw}</span><br>${c.result}`}</td></tr>`).join('');
   return `<div class="kicker">Decision review · ${hhmm(d.t)}</div>
@@ -236,7 +242,9 @@ export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean): strin
       ${reasonNote(d) ? `<div class="rvrow warn">${reasonNote(d)}</div>` : ''}
     </div>
     <h3>What you were shown</h3>
-    <div class="card review">${cardView(v)}</div>
+    ${shots?.decided ? `<div class="shotcap dim">Screenshot of your card at the moment you decided (${hhmmss(shots.decided.t)})</div><img class="shot" src="${shots.decided.url}" alt="Screenshot of the card when you decided">` : ''}
+    ${shots?.first ? `<details ${shots.decided ? '' : 'open'}><summary class="dim">Screenshot when the card first appeared (${hhmmss(shots.first.t)})</summary><img class="shot" src="${shots.first.url}" alt="Screenshot of the card when it first appeared"></details>` : ''}
+    ${shots?.decided || shots?.first ? '' : `<div class="shotcap dim">No screenshot kept (they last for this browser session only). Rebuilt from the recorded data:</div><div class="card review">${cardView(v)}</div>`}
     <h3>The checks to make</h3>
     <table class="checks">${checks}</table>
     <h3>Why</h3>

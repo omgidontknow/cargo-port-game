@@ -83,7 +83,8 @@ button.primary { background: #1f5a3f; border-color: #3aa071; font-weight: 600; }
 .tw { display: inline-block; padding: 0 5px; margin: 1px 2px; border-radius: 3px; background: #222c34; font-size: 11px; }
 .tw.busy { background: #4a3524; color: #f2c9a5; }
 .txhead { margin-bottom: 6px; }
-.cam { float: right; margin: 0 0 6px 8px; text-align: center; }
+.cam { margin: 6px 0; text-align: center; }
+.camimg { display: block; width: 100%; max-width: 480px; margin: 0 auto; border-radius: 4px; border: 1px solid #2d3740; image-rendering: auto; user-select: none; -webkit-user-drag: none; }
 .door { width: 132px; padding: 6px; background: repeating-linear-gradient(90deg, #8a5a2b 0 6px, #7a4f26 6px 12px); border: 2px solid #4c3218; border-radius: 3px; color: #f5efe6; font-family: 'Courier New', monospace; }
 .door .plateNo { font-weight: 700; font-size: 13px; letter-spacing: .05em; }
 .door .iso { font-size: 11px; opacity: .9; }
@@ -133,8 +134,6 @@ ul.mist li, ul.pen li { font-size: 12px; }
   .reasons button, .decide button { min-height: 40px; }
   .plan .stk { padding: 2px; }
   i.b, i.e { height: 14px; }
-  .cam { float: none; margin: 0 0 6px; }
-  .door { width: 100%; }
 }
 @media (max-width: 900px) {
   body[data-role="gate"] #worldWrap, body[data-role="yard"] #worldWrap { height: 34vh; }
@@ -160,3 +159,10 @@ button.small { padding: 2px 8px; font-size: 12px; min-height: 0; margin-left: 4p
 .tx tr.plainrow td { padding: 0 0 6px 0; border-bottom: none; }
 .tx tr.plainrow td { font-size: 12px; color: #9ec9b5; font-style: italic; }
 .hint.answer { border-left-color: #5fd0a8; }
+
+/* card switch flash; frozen screenshots in the review */
+@keyframes freshcard { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
+.card.fresh { animation: freshcard 1s ease-out; }
+img.shot { display: block; width: 100%; border: 1px solid #3a4853; border-radius: 6px; margin: 4px 0 8px; }
+.shotcap { font-size: 12px; margin-top: 2px; }
+details summary { cursor: pointer; font-size: 12px; margin: 6px 0; }
