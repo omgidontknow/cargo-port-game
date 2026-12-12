@@ -1,0 +1,48 @@
+{
+  "_note": "Every tunable has value, tag (REAL/SIMPLIFIED/INVENTED) and src. Rates are NOT set directly: crane and reach stacker productivity emerge from these motions.",
+  "sim": {
+    "tickSeconds": { "value": 0.5, "tag": "SIMPLIFIED", "src": "fixed timestep, docs/03 §1" }
+  },
+  "sts": {
+    "gantrySpeed": { "value": 0.75, "unit": "m/s", "tag": "REAL", "src": "typical STS gantry ~45 m/min; manufacturer data sheets (approx.)" },
+    "trolleySpeed": { "value": 3.0, "unit": "m/s", "tag": "REAL", "src": "typical STS trolley 180-240 m/min (approx.)" },
+    "trolleyAccel": { "value": 0.6, "unit": "m/s2", "tag": "SIMPLIFIED", "src": "approx." },
+    "hoistSpeedLoaded": { "value": 1.25, "unit": "m/s", "tag": "REAL", "src": "typical 60-90 m/min rated load (approx.)" },
+    "hoistSpeedEmpty": { "value": 2.5, "unit": "m/s", "tag": "REAL", "src": "typical 120-180 m/min empty spreader (approx.)" },
+    "hoistAccel": { "value": 0.5, "unit": "m/s2", "tag": "SIMPLIFIED", "src": "approx." },
+    "lockSeconds": { "value": 5, "tag": "SIMPLIFIED", "src": "spotting + twistlock lock, approx." },
+    "unlockSeconds": { "value": 5, "tag": "SIMPLIFIED", "src": "approx." },
+    "spotShipSeconds": { "value": 10, "tag": "SIMPLIFIED", "src": "fine positioning into cell guides / onto stack, approx.; tuned so own cycle gives 25-35 moves/h (domain §4)" },
+    "spotLaneSeconds": { "value": 7, "tag": "SIMPLIFIED", "src": "landing on chassis incl. cone handling on deck boxes, approx." },
+    "operatorSpread": { "value": 0.12, "tag": "SIMPLIFIED", "src": "per-cycle multiplier sd on spotting time; operator skill (domain §4)" },
+    "clearanceMargin": { "value": 3.0, "unit": "m", "tag": "SIMPLIFIED", "src": "approx." },
+    "hatchCoverExtraSeconds": { "value": 25, "tag": "SIMPLIFIED", "src": "hatch cover handling slower than a box, approx." }
+  },
+  "reachStacker": {
+    "speedEmpty": { "value": 3.5, "unit": "m/s", "tag": "SIMPLIFIED", "src": "effective yard speed incl. turns (~12 km/h); see ASSUMPTIONS A-001" },
+    "speedLaden": { "value": 2.5, "unit": "m/s", "tag": "SIMPLIFIED", "src": "A-001" },
+    "accel": { "value": 0.4, "unit": "m/s2", "tag": "SIMPLIFIED", "src": "approx." },
+    "maneuverSeconds": { "value": 55, "tag": "SIMPLIFIED", "src": "reverse, turn 90 deg, approach and align per pick or place; tuned so a tractor service takes ~2.5-4 min (A-001)" },
+    "hoistSpeedLaden": { "value": 0.35, "unit": "m/s", "tag": "REAL", "src": "manufacturer data ~0.25-0.42 m/s laden (approx.)" },
+    "hoistSpeedEmpty": { "value": 0.45, "unit": "m/s", "tag": "REAL", "src": "approx." },
+    "lockSeconds": { "value": 5, "tag": "SIMPLIFIED", "src": "approx." },
+    "unlockSeconds": { "value": 4, "tag": "SIMPLIFIED", "src": "approx." },
+    "maxTiersByRow": { "value": [4, 4, 3], "tag": "SIMPLIFIED", "src": "reach stackers stack lower in 2nd/3rd row (manufacturer charts, approx. 5/4/3); operational limit 4/4/3 chosen. A-006" },
+    "length": { "value": 11.0, "unit": "m", "tag": "REAL", "src": "approx." }
+  },
+  "tractor": {
+    "length": { "value": 17.5, "unit": "m", "tag": "REAL", "src": "terminal tractor + 40ft chassis, approx." },
+    "width": { "value": 2.5, "unit": "m", "tag": "REAL", "src": "approx." },
+    "maxSpeed": { "value": 7.0, "unit": "m/s", "tag": "REAL", "src": "terminal speed limits ~25 km/h (approx.)" },
+    "maxSpeedLaden": { "value": 5.5, "unit": "m/s", "tag": "SIMPLIFIED", "src": "approx." },
+    "boxSpeed": { "value": 3.0, "unit": "m/s", "tag": "SIMPLIFIED", "src": "speed through junction boxes/curves" },
+    "accel": { "value": 0.8, "unit": "m/s2", "tag": "SIMPLIFIED", "src": "approx." },
+    "decel": { "value": 1.5, "unit": "m/s2", "tag": "SIMPLIFIED", "src": "approx." },
+    "gap": { "value": 1.5, "unit": "m", "tag": "SIMPLIFIED", "src": "standstill gap to end of reserved space" }
+  },
+  "container": {
+    "length40": { "value": 12.19, "unit": "m", "tag": "REAL", "src": "ISO 668" },
+    "width": { "value": 2.44, "unit": "m", "tag": "REAL", "src": "ISO 668" },
+    "height": { "value": 2.59, "unit": "m", "tag": "REAL", "src": "ISO 668 standard 8ft6in" }
+  }
+}

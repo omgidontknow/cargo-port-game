@@ -1,0 +1,223 @@
+import type { Sim } from '../sim/sim';
+import type { Container } from '../sim/types';
+import { rowY, VESSEL_CLASS } from '../sim/vessel';
+import type { Vec } from '../sim/geometry';
+
+/** Colour-blind-safe status colours (Okabe-Ito). */
+export const COLORS = {
+  IMP: '#56b4e9', EXP: '#e69f00', TS: '#cc79a7', ROB: '#7d8a94', hatch: '#3c6e47',
+  water: '#123047', quay: '#3a4148', yard: '#2b3136', lane: '#56606a', rail: '#9aa5ad',
+  tractor: '#f0e442', rs: '#d55e00', crane: '#c8d1d8', craneDark: '#6c7a85',
+};
+
+export function boxColor(c: Container | undefined): string {
+  if (!c) return '#888';
+  if (c.outCall === -2) return COLORS.ROB;
+  return COLORS[c.flow];
+}
+
+export interface Camera { x: number; y: number; scale: number } // world point at canvas top-left, px per metre
+
+export interface VehPose { front: Vec; heading: number; spine: Vec[] }
+
+export class WorldRenderer {
+  cam: Camera = { x: -30, y: -48, scale: 2.6 };
+  showCells = false;
+  constructor(public canvas: HTMLCanvasElement) {}
+
+  fit(): void {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const sx = w / 500, sy = h / 185;
+    this.cam.scale = Math.min(sx, sy);
+    this.cam.x = -30 - (w / this.cam.scale - 500) / 2;
+    this.cam.y = -48;
+  }
+
+  draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
+    const cv = this.canvas;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== cv.clientWidth * dpr || cv.height !== cv.clientHeight * dpr) { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
+    const g = cv.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = COLORS.yard;
+    g.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
+    const s = this.cam.scale;
+    g.setTransform(dpr * s, 0, 0, dpr * s, -this.cam.x * s * dpr, -this.cam.y * s * dpr);
+    const L = sim.layout;
+
+    // Water and quay apron
+    g.fillStyle = COLORS.water; g.fillRect(-500, -500, 1600, 500);
+    g.fillStyle = COLORS.quay; g.fillRect(-500, 0, 1600, 50);
+    g.strokeStyle = '#cfd6db'; g.lineWidth = 0.4; line(g, -500, 0, 1100, 0);
+    // Crane rails
+    g.strokeStyle = COLORS.rail; g.lineWidth = 0.3;
+    line(g, -10, L.laneY.railSea, 450, L.laneY.railSea); line(g, -10, L.laneY.railLand, 450, L.laneY.railLand);
+    // Hatch landing strip
+    g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(-10, 5.5, 460, 7);
+
+    // Lanes
+    const net = L.net;
+    for (const link of net.links) {
+      g.strokeStyle = link.kind === 'service' ? '#6f8797' : link.kind === 'stand' ? '#4f5a63' : COLORS.lane;
+      g.lineWidth = link.kind === 'box' ? 0.25 : 0.35;
+      g.setLineDash(link.kind === 'box' ? [1, 1] : []);
+      poly(g, link.line.pts);
+      g.stroke();
+    }
+    g.setLineDash([]);
+    if (this.showCells) {
+      for (const link of net.links) for (const c of link.cells) {
+        const cell = net.cells[c.cell];
+        if (cell.owner < 0) continue;
+        g.strokeStyle = cell.kind === 'box' ? 'rgba(213,94,0,0.8)' : 'rgba(86,180,233,0.75)';
+        g.lineWidth = 2.2;
+        const pts: Vec[] = [];
+        for (let k = 0; k <= 6; k++) pts.push(link.line.at(c.s0 + ((c.s1 - c.s0) * k) / 6).p);
+        poly(g, pts); g.stroke();
+      }
+    }
+    // Stands
+    g.font = '2.4px sans-serif';
+    for (const st of net.stands) {
+      const link = net.links[st.link];
+      const a = link.line.pts[0], b = link.line.pts[link.line.pts.length - 1];
+      g.strokeStyle = st.kind === 'yard' ? '#9aa5ad' : '#59646d'; g.lineWidth = 0.25;
+      g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
+      g.fillStyle = '#8796a3';
+      g.fillText(st.name, Math.min(a.x, b.x) + 0.6, a.y + (st.kind === 'yard' ? 4.6 : (a.y < L.laneY.road ? -2.2 : 4.6)));
+    }
+    g.fillStyle = '#8796a3';
+    g.font = '3px sans-serif';
+    g.fillText('Holding area (pool)', 42, 70);
+    g.fillText('Crane lane', 22, 15.3); g.fillText('Through lane', 22, 23.3);
+    g.fillText('Block A', 192, 128);
+
+    // Yard block
+    const y = sim.yard;
+    for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
+      const st = y.stacks[b][r];
+      const x0 = y.bayX(b) - 6.1, y0 = y.rowY(r) - 1.22;
+      g.strokeStyle = '#3d464d'; g.lineWidth = 0.15; g.strokeRect(x0, y0, 12.2, 2.44);
+      if (!st.length) continue;
+      g.fillStyle = boxColor(sim.containers.get(st[st.length - 1]));
+      g.globalAlpha = 0.55 + 0.45 * (st.length / y.maxTiers[r]);
+      g.fillRect(x0, y0, 12.2, 2.44);
+      g.globalAlpha = 1;
+      if (s > 4) { g.fillStyle = '#10151a'; g.font = '1.9px sans-serif'; g.fillText(String(st.length), x0 + 5.6, y0 + 1.9); }
+    }
+    for (const z of y.g.zones) { g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
+
+    // Ship
+    const call = sim.calls[sim.activeCall];
+    if (call && call.status !== 'gone') this.drawShip(g, sim);
+
+    // Hatch covers on the apron
+    if (call && call.status !== 'gone') for (const bay of call.bays) if (bay.hatch === 'apron') {
+      g.fillStyle = COLORS.hatch; g.fillRect(call.berthX + bay.dx - 6.3, 6, 12.6, 6);
+      g.strokeStyle = '#7fae86'; g.lineWidth = 0.2; g.strokeRect(call.berthX + bay.dx - 6.3, 6, 12.6, 6);
+    }
+
+    // Tractors (interpolated)
+    for (const t of sim.tractors) {
+      const cur = sim.traffic.pose(t.veh, 6);
+      const p = prev.get(t.veh.id);
+      const spine = p ? cur.spine.map((q, i) => lerpV(p.spine[i] ?? q, q, alpha)) : cur.spine;
+      this.drawTractor(g, spine, t.load ? sim.containers.get(t.load) : undefined, t.name, s);
+    }
+
+    // Reach stackers
+    for (const r of sim.rs) {
+      const px = prevRs.has(r.id) ? prevRs.get(r.id)! + (r.x - prevRs.get(r.id)!) * alpha : r.x;
+      const ay = y.g.aisleY;
+      g.fillStyle = COLORS.rs; g.fillRect(px - 2.2, ay - 5, 4.4, 9);
+      g.fillStyle = '#2a2f33'; g.fillRect(px - 1.6, ay + 1.5, 3.2, 2.2);
+      if (r.load) { g.fillStyle = boxColor(sim.containers.get(r.load)); g.fillRect(px - 6.1, ay - 6.4, 12.2, 2.44); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(px - 6.1, ay - 6.4, 12.2, 2.44); }
+      g.fillStyle = '#fff'; g.font = '2.2px sans-serif'; g.fillText(r.name, px - 2.2, ay + 7);
+    }
+
+    // STS crane on top
+    this.drawCrane(g, sim, prevCrane, alpha);
+  }
+
+  private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
+    const call = sim.calls[sim.activeCall];
+    const cy = VESSEL_CLASS.centreY, hb = call.beam / 2;
+    const x0 = call.x, x1 = call.x + call.loa;
+    g.fillStyle = '#5b2b2b';
+    g.beginPath();
+    g.moveTo(x0, cy); g.quadraticCurveTo(x0 + 2, cy - hb, x0 + 14, cy - hb); g.lineTo(x1 - 3, cy - hb); g.lineTo(x1, cy - hb + 2);
+    g.lineTo(x1, cy + hb - 2); g.lineTo(x1 - 3, cy + hb); g.lineTo(x0 + 14, cy + hb); g.quadraticCurveTo(x0 + 2, cy + hb, x0, cy);
+    g.fill();
+    g.fillStyle = '#4b5258'; g.fillRect(x0 + 10, cy - hb + 1.5, call.loa - 14, call.beam - 3);
+    // accommodation aft
+    g.fillStyle = '#e8e2d6'; g.fillRect(x1 - 15, cy - 7, 9, 14);
+    call.bays.forEach((bay) => {
+      const bx = call.x + bay.dx;
+      // hatch cover outline
+      if (bay.hatch === 'closed') { g.fillStyle = COLORS.hatch; g.fillRect(bx - 6.3, rowY(3) - 1.5, 12.6, rowY(4) - rowY(3) + 3); }
+      else { g.fillStyle = '#1c2125'; g.fillRect(bx - 6.3, rowY(3) - 1.5, 12.6, rowY(4) - rowY(3) + 3); }
+      const rows = new Map<number, string | null>();
+      bay.deck.forEach((st, i) => rows.set(call.deckRows[i], st.length ? st[st.length - 1] : null));
+      if (bay.hatch !== 'closed') bay.hold.forEach((st, i) => { if (!rows.get(call.holdRows[i])) rows.set(call.holdRows[i], st.length ? st[st.length - 1] : null); });
+      for (const [rowNo, id] of rows) {
+        if (!id) continue;
+        g.fillStyle = boxColor(sim.containers.get(id));
+        g.fillRect(bx - 6.1, rowY(rowNo) - 1.15, 12.2, 2.3);
+      }
+      g.fillStyle = '#c9d2d8'; g.font = '2.2px sans-serif';
+      g.fillText(String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1);
+    });
+    g.fillStyle = '#e7eef3'; g.font = 'bold 3px sans-serif';
+    g.fillText(`${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8);
+  }
+
+  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number): void {
+    const n = spine.length - 1;
+    const front = spine[n], back = spine[0];
+    const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
+    // chassis along the spine
+    g.strokeStyle = '#4a5157'; g.lineWidth = 2.3; g.lineCap = 'butt';
+    poly(g, spine); g.stroke();
+    // cab at the front
+    g.save(); g.translate(front.x, front.y); g.rotate(h);
+    g.fillStyle = COLORS.tractor; g.fillRect(-3.6, -1.25, 4.8, 2.5);
+    g.fillStyle = '#333'; g.fillRect(0.2, -1.05, 0.8, 2.1);
+    g.restore();
+    if (box) {
+      // box on the chassis (rear 12.2 m of the spine)
+      g.strokeStyle = boxColor(box); g.lineWidth = 2.2;
+      const pts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
+      poly(g, pts); g.stroke();
+    }
+    if (scale > 3) { g.fillStyle = '#fff'; g.font = '2.2px sans-serif'; g.fillText(name, back.x - 1, back.y - 2); }
+  }
+
+  private drawCrane(g: CanvasRenderingContext2D, sim: Sim, prevC: { x: number; y: number; z: number } | null, alpha: number): void {
+    const c = sim.crane;
+    const L = sim.layout;
+    const x = prevC ? prevC.x + (c.x - prevC.x) * alpha : c.x;
+    const ty = prevC ? prevC.y + (c.trolleyY - prevC.y) * alpha : c.trolleyY;
+    const hz = prevC ? prevC.z + (c.hoistZ - prevC.z) * alpha : c.hoistZ;
+    g.globalAlpha = 0.92;
+    // legs (sill beams) at both rails
+    g.fillStyle = COLORS.craneDark;
+    g.fillRect(x - 13, L.laneY.railSea - 1, 26, 2); g.fillRect(x - 13, L.laneY.railLand - 1, 26, 2);
+    // boom + girder
+    g.fillStyle = COLORS.crane; g.fillRect(x - 2.2, -38, 4.4, 88);
+    g.fillStyle = COLORS.craneDark; g.fillRect(x - 13, L.laneY.railSea - 1, 2, L.laneY.railLand - L.laneY.railSea + 2); g.fillRect(x + 11, L.laneY.railSea - 1, 2, L.laneY.railLand - L.laneY.railSea + 2);
+    g.globalAlpha = 1;
+    // trolley + spreader (size hints at hoist height)
+    const k = 1 + Math.max(0, hz) / 60;
+    g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2.2, 6, 4.4);
+    if (c.load === 'HATCH') { g.fillStyle = COLORS.hatch; g.fillRect(x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k); }
+    else if (c.load) { g.fillStyle = boxColor(sim.containers.get(c.load)); g.fillRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
+    else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
+    g.fillStyle = '#fff'; g.font = 'bold 2.6px sans-serif'; g.fillText(c.name, x - 3, 48);
+  }
+
+  screenToWorld(px: number, py: number): Vec { return { x: this.cam.x + px / this.cam.scale, y: this.cam.y + py / this.cam.scale }; }
+}
+
+function line(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+function poly(g: CanvasRenderingContext2D, pts: Vec[]): void { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); }
+function lerpV(a: Vec, b: Vec, t: number): Vec { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }

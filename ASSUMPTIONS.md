@@ -34,3 +34,97 @@ Game: used only as tuning context and codex notes.
 Source: [18]; originals found for Long Beach [35]; candidates for the others [36], [37], not yet confirmed.
 Confidence: medium
 Status: needs-review
+
+## A-005 Traffic by space reservation on a lane graph
+Tag: SIMPLIFIED
+Real world: Automated terminals (AGVs) use traffic control that reserves space ahead of each vehicle. Manned tractors drive under site rules (one-way systems, speed limits, give way) without formal reservations.
+Game: every vehicle (manned or not) drives on directed lanes cut into cells and may only enter cells it has reserved. Junction boxes are reserved through (box + enough space to clear it). Overlap is impossible by construction (docs/07 §2).
+Why: quality bar: no ghosting, no gridlock. Looks like disciplined manned driving.
+Source: docs/07 §2
+Confidence: high (as a design choice)
+Status: verified
+
+## A-006 Reach stacker geometry
+Tag: SIMPLIFIED
+Real world: Reach stackers drive freely around the yard, turn 90° to face a stack, and reach up to 3 rows deep (lower stacking height in rows 2–3).
+Game: each reach stacker works its own zone of block A and moves along an aisle (1D); turning and approach are a timed "maneuver". Stacking limit 4/4/3 tiers by row. The boom reaching over row 1 is not blocked by row-1 height.
+Why: keeps two machines from ever overlapping; time cost of maneuvering preserved.
+Source: manufacturer load charts (approx.), A-001
+Confidence: medium
+Status: open
+
+## A-007 STS crane cycle
+Tag: SIMPLIFIED
+Real world: a cycle is trolley + hoist motions (often combined), spotting into cell guides, twistlock lock/unlock, landing on the chassis; deck boxes need their cones handled on the quay.
+Game: motions are sequential with trapezoid speed profiles (gantry 0.75 m/s, trolley 3 m/s, hoist 1.25/2.5 m/s loaded/empty), plus spotting and lock times with an operator-skill spread. Cone handling is folded into the landing time. With boxes supplied instantly the crane's own rate is ~28–29 moves/h (target 25–35, domain §4).
+Why: GCR emerges from motions, not a hard-coded number (docs/06 §4).
+Source: domain §4; equipment.json
+Confidence: medium
+Status: open
+
+## A-008 Bay work order and hatch covers
+Tag: SIMPLIFIED
+Real world: per bay: discharge deck → hatch cover off → discharge hold → load hold → hatch cover on → load deck (domain §6.3). Bays often have 2–3 hatch cover panels; row order varies by driver and plan.
+Game: that order per bay; one hatch cover per 40' bay; discharge top tier down across rows, load bottom tier up. Hatch covers are landed on a dedicated apron strip between the crane legs (real terminals also use the backreach or other hatches).
+Source: domain §6.3
+Confidence: medium
+Status: open
+
+## A-009 Load list by category (pre-stow)
+Tag: SIMPLIFIED
+Real world: the line's central planner pre-stows by category (POD, size, weight class…); the terminal vessel planner assigns actual boxes and sequence (domain §2, §13.1).
+Game: each load slot has a weight-class category (heavy low). The actual box is chosen by the dispatcher (TOS) when a tractor is sent: the most accessible box of that class.
+Source: domain §2, §6.5
+Confidence: medium
+Status: open
+
+## A-010 Crane sequence and tractor order (holding area)
+Tag: SIMPLIFIED
+Real world: cranes work a planned sequence; tractors queue under the crane; drivers and foremen swap jobs when a tractor is late; STS cranes usually have several lanes under the portal.
+Game: the crane works its work-instruction list strictly in order; tractors must arrive in that order. Tractors that are early wait in a holding area (pool) and are released one by one. One crane lane.
+Why: makes the crane queue deadlock-free by construction; visible cost of strict order = more waiting.
+Confidence: medium
+Status: open (more lanes and sequence flexibility are backlog items)
+
+## A-011 Vessel call timings
+Tag: INVENTED (placeholders)
+Real world: pilotage/berthing, unlashing, lashing and departure all take time and vary (domain §6.1).
+Game: approach 15 min, unlashing 10 min before the first move, lashing and paperwork 20 min after the last, departure 12 min.
+Confidence: low (unverified)
+Status: needs-review
+
+## A-012 All boxes 40', all treated as 8'6" high
+Tag: SIMPLIFIED
+Real world: 20' and 40' boxes, standard (8'6") and high-cube (9'6") heights; 20' bays and twin lifts.
+Game: Phase 0 uses 40' boxes only (ISO codes 42G1/45G1); stacking height counts tiers, not metres.
+Confidence: high (known simplification)
+Status: open
+
+## A-013 Fictional owner codes
+Tag: INVENTED
+Real world: owner codes are registered with the BIC.
+Game: fictional lines Northwind Lines (NWLU), Tidewater Feeders (TDWU), Kestrel Shipping (KSTU). These codes may coincide with real BIC registrations; not checked.
+Confidence: low (unverified)
+Status: open
+
+## A-014 Automatic dispatch and yard slot choice in Phase 0
+Tag: SIMPLIFIED
+Real world: a TOS dispatches work instructions to tractors and yard machines; yard planners set stacking rules.
+Game: Phase 0 dispatches tractors automatically in crane order (nearest free tractor) and reach stackers serve the lowest crane order first. Yard slot choice is a heuristic: avoid burying boxes due out, stay near the transfer point, keep stacks low. The player takes over slot choice in Phase 1 and tractor dispatch in Phase 2.
+Confidence: medium
+Status: open
+
+## A-015 GCR definition
+Tag: REAL (definition choice)
+Real world: definitions differ; "moves" may include hatch covers and restows; "hours" may exclude breaks (domain §4).
+Game: GCR = container moves (hatch covers excluded) ÷ hours from first to last move, all delays included. BMPH = moves ÷ hours from all fast to departure.
+Source: domain §4, §12
+Confidence: high
+Status: verified
+
+## A-016 Soak harness: transhipment loop
+Tag: INVENTED (test harness only)
+Real world: transhipment (ship → yard → ship) is real (domain §1), but not as a closed loop.
+Game: the soak scenario has back-to-back calls where each ship's discharge is the next ship's load, so the yard stays in steady state for multi-day tests. Not a gameplay mode.
+Confidence: high
+Status: verified

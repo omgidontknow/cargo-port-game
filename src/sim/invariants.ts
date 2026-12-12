@@ -1,0 +1,93 @@
+import { polyDist } from './geometry';
+import type { Sim } from './sim';
+
+/**
+ * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
+ */
+export interface InvariantOptions {
+  /** Max seconds a tractor may be blocked "in traffic" (no real-world reason) before it counts as a deadlock. */
+  maxTrafficWait: number;
+  /** Max seconds with work outstanding and nothing moving anywhere. */
+  maxStall: number;
+  geometry: boolean;
+}
+
+export const DEFAULT_INVARIANTS: InvariantOptions = { maxTrafficWait: 10 * 60, maxStall: 15 * 60, geometry: true };
+
+export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARIANTS): string[] {
+  const errs: string[] = [];
+  const net = sim.layout.net;
+  const tr = sim.traffic;
+
+  // 1. Cells: every cell under a vehicle body is owned by that vehicle; owners are real vehicles.
+  for (const v of tr.vehicles) {
+    if (!Number.isFinite(v.s) || !Number.isFinite(v.v)) errs.push(`${v.name}: NaN position/speed`);
+    if (v.v < 0) errs.push(`${v.name}: negative speed`);
+    const rear = v.s - v.len;
+    for (const c of v.cells) {
+      if (c.s1 > rear + 1e-6 && c.s0 < v.s - 1e-6) {
+        const owner = net.cells[c.cell].owner;
+        if (owner !== v.id) errs.push(`${v.name}: body in cell ${net.cells[c.cell].name} owned by ${owner}`);
+      }
+    }
+  }
+  // 2. Geometric double-check: no two vehicle bodies closer than their widths.
+  if (opt.geometry) {
+    const poses = tr.vehicles.map((v) => tr.pose(v, 5));
+    for (const p of poses) if (p.front.x < -60 || p.front.x > 520 || p.front.y < -60 || p.front.y > 200) errs.push('vehicle outside world');
+    for (let i = 0; i < tr.vehicles.length; i++) for (let j = i + 1; j < tr.vehicles.length; j++) {
+      const a = tr.vehicles[i], b = tr.vehicles[j];
+      const fa = poses[i].front, fb = poses[j].front;
+      if (Math.abs(fa.x - fb.x) > a.len + b.len || Math.abs(fa.y - fb.y) > a.len + b.len) continue; // broad phase
+      const d = polyDist(poses[i].spine, poses[j].spine);
+      if (d < (a.width + b.width) / 2 + 0.2) errs.push(`overlap ${a.name}/${b.name} d=${d.toFixed(2)} at t=${sim.t}`);
+    }
+  }
+  // Reach stackers: one per zone, never overlapping.
+  for (let i = 0; i < sim.rs.length; i++) for (let j = i + 1; j < sim.rs.length; j++) {
+    if (Math.abs(sim.rs[i].x - sim.rs[j].x) < 5.5) errs.push(`RS overlap ${sim.rs[i].name}/${sim.rs[j].name}`);
+  }
+
+  // 3. Containers: each in exactly one place, consistent with its loc; count conserved.
+  const seen = new Map<string, string>();
+  const mark = (id: string, where: string) => {
+    if (seen.has(id)) errs.push(`container ${id} in two places: ${seen.get(id)} and ${where}`);
+    seen.set(id, where);
+    const c = sim.containers.get(id);
+    if (!c) errs.push(`unknown container ${id} at ${where}`);
+  };
+  for (const call of sim.calls) {
+    if (call.status === 'gone') continue;
+    call.bays.forEach((bay, b) => {
+      bay.hold.forEach((st, r) => st.forEach((id, t) => { mark(id, `ship${call.id}`); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'ship' || l.bay !== b || l.row !== r || l.tier !== t || l.deck) errs.push(`loc mismatch ${id}`); }));
+      bay.deck.forEach((st, r) => st.forEach((id, t) => { mark(id, `ship${call.id}`); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'ship' || l.bay !== b || l.row !== r || l.tier !== t || !l.deck) errs.push(`loc mismatch ${id}`); }));
+      // Physical: deck boxes only when the hatch cover is on; hold not reachable otherwise (checked in crane).
+      if (bay.hatch !== 'closed' && bay.deck.some((s) => s.length > 0)) errs.push(`deck boxes without hatch cover bay ${bay.bayNo}`);
+      for (const st of bay.hold) if (st.length > call.holdTiers) errs.push('hold stack too high');
+      for (const st of bay.deck) if (st.length > call.deckTiers) errs.push('deck stack too high');
+    });
+  }
+  sim.yard.stacks.forEach((bay, b) => bay.forEach((st, r) => {
+    if (st.length > sim.yard.maxTiers[r]) errs.push(`yard stack ${b}/${r} too high`);
+    st.forEach((id, t) => { mark(id, 'yard'); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'yard' || l.bay !== b || l.row !== r || l.tier !== t) errs.push(`yard loc mismatch ${id}`); });
+  }));
+  for (const t of sim.tractors) if (t.load) { mark(t.load, t.name); const l = sim.containers.get(t.load)?.loc; if (!l || l.k !== 'tractor' || l.id !== t.id) errs.push(`tractor loc mismatch ${t.load}`); }
+  if (sim.crane.load && sim.crane.load !== 'HATCH') mark(sim.crane.load, 'STS1');
+  for (const r of sim.rs) if (r.load) mark(r.load, r.name);
+  if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
+  if (sim.kpi.createdBoxes - sim.kpi.departedBoxes !== sim.containers.size) errs.push(`conservation: created ${sim.kpi.createdBoxes} - departed ${sim.kpi.departedBoxes} != ${sim.containers.size}`);
+
+  // 4. Progress: no tractor blocked in traffic for long without a real-world reason; no global stall.
+  for (const v of tr.vehicles) {
+    if (v.blockedBy && !v.blockedBy.startsWith('release') && sim.t - v.blockedSince > opt.maxTrafficWait) errs.push(`${v.name} stuck in traffic for ${(sim.t - v.blockedSince).toFixed(0)}s (${v.blockedBy})`);
+  }
+  const call = sim.calls[sim.activeCall];
+  if (call && call.status === 'working' && !sim.crane.held && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
+
+  // 5. Stands: a booked stand is booked by a tractor that is there or going there.
+  for (const st of net.stands) {
+    const cell = net.cells[net.links[st.link].cells[0].cell];
+    if (cell.owner !== -1 && st.bookedBy !== cell.owner) errs.push(`stand ${st.name} occupied by ${cell.owner} but booked by ${st.bookedBy}`);
+  }
+  return errs;
+}
