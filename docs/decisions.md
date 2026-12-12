@@ -40,3 +40,10 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-12 · Dev time controls 1/4/16× alongside the game's ×1/×5/×30/×300
 - **Why**: the owner asked for 1/4/16× in the dev menu. The brief's speeds stay in the game bar.
+
+## 2026-12-12 · Phase 1 keeps the Canvas debug look
+- **Why**: owner's choice. The art pass (PixiJS + style frame, backlog #6) stays before Phase 3, as in the build plan.
+- **Alternatives**: style frame before Phase 1 (delays the first stints).
+
+## 2026-12-12 · Playtest tags point at `main` as playtested
+- **Why**: `v0.1-playtest` = Phase 0 + testing foundations, the build the owner actually plays. Tags are created by the owner in GitHub Releases (the session proxy blocks tag pushes).

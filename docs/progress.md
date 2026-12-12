@@ -17,12 +17,12 @@ _Updated before every merge to `main`._
   - Pages with per-branch previews;
   - phone layout.
 - Working docs: CLAUDE.md, platforms, testing, decisions, progress.
+- Release `v0.1-playtest` (Phase 0 + foundations) created by the owner on GitHub.
 
 ## In progress
 - Nothing. Awaiting Phase 1 go-ahead.
 
 ## Known issues
-- Tag `v0.1-playtest` was never created: the session proxy blocks tag pushes. The owner can create it via GitHub Releases.
 - On a phone the world view starts small (the whole quay fits). Pinch to zoom. A proper phone camera comes with the PixiJS view (backlog #6).
 - Replay saves diverge after sim code changes (decisions.md).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
