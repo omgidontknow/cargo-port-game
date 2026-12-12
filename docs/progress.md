@@ -9,6 +9,7 @@ _Updated before every merge to `main`._
 - Phase 0: deterministic sim core, reservation traffic, STS + reach stacker ops, ship call, KPIs, debug view, soak (see CHANGELOG).
 - Foundations: game loop with command log, input → action layer, saves, `?dev=1` dev menu, harness in `npm run check`, CI, per-branch previews, phone layout.
 - Release `v0.1-playtest` (Phase 0 + foundations).
+- Playtest feedback round 1: decision review pop-up; gate card UX pass; plain-English helper (`?plain=1`).
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress

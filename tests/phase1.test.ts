@@ -5,7 +5,7 @@ import { makeBot } from '../src/game/bots';
 import { stintReport } from '../src/sim/stint';
 import { checkDigitOk, EXPECTED } from '../src/sim/landside';
 import { Truck } from '../src/sim/types';
-import { decisionReviewHtml } from '../src/view/consoles';
+import { cardSummary, decisionReviewHtml } from '../src/view/consoles';
 
 function untilAtGate(g: GameLoop, pred: (k: Truck) => boolean, maxMin = 120): Truck {
   const end = g.sim.t + maxMin * 60;
@@ -54,6 +54,27 @@ describe('Phase 1: gate stint', () => {
     expect(html).toContain(docSeal);
     expect(html).toContain('Seal: door camera vs booking');
     expect(html).toContain('Trouble ticket: seal discrepancy');
+  });
+
+  test('the card summary flags each problem and holds back checks a misread makes impossible', () => {
+    const g = new GameLoop('gate-stint', 3);
+    const ls = g.sim.landside!;
+    const want: Record<string, RegExp> = {
+      CLEAN: /All checks pass/, SEAL_MISMATCH: /1 problem: seal/, NO_VGM: /1 problem: no VGM/, NO_BOOKING: /1 problem: no booking/,
+      OCR_MISREAD: /check digit.*camera image/, CUSTOMS_HOLD: /customs hold/, LINE_HOLD: /line hold/, NOT_AVAILABLE: /box not here/, NO_APPOINTMENT: /no appointment/,
+    };
+    const seen = new Set<string>();
+    const end = g.sim.t + 4 * 3600;
+    while (g.sim.t < end && seen.size < Object.keys(want).length) {
+      for (const x of ls.trucks.filter((k) => k.state === 'atGate' && !k.decision)) {
+        if (want[x.gcase]) { expect(cardSummary(ls.shown(x)), x.gcase).toMatch(want[x.gcase]); seen.add(x.gcase); }
+        const e = EXPECTED[x.gcase];
+        if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
+        g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined });
+      }
+      g.sim.step();
+    }
+    expect([...seen].sort()).toEqual(Object.keys(want).sort());
   });
 
   test('the expected handling refuses holds and tickets fixable problems', () => {

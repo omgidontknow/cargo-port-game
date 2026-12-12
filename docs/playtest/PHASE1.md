@@ -8,6 +8,9 @@
 - **Codex** (top bar) explains every underlined word.
 - Dev: `?dev=1`, then rungs Gate / Yard, fixtures `gate-mid` / `yard-mid`, and Autoplay (a bot plays your seat).
 
+## New to ports? Use the plain-English helper
+Add `?plain=1` to the URL (or Dev menu → Plain-English helper). Every line gets an everyday explanation, and the gate has a **What should I do?** button that shows the right call and why.
+
 ## Gate clerk: what to try
 1. Tap a lane (Gate 1 / Gate 2). Compare the door camera with the OCR read: a red check digit means a misread. Press **Fix OCR read from image**, then decide.
 2. Drop-offs: check booking, VGM and seal. Pick-ups: check customs, line and terminal holds and whether the box is in the yard.
@@ -16,7 +19,7 @@
 
 ## Yard operator: what to try
 1. Pick a job (truck or tractor at a TP). Drop-off: tap the stack to put the box on. Pick-up: if the box is buried, tap stacks to move the boxes on top (rehandles), then it goes to the truck.
-2. Keep imports off exports and heavy exports low: good slots reduce rehandles later.
+2. Keep imports off exports, and keep heavy exports on top (heavy boxes are loaded onto the ship first): good slots reduce rehandles later.
 3. **Undo** removes the last queued order; **Tip** shows what an expert would do.
 
 ## Expected (good bot, seeds 1–3)

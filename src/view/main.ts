@@ -29,8 +29,10 @@ let prevRs = new Map<number, number>();
 let prevCrane: { x: number; y: number; z: number } | null = null;
 let violation: string | null = null;
 // View-only UI state (selections). Never part of the simulation.
-const gateUi: GateUi = { sel: null };
-const yardUi: YardUi = { job: null, src: null, hint: false };
+const PLAIN_KEY = 'stack-overflow/plain';
+const plainStart = params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
+const gateUi: GateUi = { sel: null, plain: plainStart, answer: null };
+const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
@@ -80,6 +82,12 @@ actions.on('dev.toggleMenu', () => { if (!DEV_MENU) return; $('dev').hidden = !$
 actions.on('dev.loadFixture', (a) => { const f = FIXTURES.find((x) => x.id === a.s); if (f) { startFromSave(f.save); toast(`Fixture: ${f.name}`); } });
 actions.on('dev.rung', (a) => { const r = RUNGS.find((x) => x.id === a.s); if (r?.built && r.scenario) newGame(r.scenario, 1); else toast(`${r?.name ?? a.s}: not built yet (Phase ${r?.phase})`); });
 actions.on('dev.grant', () => toast('No economy yet: cash and reputation arrive with Phases 6–7.'));
+actions.on('dev.plain', () => {
+  gateUi.plain = yardUi.plain = !gateUi.plain;
+  try { localStorage.setItem(PLAIN_KEY, gateUi.plain ? '1' : '0'); } catch { /* private mode */ }
+  toast(gateUi.plain ? 'Plain-English helper on' : 'Plain-English helper off'); renderDev(); renderPanel(true);
+});
+actions.on('gate.answer', () => { const k = gateTruck(); gateUi.answer = k && gateUi.answer !== k.id ? k.id : null; renderPanel(true); });
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
 // ---- stints (brief, debrief) and the codex
@@ -170,6 +178,9 @@ function showBrief(): void {
   openModal(`<div class="kicker">Act I · hands-on stint</div><h2>${st.title}</h2>
     <p class="dim">${game.sim.scenario.blurb}</p>
     <ul>${st.brief.map((b) => `<li>${b}</li>`).join('')}</ul>
+    ${gateUi.plain ? `<div class="plain">${st.role === 'gate'
+    ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
+    : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
     <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
     <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`);
 }
@@ -216,6 +227,9 @@ function renderDev(): void {
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
     <h4>Time</h4>
     <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button></div>
+    <h4>Plain-English helper</h4>
+    <div class="row"><button data-action="dev.plain" class="${gateUi.plain ? 'on' : ''}">Explain everything in plain words (${gateUi.plain ? 'on' : 'off'})</button></div>
+    <div class="dim small">Adds everyday explanations under each line and a "What should I do?" button at the gate. Also: <code>?plain=1</code>.</div>
     <h4>Autoplay</h4>
     <div class="row"><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button></div>
     <h4>Grant</h4>

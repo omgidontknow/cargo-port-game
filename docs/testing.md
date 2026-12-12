@@ -25,6 +25,10 @@
 
 Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
 
+## Plain-English helper
+- `?plain=1` or Dev menu → Plain-English helper (remembered in `localStorage`). Adds everyday explanations to the gate card, yard console and stint brief, plus a "What should I do?" button at the gate showing the right call and why.
+- For testers who don't know ports. It is the seed of the brief's "Ask the old hand" mentor (§8).
+
 ## Bots (Phase 1)
 - `src/game/bots.ts`: `makeBot('good' | 'fuzz', seed)` plays the player's seat in a stint (gate decisions after a 15–55 s think; manual RS orders). `fuzz` makes random choices 35% of the time at the gate and random shifts in the yard.
 - The harness runs `gate-stint` and `yard-stint` 8 h × seeds 1–3 with a bot (seed 3 careless). `tests/phase1.test.ts` checks scoring, wrong admits, OCR fix, RS order validation and mid-stint save/resume.

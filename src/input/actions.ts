@@ -8,10 +8,10 @@ export type ActionId =
   | 'view.zoom' | 'view.pan' | 'view.fit'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
-  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay'
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain'
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief'
   | 'codex.open' | 'codex.close'
-  | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose'
+  | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
   | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.hint';
 
 export interface ActionArgs {

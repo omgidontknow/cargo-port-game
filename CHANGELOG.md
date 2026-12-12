@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Gate card UX pass + plain-English helper (playtest feedback)
+- Gate card: one-line summary at the top ("✓ All checks pass", "✗ 1 problem: seal", or "⚠ OCR read fails its check digit…").
+- Every check shows ✓/✗. Seal shows door vs booking side by side with match/different.
+- An OCR misread no longer shows false failures: booking, VGM and seal read "? can't check yet" until the read is fixed.
+- Only reasons that fit the visit are offered (drop-off: seal / no booking / no VGM / no appointment; pick-up: terminal hold / customs / line / not available / no appointment).
+- Dev: **Plain-English helper** (`?plain=1` or dev menu): everyday explanations under every line at the gate and in the yard, in the brief, and a "What should I do?" button at the gate.
+- Fixed: playtest note wrongly said "heavy exports low"; the game (and domain doc) says heavy exports on top.
+
 ### Gate decision review (playtest feedback)
 - Wrong decisions in "Your last decisions" and in the debrief's mistakes list have a **Review** button. It opens a pop-up showing the card exactly as you saw it, each check to make (camera vs OCR, check digit, booking, VGM, door seal vs booking seal, holds, VBS slot) with ✓/✗, what you chose, the right call and why.
 - When the reason you chose can't apply to that visit (e.g. a seal ticket on an import pick-up), the review says so.

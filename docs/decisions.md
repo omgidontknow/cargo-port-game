@@ -74,3 +74,12 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-12 · Gate decisions keep a snapshot of the clerk's card
 - **What**: each `GateDecision` stores `shown` (docs, OCR read, holds, location as displayed). The live card and the review pop-up render from the same snapshot type, so the review shows exactly what the player saw.
 - **Why**: the owner could not tell whether the game or they were wrong. Containers move and holds change after the decision, so re-deriving the card later would lie.
+
+## 2026-12-12 · Gate console flags exceptions; offers only reasons that fit
+- **What**: summary line, ✓/✗ on every check (seal compared for you), "can't check yet" when a misread blocks a lookup, reasons filtered by visit type.
+- **Why**: owner goal: an industry insider should wish real systems were this good. Real OCR gate systems already flag exceptions; the player's skill is the judgement (admit / ticket / refuse), not comparing 10-character codes by eye.
+- **Alternatives**: raw data to compare (more "realistic" friction, but it tested eyesight, not the job).
+
+## 2026-12-12 · Light teaching layer now; full onboarding stays Phase 9
+- **Doc conflict flagged**: brief §8 makes the teaching layer (codex, debrief, "Ask the old hand") core to Act I; build plan puts onboarding in Phase 9.
+- **Decision**: a plain-English helper (dev switch, `?plain=1`) and "What should I do?" ship now so non-experts can playtest; its text becomes the old-hand mentor later. Guided onboarding flow stays in Phase 9.
