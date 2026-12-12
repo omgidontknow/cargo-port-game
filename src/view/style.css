@@ -139,3 +139,13 @@ ul.mist li, ul.pen li { font-size: 12px; }
 @media (max-width: 900px) {
   body[data-role="gate"] #worldWrap, body[data-role="yard"] #worldWrap { height: 34vh; }
 }
+
+/* decision review pop-up */
+button.small { padding: 2px 8px; font-size: 12px; min-height: 0; margin-left: 4px; }
+.rv { background: #1a232b; border-radius: 6px; padding: 8px 10px; }
+.rvrow { margin: 2px 0; } .rvrow .dim { display: inline-block; min-width: 84px; }
+.checks { width: 100%; border-collapse: collapse; font-size: 13px; }
+.checks td { padding: 6px 4px; border-bottom: 1px solid #26313a; vertical-align: top; line-height: 1.4; }
+.checks td.mk { width: 22px; font-weight: bold; text-align: center; }
+.checks tr td.mk { color: var(--ok, #5fd08a); } .checks tr.bad td.mk { color: var(--bad, #ff6b6b); }
+.checks tr.bad { background: rgba(255, 90, 90, 0.08); }

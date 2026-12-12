@@ -1,5 +1,5 @@
 import type { Sim, RsOrder, Spot } from '../sim/sim';
-import type { Truck, GateReason } from '../sim/types';
+import type { Truck, GateReason, GateShown, GateCase, GateDecision } from '../sim/types';
 import { formatContainerNumber as fmt, isValidContainerNumber } from '../sim/iso6346';
 import { REASON_LABEL } from '../sim/landside';
 import type { Highlights } from './world';
@@ -50,7 +50,7 @@ export function gateConsoleHtml(sim: Sim, ui: GateUi, hl: Highlights): string {
   let card = `<div class="card dim">No truck at a gate lane. ${outside ? `${outside} on the way in.` : 'Quiet for now.'}</div>`;
   if (k) card = transactionCard(sim, k);
   const recent = ls.decisions.filter((d) => d.d.by === 'player').slice(-6).reverse().map((d) =>
-    `<div class="${d.d.correct ? 'ok' : 'bad'}">${d.d.correct ? '✓' : '✗'} <b>${d.plate}</b> ${esc(d.d.verdict)}${d.d.correct ? '' : `<br><span class="dim">Should be: ${esc(d.d.expected)}</span>`}</div>`).join('');
+    `<div class="${d.d.correct ? 'ok' : 'bad'}">${d.d.correct ? '✓' : '✗'} <b>${d.plate}</b> ${esc(d.d.verdict)}${d.d.correct ? '' : `<br><span class="dim">Should be: ${esc(d.d.expected)}</span> <button class="small" data-action="gate.review:${d.truck}">Review</button>`}</div>`).join('');
   return `
     <h3>${term('Gate', 'In-gate')} · clerk console</h3>
     <div class="lanes">${lanes}</div>
@@ -64,51 +64,138 @@ function row(label: string, value: string, state: 'ok' | 'bad' | '' = ''): strin
 }
 
 function transactionCard(sim: Sim, k: Truck): string {
-  const d = k.docs;
-  const slotOk = !!d.slot;
-  let body = '';
-  if (k.kind === 'DROP') {
-    const read = k.ocr?.read ?? k.box;
-    const cdOk = isValidContainerNumber(read);
-    const found = read === k.box && d.booking !== null;
-    body = `
-      <div class="cam"><div class="door"><div class="plateNo">${fmt(k.box)}</div><div class="iso">45G1</div><div class="sealTag">SEAL ${d.sealOnDoor ?? '—'}</div></div>
-        <div class="camcap dim">Camera: rear doors</div></div>
-      <table class="tx">
-        ${row(`${term('OCR', 'OCR read')}`, `<b>${fmt(read)}</b>${k.ocr?.fixed ? ' <span class="dim">(corrected)</span>' : ''}`)}
-        ${row(term('CheckDigit', 'Check digit'), cdOk ? '✓ valid' : '✗ does not match', cdOk ? 'ok' : 'bad')}
-        ${row(term('Booking', 'Booking'), found ? `${d.booking} · ${d.line}` : read !== k.box ? `✗ no booking for ${fmt(read)}` : '✗ no booking (COPARN) received', found ? 'ok' : 'bad')}
-        ${found ? row('Vessel / POD', `${d.vessel} · ${d.pod}`) : ''}
-        ${row(term('VGM', 'VGM'), d.vgmKg ? `✓ ${d.vgmKg.toLocaleString('en-GB')} kg` : '✗ not received', d.vgmKg ? 'ok' : 'bad')}
-        ${row(term('Seal', 'Seal on booking'), d.sealDoc ?? '—', '')}
-      </table>`;
-  } else {
-    const c = sim.containers.get(k.box);
-    const inYard = !!c && c.loc.k === 'yard';
-    const h = c?.holds;
-    const pos = c && c.loc.k === 'yard' ? sim.yard.pos(c.loc.bay, c.loc.row, c.loc.tier) : '';
-    body = `
-      <table class="tx">
-        ${row('Pick-up order', `<b>${fmt(k.box)}</b> · ref ${d.booking}`)}
-        ${row('Location', inYard ? `✓ in the yard at ${term('Yardpos', pos)}` : '✗ not in the terminal (not discharged / unknown)', inYard ? 'ok' : 'bad')}
-        ${row(term('CustomsHold', 'Customs'), !inYard ? '—' : h?.customs ? '✗ HOLD' : '✓ released', !inYard ? '' : h?.customs ? 'bad' : 'ok')}
-        ${row(term('LineHold', 'Line'), !inYard ? '—' : h?.line ? '✗ HOLD (freight unpaid)' : '✓ released', !inYard ? '' : h?.line ? 'bad' : 'ok')}
-        ${row(term('TerminalHold', 'Terminal'), !inYard ? '—' : h?.terminal ? '✗ HOLD (storage unpaid)' : '✓ paid', !inYard ? '' : h?.terminal ? 'bad' : 'ok')}
-      </table>`;
-  }
-  const reasonBtn = (kind: 'trouble' | 'refuse', r: GateReason) => `<button data-action="gate.${kind}:${r}">${REASON_LABEL[r]}</button>`;
+  const v = sim.landside!.shown(k);
   return `
     <div class="card">
-      <div class="txhead"><b class="big">${k.plate}</b> <span class="dim">${k.haulier}</span><br>
-        ${k.kind === 'DROP' ? 'Drop-off: export box' : 'Pick-up: import box (bare chassis)'} ·
-        ${term('VBS', 'VBS slot')} <span class="${slotOk ? 'ok' : 'bad'}">${slotOk ? `✓ ${d.slot}` : '✗ no appointment'}</span></div>
-      ${body}
+      ${cardView(v)}
       <div class="decide">
         <div class="row1">${k.kind === 'DROP' ? '<button data-action="gate.fix" title="key F">Fix OCR read from image</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
         <div class="lbl">${term('Trouble', 'Trouble ticket')}:</div><div class="reasons">${TROUBLE_REASONS.map((r) => reasonBtn('trouble', r)).join('')}</div>
         <div class="lbl">Refuse:</div><div class="reasons">${REFUSE_REASONS.map((r) => reasonBtn('refuse', r)).join('')}</div>
       </div>
     </div>`;
+}
+const reasonBtn = (kind: 'trouble' | 'refuse', r: GateReason) => `<button data-action="gate.${kind}:${r}">${REASON_LABEL[r]}</button>`;
+
+/** The clerk's card (header, door camera, document checks) from a snapshot. Used live and in the review pop-up. */
+function cardView(v: GateShown): string {
+  const d = v.docs;
+  const slotOk = !!d.slot;
+  let body = '';
+  if (v.kind === 'DROP') {
+    const read = v.ocrRead ?? v.box;
+    const cdOk = isValidContainerNumber(read);
+    const found = read === v.box && d.booking !== null;
+    body = `
+      <div class="cam"><div class="door"><div class="plateNo">${fmt(v.box)}</div><div class="iso">45G1</div><div class="sealTag">SEAL ${d.sealOnDoor ?? '—'}</div></div>
+        <div class="camcap dim">Camera: rear doors</div></div>
+      <table class="tx">
+        ${row(`${term('OCR', 'OCR read')}`, `<b>${fmt(read)}</b>${v.ocrFixed ? ' <span class="dim">(corrected)</span>' : ''}`)}
+        ${row(term('CheckDigit', 'Check digit'), cdOk ? '✓ valid' : '✗ does not match', cdOk ? 'ok' : 'bad')}
+        ${row(term('Booking', 'Booking'), found ? `${d.booking} · ${d.line}` : read !== v.box ? `✗ no booking for ${fmt(read)}` : '✗ no booking (COPARN) received', found ? 'ok' : 'bad')}
+        ${found ? row('Vessel / POD', `${d.vessel} · ${d.pod}`) : ''}
+        ${row(term('VGM', 'VGM'), d.vgmKg ? `✓ ${d.vgmKg.toLocaleString('en-GB')} kg` : '✗ not received', d.vgmKg ? 'ok' : 'bad')}
+        ${row(term('Seal', 'Seal on booking'), d.sealDoc ?? '—', '')}
+      </table>`;
+  } else {
+    const h = v.holds;
+    body = `
+      <table class="tx">
+        ${row('Pick-up order', `<b>${fmt(v.box)}</b> · ref ${d.booking}`)}
+        ${row('Location', v.inYard ? `✓ in the yard at ${term('Yardpos', v.pos)}` : '✗ not in the terminal (not discharged / unknown)', v.inYard ? 'ok' : 'bad')}
+        ${row(term('CustomsHold', 'Customs'), !v.inYard ? '—' : h?.customs ? '✗ HOLD' : '✓ released', !v.inYard ? '' : h?.customs ? 'bad' : 'ok')}
+        ${row(term('LineHold', 'Line'), !v.inYard ? '—' : h?.line ? '✗ HOLD (freight unpaid)' : '✓ released', !v.inYard ? '' : h?.line ? 'bad' : 'ok')}
+        ${row(term('TerminalHold', 'Terminal'), !v.inYard ? '—' : h?.terminal ? '✗ HOLD (storage unpaid)' : '✓ paid', !v.inYard ? '' : h?.terminal ? 'bad' : 'ok')}
+      </table>`;
+  }
+  return `
+      <div class="txhead"><b class="big">${v.plate}</b> <span class="dim">${v.haulier}</span><br>
+        ${v.kind === 'DROP' ? 'Drop-off: export box' : 'Pick-up: import box (bare chassis)'} ·
+        ${term('VBS', 'VBS slot')} <span class="${slotOk ? 'ok' : 'bad'}">${slotOk ? `✓ ${d.slot}` : '✗ no appointment'}</span></div>
+      ${body}`;
+}
+
+// =====================================================================================================
+// Decision review pop-up: what the clerk saw, the comparisons to make, and why
+// =====================================================================================================
+/** Why each case has the handling it has (A-019). */
+const WHY: Record<GateCase, string> = {
+  CLEAN: 'Every check passed, so the truck should be admitted. A trouble ticket sends a good truck to the window and adds 10–20 minutes to its visit.',
+  OCR_MISREAD: 'The camera image showed the real number, but the OCR got one digit wrong. That broke the check digit, and the booking lookup used the wrong number, so it found nothing. Fix the read from the image: then every check passes and you admit.',
+  SEAL_MISMATCH: 'The seal on the door is not the seal on the booking. It is usually paperwork (a typo, or customs re-sealed the box after an inspection), but it must be checked before the terminal accepts the box: the trouble window contacts the line or shipper.',
+  NO_BOOKING: 'The terminal has no booking (COPARN) for this box, so it does not know which ship it is for. The trouble window checks with the line; often the booking is just late.',
+  NO_VGM: 'No VGM (verified gross mass) has been received. Under SOLAS a box cannot be loaded without one. The trouble window gets it from the shipper.',
+  TERMINAL_HOLD: 'Terminal charges (storage) are unpaid. The driver can settle it at the trouble window, then collect.',
+  CUSTOMS_HOLD: 'Customs has not released the box. Only customs can lift that, not the trouble window, so the truck is refused and leaves empty.',
+  LINE_HOLD: 'The shipping line has not released the box (freight unpaid or no original bill of lading). Only the line can release it, so the truck is refused.',
+  NO_APPOINTMENT: 'The truck has no VBS appointment. Coldharbour\'s house rule (INVENTED) is no appointment, no entry.',
+  NOT_AVAILABLE: 'The box is not in the terminal, so there is nothing to collect. Refuse; for the haulier it is a dry run.',
+};
+
+interface Check { what: string; saw: string; result: string; ok: boolean | null }
+
+function checksFor(v: GateShown): Check[] {
+  const d = v.docs;
+  const slot: Check = { what: 'VBS appointment', saw: d.slot ? `slot ${d.slot}` : 'no slot booked', result: d.slot ? 'has an appointment' : 'no appointment', ok: !!d.slot };
+  if (v.kind === 'DROP') {
+    const read = v.ocrRead ?? v.box;
+    const same = read === v.box;
+    const out: Check[] = [
+      { what: 'Box number: camera image vs OCR read', saw: `image <b>${fmt(v.box)}</b> · OCR <b>${fmt(read)}</b>`, result: same ? (v.ocrFixed ? 'match (you corrected the read)' : 'match') : 'different: the OCR misread a digit. Use "Fix OCR read from image"', ok: same },
+      { what: 'Check digit of the OCR read', saw: fmt(read), result: isValidContainerNumber(read) ? 'valid' : 'invalid: a sign the read is wrong, not the box', ok: isValidContainerNumber(read) },
+      {
+        what: 'Booking for this box', saw: d.booking ? `booking ${d.booking} (${d.line}) for ${fmt(v.box)}` : 'no booking (COPARN) for this box',
+        result: !same && d.booking ? 'exists: the lookup only failed because it used the misread number' : d.booking ? 'found' : 'missing', ok: d.booking ? true : false,
+      },
+      { what: 'VGM received', saw: d.vgmKg ? `${d.vgmKg.toLocaleString('en-GB')} kg` : 'nothing received', result: d.vgmKg ? 'received' : 'missing', ok: !!d.vgmKg },
+      { what: 'Seal: door camera vs booking', saw: `door <b>${d.sealOnDoor ?? '—'}</b> · booking <b>${d.sealDoc ?? '—'}</b>`, result: d.sealOnDoor === d.sealDoc ? 'match' : 'different', ok: d.sealOnDoor === d.sealDoc },
+      slot,
+    ];
+    return out;
+  }
+  const h = v.holds;
+  const na = 'not checked: the box is not here';
+  return [
+    { what: 'Box in the terminal', saw: v.inYard ? `in the yard at ${v.pos}` : 'not found', result: v.inYard ? 'available' : 'not available', ok: v.inYard },
+    { what: 'Customs release', saw: !v.inYard ? '—' : h?.customs ? 'HOLD' : 'released', result: !v.inYard ? na : h?.customs ? 'held by customs' : 'released', ok: !v.inYard ? null : !h?.customs },
+    { what: 'Line release', saw: !v.inYard ? '—' : h?.line ? 'HOLD' : 'released', result: !v.inYard ? na : h?.line ? 'held by the line' : 'released', ok: !v.inYard ? null : !h?.line },
+    { what: 'Terminal charges', saw: !v.inYard ? '—' : h?.terminal ? 'HOLD (storage unpaid)' : 'paid', result: !v.inYard ? na : h?.terminal ? 'unpaid' : 'paid', ok: !v.inYard ? null : !h?.terminal },
+    slot,
+  ];
+}
+
+const EXPORT_ONLY: GateReason[] = ['SEAL', 'NO_BOOKING', 'NO_VGM'];
+const IMPORT_ONLY: GateReason[] = ['CUSTOMS_HOLD', 'LINE_HOLD', 'TERMINAL_HOLD', 'NOT_AVAILABLE'];
+/** A note when the reason chosen cannot apply to this kind of visit. */
+function reasonNote(d: GateDecision): string {
+  const r = d.reason;
+  if (!r) return '';
+  if (d.shown.kind === 'PICK' && EXPORT_ONLY.includes(r)) return `"${REASON_LABEL[r]}" is an export check. This truck came to <b>collect</b> an import on a bare chassis, so there was no seal, booking or VGM to check: look at the location and the holds instead.`;
+  if (d.shown.kind === 'DROP' && IMPORT_ONLY.includes(r)) return `"${REASON_LABEL[r]}" is an import check. This truck was <b>delivering</b> an export box: check its number, booking, VGM and seal instead.`;
+  return '';
+}
+
+const actionText = (d: GateDecision) => d.action === 'ADMIT' ? 'Admit' : `${d.action === 'TROUBLE' ? 'Trouble ticket' : 'Refuse'}: ${REASON_LABEL[d.reason!]}`;
+
+/** Full review of one decision: the card as it was, each comparison, what you did, what was right and why. */
+export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean): string {
+  const v = d.shown;
+  const checks = checksFor(v).map((c) => `<tr class="${c.ok === false ? 'bad' : ''}"><td class="mk">${c.ok === null ? '·' : c.ok ? '✓' : '✗'}</td><td><b>${c.what}</b><br>${c.saw === c.result ? c.saw : `<span class="dim">${c.saw}</span><br>${c.result}`}</td></tr>`).join('');
+  return `<div class="kicker">Decision review · ${hhmm(d.t)}</div>
+    <h2>${v.plate}: <span class="${d.correct ? 'ok' : 'bad'}">${d.correct ? 'right call' : 'wrong call'}</span></h2>
+    <div class="rv">
+      <div class="rvrow"><span class="dim">You chose</span> <b class="${d.correct ? 'ok' : 'bad'}">${actionText(d)}</b></div>
+      <div class="rvrow"><span class="dim">Right call</span> <b class="ok">${esc(d.expected)}</b></div>
+      <div class="rvrow">${esc(d.verdict)}.</div>
+      ${reasonNote(d) ? `<div class="rvrow warn">${reasonNote(d)}</div>` : ''}
+    </div>
+    <h3>What you were shown</h3>
+    <div class="card review">${cardView(v)}</div>
+    <h3>The checks to make</h3>
+    <table class="checks">${checks}</table>
+    <h3>Why</h3>
+    <p>${WHY[v.gcase]}</p>
+    <div class="btns">${fromDebrief ? '<button class="primary" data-action="stint.debrief">Back to the debrief</button><button data-action="gate.reviewClose">Close</button>' : '<button class="primary" data-action="gate.reviewClose">Back to the gate</button>'}<button data-action="codex.open:Gate">Codex</button></div>`;
 }
 
 // =====================================================================================================

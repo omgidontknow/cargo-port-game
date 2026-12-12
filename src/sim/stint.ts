@@ -16,6 +16,8 @@ export interface StintReport {
   lines: ReportLine[];
   penalties: { what: string; points: number }[];
   mistakes: string[];
+  /** Truck id behind each mistake (gate only; same order as `mistakes`), for the review pop-up. */
+  mistakeRefs: number[];
 }
 
 const grade = (s: number) => (s >= 90 ? 'A' : s >= 75 ? 'B' : s >= 60 ? 'C' : s >= 40 ? 'D' : 'E');
@@ -30,10 +32,10 @@ export function stintReport(sim: Sim): StintReport | null {
   return s.role === 'gate' ? gateReport(sim, t0, t1, minutes) : yardReport(sim, t0, t1, minutes);
 }
 
-function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: { what: string; points: number }[], mistakes: string[]): StintReport {
+function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: { what: string; points: number }[], mistakes: string[], mistakeRefs: number[] = []): StintReport {
   const lost = penalties.reduce((a, p) => a + p.points, 0);
   const score = Math.max(0, Math.round(100 - lost));
-  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5), mistakes };
+  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5), mistakes, mistakeRefs };
 }
 
 function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
@@ -68,8 +70,9 @@ function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { what: `Wrong reason given (${count('wrongReason')})`, points: 2 * count('wrongReason') },
     { what: `Slow gate (avg ${mm(avgWait)} per truck; target under 2 min)`, points: Math.min(40, Math.max(0, (avgWait - 120) / 60) * 4) },
   ];
-  const mistakes = decided.filter((d) => !d.d.correct).map((d) => `${fmtT(d.t)} ${d.plate}: ${d.d.verdict}. Should be: ${d.d.expected}.`);
-  return finish('gate', sim.scenario.stint!.title, minutes, sim.stintEnded, lines, penalties, mistakes);
+  const wrong = decided.filter((d) => !d.d.correct);
+  const mistakes = wrong.map((d) => `${fmtT(d.t)} ${d.plate}: ${d.d.verdict}. Should be: ${d.d.expected}.`);
+  return finish('gate', sim.scenario.stint!.title, minutes, sim.stintEnded, lines, penalties, mistakes, wrong.map((d) => d.truck));
 }
 
 function yardReport(sim: Sim, _t0: number, _t1: number, minutes: number): StintReport {

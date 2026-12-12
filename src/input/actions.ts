@@ -11,7 +11,7 @@ export type ActionId =
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay'
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief'
   | 'codex.open' | 'codex.close'
-  | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse'
+  | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose'
   | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.hint';
 
 export interface ActionArgs {

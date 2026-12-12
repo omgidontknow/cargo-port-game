@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Gate decision review (playtest feedback)
+- Wrong decisions in "Your last decisions" and in the debrief's mistakes list have a **Review** button. It opens a pop-up showing the card exactly as you saw it, each check to make (camera vs OCR, check digit, booking, VGM, door seal vs booking seal, holds, VBS slot) with ✓/✗, what you chose, the right call and why.
+- When the reason you chose can't apply to that visit (e.g. a seal ticket on an import pick-up), the review says so.
+- The game pauses while the review is open (from the console) and resumes when you close it.
+
 ### Phase 1: Act I stints (gate clerk, yard operator)
 - Landside: public road, two-lane in-gate with OCR and door camera, four-bay trouble window, yard line, one out-gate. Road trucks with VBS slots, drop-offs and pick-ups, dry runs, CODECO and EIR events.
 - Gate cases: clean, OCR misread (check digit fails), seal mismatch, no booking, no VGM, no appointment, customs / line / terminal hold, box not available.

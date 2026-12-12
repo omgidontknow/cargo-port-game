@@ -4,7 +4,7 @@ import { formatContainerNumber } from '../sim/iso6346';
 import { TERMS, TERM_CATS } from '../data/terms';
 import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
-import { gateConsoleHtml, gateSelect, GateUi, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import { gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
 import type { GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
@@ -88,7 +88,7 @@ actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButt
 actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
 actions.on('stint.debrief', () => showDebrief());
 actions.on('codex.open', (a) => showCodex(a.s));
-actions.on('codex.close', () => closeModal());
+actions.on('codex.close', () => actions.trigger('gate.reviewClose'));
 
 // ---- gate clerk
 const send = (cmd: Parameters<GameLoop['command']>[0]) => { game.command(cmd); if (game.paused) stepSim(1); renderPanel(true); };
@@ -97,6 +97,8 @@ const gateTruck = () => (game.sim.landside ? gateSelect(game.sim, gateUi) : null
 actions.on('gate.fix', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
 actions.on('gate.admit', () => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); });
 actions.on('gate.trouble', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); });
+actions.on('gate.review', (a) => showReview(a));
+actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { game.paused = false; resumeAfterReview = false; syncButtons(); } });
 actions.on('gate.refuse', (a) => { const k = gateTruck(); if (k) send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); });
 
 // ---- yard operator
@@ -178,9 +180,19 @@ function showDebrief(): void {
   openModal(`<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span></h2>
     <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
-    ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m) => `<li>${m}</li>`).join('')}</ul>` : ''}
+    ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m, i) => `<li>${m}${r.mistakeRefs[i] !== undefined ? ` <button class="small" data-action="gate.review:d${r.mistakeRefs[i]}">Review</button>` : ''}</li>`).join('')}</ul>` : ''}
     <p class="dim small">Score is a game measure (INVENTED, see ASSUMPTIONS A-022). The KPI names are real.</p>
     <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`);
+}
+/** Review pop-up for one gate decision ("gate.review:<truck>" from the console, ":d<truck>" from the debrief). */
+let resumeAfterReview = false;
+function showReview(a: { n?: number; s?: string }): void {
+  const fromDebrief = typeof a.s === 'string' && a.s.startsWith('d');
+  const id = fromDebrief ? Number(a.s!.slice(1)) : a.n;
+  const e = game.sim.landside?.decisions.find((x) => x.truck === id && x.d.by === 'player');
+  if (!e) { toast('That decision is no longer in the log.'); return; }
+  if (!fromDebrief && !game.paused) { game.paused = true; resumeAfterReview = true; syncButtons(); }
+  openModal(decisionReviewHtml(e.d, fromDebrief));
 }
 function showCodex(key?: string): void {
   const groups = TERM_CATS.map((cat) => {

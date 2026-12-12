@@ -131,9 +131,19 @@ export interface TruckDocs {
   slot: string | null; // VBS appointment window, e.g. "02:00-03:00"
 }
 
+/** What the clerk's card showed at the moment of a decision (for the review pop-up). Data only. */
+export interface GateShown {
+  plate: string; haulier: string; kind: TruckKind; gcase: GateCase;
+  box: string; // the real number (what the door camera image shows)
+  docs: TruckDocs;
+  ocrRead: string | null; ocrFixed: boolean; // DROP only
+  inYard: boolean; pos: string; holds: { customs: boolean; line: boolean; terminal: boolean } | null; // PICK only
+}
+
 export interface GateDecision {
   action: GateAction; reason: GateReason | null; by: 'player' | 'auto'; t: number;
   correct: boolean; verdict: string; expected: string;
+  shown: GateShown;
   kind: 'ok' | 'wrongAdmit' | 'wrongRefuse' | 'needlessTicket' | 'wrongReason' | 'inventory' | 'slowButSafe';
 }
 

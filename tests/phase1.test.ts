@@ -5,6 +5,7 @@ import { makeBot } from '../src/game/bots';
 import { stintReport } from '../src/sim/stint';
 import { checkDigitOk, EXPECTED } from '../src/sim/landside';
 import { Truck } from '../src/sim/types';
+import { decisionReviewHtml } from '../src/view/consoles';
 
 function untilAtGate(g: GameLoop, pred: (k: Truck) => boolean, maxMin = 120): Truck {
   const end = g.sim.t + maxMin * 60;
@@ -37,6 +38,22 @@ describe('Phase 1: gate stint', () => {
     const r = stintReport(g.sim)!;
     expect(r.penalties.some((p) => p.points > 0)).toBe(true);
     expect(r.mistakes.join(' ')).toContain(k.plate);
+  });
+
+  test('a wrong decision keeps a snapshot of the card and the review shows the comparison', () => {
+    const g = new GameLoop('gate-stint', 2);
+    const k = untilAtGate(g, (x) => x.gcase === 'SEAL_MISMATCH');
+    const doorSeal = k.docs.sealOnDoor!, docSeal = k.docs.sealDoc!;
+    g.command({ type: 'GATE', truck: k.id, action: 'ADMIT' });
+    g.sim.step();
+    const e = g.sim.landside!.decisions.find((x) => x.truck === k.id)!;
+    expect(e.d.correct).toBe(false);
+    expect(e.d.shown.docs.sealOnDoor).toBe(doorSeal);
+    const html = decisionReviewHtml(e.d, false);
+    expect(html).toContain(doorSeal);
+    expect(html).toContain(docSeal);
+    expect(html).toContain('Seal: door camera vs booking');
+    expect(html).toContain('Trouble ticket: seal discrepancy');
   });
 
   test('the expected handling refuses holds and tickets fixable problems', () => {

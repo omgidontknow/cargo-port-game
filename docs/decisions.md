@@ -70,3 +70,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-12 · Stints prewarm, then hand over
 - **What**: a stint scenario runs everything automatically until `stint.start`, then the player's seat goes manual. Saves replay from the same prewarm, so they stay deterministic.
 - **Why**: the player starts in a working terminal, not an empty one.
+
+## 2026-12-12 · Gate decisions keep a snapshot of the clerk's card
+- **What**: each `GateDecision` stores `shown` (docs, OCR read, holds, location as displayed). The live card and the review pop-up render from the same snapshot type, so the review shows exactly what the player saw.
+- **Why**: the owner could not tell whether the game or they were wrong. Containers move and holds change after the decision, so re-deriving the card later would lie.

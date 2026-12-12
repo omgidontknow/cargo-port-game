@@ -2,7 +2,7 @@ import { formatContainerNumber, isValidContainerNumber, makeContainerNumber } fr
 import type { Rng } from './rng';
 import type { Sim } from './sim';
 import type { LandsideConfig } from './scenarios';
-import type { Container, GateAction, GateCase, GateDecision, GateReason, Truck, TruckKind, TruckState } from './types';
+import type { Container, GateAction, GateCase, GateDecision, GateReason, GateShown, Truck, TruckKind, TruckState } from './types';
 
 /** Vehicle ids from here up are trucks (tractors use 0..n-1). */
 export const TRUCK_ID0 = 1000;
@@ -422,10 +422,23 @@ export class Landside {
     return null;
   }
 
+  /** Snapshot of the clerk's card for truck k, as it looks now. */
+  shown(k: Truck): GateShown {
+    const sim = this.sim;
+    const c = sim.containers.get(k.box);
+    const inYard = k.kind === 'PICK' && !!c && c.loc.k === 'yard';
+    const pos = inYard && c && c.loc.k === 'yard' ? sim.yard.pos(c.loc.bay, c.loc.row, c.loc.tier) : '';
+    const h = inYard && c?.holds ? { ...c.holds } : inYard ? { customs: false, line: false, terminal: false } : null;
+    return {
+      plate: k.plate, haulier: k.haulier, kind: k.kind, gcase: k.gcase, box: k.box, docs: { ...k.docs },
+      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, inYard, pos, holds: h,
+    };
+  }
+
   private judge(k: Truck, action: GateAction, reason: GateReason | null, by: 'player' | 'auto'): GateDecision {
     const ec = this.effectiveCase(k);
     const exp = EXPECTED[ec];
-    const base = { action, reason, by, t: this.sim.t, expected: EXPECTED[k.gcase].label };
+    const base = { action, reason, by, t: this.sim.t, expected: EXPECTED[k.gcase].label, shown: this.shown(k) };
     const ok = (verdict: string): GateDecision => ({ ...base, correct: true, verdict, kind: 'ok' });
     const bad = (kind: GateDecision['kind'], verdict: string): GateDecision => ({ ...base, correct: false, verdict, kind });
     const unfixedOcr = k.gcase === 'OCR_MISREAD' && !k.ocr?.fixed;
