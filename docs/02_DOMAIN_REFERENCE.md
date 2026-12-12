@@ -79,7 +79,8 @@ From sea to land:
 | **Straddle carrier** | Drives over a row of containers, carrying one; can stack 1-over-2/3. | Both transport and stacking; low density, flexible. |
 | **Terminal tractor + chassis** (ITV, yard truck, prime mover) | Shuttles boxes between quay and yard. | Needs a crane at both ends. The quay crane's rate is often limited by tractor supply. |
 | **AGV / AutoStrad** | Automated horizontal transport. | Late-game automation unlock. |
-| **Reach stacker / empty handler / top-pick** | Mobile lifters, used for empties and small terminals. | Great for early game (cheap, flexible, slow, low density). |
+| **Reach stacker / empty handler / top-pick** | Mobile lifters, used for empties and small terminals. | Great for early game (cheap, flexible, slow, low density). Rate far below an STS crane: planning figures of ~15 moves/h as the primary system, sustained often lower (see `ASSUMPTIONS.md` A-001). |
+| **Mobile harbour crane (MHC)** | Rubber-tyred slewing crane on the quay, common at small multipurpose/container terminals instead of STS cranes. | Lower rates than STS (see A-002). Coldharbour starts with an STS crane; MHCs are a possible later option. |
 
 **Productivity references.**
 - Quay crane gross rates commonly quoted around **25–35 moves per hour**. A US DOT capacity rule of thumb uses a maximum crane productivity of 35 containers/hour and a sustainable rate of 80% of that [7].
@@ -155,7 +156,7 @@ Rather than placing boxes randomly, terminals group them by vessel, destination,
 - **Mixed vs non-mixed storage**: mixing different groups in a stack increases density but causes more rehandling; segregating does the reverse. Space-constrained terminals typically mix [18].
 
 ### 7.2 Rehandles (reshuffles, digging, unproductive moves)
-To get a box that's under others, the ones on top must be moved first. A 2008 simulation found that collecting one container from a full 21-container bay takes about two extra moves on average [18]. A 2026 single-terminal study classed up to 75% of moves as unproductive, with containers needing pre-clearance services accounting for about half of those [18]. **Rehandles are the yard's core cost and the game's core yard puzzle.**
+To get a box that's under others, the ones on top must be moved first. A 2008 simulation found that collecting one container from a full 21-container bay takes about two extra moves on average [18] *(secondary source, verify; the original is probably Zhao & Goodchild's truck-arrival/rehandling work [36], not yet confirmed)*. A 2026 single-terminal study classed up to 75% of moves as unproductive, with containers needing pre-clearance services accounting for about half of those [18]. **Rehandles are the yard's core cost and the game's core yard puzzle.**
 
 ### 7.3 Housekeeping (pre-marshalling)
 Rearranging stacks during quiet periods (often at night) so that upcoming vessel loads and gate deliveries can be served without digging. Research shows housekeeping in non-peak hours improves stacking performance [19]; commercial TOS products now do "predictive housekeeping" using idle time [20].
@@ -167,7 +168,7 @@ Yard productivity falls as the yard fills; terminals typically run at around 60�
 Need a plug point; must be plugged in shortly after landing; **monitored** (temperature checks, alarms); unplugged before moving. A reefer left unplugged too long = cargo claim. Reefer capacity (plugs) is a hard constraint and an investment.
 
 ### 7.6 Dangerous goods (IMDG)
-Stacked in designated areas with **segregation distances** by class (e.g. some classes "away from", "separated from"). Some DG (e.g. explosives) may be "direct delivery only" — not allowed to dwell. Ports keep records of DG type, quantity and location for emergencies [18].
+Stacked in designated areas with **segregation distances** by class (e.g. some classes "away from", "separated from"). Some DG (e.g. explosives) may be "direct delivery only" — not allowed to dwell. Ports keep records of DG type, quantity and location for emergencies [18] *(secondary source, verify; the underlying recommendation is IMO MSC.1/Circ.1216, Revised Recommendations on the Safe Transport of Dangerous Cargoes in Port Areas [37], exact clause not yet checked)*.
 
 ---
 
@@ -196,8 +197,12 @@ A container can leave only when **all** of these are true [28]:
 Other holds exist (e.g. fees, agricultural inspection, "no genset" for reefers) [30]. Customs may select containers for scanning or physical verification [31].
 
 ### 8.4 Free time, storage, demurrage
-- After discharge, an import gets a number of **free days**; after the **last free day (LFD)** storage/demurrage charges accrue. Terminals push dwell down by cutting free time and raising fees; Long Beach cut import free time from five days to four in 2005 [18].
-- **Demurrage** (container in terminal beyond free time) is charged by the line or terminal; **detention** (container outside terminal beyond free time) by the line. The customer pays even when a customs hold causes the delay [32].
+- After discharge, an import gets a number of **free days**; after the **last free day (LFD)** the **terminal charges storage**. Terminals push dwell down by cutting free time and raising fees; Long Beach cut import free time from five to four business days (and export from seven to six) effective July 2005 [35] *(originally reported via [18])*.
+- **Storage** (terminal charge): what the terminal bills for a box sitting in its yard past free time. **This is the terminal's income, and the only one of these the player earns.**
+- **Demurrage** (shipping-line charge): what the **line** bills the cargo owner for using the line's container beyond the line's free time while it is still inside the terminal. Not terminal revenue.
+- **Detention** (shipping-line charge): the line's charge for its container kept outside the terminal beyond free time.
+- The customer pays even when a customs hold causes the delay [32].
+- **Terminology trap:** some US terminals call their own storage charges "demurrage". The codex should mention this; the game uses "storage" for the terminal's charge.
 - **Design use:** storage revenue is real terminal income, but long dwell clogs the yard — a genuine tension.
 
 ---
@@ -306,7 +311,7 @@ Apron · ASC · AGV · BAPLIE · Bay/Row/Tier · Berth window · BMPH · Bill of
 15. Choo, "The crane split and sequencing problem with clearance and yard congestion constraints", MIT. dspace.mit.edu
 16. Identec Solutions, Yard operations knowledge hub. identecsolutions.com
 17. Griffith University research on real-time export storage allocation. research-repository.griffith.edu.au
-18. Marine Insight, "Why were up to 75% of container moves at one terminal classed as unproductive" (2026). marineinsight.com
+18. Marine Insight, "Why were up to 75% of container moves at one terminal classed as unproductive" (2026). marineinsight.com — **secondary source**: it reports the 2008 simulation, the Long Beach free-time change and the DG records recommendation. Those claims are tagged "secondary source, verify"; originals in [35]–[37].
 19. TU Delft thesis on import stacking with housekeeping. repository.tudelft.nl
 20. Kaleris, RTG Optimization / Predictive Housekeeping. kaleris.com
 21. NZ Herald on Ports of Auckland VBS trial. nzherald.co.nz
@@ -323,3 +328,6 @@ Apron · ASC · AGV · BAPLIE · Bay/Row/Tier · Berth window · BMPH · Bill of
 32. Precision (drayage), customs holds and demurrage. precisioninc.com
 33. TRB/NAP Truck Drayage Productivity Guide, ch. 10. nap.nationalacademies.org
 34. Western Cape congestion study (2023) — wind delays. westerncape.gov.za
+35. AJOT, "Port of Long Beach commission votes to reduce free time" (June 2005); FleetOwner, "Long Beach port cuts container free time" (2005). ajot.com, fleetowner.com
+36. Zhao, W. & Goodchild, A. V., "The impact of truck arrival information on container terminal rehandling", *Transportation Research Part E* 46(3), 2010, 327–343. (Candidate original for the 2008 figure; unconfirmed.)
+37. IMO MSC.1/Circ.1216, Revised Recommendations on the Safe Transport of Dangerous Cargoes and Related Activities in Port Areas (2007).

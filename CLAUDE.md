@@ -34,11 +34,13 @@ If something in the docs is wrong about real ports, say so and propose a correct
 ## Stack
 TypeScript + Vite, PixiJS (WebGL) for the world view, DOM for control (TOS) panels, Vitest for tests, GitHub Pages for playable builds. Details in `docs/04_TECH_ARCHITECTURE.md`.
 
-## Git workflow (solo, fast)
-- Work directly on `main`. No branches or PRs unless I ask; for big or risky experiments, ask me whether to use a branch.
-- Commit after each change that works, with a short clear message, then push.
+## Git workflow (hybrid)
+- Work on the session branch (e.g. `claude/...`). Commit after each change that works, with a short clear message, and push the branch.
+- When a task is done and all checks pass ("Run/check it" below), merge it into `main` and push `main`.
+- `main` must always be playable. I only playtest `main`.
+- Tag playtestable builds on `main`, e.g. `v0.1-playtest`.
+- Big or risky experiments stay on their own branch until I say "merge it" or "bin it".
 - Never commit broken code. Finish it or revert it.
-- When I say something is "playtestable", tag it, e.g. `v0.3-playtest`.
 
 ## "Run/check it" means, before every commit
 - Type-check and unit tests pass.
@@ -56,4 +58,4 @@ TypeScript + Vite, PixiJS (WebGL) for the world view, DOM for control (TOS) pane
 - Use subagents only when I ask.
 
 ## Where we are
-Nothing is built yet. **First task:** restate the design in under 300 words and list up to 5 questions or corrections about the docs. Wait for my answers, then start Phase 0 (`docs/05_BUILD_PLAN.md`).
+Design review done (doc fixes committed). Building Phase 0 (`docs/05_BUILD_PLAN.md`).

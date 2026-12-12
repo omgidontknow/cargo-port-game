@@ -3,9 +3,9 @@
 Each phase ends with a build you can play for 15+ minutes, a "what to try" note, updated `ASSUMPTIONS.md`, and scenario tests. Scope is deliberately small per phase; resist adding systems early.
 
 ## Phase 0 — Simulation core + debug view
-**Build:** clock, RNG, event queue, containers (valid ISO numbers), one berth, one STS crane, one yard block with a reach stacker, tractors on a lane graph, work instructions, a single ship call with a small discharge/load list. Debug view: boxes and rectangles, an event log, live KPIs (GCR, rehandles).
-**Play:** watch a ship get worked; pause, step, change speed; see a WI list.
-**Accept:** deterministic replay from seed; GCR tunable into the 25–35 range; headless test passes.
+**Build:** clock, RNG, event queue, containers (valid ISO numbers), one berth, one STS crane, one yard block worked by **two reach stackers** (default scenario), tractors on a lane graph with space reservation, work instructions, a single ship call with a small discharge/load list. A second scenario with **one reach stacker** shows crane starvation. Debug view: boxes and rectangles, an event log, live KPIs (GCR, rehandles).
+**Play:** watch a ship get worked; pause, step, change speed; see a WI list; compare the one- and two-reach-stacker scenarios.
+**Accept:** deterministic replay from seed; the STS crane's **own cycle** gives 25–35 moves/h in a test where boxes are supplied and taken away instantly (GCR in the full scenarios is emergent and may be lower); headless invariant + soak tests pass.
 
 ## Phase 1 — Act I stints: Yard operator & Gate clerk
 **Build:** block bay/row/tier view; manual slot choice; rehandle counting; trucks with bookings; gate checks (check digit, seal, booking); trouble window; import releases (customs/line/terminal holds).

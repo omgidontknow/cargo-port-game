@@ -81,7 +81,7 @@ Each tier: unlock cost, configurable parameters, a failure mode (e.g. pooling op
 9. **Codex** and contextual term popups.
 
 ## 9. Economy (first pass, all tunable, tagged SIMPLIFIED)
-- Income: per-move handling (by type, surcharges for reefer/DG/OOG/restow/hatch cover), storage after free time, reefer power/day, VBS/gate fees.
+- Income: per-move handling (by type, surcharges for reefer/DG/OOG/restow/hatch cover), **storage** after free time (terminal's charge; demurrage and detention are the line's charges, not terminal income), reefer power/day, VBS/gate fees.
 - Costs: labour per shift-gang (paid full shift), equipment capex (with delivery lead time) and opex, energy, maintenance, fines (truck idle, late departure penalties per contract), claims (reefer, damage).
 - Reputation per line: driven by berth reliability, BMPH vs promise, roll-overs, claims.
 

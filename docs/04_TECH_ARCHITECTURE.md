@@ -58,7 +58,7 @@ CHANGELOG.md
 6. Save format versioned from day one.
 
 ## 5. Dev workflow with Claude
-- One phase = one branch → playable build → merge.
+- **Hybrid branching.** Work happens on a working branch. When a task is done and all checks pass, merge into `main` and push. `main` is always playable and is the only thing playtested; playtestable builds are tagged on `main` (e.g. `v0.1-playtest`). Big experiments stay on their own branch until the owner says "merge it" or "bin it".
 - Each phase updates `ASSUMPTIONS.md`, `CHANGELOG.md` and adds scenario tests.
 - `BACKLOG.md` is numbered; "do N" builds item N.
 - Keep experiments (e.g. RTG Operator, Block Plan, Gate In) as separate folders/branches or chat artifacts; port proven mechanics into `/src/sim` deliberately, not by copy-paste of whole prototypes.
