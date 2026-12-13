@@ -7,7 +7,8 @@ export interface LandsideConfig {
   /** 'normal' ~ real trouble rates (~5%); 'stint' = a bad night with many problems (INVENTED, A-021). */
   problemMix: 'normal' | 'stint';
   /** Guided shift: once the player takes over, arrivals follow this list of problems in order, then the mix. */
-  script?: GateCase[];
+  /** 'OCR_MISREAD+NO_VGM' = a misread that hides a second problem. */
+  script?: (GateCase | `OCR_MISREAD+${GateCase}`)[];
 }
 
 /** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
@@ -81,7 +82,7 @@ export const SCENARIOS: Scenario[] = [
     landside: {
       trucksPerHour: 15, exportShare: 0.5, problemMix: 'normal',
       // INVENTED teaching order (D6): easy first, one new problem at a time, the commonest ones twice.
-      script: ['CLEAN', 'CLEAN', 'OCR_MISREAD', 'CLEAN', 'SEAL_MISMATCH', 'CLEAN', 'CUSTOMS_HOLD', 'NO_BOOKING', 'CLEAN', 'TERMINAL_HOLD', 'NO_VGM', 'LINE_HOLD', 'CLEAN', 'NO_APPOINTMENT', 'OCR_MISREAD', 'NOT_AVAILABLE'],
+      script: ['CLEAN', 'CLEAN', 'OCR_MISREAD', 'CLEAN', 'SEAL_MISMATCH', 'CLEAN', 'CUSTOMS_HOLD', 'NO_BOOKING', 'CLEAN', 'TERMINAL_HOLD', 'NO_VGM', 'LINE_HOLD', 'CLEAN', 'NO_APPOINTMENT', 'OCR_MISREAD+NO_VGM', 'NOT_AVAILABLE'],
     },
     stint: {
       role: 'gate', title: 'Gate clerk: first shift', start: 6 * 60, length: 60 * 60, speed: 5, guided: true,

@@ -14,7 +14,7 @@ const TRUCK_VMAX = 7.0; // terminal speed limit (as tractors)
 /** Correct handling per problem (docs: domain §8.1-8.3; A-019). */
 export const EXPECTED: Record<GateCase, { action: GateAction; reason: GateReason | null; label: string }> = {
   CLEAN: { action: 'ADMIT', reason: null, label: 'Admit' },
-  OCR_MISREAD: { action: 'ADMIT', reason: null, label: 'Fix the OCR read, then admit' },
+  OCR_MISREAD: { action: 'ADMIT', reason: null, label: 'Correct the box number, then admit' },
   SEAL_MISMATCH: { action: 'TROUBLE', reason: 'SEAL', label: 'Trouble ticket: seal discrepancy' },
   NO_BOOKING: { action: 'TROUBLE', reason: 'NO_BOOKING', label: 'Trouble ticket: no booking' },
   NO_VGM: { action: 'TROUBLE', reason: 'NO_VGM', label: 'Trouble ticket: no VGM' },
@@ -127,8 +127,8 @@ export class Landside {
   }
 
   /** Dev: a truck arrives now, with the given problem if possible (E1). Returns an error message or null. */
-  devTruck(gcase?: GateCase): string | null {
-    return this.createTruck(gcase, gcase && kindFor(gcase)) ? null : 'no truck sent: the yard is too full for exports, or there is no import box to collect';
+  devTruck(gcase?: GateCase, misread?: boolean): string | null {
+    return this.createTruck(gcase, misread ? 'DROP' : gcase && kindFor(gcase), misread) ? null : 'no truck sent: the yard is too full for exports, or there is no import box to collect';
   }
 
   /** Guided shift: the next scripted arrival (only once the player is in charge). */
@@ -136,14 +136,16 @@ export class Landside {
   private arrive(): void {
     const script = this.cfg.script;
     if (script && this.sim.stintActive && this.scriptIdx < script.length) {
-      const c = script[this.scriptIdx];
-      if (this.createTruck(c, kindFor(c))) this.scriptIdx++;
+      const entry = script[this.scriptIdx];
+      const both = entry.startsWith('OCR_MISREAD+');
+      const c = (both ? entry.slice('OCR_MISREAD+'.length) : entry) as GateCase;
+      if (this.createTruck(c, both ? 'DROP' : kindFor(c), both || undefined)) this.scriptIdx++;
       return;
     }
     this.createTruck();
   }
 
-  private createTruck(force?: GateCase, forceKind?: TruckKind): boolean {
+  private createTruck(force?: GateCase, forceKind?: TruckKind, forceMisread?: boolean): boolean {
     const sim = this.sim;
     const yard = sim.yard;
     let kind: TruckKind = this.rng.next() < this.cfg.exportShare ? 'DROP' : 'PICK';
@@ -170,7 +172,10 @@ export class Landside {
       sealOnDoor = gcase === 'SEAL_MISMATCH' ? this.seal(code) : c.seal;
       vgm = gcase === 'NO_VGM' ? null : c.grossKg;
       booking = gcase === 'NO_BOOKING' ? null : `${code}${this.rng.int(2600000, 2699999)}`;
-      ocr = { read: gcase === 'OCR_MISREAD' ? this.misread(c.id) : c.id, fixed: false };
+      // An OCR misread can also hide a second, unrelated problem (both happen independently; A-027).
+      const alsoMisread = gcase !== 'OCR_MISREAD' && gcase !== 'CLEAN' && (forceMisread ?? (force === undefined && this.rng.next() < (this.cfg.problemMix === 'stint' ? 0.2 : 0.03)));
+      const mis = gcase === 'OCR_MISREAD' || alsoMisread;
+      ocr = { read: mis ? this.misread(c.id) : c.id, fixed: false, wasMisread: mis };
     } else if (gcase === 'NOT_AVAILABLE') {
       box = makeContainerNumber(code, this.serial++);
       booking = `REL${this.rng.int(100000, 999999)}`;
@@ -484,7 +489,9 @@ export class Landside {
   private judge(k: Truck, action: GateAction, reason: GateReason | null, by: 'player' | 'auto'): GateDecision {
     const ec = this.effectiveCase(k);
     const exp = EXPECTED[ec];
-    const base = { action, reason, by, t: this.sim.t, expected: EXPECTED[k.gcase].label, shown: this.shown(k) };
+    const both = !!k.ocr?.wasMisread && k.gcase !== 'OCR_MISREAD';
+    const expected = both ? `Correct the box number, then ${EXPECTED[k.gcase].label.charAt(0).toLowerCase()}${EXPECTED[k.gcase].label.slice(1)}` : EXPECTED[k.gcase].label;
+    const base = { action, reason, by, t: this.sim.t, expected, shown: this.shown(k) };
     const ok = (verdict: string): GateDecision => ({ ...base, correct: true, verdict, kind: 'ok' });
     const bad = (kind: GateDecision['kind'], verdict: string): GateDecision => ({ ...base, correct: false, verdict, kind });
     const unfixedOcr = !!k.ocr && k.ocr.read !== k.box;

@@ -156,7 +156,7 @@ export interface Truck {
   box: string; // carried (DROP) or to collect (PICK)
   gcase: GateCase;
   docs: TruckDocs;
-  ocr: { read: string; fixed: boolean; typed?: boolean } | null; // DROP only: OCR read of the box on the chassis (typed = the clerk keyed it in)
+  ocr: { read: string; fixed: boolean; typed?: boolean; /** the camera misread it on arrival */ wasMisread?: boolean } | null; // DROP only: OCR read of the box on the chassis (typed = the clerk keyed it in)
   state: TruckState;
   stateSince: number;
   veh: Vehicle | null;

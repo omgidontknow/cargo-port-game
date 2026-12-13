@@ -51,7 +51,7 @@ let cardLockMs = 1000; // after the card changes by itself; shorter when the pla
 // ---- preview builds (branch deploys live under /preview/<branch>/)
 const pm = location.pathname.match(/\/preview\/([^/]+)\//);
 $('build').textContent = `build ${BUILD}`;
-const syncPlainBtn = () => { const b = $('plainBtn'); b.textContent = `Plain English: ${gateUi.plain ? 'on' : 'off'}`; b.classList.toggle('on', gateUi.plain); };
+const syncPlainBtn = () => { const b = $('plainBtn'); b.textContent = `Plain English${gateUi.plain ? ' ✓' : ''}`; b.classList.toggle('on', gateUi.plain); };
 syncPlainBtn();
 if (pm) { const el = $('preview'); el.textContent = `PREVIEW: ${decodeURIComponent(pm[1])} · ${BUILD}`; el.hidden = false; }
 
@@ -77,6 +77,11 @@ actions.on('ui.map', () => {
   const off = document.body.classList.toggle('mapOff');
   $('mapBtn').textContent = `Map: ${off ? 'off' : 'on'}`;
   if (!off) requestAnimationFrame(() => renderer.clamp());
+});
+actions.on('ui.bigMap', () => {
+  const on = document.body.classList.toggle('bigMap');
+  $('bigMapBtn').textContent = on ? '⤡ Back to the console' : '⤢ Big map';
+  requestAnimationFrame(() => renderer.fitAll());
 });
 actions.on('view.all', () => renderer.fitAll());
 // Tap on the map: what is this? (A tap in the yard stint's block view still works through the console.)
@@ -122,8 +127,10 @@ const DEV_CASES: [string, string][] = [
   ['NO_APPOINTMENT', 'no appointment'], ['CUSTOMS_HOLD', 'customs hold'], ['LINE_HOLD', 'line hold'], ['TERMINAL_HOLD', 'storage unpaid'], ['NOT_AVAILABLE', 'box not here'],
 ];
 actions.on('dev.trucks', (a) => {
-  send({ type: 'DEV_TRUCKS', n: a.n ?? 1, gcase: a.s === 'any' ? undefined : (a.s as GateCase) });
-  toast(`Sent ${a.n ?? 1} truck${(a.n ?? 1) > 1 ? 's' : ''}${a.s === 'any' ? '' : `: ${DEV_CASES.find((c) => c[0] === a.s)?.[1]}`}`);
+  const misread = !!a.s?.startsWith('M_');
+  const c = misread ? a.s!.slice(2) : a.s;
+  send({ type: 'DEV_TRUCKS', n: a.n ?? 1, gcase: c === 'any' ? undefined : (c as GateCase), misread: misread || undefined });
+  toast(`Sent ${a.n ?? 1} truck${(a.n ?? 1) > 1 ? 's' : ''}${c === 'any' ? '' : `: ${misread ? 'OCR misread + ' : ''}${DEV_CASES.find((x) => x[0] === c)?.[1]}`}`);
 });
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
@@ -140,9 +147,10 @@ const send = (cmd: Parameters<GameLoop['command']>[0]) => { game.command(cmd); i
 actions.on('gate.select', (a) => { gateUi.sel = a.n ?? null; cardLockMs = 300; renderPanel(true); cardLockMs = 1000; });
 const gateTruck = () => (game.sim.landside ? gateSelect(game.sim, gateUi) : null);
 /** The truck on the card, if it has been on screen long enough to have been read (stops a double tap deciding the next truck). */
-function decidable(): ReturnType<typeof gateTruck> {
+function decidable(fix = false): ReturnType<typeof gateTruck> {
   const k = gateTruck();
   if (!k) return null;
+  if (!fix && gateUi.fixing === k.id) { toast('Finish correcting the box number first: Use this number, or Cancel.'); return null; }
   if (k.id !== cardTruck || performance.now() - cardSwitchAt < cardLock) { toast(`New truck on the card: ${k.plate}. Check it first.`); return null; }
   return k;
 }
@@ -168,7 +176,7 @@ actions.on('gate.fix', () => {
 });
 actions.on('gate.fixCancel', () => { gateUi.fixing = null; renderPanel(true); });
 actions.on('gate.fixApply', () => {
-  const k = decidable(); const inp = document.getElementById('fixIn') as HTMLInputElement | null;
+  const k = decidable(true); const inp = document.getElementById('fixIn') as HTMLInputElement | null;
   if (!k || !inp || gateUi.fixing !== k.id) return;
   const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!/^[A-Z]{4}\d{7}$/.test(v)) { fixFeedback('A box number is 4 letters and 7 digits (the last is the check digit).'); return; }
@@ -227,6 +235,8 @@ actions.on('dev.copyState', async () => {
 // ---- controls
 const scenarioSel = $<HTMLSelectElement>('scenario');
 for (const s of SCENARIOS) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; scenarioSel.appendChild(o); }
+// Picking a scenario starts it (the seed and "New game" live under Menu).
+scenarioSel.addEventListener('change', () => { scenarioSel.blur(); newGame(scenarioSel.value, Number($<HTMLInputElement>('seed').value) || 1); });
 const speedsEl = $('speeds');
 for (const sp of SPEEDS) {
   const b = document.createElement('button');
@@ -328,10 +338,11 @@ function renderDev(): void {
     <h4>Preset scenarios</h4>
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
     <h4>Time</h4>
-    <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button></div>
+    <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button><button data-action="time.minute">+1 min</button></div>
     ${game.sim.landside ? `<h4>Send trucks now</h4>
     <div class="row"><button data-action="dev.trucks:any:5">5 trucks (random)</button><button data-action="dev.trucks:any:1">1 truck</button></div>
     <div class="row">${DEV_CASES.map(([c, l]) => `<button data-action="dev.trucks:${c}:1">${l}</button>`).join('')}</div>
+    <div class="row">${['SEAL_MISMATCH', 'NO_BOOKING', 'NO_VGM', 'NO_APPOINTMENT'].map((c) => `<button data-action="dev.trucks:M_${c}:1">misread + ${DEV_CASES.find((x) => x[0] === c)![1]}</button>`).join('')}</div>
     <div class="dim small">Trucks queue outside the gate. Logged as commands, so saves replay them.</div>` : ''}
     <h4>Plain-English helper</h4>
     <div class="row"><button data-action="dev.plain" class="${gateUi.plain ? 'on' : ''}">Explain everything in plain words (${gateUi.plain ? 'on' : 'off'})</button></div>
@@ -524,7 +535,7 @@ function stintHud(): string {
   const sim = game.sim;
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
-  return `<b class="role">${st.title}</b><span class="left">${left > 0 ? `${Math.ceil(left / 60)} min left` : 'shift over'}</span><button data-action="stint.debrief">${left > 0 ? 'Debrief so far' : 'Debrief'}</button>`;
+  return `<b class="role">${st.title}</b><span class="left">${left > 0 ? `${Math.ceil(left / 60)} min left` : 'shift over'}</span><button data-action="stint.debrief" title="${left > 0 ? 'How the shift is going so far' : 'End-of-shift report'}">Debrief</button>`;
 }
 
 function gateInfo(): string {

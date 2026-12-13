@@ -197,7 +197,7 @@ export class WorldRenderer {
       if (this.hl.vehicles.has(k.id)) {
         g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 5; g.lineCap = 'round'; poly(g, spine); g.stroke(); g.lineCap = 'butt';
       }
-      this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused);
+      this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused, !k.load && k.kind === 'PICK' && !k.served);
     }
 
     // Status rings: amber = held up for 30 s+, red = stuck behind something for over 2 minutes.
@@ -280,7 +280,7 @@ export class WorldRenderer {
     g.fillText('Public road', x + 4, L.fenceY + 14);
     g.fillText('to the motorway', -44, L.outY - 4);
     g.font = this.f(2.6); g.fillStyle = '#8796a3';
-    if (g.getTransform().a / (window.devicePixelRatio || 1) >= 2) { g.fillText('Gate 1', x - 12, L.gateY + 16.5); g.fillText('Gate 2', x + 2, L.gateY + 16.5); }
+    if (g.getTransform().a / (window.devicePixelRatio || 1) >= 3.2) { g.fillText('Gate 1', x - 12, L.gateY + 16.5); g.fillText('Gate 2', x + 2, L.gateY + 16.5); }
   }
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
@@ -315,7 +315,7 @@ export class WorldRenderer {
     g.fillText(`${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8);
   }
 
-  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, cab = COLORS.tractor, refused = false): void {
+  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, cab = COLORS.tractor, refused = false, awaiting = false): void {
     const n = spine.length - 1;
     const front = spine[n], back = spine[0];
     const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
@@ -333,6 +333,12 @@ export class WorldRenderer {
       g.strokeStyle = boxColor(box); g.lineWidth = 2.2;
       const pts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
       poly(g, pts); g.stroke();
+    }
+    else if (awaiting) {
+      // Collection truck, empty trailer: a faint dashed import-blue slot where its box will go.
+      const pts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
+      g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 2.2; g.setLineDash([1.2, 0.9]);
+      poly(g, pts); g.stroke(); g.setLineDash([]);
     }
     if (scale > 3) { g.fillStyle = '#fff'; g.font = this.f(2.2); g.fillText(name, back.x - 1, back.y - 2); }
   }

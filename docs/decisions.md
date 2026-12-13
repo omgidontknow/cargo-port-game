@@ -132,3 +132,14 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-13 · Seal checked by eye
 - **What**: the card shows the booking's seal number only; the player compares it with the tag in the door image. No ✓/✗ on that line; the summary reminds the player to check it. The review shows both numbers.
 - **Why**: owner's choice (option b). The card used to show the door seal as if a machine had read it, which contradicted "from the image". Real practice: seals are often checked by the clerk from the image (unverified detail, A-026).
+
+## 2026-12-13 · Title bar split over the two columns
+- **What**: the bar's right half sits exactly over the console and starts with the role box (left-aligned, the panel's heading), then the scenario picker, then Codex / Plain English / Menu / Dev at the far right.
+- **Why**: owner asked for role/time above the role panel; left-aligned reads as the primary focus of that column.
+
+## 2026-12-13 · Whole map limited by width; Big map mode
+- **What**: whole-map framing trimmed; a Big map toggle hides the console so the map gets the full screen.
+- **Why**: the quay and yard are ~480 m long, so in a ~700 px column the whole map cannot be much larger. A shorter quay would change the terminal (open question to the owner).
+
+## 2026-12-13 · Decision buttons hidden while correcting the box number
+- **Why**: Admit sat right under "Use this number"; a misclick could admit a box with a wrong number.

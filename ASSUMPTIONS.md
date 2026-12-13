@@ -197,3 +197,8 @@ Game: the first gate shift is quieter (15 trucks/h) and, once the player takes o
 Tag: SIMPLIFIED
 Real world: OCR portals read the container number and ISO size/type, and usually the truck plate; seal numbers are often checked by the clerk from the image rather than read by OCR (practice varies; unverified detail).
 Game: the card groups "From the gate camera" (box number and size/type by OCR; the seal is checked by the clerk's eye: the card shows only the booking's seal number to compare with the tag in the image) and "From the system" (booking ref, weight/VGM, appointment, holds). Only the box number can be misread for now (C2 awaiting the owner). The clerk types the correction from the image (REAL practice for remote clerks).
+
+## A-027 OCR misread combined with a second problem
+Tag: SIMPLIFIED
+Real world: OCR misreads and document problems are independent, so both can happen on one visit; the clerk fixes the read first, then the lookups run.
+Game: on a bad night 20% of drop-offs with a document problem are also misread (3% on a normal day). INVENTED rates.

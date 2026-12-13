@@ -32,7 +32,7 @@ export type Command =
   /** FIX with `value`: the clerk types the number from the image (C3). Without: corrected for you (bots, old saves). */
   | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason; value?: string }
   /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
-  | { type: 'DEV_TRUCKS'; n: number; gcase?: GateCase };
+  | { type: 'DEV_TRUCKS'; n: number; gcase?: GateCase; misread?: boolean };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -215,7 +215,7 @@ export class Sim {
     if (c.type === 'DEV_TRUCKS') {
       if (!this.landside) { this.reject('no gate in this scenario'); return; }
       for (let i = 0; i < Math.max(1, Math.min(10, c.n)); i++) {
-        const err = this.landside.devTruck(c.gcase);
+        const err = this.landside.devTruck(c.gcase, c.misread);
         if (err) { this.reject(err); break; }
       }
     }

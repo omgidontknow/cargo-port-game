@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Playtest round 4
+- **OCR misread + a second problem**: some drop-offs are misread *and* have another issue (seal, booking, VGM, appointment). It only shows once you correct the box number. "What should I do?" says "correct it first" without giving the rest away. Dev menu can send these; the guided shift includes one.
+- **Correcting the box number hides Admit, Trouble ticket and Refuse** until you press Use this number or Cancel (no more misclicks).
+- **Delivery vs collection**: coloured badge on the card (⬇ orange delivering an export / ⬆ blue collecting an import), coloured card edge and lane chips; pick-ups get a rear-camera photo of the empty trailer; on the map, collection trucks show a faint dashed blue slot where their box will go.
+- **Title bar**: two halves. Over the map: title, build, play/speeds, clock. Over the console: role, time left, Debrief, scenario (picking one starts it), then Codex, Plain English, Menu, Dev. Step and +1 min moved to the dev menu (keys . and , still work).
+- **Trouble window** is a fixed grid of six bays, so the card no longer jumps as bays fill.
+- **Map**: tighter whole-map framing, and a **Big map** button that gives the map the whole screen.
+- Trouble ticket and Refuse buttons start with a capital letter. Scroll bars match the dark UI.
+
 ### Seal is a by-eye check
 - The card no longer reads the seal for you. It shows the booking's seal number; you compare it with the tag in the camera image. The summary says "System checks pass. Now check the seal by eye."
 - The decision review still shows door seal vs booking seal side by side, so you can see what you missed.

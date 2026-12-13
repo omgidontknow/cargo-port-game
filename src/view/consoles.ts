@@ -3,7 +3,7 @@ import type { Truck, GateReason, GateShown, GateCase, GateDecision } from '../si
 import { formatContainerNumber as fmt, isValidContainerNumber } from '../sim/iso6346';
 import { EXPECTED, REASON_LABEL } from '../sim/landside';
 import type { Highlights } from './world';
-import { doorPhoto } from './camera';
+import { doorPhoto, trailerPhoto } from './camera';
 
 /** Shared little UI helpers. */
 export const term = (key: string, label?: string) => `<span class="term" data-term="${key}">${label ?? key}</span>`;
@@ -50,13 +50,15 @@ export function gateConsoleHtml(sim: Sim, ui: GateUi, hl: Highlights): string {
       return `<button class="lane held" disabled><b>${st.name}</b> ${t.plate}<br><span class="dim">${t.state === 'waitTrouble' ? 'ticket raised, waiting for a trouble bay' : 'admitted, waiting for space in the holding area'}</span></button>`;
     }
     const here = t.state === 'atGate';
-    return `<button class="lane ${t.id === ui.sel ? 'on' : ''}" data-action="gate.select:${t.id}" ${here ? '' : 'disabled'}><b>${st.name}</b> ${t.plate}<br><span class="dim">${t.kind === 'DROP' ? 'drop-off' : 'pick-up'} · ${here ? `waiting ${mins(sim.t - t.tGate)}` : 'pulling in'}</span></button>`;
+    return `<button class="lane ${t.id === ui.sel ? 'on' : ''}" data-action="gate.select:${t.id}" ${here ? '' : 'disabled'}><b>${st.name}</b> ${t.plate}<br><span class="dim">${t.kind === 'DROP' ? '<span class="chip drop">⬇ delivery</span>' : '<span class="chip pick">⬆ collection</span>'} · ${here ? `waiting ${mins(sim.t - t.tGate)}` : 'pulling in'}</span></button>`;
   }).join('');
   const outside = ls.trucks.filter((x) => ['outside', 'toGateLine', 'atGateLine'].includes(x.state)).length;
+  // Fixed grid (one cell per bay, two lines each) so the card below never jumps as bays fill.
   const tw = land.troubleStands.map((sid) => {
     const t = ls.trucks.find((x) => x.stand === sid && (x.state === 'atTrouble' || x.state === 'toTrouble'));
     const st = sim.layout.net.stands[sid];
-    return `<span class="tw ${t ? 'busy' : ''}">${st.name}${t ? ` ${t.plate}${t.trouble ? ` · ${Number.isFinite(t.trouble.until) ? `${mins(t.trouble.until - sim.t)} left` : 'pulling in'}` : ''}` : ' free'}</span>`;
+    const left = !t?.trouble ? '' : Number.isFinite(t.trouble.until) ? ` · ${Math.max(1, Math.ceil((t.trouble.until - sim.t) / 60))}m` : ' · due';
+    return `<span class="tw ${t ? 'busy' : ''}"><b>${st.name}${left}</b><span>${t ? t.plate : 'free'}</span></span>`;
   }).join('');
   const waitingTW = ls.trucks.filter((x) => x.state === 'waitTrouble').length;
 
@@ -67,7 +69,8 @@ export function gateConsoleHtml(sim: Sim, ui: GateUi, hl: Highlights): string {
   return `
     <h3>${term('Gate', 'In-gate')} · clerk console</h3>
     <div class="lanes">${lanes}</div>
-    <div class="dim qline">Queue outside: <b>${outside}</b> · ${term('Trouble', 'Trouble window')}: ${tw}${waitingTW ? ` · <span class="warn">${waitingTW} waiting for a bay</span>` : ''}</div>
+    <div class="dim qline">Queue outside the gate: <b>${outside}</b> · Waiting for a trouble bay: <b class="${waitingTW ? 'warn' : ''}">${waitingTW}</b></div>
+    <div class="twgrid" aria-label="Trouble window bays"><span class="twlbl">${term('Trouble', 'Trouble window')}</span>${tw}</div>
     ${card}
     ${recent ? `<h3>Your last decisions</h3><div class="verdicts">${recent}</div>` : ''}`;
 }
@@ -81,16 +84,21 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
   const ls = sim.landside!;
   const v = ls.shown(k);
   const rs = REASONS[k.kind];
-  const btn = (kind: 'trouble' | 'refuse', r: GateReason) => `<button data-action="gate.${kind}:${r}">${REASON_LABEL[r]}</button>`;
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const btn = (kind: 'trouble' | 'refuse', r: GateReason) => `<button data-action="gate.${kind}:${r}">${cap(REASON_LABEL[r])}</button>`;
   let answer = '';
   if (ui.plain) {
     const ec = ls.effectiveCase(k);
+    // A misread hides the rest: the honest advice is "correct it first", without revealing what is behind it.
+    const wrongRead = !!k.ocr && k.ocr.read !== k.box;
+    const head = wrongRead ? 'First: correct the box number' : `Right call: ${EXPECTED[ec].label}`;
+    const why = wrongRead ? `${WHY.OCR_MISREAD} Once it is right, the other checks run, and there may be another problem behind it.` : WHY[ec];
     answer = ui.answer === k.id
-      ? `<div class="hint answer"><b>Right call: ${EXPECTED[ec].label}.</b><br>${WHY[ec]} <button class="small" data-action="gate.answer">Hide</button></div>`
+      ? `<div class="hint answer"><b>${head}.</b><br>${why} <button class="small" data-action="gate.answer">Hide</button></div>`
       : '<div class="row1"><button data-action="gate.answer">What should I do?</button></div>';
   }
   return `
-    <div class="card" id="gatecard" data-truck="${k.id}">
+    <div class="card ${k.kind === 'DROP' ? 'v-drop' : 'v-pick'}" id="gatecard" data-truck="${k.id}">
       ${cardView(v, ui.plain, ui.seen)}
       <div class="decide">
         ${answer}
@@ -100,10 +108,11 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
           <div id="fixCd" class="dim">4 letters, 6 digits, then the check digit.</div>
           <div class="row1"><button class="primary" data-action="gate.fixApply">Use this number</button><button data-action="gate.fixCancel">Cancel</button></div>
         </div>` : ''}
-        <div class="row1">${k.kind === 'DROP' && ui.fixing !== k.id ? '<button data-action="gate.fix" title="key F">Correct the box number</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
+        ${ui.fixing === k.id ? '<div class="dim small">Decision buttons come back when you use the number or cancel.</div>' : `
+        <div class="row1">${k.kind === 'DROP' ? '<button data-action="gate.fix" title="key F">Correct the box number</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
         ${plainLine(ui.plain, 'Admit = let the truck in. Trouble ticket = send it to the office window to sort out a problem that can be fixed there. Refuse = turn it away: only someone else (customs, the line, the haulier) can fix it.')}
         <div class="lbl">${term('Trouble', 'Trouble ticket')}:</div><div class="reasons">${rs.trouble.map((r) => btn('trouble', r)).join('')}</div>
-        <div class="lbl">Refuse:</div><div class="reasons">${rs.refuse.map((r) => btn('refuse', r)).join('')}</div>
+        <div class="lbl">Refuse:</div><div class="reasons">${rs.refuse.map((r) => btn('refuse', r)).join('')}</div>`}
       </div>
     </div>`;
 }
@@ -206,10 +215,15 @@ function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
         ${photo ? `<img class="camimg" src="${photo}" alt="Camera image of the rear doors" draggable="false">` : `<div class="dim">[camera image: ${fmt(v.box)}, seal ${d.sealOnDoor ?? 'none'}]</div>`}
         ${plainLine(plain, 'A photo of the box\'s doors: the real box number is painted on the right door; the yellow tag is the seal (tamper lock) with its number. Check each line below against it.')}
         <table class="tx">${rows('cam')}</table></div>`
-    : '';
+    : (() => {
+      const tp = trailerPhoto(v.plate, 'IN-GATE CAM 2 · REAR');
+      return `<div class="grp cam"><div class="grph">From the gate camera</div>
+        ${tp ? `<img class="camimg" src="${tp}" alt="Camera image: empty trailer" draggable="false">` : '<div class="dim">[camera image: empty trailer]</div>'}
+        <div class="camcap dim">Empty trailer: nothing to check on the camera. The checks are all in the system.</div></div>`;
+    })();
   return `
       <div class="txhead"><b class="big">${v.plate}</b> <span class="dim">${v.haulier}</span><br>
-        ${v.kind === 'DROP' ? 'Drop-off: export box' : 'Pick-up: import box (empty trailer)'}</div>
+        ${v.kind === 'DROP' ? '<span class="visit drop">⬇ Delivering an export box</span>' : '<span class="visit pick">⬆ Collecting an import box <span class="dim">(empty trailer)</span></span>'}</div>
       ${plainLine(plain, v.kind === 'DROP' ? 'This truck is bringing an export box to go on a ship.' : 'This truck has come with an empty trailer to collect an import box that came off a ship.')}
       <div class="summary ${summaryState}">${summary}</div>
       ${cam}

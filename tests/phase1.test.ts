@@ -13,7 +13,7 @@ function untilAtGate(g: GameLoop, pred: (k: Truck) => boolean, maxMin = 120): Tr
     const at = g.sim.landside!.trucks.filter((x) => x.state === 'atGate' && !x.decision);
     const k = at.find(pred);
     if (k) return k;
-    for (const x of at) { const e = EXPECTED[x.gcase]; if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' }); g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined }); }
+    for (const x of at) { const e = EXPECTED[x.gcase]; if (x.ocr && x.ocr.read !== x.box) g.command({ type: 'GATE', truck: x.id, action: 'FIX' }); g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined }); }
     g.sim.step();
   }
   throw new Error('no matching truck reached the gate');
@@ -67,9 +67,11 @@ describe('Phase 1: gate stint', () => {
     const end = g.sim.t + 4 * 3600;
     while (g.sim.t < end && seen.size < Object.keys(want).length) {
       for (const x of ls.trucks.filter((k) => k.state === 'atGate' && !k.decision)) {
-        if (want[x.gcase]) { expect(cardSummary(ls.shown(x)), x.gcase).toMatch(want[x.gcase]); seen.add(x.gcase); }
+        const hidden = x.gcase !== 'OCR_MISREAD' && x.ocr && x.ocr.read !== x.box; // misread hiding a second problem
+        if (hidden) expect(cardSummary(ls.shown(x)), 'misread + ' + x.gcase).toMatch(/check digit.*camera image/);
+        else if (want[x.gcase]) { expect(cardSummary(ls.shown(x)), x.gcase).toMatch(want[x.gcase]); seen.add(x.gcase); }
         const e = EXPECTED[x.gcase];
-        if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
+        if (x.ocr && x.ocr.read !== x.box) g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
         g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined });
       }
       g.sim.step();
@@ -167,13 +169,13 @@ describe('Guided first shift (D6)', () => {
       for (const k of g.sim.landside!.trucks) if (!known.has(k.id)) { known.add(k.id); seen.push(k.gcase); }
       for (const x of g.sim.landside!.trucks.filter((k) => k.state === 'atGate' && !k.decision)) {
         const e = EXPECTED[x.gcase];
-        if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
+        if (x.ocr && x.ocr.read !== x.box) g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
         g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined });
       }
       g.sim.step();
     }
     expect(seen.length).toBeGreaterThan(5);
-    expect(seen).toEqual(script.slice(0, seen.length));
+    expect(seen).toEqual(script.slice(0, seen.length).map((e) => e.replace('OCR_MISREAD+', '')));
   });
 });
 
@@ -191,5 +193,20 @@ describe('Typed OCR correction (C3)', () => {
     g.command({ type: 'GATE', truck: k2.id, action: 'FIX', value: typo });
     g.command({ type: 'GATE', truck: k2.id, action: 'ADMIT' }); g.sim.step();
     expect(k2.decision!.kind).toBe('inventory');
+  });
+});
+
+describe('OCR misread hiding a second problem', () => {
+  test('after the correction the real problem shows, and the expected call says both', () => {
+    const g = new GameLoop('gate-stint', 4);
+    g.command({ type: 'DEV_TRUCKS', n: 1, gcase: 'NO_VGM', misread: true });
+    g.sim.step();
+    const k = untilAtGate(g, (x) => x.gcase === 'NO_VGM' && !!x.ocr?.wasMisread);
+    expect(cardSummary(g.sim.landside!.shown(k))).toMatch(/check digit/);
+    g.command({ type: 'GATE', truck: k.id, action: 'FIX', value: k.box }); g.sim.step();
+    expect(cardSummary(g.sim.landside!.shown(k))).toMatch(/1 problem: no VGM/);
+    g.command({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: 'NO_VGM' }); g.sim.step();
+    expect(k.decision!.correct).toBe(true);
+    expect(k.decision!.expected).toBe('Correct the box number, then trouble ticket: no VGM');
   });
 });

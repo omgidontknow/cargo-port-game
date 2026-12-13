@@ -176,7 +176,7 @@ export function buildLayout(opts: LayoutOptions): Layout {
 
   return {
     land,
-    bounds: land ? [-48, -48, 468, 356] : [-30, -48, 460, 137],
+    bounds: land ? [-20, -40, 462, 340] : [-20, -40, 456, 137],
     net, serviceLink: service.id, serviceStartX: 20,
     firstPoolBox: poolBoxes[0].div, releaseBox: poolBoxes[poolBoxes.length - 1].mer, quayBox: qw.cell,
     poolStandLinks: new Set(net.stands.filter((s) => s.kind === 'pool').map((s) => s.link)),

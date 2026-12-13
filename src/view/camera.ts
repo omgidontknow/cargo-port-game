@@ -97,3 +97,61 @@ export function doorPhoto(box: string, seal: string | null, label: string, iso =
   if (cache.size > 300) cache.delete(cache.keys().next().value as string);
   return url;
 }
+
+/**
+ * Pick-up visits arrive with an empty skeletal trailer: the rear camera shows the bare chassis frame,
+ * its four twistlocks waiting for a box, the rear lights and the number plate.
+ */
+export function trailerPhoto(plate: string, label: string): string {
+  const key = `trailer|${plate}|${label}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  if (typeof document === 'undefined') return '';
+  const W = 720, H = 330;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  if (!g) return '';
+  const rnd = prng(key);
+  // Night yard, wet tarmac, gate lane markings.
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0b0f12'); sky.addColorStop(0.55, '#141a1e'); sky.addColorStop(1, '#1d2328');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(240,228,66,0.5)'; g.fillRect(60, 300, 8, 30); g.fillRect(W - 68, 300, 8, 30);
+  // Far background: stacked boxes in the yard, out of focus.
+  for (let i = 0; i < 9; i++) {
+    const hue = [18, 205, 140, 30][Math.floor(rnd() * 4)];
+    g.fillStyle = `hsla(${hue} 30% 22% / 0.6)`; g.fillRect(30 + i * 75, 40 + rnd() * 20, 70, 60);
+  }
+  // Skeletal chassis seen from behind: two main beams, rear bumper, no box.
+  const cx = W / 2, top = 170;
+  g.fillStyle = '#2b2f33'; g.fillRect(cx - 230, top, 460, 14); // rear cross-member
+  g.fillStyle = '#383d42'; g.fillRect(cx - 120, top + 14, 22, 70); g.fillRect(cx + 98, top + 14, 22, 70); // main beams going away
+  g.fillStyle = '#1e2124'; g.fillRect(cx - 250, top + 84, 500, 18); // bumper / underrun bar
+  g.fillStyle = '#c9b458'; for (let x = cx - 250; x < cx + 250; x += 40) g.fillRect(x, top + 84, 20, 18); // hazard stripes
+  // Twistlocks at the rear corners (empty: nothing on them).
+  for (const x of [cx - 226, cx + 214]) { g.fillStyle = '#9aa3a8'; g.fillRect(x, top - 10, 12, 10); g.fillStyle = '#f0e442'; g.fillRect(x + 3, top - 16, 6, 6); }
+  // Rear lights and number plate.
+  g.fillStyle = '#b3261e'; g.fillRect(cx - 245, top + 22, 40, 16); g.fillRect(cx + 205, top + 22, 40, 16);
+  g.fillStyle = '#f0b442'; g.fillRect(cx - 200, top + 22, 16, 16); g.fillRect(cx + 184, top + 22, 16, 16);
+  g.fillStyle = '#f2c230'; g.fillRect(cx - 70, top + 40, 140, 34);
+  g.fillStyle = '#111'; g.font = 'bold 22px "DejaVu Sans Mono", "Courier New", monospace'; g.textAlign = 'center';
+  g.fillText(plate, cx, top + 65); g.textAlign = 'start';
+  // Wheels.
+  g.fillStyle = '#0c0e10'; for (const x of [cx - 200, cx - 150, cx + 110, cx + 160]) g.fillRect(x, top + 102, 40, 40);
+  // "Empty" note burned into the camera caption area.
+  g.fillStyle = 'rgba(86,180,233,0.9)'; g.font = 'bold 15px sans-serif'; g.fillText('NO CONTAINER ON CHASSIS', 16, H - 14);
+  // Camera overlay.
+  const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.7);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.025)';
+  for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+  g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 0, W, 24);
+  g.fillStyle = '#8fd18f'; g.font = '13px "DejaVu Sans Mono", monospace';
+  g.fillText(`● REC  ${label}`, 10, 17);
+  const url = c.toDataURL('image/png');
+  cache.set(key, url);
+  if (cache.size > 300) cache.delete(cache.keys().next().value as string);
+  return url;
+}
