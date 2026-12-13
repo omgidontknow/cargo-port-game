@@ -35,6 +35,12 @@ const CASE_TEXT: Record<GateCase, string> = {
   NO_VGM: 'no VGM', TERMINAL_HOLD: 'a terminal hold', CUSTOMS_HOLD: 'a customs hold', LINE_HOLD: 'a line hold',
   NO_APPOINTMENT: 'no appointment', NOT_AVAILABLE: 'a box that is not available',
 };
+/** The visit kind a problem belongs to (undefined: either). */
+function kindFor(c: GateCase): TruckKind | undefined {
+  if (c === 'OCR_MISREAD' || c === 'SEAL_MISMATCH' || c === 'NO_BOOKING' || c === 'NO_VGM') return 'DROP';
+  if (c === 'CUSTOMS_HOLD' || c === 'LINE_HOLD' || c === 'TERMINAL_HOLD' || c === 'NOT_AVAILABLE') return 'PICK';
+  return undefined;
+}
 /** The same, naming the truck, for verdicts like "Admitted a truck with a customs hold" (C8). */
 const TRUCK_TEXT: Record<GateCase, string> = {
   CLEAN: 'a clean truck', OCR_MISREAD: 'a good truck the OCR misread', SEAL_MISMATCH: 'a truck with a seal discrepancy',
@@ -122,10 +128,19 @@ export class Landside {
 
   /** Dev: a truck arrives now, with the given problem if possible (E1). Returns an error message or null. */
   devTruck(gcase?: GateCase): string | null {
-    const DROP_ONLY: GateCase[] = ['OCR_MISREAD', 'SEAL_MISMATCH', 'NO_BOOKING', 'NO_VGM'];
-    const PICK_ONLY: GateCase[] = ['CUSTOMS_HOLD', 'LINE_HOLD', 'TERMINAL_HOLD', 'NOT_AVAILABLE'];
-    const kind: TruckKind | undefined = gcase && DROP_ONLY.includes(gcase) ? 'DROP' : gcase && PICK_ONLY.includes(gcase) ? 'PICK' : undefined;
-    return this.createTruck(gcase, kind) ? null : 'no truck sent: the yard is too full for exports, or there is no import box to collect';
+    return this.createTruck(gcase, gcase && kindFor(gcase)) ? null : 'no truck sent: the yard is too full for exports, or there is no import box to collect';
+  }
+
+  /** Guided shift: the next scripted arrival (only once the player is in charge). */
+  private scriptIdx = 0;
+  private arrive(): void {
+    const script = this.cfg.script;
+    if (script && this.sim.stintActive && this.scriptIdx < script.length) {
+      const c = script[this.scriptIdx];
+      if (this.createTruck(c, kindFor(c))) this.scriptIdx++;
+      return;
+    }
+    this.createTruck();
   }
 
   private createTruck(force?: GateCase, forceKind?: TruckKind): boolean {
@@ -196,7 +211,7 @@ export class Landside {
   // ------------------------------------------------------------------ per tick
   beforeTraffic(): void {
     const sim = this.sim;
-    while (sim.t >= this.nextArrival) { this.createTruck(); this.nextArrival += this.interArrival(); }
+    while (sim.t >= this.nextArrival) { this.arrive(); this.nextArrival += this.interArrival(); }
     this.trySpawn();
     for (const k of this.trucks) this.think(k);
   }

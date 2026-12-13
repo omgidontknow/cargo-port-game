@@ -141,7 +141,7 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
         : !booked ? `door <b>${d.sealOnDoor ?? '—'}</b> · ? can't check: there is no booking to compare with`
         : `${d.sealOnDoor === d.sealDoc ? '✓ same' : '✗ different'}: door <b>${d.sealOnDoor ?? '—'}</b> · booking <b>${d.sealDoc ?? '—'}</b>`,
       state: !cdOk || !booked ? 'pend' : d.sealOnDoor === d.sealDoc ? 'ok' : 'bad',
-      problem: cdOk && booked && d.sealOnDoor !== d.sealDoc ? 'seal' : undefined,
+      problem: cdOk && booked && d.sealOnDoor !== d.sealDoc ? 'seal differs' : undefined,
       plain: 'The yellow tag in the image is the seal: a numbered tamper lock. Its number must match the one the shipper gave on the booking.',
     });
     lines.push(!cdOk

@@ -33,7 +33,8 @@ let prevCrane: { x: number; y: number; z: number } | null = null;
 let violation: string | null = null;
 // View-only UI state (selections). Never part of the simulation.
 const PLAIN_KEY = 'stack-overflow/plain';
-const plainStart = params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
+const plainPref = () => params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
+const plainStart = plainPref();
 const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, seen: new Set() };
 const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
 let debriefShown = false;
@@ -327,6 +328,9 @@ function attach(g: GameLoop): void {
   $('banner').hidden = true;
   const role = g.sim.scenario.stint?.role;
   document.body.dataset.role = role ?? '';
+  // Guided first shift (D6): plain-English helper on for this shift (the player's own setting is not changed).
+  if (g.sim.scenario.stint?.guided) { gateUi.plain = yardUi.plain = true; syncPlainBtn(); }
+  else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
   const L = g.sim.layout, land = L.land;
   renderer.bounds = L.bounds;

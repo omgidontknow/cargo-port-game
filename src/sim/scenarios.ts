@@ -1,3 +1,4 @@
+import type { GateCase } from './types';
 /** External trucks through the gate (Phase 1). */
 export interface LandsideConfig {
   trucksPerHour: number;
@@ -5,6 +6,8 @@ export interface LandsideConfig {
   exportShare: number;
   /** 'normal' ~ real trouble rates (~5%); 'stint' = a bad night with many problems (INVENTED, A-021). */
   problemMix: 'normal' | 'stint';
+  /** Guided shift: once the player takes over, arrivals follow this list of problems in order, then the mix. */
+  script?: GateCase[];
 }
 
 /** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
@@ -19,6 +22,8 @@ export interface StintConfig {
   speed: number;
   /** Yard stint: the reach stacker the player drives (by index). */
   rs?: number;
+  /** First shift: plain-English helper on, problems introduced one at a time (D6). */
+  guided?: boolean;
   brief: string[];
 }
 
@@ -67,6 +72,27 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
     tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: true, backgroundImports: 0,
+  },
+  {
+    id: 'gate-first', name: 'Act I: Gate clerk, first shift (guided)',
+    blurb: 'A quiet evening. Problems come one at a time, and everything is explained as you meet it.',
+    tractors: 0, reachStackers: 2, discharge: 0, load: 0, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 80,
+    landside: {
+      trucksPerHour: 15, exportShare: 0.5, problemMix: 'normal',
+      // INVENTED teaching order (D6): easy first, one new problem at a time, the commonest ones twice.
+      script: ['CLEAN', 'CLEAN', 'OCR_MISREAD', 'CLEAN', 'SEAL_MISMATCH', 'CLEAN', 'CUSTOMS_HOLD', 'NO_BOOKING', 'CLEAN', 'TERMINAL_HOLD', 'NO_VGM', 'LINE_HOLD', 'CLEAN', 'NO_APPOINTMENT', 'OCR_MISREAD', 'NOT_AVAILABLE'],
+    },
+    stint: {
+      role: 'gate', title: 'Gate clerk: first shift', start: 6 * 60, length: 60 * 60, speed: 5, guided: true,
+      brief: [
+        'Welcome to Coldharbour. Tonight you are the in-gate clerk: every truck stops at a gate lane and waits for you to let it in.',
+        'Each truck shows a card: what the gate camera read off the box, and what our system knows about it. ✓ means a check passed, ✗ means a problem.',
+        'You have three choices. <b>Admit</b>: all good, let it in. <b>Trouble ticket</b>: a problem the office window can sort out. <b>Refuse</b>: only someone else (customs, the shipping line, the haulier) can fix it.',
+        'This first shift is gentle. Problems arrive one at a time, each one is explained the first time you meet it, and "What should I do?" tells you the answer if you are stuck.',
+        'Plain-English explanations are on. You can switch them off at the top.',
+      ],
+    },
   },
   {
     id: 'gate-stint', name: 'Act I: Gate clerk (night shift)',

@@ -155,3 +155,24 @@ describe('Dev: send trucks (E1)', () => {
     expect(JSON.stringify(r.sim.landside!.trucks.map((k) => [k.id, k.state, k.gcase]))).toBe(JSON.stringify(g.sim.landside!.trucks.map((k) => [k.id, k.state, k.gcase])));
   });
 });
+
+describe('Guided first shift (D6)', () => {
+  test('once the player takes over, problems arrive in the teaching order', () => {
+    const g = new GameLoop('gate-first', 1);
+    const script = g.sim.scenario.landside!.script!;
+    const known = new Set(g.sim.landside!.trucks.map((k) => k.id));
+    const seen: string[] = [];
+    const end = g.sim.t + 50 * 60;
+    while (g.sim.t < end) {
+      for (const k of g.sim.landside!.trucks) if (!known.has(k.id)) { known.add(k.id); seen.push(k.gcase); }
+      for (const x of g.sim.landside!.trucks.filter((k) => k.state === 'atGate' && !k.decision)) {
+        const e = EXPECTED[x.gcase];
+        if (x.gcase === 'OCR_MISREAD') g.command({ type: 'GATE', truck: x.id, action: 'FIX' });
+        g.command({ type: 'GATE', truck: x.id, action: e.action, reason: e.reason ?? undefined });
+      }
+      g.sim.step();
+    }
+    expect(seen.length).toBeGreaterThan(5);
+    expect(seen).toEqual(script.slice(0, seen.length));
+  });
+});
