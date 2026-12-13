@@ -200,3 +200,7 @@ body[data-role="gate"] .decide .lbl { font-size: 13px; }
   body[data-role="gate"] #panel, body[data-role="yard"] #panel { width: 100%; font-size: 15px; padding: 10px; }
   body.mapOff #worldWrap { display: none; }
 }
+/* Gate card groups (C1): what the camera read vs what the system knows */
+.grp { border: 1px solid #2f414d; border-radius: 6px; padding: 6px 8px; margin: 8px 0; background: rgba(0,0,0,.12); }
+.grph { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin-bottom: 4px; }
+.grp.cam .camimg { margin-bottom: 6px; }

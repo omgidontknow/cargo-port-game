@@ -15,7 +15,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // =====================================================================================================
 // Gate clerk console
 // =====================================================================================================
-export interface GateUi { sel: number | null; plain: boolean; answer: number | null }
+export interface GateUi { sel: number | null; plain: boolean; answer: number | null; /** problems explained once this shift (C5) */ seen: Set<string> }
 
 /** Plain-English helper (dev switch): a short everyday explanation under a line. */
 const plainLine = (on: boolean, text: string) => (on ? `<div class="plain">${text}</div>` : '');
@@ -91,7 +91,7 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
   }
   return `
     <div class="card" id="gatecard" data-truck="${k.id}">
-      ${cardView(v, ui.plain)}
+      ${cardView(v, ui.plain, ui.seen)}
       <div class="decide">
         ${answer}
         <div class="row1">${k.kind === 'DROP' ? '<button data-action="gate.fix" title="key F">Fix OCR read from image</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
@@ -102,45 +102,75 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
     </div>`;
 }
 
-interface CardLine { label: string; value: string; state: RowState; plain: string; problem?: string }
+interface CardLine { label: string; value: string; state: RowState; plain: string; problem?: string; group: 'cam' | 'sys' }
 
-/** Every line of the clerk's card, already checked: ✓ pass, ✗ problem, ? can't check yet. */
+/**
+ * Every line of the clerk's card, already checked: ✓ pass, ✗ problem, ? can't check yet.
+ * Grouped as on a real remote-clerk screen (C1): what the camera/OCR read off the box, then what the
+ * system knows. Plain words first, the trade term second (C5).
+ */
 function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryState: RowState } {
   const d = v.docs;
   const lines: CardLine[] = [];
   let pendingWhy = '';
+  const slot = (): CardLine => ({
+    label: term('VBS', 'Appointment'), group: 'sys', value: d.slot ? `✓ booked slot ${d.slot}` : '✗ no appointment booked', state: d.slot ? 'ok' : 'bad',
+    plain: 'Hauliers book a time slot to arrive (a VBS appointment). Coldharbour turns away trucks without one.', problem: d.slot ? undefined : 'no appointment',
+  });
   if (v.kind === 'DROP') {
     const read = v.ocrRead ?? v.box;
     const cdOk = isValidContainerNumber(read);
-    const pend = (what: string): CardLine['value'] => `? can't check yet: the ${what} lookup uses the box number, and the OCR read is wrong`;
+    const booked = d.booking !== null;
+    const pend = (what: string) => `? can't check yet: the ${what} is looked up by box number, and the OCR read looks wrong`;
     if (!cdOk) pendingWhy = 'The OCR read fails its check digit, so it is probably misread. Compare it with the number in the camera image, then fix the read.';
-    lines.push({ label: term('OCR', 'OCR read'), value: `<b>${fmt(read)}</b>${v.ocrFixed ? ' <span class="dim">(corrected from the image)</span>' : ''}`, state: '', plain: 'What the gate camera\'s text reader thinks the box number says. It can get a digit wrong; the photo above is the truth.' });
-    lines.push({ label: term('CheckDigit', 'Check digit'), value: cdOk ? '✓ valid' : '✗ does not add up', state: cdOk ? 'ok' : 'bad', plain: 'The last digit of every box number is calculated from the others. If it does not add up, the number was read or typed wrong.', problem: cdOk ? undefined : 'OCR misread' });
-    if (!cdOk) {
-      lines.push({ label: term('Booking', 'Booking'), value: pend('booking'), state: 'pend', plain: 'The shipping line\'s notice that this box is booked onto a ship.' });
-      lines.push({ label: term('VGM', 'VGM'), value: pend('VGM'), state: 'pend', plain: 'The box\'s verified weight.' });
-      lines.push({ label: term('Seal', 'Seal'), value: pend('booking'), state: 'pend', plain: 'The tamper lock\'s number must match the booking.' });
-    } else {
-      const booked = d.booking !== null;
-      lines.push({ label: term('Booking', 'Booking'), value: booked ? `✓ ${d.booking} · ${d.line} · ${d.vessel} → ${d.pod}` : '✗ no booking (COPARN) received for this box', state: booked ? 'ok' : 'bad', plain: 'The shipping line\'s notice that this box is booked onto a ship. Without it the terminal does not know which ship it is for.', problem: booked ? undefined : 'no booking' });
-      lines.push({ label: term('VGM', 'VGM'), value: d.vgmKg ? `✓ ${d.vgmKg.toLocaleString('en-GB')} kg` : '✗ not received', state: d.vgmKg ? 'ok' : 'bad', plain: 'The box\'s verified weight. An international rule (SOLAS) says no ship may load a box without one.', problem: d.vgmKg ? undefined : 'no VGM' });
-      if (!booked) lines.push({ label: term('Seal', 'Seal'), value: `door ${d.sealOnDoor ?? '—'} · <span class="dim">no booking to compare with</span>`, state: '', plain: 'The tamper lock\'s number is checked against the booking, and there is none.' });
-      else {
-        const same = d.sealOnDoor === d.sealDoc;
-        lines.push({ label: term('Seal', 'Seal'), value: `${same ? '✓ match' : '✗ different'}: door <b>${d.sealOnDoor ?? '—'}</b> · booking <b>${d.sealDoc ?? '—'}</b>`, state: same ? 'ok' : 'bad', plain: 'A numbered tamper lock on the doors. The number on the door must match the one the shipper gave on the booking.', problem: same ? undefined : 'seal' });
-      }
-    }
+    lines.push({
+      label: `Box number <span class="dim">(${term('OCR', 'OCR')})</span>`, group: 'cam',
+      value: `<b>${fmt(read)}</b>${v.ocrFixed ? ' <span class="dim">(you corrected it)</span>' : ''} · ${cdOk ? `${term('CheckDigit', 'check digit')} ✓` : `${term('CheckDigit', 'check digit')} ✗ does not add up`}`,
+      state: cdOk ? 'ok' : 'bad', problem: cdOk ? undefined : 'OCR misread',
+      plain: 'What the camera\'s text reader made of the number painted on the door. Compare it with the image: it can get a digit wrong. The last digit is a check digit calculated from the others, so a misread usually makes it fail.',
+    });
+    lines.push({
+      label: `Size/type <span class="dim">(${term('OCR', 'OCR')})</span>`, group: 'cam',
+      value: !cdOk ? `<b>${v.iso}</b> · ${pend('booking')}` : booked ? `<b>${v.iso}</b> · ✓ same as the booking` : `<b>${v.iso}</b> · <span class="dim">no booking to compare with</span>`,
+      state: !cdOk ? 'pend' : booked ? 'ok' : '',
+      plain: 'The code under the box number: length, height and type (45G1 = 40 ft high-cube general purpose). It must match what was booked.',
+    });
+    lines.push({
+      label: `${term('Seal', 'Seal')} <span class="dim">(from the image)</span>`, group: 'cam',
+      value: !cdOk ? `door <b>${d.sealOnDoor ?? '—'}</b> · ${pend('booking')}`
+        : !booked ? `door <b>${d.sealOnDoor ?? '—'}</b> · ? can't check: there is no booking to compare with`
+        : `${d.sealOnDoor === d.sealDoc ? '✓ same' : '✗ different'}: door <b>${d.sealOnDoor ?? '—'}</b> · booking <b>${d.sealDoc ?? '—'}</b>`,
+      state: !cdOk || !booked ? 'pend' : d.sealOnDoor === d.sealDoc ? 'ok' : 'bad',
+      problem: cdOk && booked && d.sealOnDoor !== d.sealDoc ? 'seal' : undefined,
+      plain: 'The yellow tag in the image is the seal: a numbered tamper lock. Its number must match the one the shipper gave on the booking.',
+    });
+    lines.push(!cdOk
+      ? { label: 'Booking ref', group: 'sys', value: pend('booking'), state: 'pend', plain: 'The shipping line\'s notice that this box is booked onto a ship.' }
+      : {
+        label: 'Booking ref', group: 'sys', value: booked ? `✓ booking found: <b>${d.booking}</b>` : `✗ No booking from the line <span class="dim">(${term('Booking', 'COPARN')})</span>`,
+        state: booked ? 'ok' : 'bad', problem: booked ? undefined : 'no booking',
+        plain: 'The truck\'s pre-advice gives a booking number; the system looks for the line\'s booking for this box. Without one the terminal does not know which ship the box is for.',
+      });
+    if (cdOk && booked) lines.push({ label: 'For', group: 'sys', value: `${d.line} · ${d.vessel} → ${d.pod}`, state: '', plain: 'The ship and port the box is booked for (information).' });
+    lines.push(!cdOk
+      ? { label: 'Weight', group: 'sys', value: pend('weight'), state: 'pend', plain: 'The box\'s verified weight.' }
+      : {
+        label: `Weight <span class="dim">(${term('VGM')})</span>`, group: 'sys', value: d.vgmKg ? `✓ received: ${d.vgmKg.toLocaleString('en-GB')} kg` : '✗ No verified weight received',
+        state: d.vgmKg ? 'ok' : 'bad', problem: d.vgmKg ? undefined : 'no VGM',
+        plain: 'The box\'s verified gross mass (VGM). An international rule (SOLAS) says no ship may load a box without one.',
+      });
+    lines.push(slot());
   } else {
     const h = v.holds;
     const na = '— <span class="dim">(the box is not here)</span>';
-    lines.push({ label: 'Pick-up order', value: `<b>${fmt(v.box)}</b> · ref ${d.booking}`, state: '', plain: 'The box this truck has come to collect.' });
-    lines.push({ label: 'Location', value: v.inYard ? `✓ in the yard at ${term('Yardpos', v.pos)}` : '✗ not in the terminal (not discharged or unknown)', state: v.inYard ? 'ok' : 'bad', plain: 'Is the box actually here in our yard?', problem: v.inYard ? undefined : 'box not here' });
-    lines.push({ label: term('CustomsHold', 'Customs'), value: !v.inYard ? na : h?.customs ? '✗ HOLD' : '✓ released', state: !v.inYard ? '' : h?.customs ? 'bad' : 'ok', plain: 'Border control must release an import before it can leave.', problem: v.inYard && h?.customs ? 'customs hold' : undefined });
-    lines.push({ label: term('LineHold', 'Line'), value: !v.inYard ? na : h?.line ? '✗ HOLD (freight unpaid)' : '✓ released', state: !v.inYard ? '' : h?.line ? 'bad' : 'ok', plain: 'The shipping line must release it too (freight paid, paperwork in order).', problem: v.inYard && h?.line ? 'line hold' : undefined });
-    lines.push({ label: term('TerminalHold', 'Terminal'), value: !v.inYard ? na : h?.terminal ? '✗ HOLD (storage unpaid)' : '✓ paid', state: !v.inYard ? '' : h?.terminal ? 'bad' : 'ok', plain: 'Our own charges, such as storage, must be paid.', problem: v.inYard && h?.terminal ? 'terminal charges' : undefined });
+    lines.push({ label: 'Pick-up ref', group: 'sys', value: `<b>${fmt(v.box)}</b> · ref ${d.booking}`, state: '', plain: 'The box this truck has come to collect, and its release reference.' });
+    lines.push({ label: 'Location', group: 'sys', value: v.inYard ? `✓ in the yard at ${term('Yardpos', v.pos)}` : '✗ Not in the terminal (not discharged, or unknown)', state: v.inYard ? 'ok' : 'bad', plain: 'Is the box actually here in our yard?', problem: v.inYard ? undefined : 'box not here' });
+    lines.push({ label: `Customs`, group: 'sys', value: !v.inYard ? na : h?.customs ? `✗ Held by customs <span class="dim">(${term('CustomsHold', 'customs hold')})</span>` : '✓ released', state: !v.inYard ? '' : h?.customs ? 'bad' : 'ok', plain: 'Border control must release an import before it can leave.', problem: v.inYard && h?.customs ? 'customs hold' : undefined });
+    lines.push({ label: `Shipping line`, group: 'sys', value: !v.inYard ? na : h?.line ? `✗ Not released by the line: freight unpaid <span class="dim">(${term('LineHold', 'line hold')})</span>` : '✓ released', state: !v.inYard ? '' : h?.line ? 'bad' : 'ok', plain: 'The shipping line must release it too (freight paid, paperwork in order).', problem: v.inYard && h?.line ? 'line hold' : undefined });
+    lines.push({ label: `Terminal charges`, group: 'sys', value: !v.inYard ? na : h?.terminal ? `✗ Storage unpaid <span class="dim">(${term('TerminalHold', 'terminal hold')})</span>` : '✓ paid', state: !v.inYard ? '' : h?.terminal ? 'bad' : 'ok', plain: 'Our own charges, such as storage, must be paid.', problem: v.inYard && h?.terminal ? 'terminal charges' : undefined });
+    lines.push(slot());
   }
   const problems = lines.filter((l) => l.problem).map((l) => l.problem!);
-  if (!d.slot) problems.push('no appointment');
   if (pendingWhy) return { lines, summary: `⚠ ${pendingWhy}`, summaryState: 'pend' };
   if (!problems.length) return { lines, summary: '✓ All checks pass', summaryState: 'ok' };
   return { lines, summary: `✗ ${problems.length} problem${problems.length > 1 ? 's' : ''}: ${problems.join(', ')}`, summaryState: 'bad' };
@@ -148,25 +178,32 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
 
 /** The card's one-line verdict on the checks (tests, and the live card). */
 export function cardSummary(v: GateShown): string { return cardLines(v).summary; }
+/** The problems the card flags (to explain each kind once per shift). */
+export function cardProblems(v: GateShown): string[] { return cardLines(v).lines.filter((l) => l.problem).map((l) => l.problem!); }
 
-/** The clerk's card (header, summary, door camera, checks) from a snapshot. Used live and in the review pop-up. */
-function cardView(v: GateShown, plain = false): string {
+/**
+ * The clerk's card (header, summary, camera group, system group) from a snapshot. Used live and in the review.
+ * `seen`: problems already explained this shift; a ✗ line the player has not met yet gets its explanation (C5).
+ */
+function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
   const d = v.docs;
-  const slotOk = !!d.slot;
   const { lines, summary, summaryState } = cardLines(v);
-  const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS') : '';
+  const show = (l: CardLine) => plain || (!!seen && !!l.problem && !seen.has(l.problem));
+  const rows = (g: CardLine['group']) => lines.filter((l) => l.group === g).map((l) => row(l.label, l.value, l.state, show(l) ? l.plain : '')).join('');
+  const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS', v.iso) : '';
   const cam = v.kind === 'DROP'
-    ? `<div class="cam">${photo ? `<img class="camimg" src="${photo}" alt="Camera image of the rear doors" draggable="false">` : `<div class="dim">[camera image: ${fmt(v.box)}, seal ${d.sealOnDoor ?? 'none'}]</div>`}
-        <div class="camcap dim">Camera: rear doors and seal close-up</div></div>${plainLine(plain, 'A photo of the box\'s doors: the real box number is painted on the right door; the yellow tag is the seal (tamper lock) with its number.')}`
+    ? `<div class="grp cam"><div class="grph">From the gate camera</div>
+        ${photo ? `<img class="camimg" src="${photo}" alt="Camera image of the rear doors" draggable="false">` : `<div class="dim">[camera image: ${fmt(v.box)}, seal ${d.sealOnDoor ?? 'none'}]</div>`}
+        ${plainLine(plain, 'A photo of the box\'s doors: the real box number is painted on the right door; the yellow tag is the seal (tamper lock) with its number. Check each line below against it.')}
+        <table class="tx">${rows('cam')}</table></div>`
     : '';
   return `
       <div class="txhead"><b class="big">${v.plate}</b> <span class="dim">${v.haulier}</span><br>
-        ${v.kind === 'DROP' ? 'Drop-off: export box' : 'Pick-up: import box (bare chassis)'} ·
-        ${term('VBS', 'VBS slot')} <span class="${slotOk ? 'ok' : 'bad'}">${slotOk ? `✓ ${d.slot}` : '✗ no appointment'}</span></div>
-      ${plainLine(plain, v.kind === 'DROP' ? 'This truck is bringing an export box to go on a ship. The VBS slot is its booked arrival time; Coldharbour turns away trucks without one.' : 'This truck has come with an empty trailer to collect an import box that came off a ship. The VBS slot is its booked arrival time; Coldharbour turns away trucks without one.')}
+        ${v.kind === 'DROP' ? 'Drop-off: export box' : 'Pick-up: import box (empty trailer)'}</div>
+      ${plainLine(plain, v.kind === 'DROP' ? 'This truck is bringing an export box to go on a ship.' : 'This truck has come with an empty trailer to collect an import box that came off a ship.')}
       <div class="summary ${summaryState}">${summary}</div>
       ${cam}
-      <table class="tx">${lines.map((l) => row(l.label, l.value, l.state, plain ? l.plain : '')).join('')}</table>`;
+      <div class="grp sys"><div class="grph">From the system</div><table class="tx">${rows('sys')}</table></div>`;
 }
 
 // =====================================================================================================

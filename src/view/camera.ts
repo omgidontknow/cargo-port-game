@@ -12,8 +12,8 @@ function prng(seed: string): () => number {
 }
 
 /** Real ISO 6346 layout on the doors: owner code + serial + boxed check digit, size/type code below. */
-export function doorPhoto(box: string, seal: string | null, label: string): string {
-  const key = `${box}|${seal}|${label}`;
+export function doorPhoto(box: string, seal: string | null, label: string, iso = '45G1'): string {
+  const key = `${box}|${seal}|${label}|${iso}`;
   const hit = cache.get(key);
   if (hit) return hit;
   if (typeof document === 'undefined') return '';
@@ -64,7 +64,7 @@ export function doorPhoto(box: string, seal: string | null, label: string): stri
   const cw = g.measureText(cd).width;
   g.strokeStyle = '#eef0ea'; g.lineWidth = 3; g.strokeRect(mx + ow + sw - 5, my - 36, cw + 10, 44);
   g.font = 'bold 30px "DejaVu Sans Mono", "Courier New", monospace';
-  g.fillText('45G1', mx + ow, my + 46);
+  g.fillText(iso, mx + ow, my + 46);
 
   // Bolt seal on the right-hand door's inner locking bar, with its numbered tag.
   const sx = bars[2], sy = y0 + dh * 0.62;

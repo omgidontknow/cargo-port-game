@@ -138,6 +138,7 @@ export interface GateShown {
   docs: TruckDocs;
   ocrRead: string | null; ocrFixed: boolean; // DROP only
   inYard: boolean; pos: string; holds: { customs: boolean; line: boolean; terminal: boolean } | null; // PICK only
+  iso: string; // size/type code painted on the box (and read by the OCR portal)
 }
 
 export interface GateDecision {

@@ -35,6 +35,13 @@ const CASE_TEXT: Record<GateCase, string> = {
   NO_VGM: 'no VGM', TERMINAL_HOLD: 'a terminal hold', CUSTOMS_HOLD: 'a customs hold', LINE_HOLD: 'a line hold',
   NO_APPOINTMENT: 'no appointment', NOT_AVAILABLE: 'a box that is not available',
 };
+/** The same, naming the truck, for verdicts like "Admitted a truck with a customs hold" (C8). */
+const TRUCK_TEXT: Record<GateCase, string> = {
+  CLEAN: 'a clean truck', OCR_MISREAD: 'a good truck the OCR misread', SEAL_MISMATCH: 'a truck with a seal discrepancy',
+  NO_BOOKING: 'a truck with no booking', NO_VGM: 'a truck with no VGM', TERMINAL_HOLD: 'a truck whose box has unpaid terminal charges',
+  CUSTOMS_HOLD: 'a truck whose box has a customs hold', LINE_HOLD: 'a truck whose box has a line hold',
+  NO_APPOINTMENT: 'a truck with no appointment', NOT_AVAILABLE: 'a truck for a box that is not here',
+};
 
 /** Problem mix per visit kind. 'normal' ~5% trouble (PierPass [22]); 'stint' is a deliberately bad night (INVENTED). */
 const MIX: Record<'normal' | 'stint', Record<TruckKind, [GateCase, number][]>> = {
@@ -435,7 +442,7 @@ export class Landside {
     const h = inYard && c?.holds ? { ...c.holds } : inYard ? { customs: false, line: false, terminal: false } : null;
     return {
       plate: k.plate, haulier: k.haulier, kind: k.kind, gcase: k.gcase, box: k.box, docs: { ...k.docs },
-      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, inYard, pos, holds: h,
+      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, inYard, pos, holds: h, iso: c?.iso ?? '45G1',
     };
   }
 
@@ -449,7 +456,7 @@ export class Landside {
     if (action === 'ADMIT') {
       if (unfixedOcr) return bad('inventory', 'Admitted with a wrong box number: the yard now has a box the TOS cannot find');
       if (ec === 'CLEAN') return ok(k.gcase === 'OCR_MISREAD' ? 'Fixed the misread and admitted' : 'Admitted a clean truck');
-      return bad('wrongAdmit', `Admitted ${CASE_TEXT[ec]}`);
+      return bad('wrongAdmit', `Admitted ${TRUCK_TEXT[ec]}`);
     }
     if (unfixedOcr) {
       return action === 'TROUBLE'
@@ -459,12 +466,12 @@ export class Landside {
     const fixable = exp.action === 'TROUBLE';
     if (action === 'TROUBLE') {
       if (ec === 'CLEAN') return bad('needlessTicket', 'Trouble ticket for a clean truck');
-      if (fixable) return reason === exp.reason ? ok(`Trouble ticket: ${REASON_LABEL[reason!]}`) : bad('wrongReason', `Right call, wrong reason (it was ${CASE_TEXT[ec]})`);
+      if (fixable) return reason === exp.reason ? ok(`Trouble ticket: ${REASON_LABEL[reason!]}`) : bad('wrongReason', `Right call, wrong reason (the problem was ${CASE_TEXT[ec]})`);
       return bad('slowButSafe', `${CASE_TEXT[ec][0].toUpperCase()}${CASE_TEXT[ec].slice(1)} can't be fixed at the window: refuse at the gate`);
     }
     if (ec === 'CLEAN') return bad('wrongRefuse', 'Refused a clean truck');
-    if (fixable) return bad('wrongRefuse', `Refused ${CASE_TEXT[ec]}: the trouble window could have fixed it`);
-    return reason === exp.reason ? ok(`Refused: ${REASON_LABEL[reason!]}`) : bad('wrongReason', `Right call, wrong reason (it was ${CASE_TEXT[ec]})`);
+    if (fixable) return bad('wrongRefuse', `Refused ${TRUCK_TEXT[ec]}: the trouble window could have fixed it`);
+    return reason === exp.reason ? ok(`Refused: ${REASON_LABEL[reason!]}`) : bad('wrongReason', `Right call, wrong reason (the problem was ${CASE_TEXT[ec]})`);
   }
 
   /** How long the trouble window takes and how it ends (A-020). */

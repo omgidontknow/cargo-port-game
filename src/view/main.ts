@@ -6,7 +6,7 @@ import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
 import type { GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
@@ -34,7 +34,7 @@ let violation: string | null = null;
 // View-only UI state (selections). Never part of the simulation.
 const PLAIN_KEY = 'stack-overflow/plain';
 const plainStart = params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
-const gateUi: GateUi = { sel: null, plain: plainStart, answer: null };
+const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, seen: new Set() };
 const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
 let debriefShown = false;
 let lastRejectT = -1;
@@ -149,11 +149,12 @@ function captureCard(kind: 'first' | 'decided'): void {
   if (shots.size > 80) shots.delete(shots.keys().next().value as number);
 }
 actions.on('gate.fix', () => { const k = decidable(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
-actions.on('gate.admit', () => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); } });
-actions.on('gate.trouble', (a) => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); } });
+const seenProblems = (k: { id: number }) => { const t = game.sim.landside?.trucks.find((x) => x.id === k.id); if (t) for (const p of cardProblems(game.sim.landside!.shown(t))) gateUi.seen.add(p); };
+actions.on('gate.admit', () => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); } });
+actions.on('gate.trouble', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); } });
 actions.on('gate.review', (a) => showReview(a));
 actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { game.paused = false; resumeAfterReview = false; syncButtons(); } });
-actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
+actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
 
 // ---- yard operator
 const myRs = () => game.sim.scenario.stint?.rs ?? 0;
@@ -308,7 +309,7 @@ function startFromSave(s: Save): void {
 function attach(g: GameLoop): void {
   game = g;
   prev = new Map(); prevRs = new Map(); prevCrane = null; violation = null;
-  gateUi.sel = null; yardUi.job = null; yardUi.src = null; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
+  gateUi.sel = null; gateUi.seen.clear(); yardUi.job = null; yardUi.src = null; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
   autoplay = null;
   closeModal();
   $('banner').hidden = true;
