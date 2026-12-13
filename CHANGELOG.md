@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Speed buttons
+- The chosen game speed is always highlighted; while paused it shows dimmed with a dashed border.
+
 ### Playtest round 4
 - **OCR misread + a second problem**: some drop-offs are misread *and* have another issue (seal, booking, VGM, appointment). It only shows once you correct the box number. "What should I do?" says "correct it first" without giving the rest away. Dev menu can send these; the guided shift includes one.
 - **Correcting the box number hides Admit, Trouble ticket and Refuse** until you press Use this number or Cancel (no more misclicks).

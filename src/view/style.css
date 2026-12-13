@@ -267,3 +267,5 @@ body.bigMap #barR { display: none; }
   #hud { white-space: nowrap; }
 }
 @media (min-width: 1500px) { #bar .title .dim { display: inline; } #scenario { max-width: 260px; } }
+
+#speeds.paused button.on { background: #1f3342; border-style: dashed; opacity: .8; }

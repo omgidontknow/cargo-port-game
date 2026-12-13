@@ -244,7 +244,9 @@ for (const sp of SPEEDS) {
   speedsEl.appendChild(b);
 }
 function syncButtons(): void {
-  for (const b of speedsEl.querySelectorAll('button')) b.classList.toggle('on', Number((b as HTMLElement).dataset.sp) === game.speed && !game.paused);
+  // The chosen speed is always highlighted; while paused it is shown dimmed (it resumes at that speed).
+  for (const b of speedsEl.querySelectorAll('button')) b.classList.toggle('on', Number((b as HTMLElement).dataset.sp) === game.speed);
+  speedsEl.classList.toggle('paused', game.paused);
   $('play').textContent = game.paused ? '▶ Play' : '⏸ Pause';
   scenarioSel.value = game.scenarioId;
   $<HTMLInputElement>('seed').value = String(game.seed);
