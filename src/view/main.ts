@@ -23,8 +23,9 @@ const panel = $('panel');
 const renderer = new WorldRenderer(canvas);
 const params = new URLSearchParams(location.search);
 /** Dev mode: ?dev=1 (or the Vite dev server). Turns on the dev menu and per-tick invariant checks. */
-const DEV_MENU = params.get('dev') === '1';
-const CHECK_INVARIANTS = DEV_MENU || import.meta.env.DEV;
+// On by default until v1.0 (owner's request); ?dev=0 hides it. Per-tick invariant checks only with ?dev=1 or the dev server.
+const DEV_MENU = params.get('dev') !== '0';
+const CHECK_INVARIANTS = params.get('dev') === '1' || import.meta.env.DEV;
 
 let game = undefined as unknown as GameLoop;
 let prev = new Map<number, VehPose>();
@@ -185,6 +186,12 @@ function fixFeedback(msg?: string): void {
   out.className = ok ? 'ok' : 'bad';
   out.textContent = ok ? '✓ Check digit adds up.' : '✗ Check digit does not add up: compare again with the image.';
 }
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target as HTMLElement;
+  if (!$('dev').hidden && !t.closest('#dev') && !t.closest('#devBtn')) { $('dev').hidden = true; }
+  if (!$('info').hidden && !t.closest('#info') && t.id !== 'world') { info = null; renderInfo(); }
+  if (document.body.classList.contains('menuOpen') && !t.closest('#bar')) actions.trigger('ui.menu');
+}, true);
 panel.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'fixIn') fixFeedback(); });
 panel.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).id !== 'fixIn') return;
@@ -262,8 +269,10 @@ function legend(): void {
 const modal = $('modal'), sheet = $('sheet');
 let modalDismiss: ActionId = 'codex.close';
 /** Open a sheet. `dismiss` runs when the player taps outside it or presses Escape. */
-function openModal(html: string, dismiss: ActionId = 'codex.close'): void { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; modalDismiss = dismiss; }
-modal.addEventListener('click', (e) => { if (e.target === modal) actions.trigger(modalDismiss, {}, 'backdrop'); });
+/** `outside`: a tap outside closes it. Off for intro screens and where a choice is required (Escape still works). */
+let modalOutside = true;
+function openModal(html: string, dismiss: ActionId = 'codex.close', outside = true): void { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; modalDismiss = dismiss; modalOutside = outside; }
+modal.addEventListener('click', (e) => { if (e.target === modal && modalOutside) actions.trigger(modalDismiss, {}, 'backdrop'); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) { e.stopImmediatePropagation(); e.preventDefault(); actions.trigger(modalDismiss, {}, 'keyboard'); } }, true);
 function closeModal(): void { modal.hidden = true; }
 function showBrief(): void {
@@ -275,7 +284,7 @@ function showBrief(): void {
     ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
     : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
     <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
-    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`, 'stint.begin');
+    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`, 'stint.begin', false);
 }
 function showDebrief(): void {
   const r = stintReport(game.sim);
@@ -286,7 +295,7 @@ function showDebrief(): void {
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
     ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m, i) => `<li>${m}${r.mistakeRefs[i] !== undefined ? ` <button class="small" data-action="gate.review:d${r.mistakeRefs[i]}">Review</button>` : ''}</li>`).join('')}</ul>` : ''}
     <p class="dim small">Score is a game measure (INVENTED, see ASSUMPTIONS A-022). The KPI names are real.</p>
-    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`, 'stint.continue');
+    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`, 'stint.continue', !r.over);
 }
 /** Review pop-up for one gate decision ("gate.review:<truck>" from the console, ":d<truck>" from the debrief). */
 let resumeAfterReview = false;
@@ -464,7 +473,8 @@ function renderPanel(force = false): void {
   if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; }
   const role = sim.scenario.stint?.role;
   let c = '';
-  if (sim.scenario.stint) c += stintHud();
+  const hud = sim.scenario.stint ? stintHud() : '';
+  if (hud !== hudHtml) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
   else if (role === 'yard') c += yardConsoleHtml(sim, yardUi, renderer.hl);
   const i = role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml();
@@ -509,12 +519,12 @@ function patchChildren(el: HTMLElement, html: string, force = false): void {
   partCache.set(el, nextHtml);
 }
 
+let hudHtml = '';
 function stintHud(): string {
   const sim = game.sim;
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
-  return `<div class="hud"><b>${st.title}</b> · ${left > 0 ? `${Math.ceil(left / 60)} min left in the shift` : 'shift over (free play)'}
-    <button data-action="stint.debrief">${left > 0 ? 'Debrief so far' : 'Debrief'}</button></div>`;
+  return `<b class="role">${st.title}</b><span class="left">${left > 0 ? `${Math.ceil(left / 60)} min left` : 'shift over'}</span><button data-action="stint.debrief">${left > 0 ? 'Debrief so far' : 'Debrief'}</button>`;
 }
 
 function gateInfo(): string {

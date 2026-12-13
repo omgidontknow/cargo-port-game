@@ -61,7 +61,7 @@ function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { label: 'Trucks still queuing outside', value: String(queued) },
   ];
   const penalties = [
-    { what: `Admitted a problem (${count('wrongAdmit')})`, points: 15 * count('wrongAdmit') },
+    { what: `Admitted a truck that should have been stopped (${count('wrongAdmit')})`, points: 15 * count('wrongAdmit') },
     { what: `Box on hold left the terminal (${held})`, points: 10 * held },
     { what: `Wrong box number recorded (${count('inventory')})`, points: 10 * count('inventory') },
     { what: `Refused a truck that could be fixed (${count('wrongRefuse')})`, points: 6 * count('wrongRefuse') },

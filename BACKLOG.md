@@ -21,5 +21,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 13 | Gate | Terminal hold realism: storage charges past free time, paid online before the visit (A-018). |
 | 14 | Gate | Imports become available the shift after discharge, not at once (A-018). |
 | 15 | Yard | Housekeeping (pre-marshalling) moves planned between peaks. |
+| 16 | Release | Before v1.0: hide or remove the dev menu (on by default for playtesting). |
 
 ## Closed (most recent first)

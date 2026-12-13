@@ -11,7 +11,9 @@
     <strong class="title">Stack Overflow <span class="dim">Coldharbour</span></strong>
     <span id="build" class="buildTag" title="Build (git commit). Tell Claude this to confirm you have the latest version."></span>
     <span id="preview" class="previewTag" hidden></span>
+    <span id="hud"></span>
     <button id="menuBtn" data-action="ui.menu" title="Scenario, seed, saves">Menu ▾</button>
+    <button id="devBtn" data-action="dev.toggleMenu" hidden>Dev</button>
     <button id="mapBtn" data-action="ui.map" title="Show or hide the map">Map: on</button>
     <span class="more"><label>Scenario <select id="scenario"></select></label>
     <label>Seed <input id="seed" type="number" value="1" min="1" /></label>
@@ -28,7 +30,6 @@
     <input id="importFile" type="file" accept=".json,application/json" hidden />
     <button data-action="codex.open" title="All the terms, explained">Codex</button>
     <button id="plainBtn" data-action="dev.plain" title="Everyday explanations under every line, and a 'What should I do?' button at the gate">Plain English: off</button>
-    <button id="devBtn" data-action="dev.toggleMenu" hidden>Dev</button>
   </header>
   <main>
     <div id="worldWrap"><canvas id="world"></canvas><div id="banner" hidden></div><div id="toast" hidden></div><div id="legend"></div>

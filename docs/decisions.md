@@ -121,3 +121,10 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-13 · The clerk types the box-number correction (C3)
 - **What**: `GATE FIX` takes an optional `value`: the number the player typed. It replaces the read even if wrong (`typed`), and the card looks everything up by the number shown. Without `value` (bots, old saves) the read is corrected automatically.
 - **Why**: owner noticed fixing was one tap; real remote clerks key the correction from the image. The skill is reading the image carefully; the check digit helps, as in real systems.
+
+## 2026-12-13 · Dev menu on by default until v1.0
+- **What**: the Dev button shows unless `?dev=0`. Per-tick invariant checks are separate (`?dev=1` or the dev server) so normal play is not slowed.
+- **Why**: owner tests with it all the time. Hide or remove before v1.0 (BACKLOG).
+
+## 2026-12-13 · Tap outside closes, except intro screens and required choices
+- **What**: dev menu, map info, Menu dropdown, codex, decision review and the mid-shift debrief close on an outside tap. The shift brief and the end-of-shift report do not (Escape still works).

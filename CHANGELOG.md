@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Playtest round 3 tweaks
+- Dev menu on by default until v1.0 (`?dev=0` hides it). Per-tick invariant checks still need `?dev=1`.
+- Tap outside to close: dev menu, map info pop-up, Menu, codex, reviews and the mid-shift debrief. The brief and the end-of-shift report stay until you choose.
+- Role and time left moved to the title bar; the role panel starts with the console.
+- Build tag is larger and brighter.
+- End-of-shift report: "Admitted a truck that should have been stopped" (was "Admitted a problem").
+
 ### Type the box number yourself (C3)
 - "Correct the box number" opens a box where you type the number from the camera image, as real remote clerks do. The check digit is checked as you type. Enter to use it, Escape to cancel.
 - A typo is yours: it stays on the card, the booking lookup finds nothing for a wrong number, and admitting it is an inventory error ("Admitted with a wrong box number (typed)").
