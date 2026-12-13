@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Camera photos and OCR misreads that make sense
+- Every gate photo is different: night, floodlit, dawn or rain; floodlight glare, grime, mud, peeling paint, dents, a slightly angled truck, different box colours, number placement and size, and lock bars in slightly different places.
+- The OCR misreads the character the photo makes hardest to read: one behind a lock bar, washed out by glare, under mud, flaking or dented. Letters can be misread now (N→M, W→V, L→I, U→J…), and so can the check digit.
+- The decision review says why, e.g. "in the image, a door lock bar covers the 7th character (3)".
+- The seal tag close-up varies too (angle, dirt, faded print, glare), and a wrong seal is usually a near miss: one digit changed or two digits swapped.
+
 ### Speed buttons
 - The chosen game speed is always highlighted; while paused it shows dimmed with a dashed border.
 

@@ -1,7 +1,9 @@
 import { formatContainerNumber, isValidContainerNumber, makeContainerNumber } from './iso6346';
 import type { Rng } from './rng';
+import { misreadConditions, mismatchSeal, randomConditions } from './gatecam';
 import type { Sim } from './sim';
 import type { LandsideConfig } from './scenarios';
+import type { CamConditions } from './gatecam';
 import type { Container, GateAction, GateCase, GateDecision, GateReason, GateShown, Truck, TruckKind, TruckState } from './types';
 
 /** Vehicle ids from here up are trucks (tractors use 0..n-1). */
@@ -64,8 +66,6 @@ const MIX: Record<'normal' | 'stint', Record<TruckKind, [GateCase, number][]>> =
 const HAULIERS = ['Brackwater Haulage', 'Ostley & Sons', 'Northgate Carriers', 'Fenmoor Freight', 'Saltmarsh Transport'];
 const LINES = ['Northwind Lines', 'Tidewater Feeders', 'Kestrel Shipping'];
 const LINE_CODE: Record<string, string> = { 'Northwind Lines': 'NWL', 'Tidewater Feeders': 'TDW', 'Kestrel Shipping': 'KST' };
-/** Characters OCR engines confuse (digit for digit, so the result stays a well-formed number). */
-const LOOKALIKE: Record<string, string> = { '0': '8', '8': '3', '3': '8', '1': '7', '7': '1', '5': '6', '6': '5', '2': '7', '9': '8', '4': '1' };
 
 export interface LandsideStats {
   arrived: number; admitted: number; refused: number; troubleTickets: number;
@@ -81,12 +81,14 @@ export class Landside {
   manualGate = false;
   stats: LandsideStats = { arrived: 0, admitted: 0, refused: 0, troubleTickets: 0, turnSum: 0, turnN: 0, queueSum: 0, queueN: 0, dryRuns: 0, heldReleased: 0, inventoryErrors: 0, gateOut: 0 };
   private rng: Rng;
+  private camRng: Rng;
   private nextId = TRUCK_ID0;
   private nextArrival: number;
   private serial = 500000;
 
   constructor(private sim: Sim, private cfg: LandsideConfig) {
     this.rng = sim.rng.fork('trucks');
+    this.camRng = sim.rng.fork('gatecam');
     this.nextArrival = this.interArrival();
   }
 
@@ -163,19 +165,21 @@ export class Landside {
     let box: string, load: string | null = null;
     let sealDoc: string | null = null, sealOnDoor: string | null = null, vgm: number | null = null, booking: string | null;
     let ocr: Truck['ocr'] = null;
+    let cam: CamConditions | null = null;
     if (kind === 'DROP') {
       const c = sim.newContainer('EXP', sim.calls.length, line, 'SALTHOLM');
       c.seal = this.seal(code);
       c.loc = { k: 'truck', id };
       box = c.id; load = c.id;
       sealDoc = c.seal;
-      sealOnDoor = gcase === 'SEAL_MISMATCH' ? this.seal(code) : c.seal;
+      sealOnDoor = gcase === 'SEAL_MISMATCH' ? mismatchSeal(this.camRng, c.seal) : c.seal;
       vgm = gcase === 'NO_VGM' ? null : c.grossKg;
       booking = gcase === 'NO_BOOKING' ? null : `${code}${this.rng.int(2600000, 2699999)}`;
       // An OCR misread can also hide a second, unrelated problem (both happen independently; A-027).
       const alsoMisread = gcase !== 'OCR_MISREAD' && gcase !== 'CLEAN' && (forceMisread ?? (force === undefined && this.rng.next() < (this.cfg.problemMix === 'stint' ? 0.2 : 0.03)));
       const mis = gcase === 'OCR_MISREAD' || alsoMisread;
-      ocr = { read: mis ? this.misread(c.id) : c.id, fixed: false, wasMisread: mis };
+      if (mis) { const m = misreadConditions(this.camRng, c.id, checkDigitOk); cam = m.cam; ocr = { read: m.read, fixed: false, wasMisread: true }; }
+      else ocr = { read: c.id, fixed: false, wasMisread: false };
     } else if (gcase === 'NOT_AVAILABLE') {
       box = makeContainerNumber(code, this.serial++);
       booking = `REL${this.rng.int(100000, 999999)}`;
@@ -191,26 +195,13 @@ export class Landside {
     const k: Truck = {
       id, plate: this.plate(), haulier: HAULIERS[this.rng.int(0, HAULIERS.length - 1)], kind, box, gcase,
       docs: { containerNo: box, booking, line, pod: kind === 'DROP' ? 'SALTHOLM' : 'COLDHARBOUR', vessel: kind === 'DROP' ? 'next Saltholm feeder' : '', sealDoc, sealOnDoor, vgmKg: vgm, slot: gcase === 'NO_APPOINTMENT' ? null : this.slotFor(sim.t) },
-      ocr, state: 'outside', stateSince: sim.t, veh: null, stand: -1, load,
+      ocr, cam: cam ?? randomConditions(this.camRng), state: 'outside', stateSince: sim.t, veh: null, stand: -1, load,
       tArrive: sim.t, tGate: -1, tDecision: -1, tTP: -1, tOut: -1,
       decision: null, trouble: null, autoAt: Infinity, refused: false, dryRun: false, served: false, waitReason: 'queuing outside the gate',
     };
     this.trucks.push(k);
     this.stats.arrived++;
     return true;
-  }
-
-  private misread(id: string): string {
-    // Change one serial digit to a look-alike so the ISO 6346 check digit no longer matches.
-    for (let tries = 0; tries < 20; tries++) {
-      const i = this.rng.int(4, 9);
-      const ch = id[i];
-      const sub = LOOKALIKE[ch];
-      if (!sub) continue;
-      const read = id.slice(0, i) + sub + id.slice(i + 1);
-      if (!checkDigitOk(read)) return read;
-    }
-    return id.slice(0, 10) + String((Number(id[10]) + 1) % 10);
   }
 
   // ------------------------------------------------------------------ per tick
@@ -482,7 +473,7 @@ export class Landside {
     const h = inYard && c?.holds ? { ...c.holds } : inYard ? { customs: false, line: false, terminal: false } : null;
     return {
       plate: k.plate, haulier: k.haulier, kind: k.kind, gcase: k.gcase, box: k.box, docs: { ...k.docs },
-      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, ocrTyped: !!k.ocr?.typed, inYard, pos, holds: h, iso: c?.iso ?? '45G1',
+      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, ocrTyped: !!k.ocr?.typed, inYard, pos, holds: h, iso: c?.iso ?? '45G1', cam: k.cam,
     };
   }
 

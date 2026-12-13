@@ -12,6 +12,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 1: decision review pop-up; gate card UX pass; plain-English helper (`?plain=1`).
 - Typed box-number correction at the gate (C3).
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
+- Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress

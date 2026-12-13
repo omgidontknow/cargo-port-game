@@ -143,3 +143,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-13 · Decision buttons hidden while correcting the box number
 - **Why**: Admit sat right under "Use this number"; a misclick could admit a box with a wrong number.
+
+## 2026-12-13 · Camera conditions live in the sim; the photo follows them
+- **What**: `src/sim/gatecam.ts` picks each truck's camera conditions from a forked RNG (`gatecam`) and derives the misread from them; the view draws the photo from the same conditions (lock bars drawn over the paint so they hide characters). The review names the cause.
+- **Why**: owner asked for misreads tied to what the image shows (lock bars, glare, dirt) and for more varied photos. Putting the conditions in the sim keeps it deterministic and lets tests prove the misread character is the least legible one. A real OCR engine on the rendered image was rejected: heavy, not deterministic across browsers, and the sim must stay headless.
+- **Fixtures**: `gate-mid.json` regenerated (truck RNG use changed).
+

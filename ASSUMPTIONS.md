@@ -196,9 +196,16 @@ Game: the first gate shift is quieter (15 trucks/h) and, once the player takes o
 ## A-026 Gate card: what the camera reads
 Tag: SIMPLIFIED
 Real world: OCR portals read the container number and ISO size/type, and usually the truck plate; seal numbers are often checked by the clerk from the image rather than read by OCR (practice varies; unverified detail).
-Game: the card groups "From the gate camera" (box number and size/type by OCR; the seal is checked by the clerk's eye: the card shows only the booking's seal number to compare with the tag in the image) and "From the system" (booking ref, weight/VGM, appointment, holds). Only the box number can be misread for now (C2 awaiting the owner). The clerk types the correction from the image (REAL practice for remote clerks).
+Game: the card groups "From the gate camera" (box number and size/type by OCR; the seal is checked by the clerk's eye: the card shows only the booking's seal number to compare with the tag in the image) and "From the system" (booking ref, weight/VGM, appointment, holds). Only the box number can be misread for now (C2 awaiting the owner); see A-028 for how. The clerk types the correction from the image (REAL practice for remote clerks).
 
 ## A-027 OCR misread combined with a second problem
 Tag: SIMPLIFIED
 Real world: OCR misreads and document problems are independent, so both can happen on one visit; the clerk fixes the read first, then the lookups run.
 Game: on a bad night 20% of drop-offs with a document problem are also misread (3% on a normal day). INVENTED rates.
+
+## A-028 Gate camera conditions drive OCR misreads
+Tag: SIMPLIFIED
+Real world: OCR portals misread characters that are hidden or degraded in the image: door locking bars in front of the number, glare from floodlights, dirt, peeling paint, dents, rain, night lighting and an angled truck. ISO 6346 grammar (4 letters, 6 digits, check digit) lets engines confuse letter for letter and digit for digit; a single wrong character fails the check digit. Engines report a confidence per character (detail of real scores unverified).
+Game: the sim picks each truck's camera conditions (seeded): light (night, floodlit, dawn, rain), glare, grime and mud, peeling paint, a dent, skew, where the lock bars sit (door make) and where and how large the number is painted, and the seal tag's state (angle, dirt, fading, glare). The photo is drawn from them. Each character gets a simulated confidence from what covers it; on a misread truck a visible cause is placed on one character (letters about 40%, the check digit sometimes) and the OCR swaps the least legible character for a look-alike that breaks the check digit. INVENTED: the confidence numbers and rates. Not a real OCR engine run on the picture. Seal discrepancies are now mostly near misses (one digit changed 50%, two digits swapped 25%, a different seal 25%; INVENTED split). Every cause leaves the character readable by eye.
+Confidence: medium
+Status: open

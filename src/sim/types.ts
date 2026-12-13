@@ -1,3 +1,4 @@
+import type { CamConditions } from './gatecam';
 import type { Vehicle } from './traffic';
 
 export type Flow = 'IMP' | 'EXP' | 'TS';
@@ -139,6 +140,7 @@ export interface GateShown {
   ocrRead: string | null; ocrFixed: boolean; ocrTyped?: boolean; // DROP only
   inYard: boolean; pos: string; holds: { customs: boolean; line: boolean; terminal: boolean } | null; // PICK only
   iso: string; // size/type code painted on the box (and read by the OCR portal)
+  cam?: CamConditions; // what the gate camera saw (drives the photo and any misread; A-028)
 }
 
 export interface GateDecision {
@@ -157,6 +159,7 @@ export interface Truck {
   gcase: GateCase;
   docs: TruckDocs;
   ocr: { read: string; fixed: boolean; typed?: boolean; /** the camera misread it on arrival */ wasMisread?: boolean } | null; // DROP only: OCR read of the box on the chassis (typed = the clerk keyed it in)
+  cam: CamConditions; // gate camera conditions (A-028)
   state: TruckState;
   stateSince: number;
   veh: Vehicle | null;

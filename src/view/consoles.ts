@@ -144,7 +144,7 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
       label: `Box number <span class="dim">(${term('OCR', 'OCR')})</span>`, group: 'cam',
       value: `<b>${fmt(read)}</b>${v.ocrTyped ? ' <span class="dim">(typed by you)</span>' : v.ocrFixed ? ' <span class="dim">(corrected)</span>' : ''} · ${cdOk ? `${term('CheckDigit', 'check digit')} ✓` : `${term('CheckDigit', 'check digit')} ✗ does not add up`}`,
       state: cdOk ? 'ok' : 'bad', problem: cdOk ? undefined : 'OCR misread',
-      plain: 'What the camera\'s text reader made of the number painted on the door. Compare it with the image: it can get a digit wrong. The last digit is a check digit calculated from the others, so a misread usually makes it fail.',
+      plain: 'What the camera\'s text reader made of the number painted on the door. Compare it with the image: it can get a letter or digit wrong, usually one hidden by a lock bar, glare or dirt. The last digit is a check digit calculated from the others, so a misread usually makes it fail.',
     });
     lines.push({
       label: `Size/type <span class="dim">(${term('OCR', 'OCR')})</span>`, group: 'cam',
@@ -209,14 +209,14 @@ function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
   const { lines, summary, summaryState } = cardLines(v);
   const show = (l: CardLine) => plain || (!!seen && [l.problem, l.teach].some((x) => !!x && !seen.has(x)));
   const rows = (g: CardLine['group']) => lines.filter((l) => l.group === g).map((l) => row(l.label, l.value, l.state, show(l) ? l.plain : '')).join('');
-  const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS', v.iso) : '';
+  const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS', v.iso, v.cam) : '';
   const cam = v.kind === 'DROP'
     ? `<div class="grp cam"><div class="grph">From the gate camera</div>
         ${photo ? `<img class="camimg" src="${photo}" alt="Camera image of the rear doors" draggable="false">` : `<div class="dim">[camera image: ${fmt(v.box)}, seal ${d.sealOnDoor ?? 'none'}]</div>`}
         ${plainLine(plain, 'A photo of the box\'s doors: the real box number is painted on the right door; the yellow tag is the seal (tamper lock) with its number. Check each line below against it.')}
         <table class="tx">${rows('cam')}</table></div>`
     : (() => {
-      const tp = trailerPhoto(v.plate, 'IN-GATE CAM 2 · REAR');
+      const tp = trailerPhoto(v.plate, 'IN-GATE CAM 2 · REAR', v.cam?.light);
       return `<div class="grp cam"><div class="grph">From the gate camera</div>
         ${tp ? `<img class="camimg" src="${tp}" alt="Camera image: empty trailer" draggable="false">` : '<div class="dim">[camera image: empty trailer]</div>'}
         <div class="camcap dim">Empty trailer: nothing to check on the camera. The checks are all in the system.</div></div>`;
@@ -236,7 +236,7 @@ function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
 /** Why each case has the handling it has (A-019). */
 const WHY: Record<GateCase, string> = {
   CLEAN: 'Every check passed, so the truck should be admitted. A trouble ticket sends a good truck to the window and adds 10–20 minutes to its visit.',
-  OCR_MISREAD: 'The camera image showed the real number, but the OCR got one digit wrong. That broke the check digit, and the booking lookup used the wrong number, so it found nothing. Type the number from the image ("Correct the box number"): then every check passes and you admit.',
+  OCR_MISREAD: 'The camera image showed the real number, but the OCR got one character wrong. That broke the check digit, and the booking lookup used the wrong number, so it found nothing. Type the number from the image ("Correct the box number"): then every check passes and you admit.',
   SEAL_MISMATCH: 'The seal on the door is not the seal on the booking. It is usually paperwork (a typo, or customs re-sealed the box after an inspection), but it must be checked before the terminal accepts the box: the trouble window contacts the line or shipper.',
   NO_BOOKING: 'The terminal has no booking (COPARN) for this box, so it does not know which ship it is for. The trouble window checks with the line; often the booking is just late.',
   NO_VGM: 'No VGM (verified gross mass) has been received. Under SOLAS a box cannot be loaded without one. The trouble window gets it from the shipper.',
@@ -247,6 +247,19 @@ const WHY: Record<GateCase, string> = {
   NOT_AVAILABLE: 'The box is not in the terminal, so there is nothing to collect. Refuse; for the haulier it is a dry run.',
 };
 
+const CAUSE: Record<string, string> = {
+  bar: 'a door lock bar covers', glare: 'floodlight glare washes out', mud: 'mud covers',
+  peel: 'paint is flaking off', dent: 'a dent distorts',
+};
+const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', 'check digit'];
+/** Why the camera got it wrong, from what it saw (A-028). */
+function misreadWhy(v: GateShown): string {
+  const c = v.cam?.cause;
+  if (!c) return '';
+  const where = c.slot === 10 ? 'the check digit' : `the ${ORD[c.slot]} character (${v.box[c.slot]})`;
+  return ` (in the image, ${CAUSE[c.why]} ${where})`;
+}
+
 interface Check { what: string; saw: string; result: string; ok: boolean | null }
 
 function checksFor(v: GateShown): Check[] {
@@ -256,7 +269,7 @@ function checksFor(v: GateShown): Check[] {
     const read = v.ocrRead ?? v.box;
     const same = read === v.box;
     const out: Check[] = [
-      { what: 'Box number: camera image vs OCR read', saw: `image <b>${fmt(v.box)}</b> · OCR <b>${fmt(read)}</b>`, result: same ? (v.ocrFixed ? 'match (you corrected the read)' : 'match') : (v.ocrTyped ? 'different: the number typed does not match the image' : 'different: the OCR misread a digit. Use "Correct the box number" and type it from the image'), ok: same },
+      { what: 'Box number: camera image vs OCR read', saw: `image <b>${fmt(v.box)}</b> · OCR <b>${fmt(read)}</b>`, result: same ? (v.ocrFixed ? 'match (you corrected the read)' : 'match') : (v.ocrTyped ? 'different: the number typed does not match the image' : `different: the OCR misread a character${misreadWhy(v)}. Use "Correct the box number" and type it from the image`), ok: same },
       { what: 'Check digit of the OCR read', saw: fmt(read), result: isValidContainerNumber(read) ? 'valid' : 'invalid: a sign the read is wrong, not the box', ok: isValidContainerNumber(read) },
       {
         what: 'Booking for this box', saw: d.booking ? `booking ${d.booking} (${d.line}) for ${fmt(v.box)}` : 'no booking (COPARN) for this box',
