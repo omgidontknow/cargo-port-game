@@ -15,12 +15,14 @@ import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, Save, Sav
 import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
+import { SCHEM } from './schematic';
 import { inspectHtml, Pick, pickAt } from './inspect';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
 const panel = $('panel');
 const renderer = new WorldRenderer(canvas);
+renderer.mode = (() => { try { return localStorage.getItem('so.mapMode') === 'plan' ? 'plan' : 'schematic'; } catch { return 'schematic'; } })();
 const params = new URLSearchParams(location.search);
 /** Dev mode: ?dev=1 (or the Vite dev server). Turns on the dev menu and per-tick invariant checks. */
 // On by default until v1.0 (owner's request); ?dev=0 hides it. Per-tick invariant checks only with ?dev=1 or the dev server.
@@ -84,11 +86,27 @@ actions.on('ui.bigMap', () => {
   requestAnimationFrame(() => renderer.fitAll());
 });
 actions.on('view.all', () => renderer.fitAll());
+// Site plan (to scale) or schematic (not to scale): the player's choice, remembered.
+const MAP_MODE_KEY = 'so.mapMode';
+function syncMapMode(): void {
+  const plan = renderer.mode === 'plan';
+  $('viewChip').innerHTML = plan
+    ? '<b>Site plan</b> <span class="dim">· to scale</span> <span class="sw">⇄<span class="swt"> Schematic</span></span>'
+    : '<b>Schematic</b> <span class="dim">· not to scale</span> <span class="sw">⇄<span class="swt"> Site plan</span></span>';
+  $('viewChip').title = plan ? 'Switch to the schematic: the same roads squeezed into a compact diagram (V)' : 'Switch to the site plan: the terminal drawn to scale (V)';
+  document.body.classList.toggle('schem', !plan);
+  legend();
+}
+actions.on('view.mode', () => {
+  renderer.setMode(renderer.mode === 'plan' ? 'schematic' : 'plan');
+  try { localStorage.setItem(MAP_MODE_KEY, renderer.mode); } catch { /* blocked */ }
+  syncMapMode();
+});
 // Tap on the map: what is this? (A tap in the yard stint's block view still works through the console.)
 let info: Pick | null = null;
 actions.on('view.tap', (a) => {
   const w = renderer.screenToWorld(a.x ?? 0, a.y ?? 0);
-  info = pickAt(game.sim, w.x, w.y, Math.max(3, 16 / renderer.cam.scale));
+  info = pickAt(game.sim, w.x, w.y, renderer.tapTol());
   renderInfo();
 });
 actions.on('view.infoClose', () => { info = null; renderInfo(); });
@@ -274,6 +292,10 @@ const term = (key: string, label?: string) => `<span class="term" data-term="${k
 
 function legend(): void {
   const land = !!game?.sim.layout.land;
+  if (renderer.mode === 'schematic') {
+    $('legend').innerHTML = `<i class="ln" style="background:${SCHEM.tractorLine}"></i>tractor route${land ? ` <i class="ln" style="background:${SCHEM.truckLine}"></i>truck route` : ''} <i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i class="dot" style="background:${COLORS.tractor}"></i>tractor${land ? ' <i class="dot" style="background:#e8e8e8"></i>truck' : ''} <i class="dia" style="background:${COLORS.rs}"></i>reach stacker · positions and order are real, distances are not`;
+    return;
+  }
   $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · drag to pan, wheel/pinch to zoom`;
 }
 
@@ -389,6 +411,7 @@ function attach(g: GameLoop): void {
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
   const L = g.sim.layout, land = L.land;
   renderer.bounds = L.bounds;
+  renderer.setLayout(L);
   // "My area": the gate clerk's lanes, trouble window and holding area; or the yard block and its TPs.
   renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 22]
     : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
@@ -616,6 +639,7 @@ function vesselInfo(full: boolean): string {
   if (f) startFromSave(f.save);
   else if (auto) { try { startFromSave(auto); toast('Resumed your autosave. "New game" starts fresh.'); } catch { newGame('default', 1); } }
   else newGame(params.get('scenario') ?? 'default', Number(params.get('seed') ?? 1));
+  syncMapMode();
   if (params.get('paused') === '1') { game.paused = true; syncButtons(); }
   if (DEV_MENU && params.get('devmenu') === '1') actions.trigger('dev.toggleMenu');
   requestAnimationFrame(frame);

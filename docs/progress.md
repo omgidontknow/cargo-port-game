@@ -12,6 +12,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 1: decision review pop-up; gate card UX pass; plain-English helper (`?plain=1`).
 - Typed box-number correction at the gate (C3).
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
+- Two map views: site plan (to scale, aerial style) and schematic (not to scale, compact).
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
@@ -19,7 +20,7 @@ _Updated before every merge to `main`._
 - Owner reading `docs/plans/IMPACT_PROPOSAL.md` (challenge and impact). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
 
 ## Known issues
-- On a phone the whole-map view is small; use My area or pinch. Illustrated view later (backlog #6).
+- On a phone the whole-map view is small; the schematic helps, or use My area or pinch.
 - Replay saves diverge after sim code changes (decisions.md).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).

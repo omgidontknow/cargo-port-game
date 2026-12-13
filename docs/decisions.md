@@ -150,3 +150,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Why**: owner asked for misreads tied to what the image shows (lock bars, glare, dirt) and for more varied photos. Putting the conditions in the sim keeps it deterministic and lets tests prove the misread character is the least legible one. A real OCR engine on the rendered image was rejected: heavy, not deterministic across browsers, and the sim must stay headless.
 - **Fixtures**: `gate-mid.json` regenerated (truck RNG use changed).
 
+## 2026-12-13 · Site plan and schematic are two separate views
+- **What**: the map the sim runs on is the *site plan* (to scale) and is now drawn in an aerial style with a scale bar and north arrow, so nobody mistakes it for a diagram. A new *schematic* draws the same road network through a monotone per-axis squeeze (empty land shrinks; quay, yard and gate keep their room) in a mimic-panel style. The title chip names the view and switches it.
+- **Why**: owner read the old flat-coloured map as a schematic, while the code treated it as a scaled plan; the quay-length discussion showed the confusion. The schematic gives the compact, readable view the owner wanted without changing the terminal or any distance.
+- **How**: the squeeze is view-only (`src/view/schematic.ts`); vehicles move along the squeezed roads by the same fraction of each road, so their on-screen speed varies (normal for a schematic). A monotone map keeps road order, so nothing crosses or overlaps that does not on the plan; tests check this and the round trip. Tap-for-info undoes the squeeze. Default view: schematic (more compact for play); the choice is stored.
+- **Later**: a hand-drawn schematic layout (Tube-map angles) can replace the squeeze without touching the sim.
+
