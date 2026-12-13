@@ -6,7 +6,7 @@ import { Traffic, Vehicle } from './traffic';
 import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
 import { bayPos, bayWorkSequence, emptyBays, fillOrder, LoadSlot, rowY, slotBaseZ, VESSEL_CLASS } from './vessel';
-import type { Container, GateAction, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI } from './types';
+import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
@@ -29,7 +29,9 @@ export type Command =
   | { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' }
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
   | { type: 'RS_CANCEL'; rs: number } // drop the last queued order
-  | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason };
+  | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason }
+  /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
+  | { type: 'DEV_TRUCKS'; n: number; gcase?: GateCase };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -208,6 +210,13 @@ export class Sim {
     if (c.type === 'GATE') {
       const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player') : 'no gate';
       if (err) this.reject(err);
+    }
+    if (c.type === 'DEV_TRUCKS') {
+      if (!this.landside) { this.reject('no gate in this scenario'); return; }
+      for (let i = 0; i < Math.max(1, Math.min(10, c.n)); i++) {
+        const err = this.landside.devTruck(c.gcase);
+        if (err) { this.reject(err); break; }
+      }
     }
   }
 

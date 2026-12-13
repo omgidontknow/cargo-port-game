@@ -8,7 +8,7 @@ export type ActionId =
   | 'ui.menu' | 'ui.map' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.tap' | 'view.infoClose'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
-  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain'
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks'
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
@@ -47,9 +47,10 @@ export class Actions {
 
 /** Parse a data-action attribute like "time.speed:30" or "overlay.toggle:paths". */
 export function parseActionAttr(attr: string): { id: ActionId; args: ActionArgs } {
-  const [id, arg] = attr.split(':');
+  const [id, arg, arg2] = attr.split(':');
   const args: ActionArgs = {};
   if (arg !== undefined) { if (/^-?\d+(\.\d+)?$/.test(arg)) args.n = Number(arg); else args.s = arg; }
+  if (arg2 !== undefined && /^-?\d+(\.\d+)?$/.test(arg2)) args.n = Number(arg2); // "dev.trucks:NO_VGM:3": s + n
   return { id: id as ActionId, args };
 }
 

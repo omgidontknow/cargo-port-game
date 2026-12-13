@@ -7,7 +7,7 @@ import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
 import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
-import type { GateReason } from '../sim/types';
+import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
 import { GameLoop } from '../game/loop';
@@ -115,6 +115,14 @@ actions.on('dev.plain', () => {
   toast(gateUi.plain ? 'Plain-English helper on' : 'Plain-English helper off'); syncPlainBtn(); renderDev(); renderPanel(true);
 });
 actions.on('gate.answer', () => { const k = gateTruck(); gateUi.answer = k && gateUi.answer !== k.id ? k.id : null; renderPanel(true); });
+const DEV_CASES: [string, string][] = [
+  ['CLEAN', 'clean'], ['OCR_MISREAD', 'OCR misread'], ['SEAL_MISMATCH', 'seal differs'], ['NO_BOOKING', 'no booking'], ['NO_VGM', 'no VGM'],
+  ['NO_APPOINTMENT', 'no appointment'], ['CUSTOMS_HOLD', 'customs hold'], ['LINE_HOLD', 'line hold'], ['TERMINAL_HOLD', 'storage unpaid'], ['NOT_AVAILABLE', 'box not here'],
+];
+actions.on('dev.trucks', (a) => {
+  send({ type: 'DEV_TRUCKS', n: a.n ?? 1, gcase: a.s === 'any' ? undefined : (a.s as GateCase) });
+  toast(`Sent ${a.n ?? 1} truck${(a.n ?? 1) > 1 ? 's' : ''}${a.s === 'any' ? '' : `: ${DEV_CASES.find((c) => c[0] === a.s)?.[1]}`}`);
+});
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
 // ---- stints (brief, debrief) and the codex
@@ -278,6 +286,10 @@ function renderDev(): void {
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
     <h4>Time</h4>
     <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button></div>
+    ${game.sim.landside ? `<h4>Send trucks now</h4>
+    <div class="row"><button data-action="dev.trucks:any:5">5 trucks (random)</button><button data-action="dev.trucks:any:1">1 truck</button></div>
+    <div class="row">${DEV_CASES.map(([c, l]) => `<button data-action="dev.trucks:${c}:1">${l}</button>`).join('')}</div>
+    <div class="dim small">Trucks queue outside the gate. Logged as commands, so saves replay them.</div>` : ''}
     <h4>Plain-English helper</h4>
     <div class="row"><button data-action="dev.plain" class="${gateUi.plain ? 'on' : ''}">Explain everything in plain words (${gateUi.plain ? 'on' : 'off'})</button></div>
     <div class="dim small">Adds everyday explanations under each line and a "What should I do?" button at the gate. Also: <code>?plain=1</code>.</div>

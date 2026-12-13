@@ -137,3 +137,21 @@ describe('Phase 1: yard stint', () => {
     expect(h.sim.fingerprint()).toBe(g.sim.fingerprint());
   });
 });
+
+describe('Dev: send trucks (E1)', () => {
+  test('DEV_TRUCKS sends trucks with the asked-for problem, and replays identically', () => {
+    const g = new GameLoop('gate-stint', 2);
+    const before = g.sim.landside!.trucks.length;
+    g.command({ type: 'DEV_TRUCKS', n: 1, gcase: 'NO_VGM' });
+    g.command({ type: 'DEV_TRUCKS', n: 1, gcase: 'CUSTOMS_HOLD' });
+    g.command({ type: 'DEV_TRUCKS', n: 5 });
+    g.sim.step();
+    const fresh = g.sim.landside!.trucks.slice(before);
+    expect(fresh.length).toBe(7);
+    expect(fresh[0].gcase).toBe('NO_VGM'); expect(fresh[0].kind).toBe('DROP');
+    expect(fresh[1].gcase).toBe('CUSTOMS_HOLD'); expect(fresh[1].kind).toBe('PICK');
+    for (let i = 0; i < 1200; i++) g.sim.step();
+    const r = GameLoop.replay(g.scenarioId, g.seed, g.log, g.sim.tick);
+    expect(JSON.stringify(r.sim.landside!.trucks.map((k) => [k.id, k.state, k.gcase]))).toBe(JSON.stringify(g.sim.landside!.trucks.map((k) => [k.id, k.state, k.gcase])));
+  });
+});

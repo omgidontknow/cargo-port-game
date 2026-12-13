@@ -120,7 +120,15 @@ export class Landside {
     return `${f(h)}-${f(h + 1)}`;
   }
 
-  private createTruck(): void {
+  /** Dev: a truck arrives now, with the given problem if possible (E1). Returns an error message or null. */
+  devTruck(gcase?: GateCase): string | null {
+    const DROP_ONLY: GateCase[] = ['OCR_MISREAD', 'SEAL_MISMATCH', 'NO_BOOKING', 'NO_VGM'];
+    const PICK_ONLY: GateCase[] = ['CUSTOMS_HOLD', 'LINE_HOLD', 'TERMINAL_HOLD', 'NOT_AVAILABLE'];
+    const kind: TruckKind | undefined = gcase && DROP_ONLY.includes(gcase) ? 'DROP' : gcase && PICK_ONLY.includes(gcase) ? 'PICK' : undefined;
+    return this.createTruck(gcase, kind) ? null : 'no truck sent: the yard is too full for exports, or there is no import box to collect';
+  }
+
+  private createTruck(force?: GateCase, forceKind?: TruckKind): boolean {
     const sim = this.sim;
     const yard = sim.yard;
     let kind: TruckKind = this.rng.next() < this.cfg.exportShare ? 'DROP' : 'PICK';
@@ -128,8 +136,10 @@ export class Landside {
     if ((yard.count() + pending) / yard.capacity() > 0.78) kind = 'PICK';
     const imports = this.availableImports();
     if (kind === 'PICK' && imports.length === 0) kind = 'DROP';
-    if (kind === 'DROP' && (yard.count() + pending) / yard.capacity() > 0.85) return; // VBS: no export slots while the yard is this full
-    const gcase = this.pickCase(kind);
+    if (forceKind) kind = forceKind;
+    if (kind === 'PICK' && imports.length === 0 && force !== 'NOT_AVAILABLE') return false;
+    if (kind === 'DROP' && (yard.count() + pending) / yard.capacity() > 0.85) return false; // VBS: no export slots while the yard is this full
+    const gcase = force ?? this.pickCase(kind);
     const id = this.nextId++;
     const line = LINES[this.rng.int(0, LINES.length - 1)];
     const code = LINE_CODE[line];
@@ -167,6 +177,7 @@ export class Landside {
     };
     this.trucks.push(k);
     this.stats.arrived++;
+    return true;
   }
 
   private misread(id: string): string {
