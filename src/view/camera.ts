@@ -57,7 +57,9 @@ export function doorPhoto(box: string, seal: string | null, label: string, iso =
   g.fillStyle = L.bg; g.fillRect(0, 0, W, H);
   // The truck is rarely square to the camera: tilt the whole door a little.
   g.save();
-  g.translate(W / 2, H / 2); g.rotate((cam.skew * Math.PI) / 180 * 0.5); g.transform(1, 0, Math.tan((cam.skew * Math.PI) / 180) * 0.5, 1, 0, 0); g.translate(-W / 2, -H / 2);
+  // Trucks never stop in exactly the same spot: the doors sit a little off-centre, nearer or further each time.
+  const fdx = (rnd() - 0.5) * 44, fdy = (rnd() - 0.5) * 14, fz = 0.93 + rnd() * 0.1;
+  g.translate(W / 2 + fdx, H / 2 + fdy); g.scale(fz, fz); g.rotate((cam.skew * Math.PI) / 180 * 0.5); g.transform(1, 0, Math.tan((cam.skew * Math.PI) / 180) * 0.5, 1, 0, 0); g.translate(-W / 2, -H / 2);
   const x0 = 40, y0 = 18, dw = W - 80, dh = H - 36;
   const X = (u: number) => x0 + u * dw, Y = (v: number) => y0 + v * dh;
   const grad = g.createLinearGradient(0, y0, 0, y0 + dh);
@@ -143,6 +145,7 @@ export function doorPhoto(box: string, seal: string | null, label: string, iso =
     g.strokeStyle = 'rgba(255,245,215,0.18)'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(gx - gr * 2.6, gy); g.lineTo(gx + gr * 2.6, gy); g.moveTo(gx, gy - gr * 1.8); g.lineTo(gx, gy + gr * 1.8); g.stroke();
   }
+  const hook = g.getTransform().transformPoint(new DOMPoint(sx - 10, sy + 10));
   g.restore();
 
   // Seal tag close-up (second camera, inset): its own angle, grime, fading and glare.
@@ -166,7 +169,7 @@ export function doorPhoto(box: string, seal: string | null, label: string, iso =
     }
     g.restore();
     g.strokeStyle = '#f2c230'; g.lineWidth = 1.5; g.setLineDash([4, 4]);
-    g.beginPath(); g.moveTo(tx + tw, ty + 10); g.lineTo(sx - 10, sy + 10); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.moveTo(tx + tw, ty + 10); g.lineTo(hook.x, hook.y); g.stroke(); g.setLineDash([]);
   }
 
   overlay(g, W, H, rnd, cam.light, L.tint, label);
@@ -222,18 +225,35 @@ export function trailerPhoto(plate: string, label: string, light: CamLight = 'ni
   const g = c.getContext('2d');
   if (!g) return '';
   const rnd = prng(key);
-  // Night yard, wet tarmac, gate lane markings.
+  // The rear camera looks back out of the gate, down the approach lane the truck came in on.
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#0b0f12'); sky.addColorStop(0.55, '#141a1e'); sky.addColorStop(1, '#1d2328');
+  sky.addColorStop(0, '#0b0f12'); sky.addColorStop(0.45, '#141a1e'); sky.addColorStop(1, '#1d2328');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const hz = 118, vx = W / 2 + (rnd() - 0.5) * 80; // horizon and vanishing point
+  g.fillStyle = '#191e22'; g.beginPath(); g.moveTo(vx - 30, hz); g.lineTo(vx + 30, hz); g.lineTo(W + 200, H); g.lineTo(-200, H); g.fill(); // road
+  g.strokeStyle = 'rgba(240,240,230,0.35)'; g.lineWidth = 3; g.setLineDash([18, 22]);
+  g.beginPath(); g.moveTo(vx, hz); g.lineTo(vx + (vx - W / 2) * 0.2, H); g.stroke(); g.setLineDash([]); // lane line
   g.fillStyle = 'rgba(240,228,66,0.5)'; g.fillRect(60, 300, 8, 30); g.fillRect(W - 68, 300, 8, 30);
-  // Far background: stacked boxes in the yard, out of focus.
-  for (let i = 0; i < 9; i++) {
-    const hue = [18, 205, 140, 30][Math.floor(rnd() * 4)];
-    g.fillStyle = `hsla(${hue} 30% 22% / 0.6)`; g.fillRect(30 + i * 75, 40 + rnd() * 20, 70, 60);
+  // Lamp posts along the approach road, glowing.
+  for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
+    const d = 0.25 + k * 0.32, x = vx + side * (40 + 300 * d), y = hz - 8 - 70 * d;
+    g.fillStyle = '#2a3035'; g.fillRect(x - 1, y, 2 + d * 2, hz + 40 * d - y);
+    const lg = g.createRadialGradient(x, y, 0, x, y, 16 + 22 * d);
+    lg.addColorStop(0, 'rgba(255,214,150,0.55)'); lg.addColorStop(1, 'rgba(255,214,150,0)');
+    g.fillStyle = lg; g.beginPath(); g.arc(x, y, 16 + 22 * d, 0, Math.PI * 2); g.fill();
   }
-  // Skeletal chassis seen from behind: two main beams, rear bumper, no box.
-  const cx = W / 2, top = 170;
+  // Often the next truck in the queue: its headlights and amber cab markers.
+  if (rnd() < 0.7) {
+    const qx = vx + (rnd() - 0.5) * 30, qy = hz + 14, sp = 26;
+    g.fillStyle = 'rgba(30,34,38,0.9)'; g.fillRect(qx - sp - 6, qy - 26, sp * 2 + 12, 30);
+    for (const hx of [qx - sp, qx + sp]) {
+      const hg = g.createRadialGradient(hx, qy, 0, hx, qy, 18);
+      hg.addColorStop(0, 'rgba(255,255,245,0.95)'); hg.addColorStop(0.3, 'rgba(230,240,255,0.5)'); hg.addColorStop(1, 'rgba(230,240,255,0)');
+      g.fillStyle = hg; g.beginPath(); g.arc(hx, qy, 18, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#f0b442'; for (let k = -2; k <= 2; k++) g.fillRect(qx + k * 9 - 1.5, qy - 28, 3, 3);
+  }
+  const cx = W / 2 + (rnd() - 0.5) * 56, top = 166 + rnd() * 14; // trucks stop in slightly different spots
   g.fillStyle = '#2b2f33'; g.fillRect(cx - 230, top, 460, 14); // rear cross-member
   g.fillStyle = '#383d42'; g.fillRect(cx - 120, top + 14, 22, 70); g.fillRect(cx + 98, top + 14, 22, 70); // main beams going away
   g.fillStyle = '#1e2124'; g.fillRect(cx - 250, top + 84, 500, 18); // bumper / underrun bar

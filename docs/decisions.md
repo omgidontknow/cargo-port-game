@@ -139,7 +139,8 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-13 · Whole map limited by width; Big map mode
 - **What**: whole-map framing trimmed; a Big map toggle hides the console so the map gets the full screen.
-- **Why**: the quay and yard are ~480 m long, so in a ~700 px column the whole map cannot be much larger. A shorter quay would change the terminal (open question to the owner).
+- **Why**: the map spans ~480 m east-west, so in a ~700 px column the whole map cannot be much larger.
+- **Correction (owner, 2026-12-13)**: the quay is not what sets that width; the quay apron is just land drawn under everything. The width comes from the tractor loop (west connector x=0 to east connector x=440): yard block 200 m, the tractor holding area west of it (~150 m), and the connectors and truck road. Compacting those is the lever (open, with the yard work).
 
 ## 2026-12-13 · Decision buttons hidden while correcting the box number
 - **Why**: Admit sat right under "Use this number"; a misclick could admit a box with a wrong number.
