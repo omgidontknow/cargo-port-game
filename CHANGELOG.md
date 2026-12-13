@@ -4,7 +4,7 @@
 
 ### Two map views: site plan and schematic
 - **Site plan · to scale**: the map the simulation runs on, now drawn as an aerial plan: concrete paving with slab joints, tarmac roads with painted edge lines and direction arrows, painted bays, quay edge with fenders and bollards, crane rails, the fence, grass outside, and shadows under containers, vehicles, the crane and the ship. Scale bar and north arrow in the corner.
-- **Schematic · not to scale** (new): the same roads squeezed into a compact diagram, drawn like a control-room mimic panel. Yellow lines are tractor routes, blue lines truck routes, the shared yard road shows both. Stations are capsules, areas are labelled panels, vehicles are tokens. Roughly 45% more zoom on the whole map. Positions and order are real; distances are not.
+- **Schematic · not to scale** (new): the same roads squeezed into a compact diagram, in the original map's flat look (owner preferred it to a mimic-panel style). Roughly 45% more zoom on the whole map. Positions and order are real; distances are not.
 - Switch with the chip at the top right of the map (bottom left on a phone) or the V key. The choice is remembered; the schematic is the default. Tap-for-info works in both.
 
 ### Camera photos and OCR misreads that make sense

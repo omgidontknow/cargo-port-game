@@ -15,7 +15,6 @@ import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, Save, Sav
 import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
-import { SCHEM } from './schematic';
 import { inspectHtml, Pick, pickAt } from './inspect';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -292,11 +291,7 @@ const term = (key: string, label?: string) => `<span class="term" data-term="${k
 
 function legend(): void {
   const land = !!game?.sim.layout.land;
-  if (renderer.mode === 'schematic') {
-    $('legend').innerHTML = `<i class="ln" style="background:${SCHEM.tractorLine}"></i>tractor route${land ? ` <i class="ln" style="background:${SCHEM.truckLine}"></i>truck route` : ''} <i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i class="dot" style="background:${COLORS.tractor}"></i>tractor${land ? ' <i class="dot" style="background:#e8e8e8"></i>truck' : ''} <i class="dia" style="background:${COLORS.rs}"></i>reach stacker · positions and order are real, distances are not`;
-    return;
-  }
-  $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · drag to pan, wheel/pinch to zoom`;
+  $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · ${renderer.mode === 'schematic' ? 'not to scale: positions and order are real, distances are not' : 'drag to pan, wheel/pinch to zoom'}`;
 }
 
 // ---- modal sheets: stint brief, debrief, codex

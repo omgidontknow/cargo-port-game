@@ -146,7 +146,7 @@ export class WorldRenderer {
       const view: [number, number, number, number] = [this.cam.x, this.cam.y, this.cam.x + cv.clientWidth / s, this.cam.y + cv.clientHeight / s];
       drawSchematic(g, sim, this.warp, {
         scale: s, f: (a, b, c) => this.f(a, b, c), prev, alpha, prevRs, prevCrane, hl: this.hl, paths: this.overlays.has('paths'),
-        boxColor, colors: { tractor: COLORS.tractor, rs: COLORS.rs, hatch: COLORS.hatch }, cab: (h) => HAULIER_CAB[h] ?? '#ddd',
+        boxColor, colors: { tractor: COLORS.tractor, rs: COLORS.rs, hatch: COLORS.hatch, lane: COLORS.lane, crane: COLORS.crane, craneDark: COLORS.craneDark }, cab: (h) => HAULIER_CAB[h] ?? '#ddd',
       }, view);
     } else this.drawPlan(g, sim, prev, alpha, prevRs, prevCrane);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
