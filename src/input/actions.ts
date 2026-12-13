@@ -5,7 +5,7 @@
 export type ActionId =
   | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
   | 'crane.toggleHold'
-  | 'view.zoom' | 'view.pan' | 'view.fit'
+  | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.tap' | 'view.infoClose'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain'
@@ -59,7 +59,7 @@ export const KEY_BINDINGS: Record<string, string> = {
   '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:30', '4': 'time.speed:300',
   '.': 'time.step', ',': 'time.minute',
   h: 'crane.toggleHold', H: 'crane.toggleHold',
-  '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit',
+  '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit', '9': 'view.all',
   ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',
   '`': 'dev.toggleMenu',
   a: 'gate.admit', f: 'gate.fix', Escape: 'yard.clear',

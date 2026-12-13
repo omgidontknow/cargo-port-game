@@ -169,3 +169,11 @@ details summary { cursor: pointer; font-size: 12px; margin: 6px 0; }
 
 .buildTag { font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: var(--dim); border: 1px solid #33404a; border-radius: 4px; padding: 1px 6px; }
 #plainBtn.on { background: #1f5a3f; border-color: #5fd0a8; }
+
+/* Map controls and tap-for-info */
+#mapBtns { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; z-index: 4; }
+#mapBtns button { min-width: 36px; min-height: 36px; font-size: 15px; background: rgba(22,29,35,.92); }
+#info { position: absolute; top: 52px; left: 8px; max-width: min(300px, calc(100% - 16px)); background: rgba(22,29,35,.96); border: 1px solid #3a4853; border-radius: 6px; padding: 8px 32px 8px 10px; z-index: 5; font-size: 14px; line-height: 1.4; }
+#info .x { position: absolute; top: 4px; right: 4px; min-width: 28px; min-height: 28px; padding: 0; }
+#info .bad { color: #ff8a80; }
+.lanes .lane.held { border-color: #8a6a3a; opacity: .8; }

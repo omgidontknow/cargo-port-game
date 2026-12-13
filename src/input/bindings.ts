@@ -47,9 +47,21 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
   // Pointer pan + pinch zoom (mouse and touch use the same code path).
   const pts = new Map<number, { x: number; y: number }>();
   let pinchDist = 0;
+  // A tap is a short press that barely moved, with one finger: it asks "what is this?".
+  let tap: { x: number; y: number; t: number; id: number } | null = null;
   canvas.style.touchAction = 'none';
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinchDist = 0; });
-  const end = (e: PointerEvent) => { pts.delete(e.pointerId); pinchDist = 0; };
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinchDist = 0;
+    tap = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId } : null;
+  });
+  const end = (e: PointerEvent) => {
+    if (e.type === 'pointerup' && tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8 && e.timeStamp - tap.t < 600) {
+      const r = canvas.getBoundingClientRect();
+      actions.trigger('view.tap', { x: e.clientX - r.left, y: e.clientY - r.top }, e.pointerType);
+    }
+    tap = null;
+    pts.delete(e.pointerId); pinchDist = 0;
+  };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('pointermove', (e) => {
@@ -71,6 +83,9 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
-    actions.trigger('view.zoom', { n: e.deltaY < 0 ? 1.15 : 1 / 1.15, x: e.clientX - r.left, y: e.clientY - r.top }, 'wheel');
+    // Gentle, proportional zoom: trackpads send many small deltas, mouse wheels a few big ones.
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    const n = Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.0022);
+    actions.trigger('view.zoom', { n, x: e.clientX - r.left, y: e.clientY - r.top }, 'wheel');
   }, { passive: false });
 }

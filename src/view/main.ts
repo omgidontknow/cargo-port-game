@@ -15,6 +15,7 @@ import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, Save, Sav
 import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
+import { inspectHtml, Pick, pickAt } from './inspect';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -69,6 +70,15 @@ actions.on('crane.toggleHold', () => {
 actions.on('view.zoom', (a) => renderer.zoomAt(a.n ?? 1, a.x, a.y));
 actions.on('view.pan', (a) => { if (a.s === 'px') renderer.panPx(a.n ?? 0, a.m ?? 0); else renderer.cam.x += a.n ?? 0; });
 actions.on('view.fit', () => renderer.fit());
+actions.on('view.all', () => renderer.fitAll());
+// Tap on the map: what is this? (A tap in the yard stint's block view still works through the console.)
+let info: Pick | null = null;
+actions.on('view.tap', (a) => {
+  const w = renderer.screenToWorld(a.x ?? 0, a.y ?? 0);
+  info = pickAt(game.sim, w.x, w.y, Math.max(3, 16 / renderer.cam.scale));
+  renderInfo();
+});
+actions.on('view.infoClose', () => { info = null; renderInfo(); });
 actions.on('game.new', () => newGame(scenarioSel.value, Number($<HTMLInputElement>('seed').value) || 1));
 actions.on('game.restart', () => newGame(game.scenarioId, game.seed));
 actions.on('save.export', () => {
@@ -175,7 +185,7 @@ function syncButtons(): void {
   renderDev();
 }
 bindDom(actions, document.body, canvas);
-window.addEventListener('resize', () => renderer.fit());
+window.addEventListener('resize', () => renderer.clamp());
 if (DEV_MENU) $('devBtn').hidden = false;
 
 // hover / tap tips for terms
@@ -299,10 +309,16 @@ function attach(g: GameLoop): void {
   const role = g.sim.scenario.stint?.role;
   document.body.dataset.role = role ?? '';
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
-  renderer.focus = role === 'gate' ? [150, 80, 610, 236] : role === 'yard' ? [168, 60, 448, 152] : g.sim.layout.land ? [-30, -48, 620, 236] : [-30, -48, 470, 137];
+  const L = g.sim.layout, land = L.land;
+  renderer.bounds = L.bounds;
+  // "My area": the gate clerk's lanes, trouble window and holding area; or the yard block and its TPs.
+  renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 22]
+    : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
+  $('myAreaBtn').hidden = !role;
+  info = null; renderInfo();
   panelHtml = { c: '', i: '' };
   legend();
-  renderer.fit();
+  renderer.fitAll();
   syncButtons();
   renderPanel();
 }
@@ -367,6 +383,16 @@ function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.fl
 const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)' };
 
 let panelHtml = { c: '', i: '' };
+let infoHtml = '';
+function renderInfo(): void {
+  const el = $('info');
+  const html = info && game ? inspectHtml(game.sim, info, TSTATE) : null;
+  if (!html) { if (info) info = null; el.hidden = true; infoHtml = ''; return; }
+  const full = `<button class="x" data-action="view.infoClose" aria-label="Close">×</button>${html}`;
+  if (full !== infoHtml) { el.innerHTML = full; infoHtml = full; }
+  el.hidden = false;
+}
+
 const TSTATE: Record<string, string> = {
   outside: 'queuing outside', toGateLine: '→ gate', atGateLine: 'waiting for a lane', toGate: '→ gate lane', atGate: 'at the gate',
   waitTrouble: 'waiting for trouble bay', toTrouble: '→ trouble window', atTrouble: 'at trouble window', waitHold: 'admitted, waiting for space', toHold: '→ holding area',
@@ -378,6 +404,7 @@ function renderPanel(force = false): void {
   if (!game) return;
   const sim = game.sim;
   $('clock').textContent = hhmmss(sim.t);
+  renderInfo();
   if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; }
   const role = sim.scenario.stint?.role;
   let c = '';

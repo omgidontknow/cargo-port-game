@@ -42,8 +42,13 @@ export function gateConsoleHtml(sim: Sim, ui: GateUi, hl: Highlights): string {
   hl.vehicles = new Set(k ? [k.id] : []);
   const lanes = land.gateStands.map((sid) => {
     const st = sim.layout.net.stands[sid];
-    const t = ls.trucks.find((x) => x.stand === sid && (x.state === 'atGate' || x.state === 'toGate'));
+    // The lane is busy until the truck physically leaves it: a decided truck can still be sitting there
+    // waiting for a trouble bay or space in the holding area (D1).
+    const t = ls.trucks.find((x) => x.stand === sid && ['atGate', 'toGate', 'waitTrouble', 'waitHold'].includes(x.state));
     if (!t) return `<button class="lane" disabled><b>${st.name}</b><br><span class="dim">empty</span></button>`;
+    if (t.state === 'waitTrouble' || t.state === 'waitHold') {
+      return `<button class="lane held" disabled><b>${st.name}</b> ${t.plate}<br><span class="dim">${t.state === 'waitTrouble' ? 'ticket raised, waiting for a trouble bay' : 'admitted, waiting for space in the holding area'}</span></button>`;
+    }
     const here = t.state === 'atGate';
     return `<button class="lane ${t.id === ui.sel ? 'on' : ''}" data-action="gate.select:${t.id}" ${here ? '' : 'disabled'}><b>${st.name}</b> ${t.plate}<br><span class="dim">${t.kind === 'DROP' ? 'drop-off' : 'pick-up'} · ${here ? `waiting ${mins(sim.t - t.tGate)}` : 'pulling in'}</span></button>`;
   }).join('');
@@ -51,7 +56,7 @@ export function gateConsoleHtml(sim: Sim, ui: GateUi, hl: Highlights): string {
   const tw = land.troubleStands.map((sid) => {
     const t = ls.trucks.find((x) => x.stand === sid && (x.state === 'atTrouble' || x.state === 'toTrouble'));
     const st = sim.layout.net.stands[sid];
-    return `<span class="tw ${t ? 'busy' : ''}">${st.name}${t ? ` ${t.plate}${t.trouble ? ` · ${mins(t.trouble.until - sim.t)}` : ''}` : ' free'}</span>`;
+    return `<span class="tw ${t ? 'busy' : ''}">${st.name}${t ? ` ${t.plate}${t.trouble ? ` · ${Number.isFinite(t.trouble.until) ? `${mins(t.trouble.until - sim.t)} left` : 'pulling in'}` : ''}` : ' free'}</span>`;
   }).join('');
   const waitingTW = ls.trucks.filter((x) => x.state === 'waitTrouble').length;
 

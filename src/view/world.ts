@@ -35,13 +35,39 @@ export class WorldRenderer {
   focus: [number, number, number, number] = [-30, -48, 470, 137];
   constructor(public canvas: HTMLCanvasElement) {}
 
-  fit(): void {
+  /** The whole terminal: zooming out stops here and panning keeps it on screen. */
+  bounds: [number, number, number, number] = [-30, -48, 470, 137];
+
+  /** Font for a label of `size` metres, never smaller than `minPx` screen pixels (readable when zoomed out). */
+  f(size: number, bold = false, minPx = 10): string {
+    return `${bold ? 'bold ' : ''}${Math.max(size, minPx / this.cam.scale).toFixed(2)}px sans-serif`;
+  }
+
+  /** Fit a world rectangle on screen, centred. Default: the player's area. */
+  fit(rect: [number, number, number, number] = this.focus): void {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const [x0, y0, x1, y1] = this.focus;
+    if (!w || !h) return;
+    const [x0, y0, x1, y1] = rect;
     const fw = x1 - x0, fh = y1 - y0;
-    this.cam.scale = Math.min(w / fw, h / fh);
+    this.cam.scale = Math.min(w / fw, h / fh) * 0.97;
     this.cam.x = x0 - (w / this.cam.scale - fw) / 2;
-    this.cam.y = y0 - Math.max(0, h / this.cam.scale - fh) / 2;
+    this.cam.y = y0 - (h / this.cam.scale - fh) / 2;
+    this.clamp();
+  }
+  fitAll(): void { this.fit(this.bounds); }
+
+  /** Keep the zoom between "whole terminal" and close-up, and the view over the terminal. */
+  clamp(): void {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    const [x0, y0, x1, y1] = this.bounds;
+    const minScale = Math.min(w / (x1 - x0), h / (y1 - y0)) * 0.9;
+    this.cam.scale = Math.max(minScale, Math.min(24, this.cam.scale));
+    const vw = w / this.cam.scale, vh = h / this.cam.scale;
+    // The view centre stays inside the terminal, so it can never be panned off into empty space.
+    const cx = Math.max(x0, Math.min(x1, this.cam.x + vw / 2)), cy = Math.max(y0, Math.min(y1, this.cam.y + vh / 2));
+    const fx = vw >= x1 - x0 ? (x0 + x1) / 2 : cx, fy = vh >= y1 - y0 ? (y0 + y1) / 2 : cy;
+    this.cam.x = fx - vw / 2; this.cam.y = fy - vh / 2;
   }
 
   draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
@@ -104,7 +130,7 @@ export class WorldRenderer {
       }
     }
     // Stands
-    g.font = '2.4px sans-serif';
+    g.font = this.f(2.4);
     for (const st of net.stands) {
       const link = net.links[st.link];
       const a = link.line.pts[0], b = link.line.pts[link.line.pts.length - 1];
@@ -112,18 +138,18 @@ export class WorldRenderer {
       g.fillStyle = '#8796a3';
       if (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)) {
         g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
-        if (st.kind === 'gate') continue;
+        if (st.kind === 'gate' || s < 2.5) continue;
         g.fillText(st.name, Math.min(a.x, b.x) + 0.6, a.y + (st.kind === 'yard' ? 4.6 : (a.y < L.laneY.road ? -2.2 : 4.6)));
       } else {
         g.strokeRect(a.x - 1.6, Math.min(a.y, b.y), 3.2, Math.abs(b.y - a.y));
-        g.fillText(st.name, a.x - 2.6, Math.max(a.y, b.y) + 3);
+        if (s >= 2.5 && st.kind !== 'gate') g.fillText(st.name, a.x - 2.6, Math.max(a.y, b.y) + 3);
       }
     }
     if (L.land) this.drawLandside(g, sim);
     g.fillStyle = '#8796a3';
-    g.font = '3px sans-serif';
+    g.font = this.f(3);
     g.fillText('Holding area (pool)', 42, 70);
-    g.fillText('Crane lane', 22, 15.3); g.fillText('Through lane', 22, 23.3);
+    if (s >= 2) { g.fillText('Crane lane', 22, 15.3); g.fillText('Through lane', 22, 23.3); }
     g.fillText('Block A', 192, 128);
 
     // Yard block
@@ -137,7 +163,7 @@ export class WorldRenderer {
       g.globalAlpha = 0.55 + 0.45 * (st.length / y.maxTiers[r]);
       g.fillRect(x0, y0, 12.2, 2.44);
       g.globalAlpha = 1;
-      if (s > 4) { g.fillStyle = '#10151a'; g.font = '1.9px sans-serif'; g.fillText(String(st.length), x0 + 5.6, y0 + 1.9); }
+      if (s > 4) { g.fillStyle = '#10151a'; g.font = this.f(1.9, false, 0); g.fillText(String(st.length), x0 + 5.6, y0 + 1.9); }
     }
     for (const z of y.g.zones) { g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
     for (const h of this.hl.stacks) {
@@ -174,6 +200,16 @@ export class WorldRenderer {
       this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused);
     }
 
+    // Status rings: amber = held up for 30 s+, red = stuck behind something for over 2 minutes.
+    for (const v of [...sim.tractors.map((t) => t.veh), ...(sim.landside?.trucks.flatMap((k) => (k.veh ? [k.veh] : [])) ?? [])]) {
+      if (!v.blockedBy) continue;
+      const held = sim.t - v.blockedSince;
+      if (held < 30) continue;
+      const p = sim.traffic.pose(v, 2).front;
+      g.strokeStyle = held >= 120 ? '#ff5a4f' : '#f0b442'; g.lineWidth = Math.max(0.4, 2 / s);
+      g.beginPath(); g.arc(p.x, p.y, Math.max(3.5, 9 / s), 0, Math.PI * 2); g.stroke();
+    }
+
     const pathVehicles = [...sim.tractors.map((t) => t.veh), ...(sim.landside?.trucks.flatMap((k) => (k.veh ? [k.veh] : [])) ?? [])];
     if (this.overlays.has('paths')) {
       for (const v of pathVehicles) {
@@ -188,7 +224,7 @@ export class WorldRenderer {
       }
     }
     if (this.overlays.has('states')) {
-      g.font = '2.2px sans-serif';
+      g.font = this.f(2.2);
       for (const t of sim.tractors) {
         const p = sim.traffic.pose(t.veh, 2).front;
         const label = `${t.name} ${t.leg}${t.wi >= 0 ? ' #' + (sim.wis[t.wi].seq + 1) : ''}${t.veh.blockedBy ? ' [' + t.veh.blockedBy + ']' : ''}`;
@@ -216,7 +252,7 @@ export class WorldRenderer {
       g.fillStyle = COLORS.rs; g.fillRect(px - 2.2, ay - 5, 4.4, 9);
       g.fillStyle = '#2a2f33'; g.fillRect(px - 1.6, ay + 1.5, 3.2, 2.2);
       if (r.load) { g.fillStyle = boxColor(sim.containers.get(r.load)); g.fillRect(px - 6.1, ay - 6.4, 12.2, 2.44); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(px - 6.1, ay - 6.4, 12.2, 2.44); }
-      g.fillStyle = '#fff'; g.font = '2.2px sans-serif'; g.fillText(r.name, px - 2.2, ay + 7);
+      g.fillStyle = '#fff'; g.font = this.f(2.2); g.fillText(r.name, px - 2.2, ay + 7);
     }
 
     // STS crane on top
@@ -236,15 +272,15 @@ export class WorldRenderer {
     // Out-gate OCR portal.
     g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, L.outGateX, L.outY - 4.5, L.outGateX, L.outY + 4.5);
     g.fillStyle = '#c9b458'; g.fillRect(L.outGateX - 1, L.outY - 6, 2, 1.5); g.fillRect(L.outGateX - 1, L.outY + 4.5, 2, 1.5);
-    g.fillStyle = '#b7c2ca'; g.font = '3.4px sans-serif';
+    g.fillStyle = '#b7c2ca'; g.font = this.f(3.4);
     g.fillText('In-gate', x + 15, L.gateY + 1);
     g.fillText('Trouble window', x - 62, L.troubleY - 10);
     g.fillText('Holding area', x - 40, L.holdY + 1);
     g.fillText('Out-gate (OCR)', L.outGateX - 10, L.outY - 7);
     g.fillText('Public road', x + 4, L.fenceY + 14);
     g.fillText('to the motorway', -44, L.outY - 4);
-    g.font = '2.6px sans-serif'; g.fillStyle = '#8796a3';
-    g.fillText('Gate 1', x - 12, L.gateY + 16.5); g.fillText('Gate 2', x + 2, L.gateY + 16.5);
+    g.font = this.f(2.6); g.fillStyle = '#8796a3';
+    if (g.getTransform().a / (window.devicePixelRatio || 1) >= 2) { g.fillText('Gate 1', x - 12, L.gateY + 16.5); g.fillText('Gate 2', x + 2, L.gateY + 16.5); }
   }
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
@@ -272,10 +308,10 @@ export class WorldRenderer {
         g.fillStyle = boxColor(sim.containers.get(id));
         g.fillRect(bx - 6.1, rowY(rowNo) - 1.15, 12.2, 2.3);
       }
-      g.fillStyle = '#c9d2d8'; g.font = '2.2px sans-serif';
+      g.fillStyle = '#c9d2d8'; g.font = this.f(2.2);
       g.fillText(String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1);
     });
-    g.fillStyle = '#e7eef3'; g.font = 'bold 3px sans-serif';
+    g.fillStyle = '#e7eef3'; g.font = this.f(3, true);
     g.fillText(`${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8);
   }
 
@@ -298,7 +334,7 @@ export class WorldRenderer {
       const pts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
       poly(g, pts); g.stroke();
     }
-    if (scale > 3) { g.fillStyle = '#fff'; g.font = '2.2px sans-serif'; g.fillText(name, back.x - 1, back.y - 2); }
+    if (scale > 3) { g.fillStyle = '#fff'; g.font = this.f(2.2); g.fillText(name, back.x - 1, back.y - 2); }
   }
 
   private drawCrane(g: CanvasRenderingContext2D, sim: Sim, prevC: { x: number; y: number; z: number } | null, alpha: number): void {
@@ -321,16 +357,17 @@ export class WorldRenderer {
     if (c.load === 'HATCH') { g.fillStyle = COLORS.hatch; g.fillRect(x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k); }
     else if (c.load) { g.fillStyle = boxColor(sim.containers.get(c.load)); g.fillRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
-    g.fillStyle = '#fff'; g.font = 'bold 2.6px sans-serif'; g.fillText(c.name, x - 3, 48);
+    g.fillStyle = '#fff'; g.font = this.f(2.6, true); g.fillText(c.name, x - 3, 48);
   }
 
-  panPx(dx: number, dy: number): void { this.cam.x += dx / this.cam.scale; this.cam.y += dy / this.cam.scale; }
+  panPx(dx: number, dy: number): void { this.cam.x += dx / this.cam.scale; this.cam.y += dy / this.cam.scale; this.clamp(); }
   zoomAt(f: number, px?: number, py?: number): void {
     const cx = px ?? this.canvas.clientWidth / 2, cy = py ?? this.canvas.clientHeight / 2;
     const before = this.screenToWorld(cx, cy);
-    this.cam.scale = Math.max(0.8, Math.min(20, this.cam.scale * f));
+    this.cam.scale = Math.max(0.3, Math.min(24, this.cam.scale * f));
     const after = this.screenToWorld(cx, cy);
     this.cam.x += before.x - after.x; this.cam.y += before.y - after.y;
+    this.clamp();
   }
 
   screenToWorld(px: number, py: number): Vec { return { x: this.cam.x + px / this.cam.scale, y: this.cam.y + py / this.cam.scale }; }
