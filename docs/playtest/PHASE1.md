@@ -15,7 +15,7 @@ Add `?plain=1` to the URL (or Dev menu → Plain-English helper). Every line get
 
 ## Gate clerk: what to try
 1. Tap a lane (Gate 1 / Gate 2). Compare the camera image with the OCR box number: a red check digit means a misread. Press **Correct the box number** and type it from the image (the check digit is checked as you type), then decide.
-2. Drop-offs: check booking, VGM and seal. Pick-ups: check customs, line and terminal holds and whether the box is in the yard.
+2. Drop-offs: check booking and VGM, and compare the seal tag in the image with the booking's seal number yourself. Pick-ups: check customs, line and terminal holds and whether the box is in the yard.
 3. **Admit**, **Trouble ticket** (reason) or **Refuse** (reason). Try admitting a held box once: the debrief explains why it costs points.
 4. Watch trucks at the gate, the trouble window and the holding area. A red ring means a vehicle has been held up for over 2 minutes. Report any overlap or stuck truck.
 

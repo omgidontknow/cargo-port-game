@@ -128,3 +128,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-13 · Tap outside closes, except intro screens and required choices
 - **What**: dev menu, map info, Menu dropdown, codex, decision review and the mid-shift debrief close on an outside tap. The shift brief and the end-of-shift report do not (Escape still works).
+
+## 2026-12-13 · Seal checked by eye
+- **What**: the card shows the booking's seal number only; the player compares it with the tag in the door image. No ✓/✗ on that line; the summary reminds the player to check it. The review shows both numbers.
+- **Why**: owner's choice (option b). The card used to show the door seal as if a machine had read it, which contradicted "from the image". Real practice: seals are often checked by the clerk from the image (unverified detail, A-026).

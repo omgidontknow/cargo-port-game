@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Seal is a by-eye check
+- The card no longer reads the seal for you. It shows the booking's seal number; you compare it with the tag in the camera image. The summary says "System checks pass. Now check the seal by eye."
+- The decision review still shows door seal vs booking seal side by side, so you can see what you missed.
+
 ### Playtest round 3 tweaks
 - Dev menu on by default until v1.0 (`?dev=0` hides it). Per-tick invariant checks still need `?dev=1`.
 - Tap outside to close: dev menu, map info pop-up, Menu, codex, reviews and the mid-shift debrief. The brief and the end-of-shift report stay until you choose.

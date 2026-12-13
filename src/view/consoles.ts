@@ -108,7 +108,7 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
     </div>`;
 }
 
-interface CardLine { label: string; value: string; state: RowState; plain: string; problem?: string; group: 'cam' | 'sys' }
+interface CardLine { label: string; value: string; state: RowState; plain: string; problem?: string; group: 'cam' | 'sys'; /** explain once per shift even without a problem */ teach?: string }
 
 /**
  * Every line of the clerk's card, already checked: ✓ pass, ✗ problem, ? can't check yet.
@@ -144,13 +144,14 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
       plain: 'The code under the box number: length, height and type (45G1 = 40 ft high-cube general purpose). It must match what was booked.',
     });
     lines.push({
-      label: `${term('Seal', 'Seal')} <span class="dim">(from the image)</span>`, group: 'cam',
-      value: !cdOk ? `door <b>${d.sealOnDoor ?? '—'}</b> · ${pend('booking')}`
-        : !booked ? `door <b>${d.sealOnDoor ?? '—'}</b> · ? can't check: there is no booking to compare with`
-        : `${d.sealOnDoor === d.sealDoc ? '✓ same' : '✗ different'}: door <b>${d.sealOnDoor ?? '—'}</b> · booking <b>${d.sealDoc ?? '—'}</b>`,
-      state: !cdOk || !booked ? 'pend' : d.sealOnDoor === d.sealDoc ? 'ok' : 'bad',
-      problem: cdOk && booked && d.sealOnDoor !== d.sealDoc ? 'seal differs' : undefined,
-      plain: 'The yellow tag in the image is the seal: a numbered tamper lock. Its number must match the one the shipper gave on the booking.',
+      // By eye (owner's choice): the system only knows the booking's seal; the clerk compares it with the tag in the image.
+      label: `${term('Seal', 'Seal')} <span class="dim">(check by eye)</span>`, group: 'cam',
+      value: !cdOk ? pend('booking')
+        : !booked ? '? can\'t check: there is no booking to compare with'
+        : `booking says <b class="sealno">${d.sealDoc ?? '—'}</b> · <span class="eye">👁 compare with the tag in the image</span>`,
+      state: !cdOk || !booked ? 'pend' : '',
+      teach: cdOk && booked ? 'seal check' : undefined,
+      plain: 'The yellow tag in the image is the seal: a numbered tamper lock. No camera reads it for you: look at the tag and check its number is exactly the one on the booking. If any character differs, that is a seal discrepancy.',
     });
     lines.push(!cdOk
       ? { label: 'Booking ref', group: 'sys', value: pend('booking'), state: 'pend', plain: 'The shipping line\'s notice that this box is booked onto a ship.' }
@@ -180,14 +181,15 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
   }
   const problems = lines.filter((l) => l.problem).map((l) => l.problem!);
   if (pendingWhy) return { lines, summary: `⚠ ${pendingWhy}`, summaryState: 'pend' };
-  if (!problems.length) return { lines, summary: '✓ All checks pass', summaryState: 'ok' };
-  return { lines, summary: `✗ ${problems.length} problem${problems.length > 1 ? 's' : ''}: ${problems.join(', ')}`, summaryState: 'bad' };
+  const eye = lines.some((l) => l.teach === 'seal check') ? ' Now check the seal by eye.' : '';
+  if (!problems.length) return { lines, summary: eye ? `✓ System checks pass.${eye}` : '✓ All checks pass', summaryState: 'ok' };
+  return { lines, summary: `✗ ${problems.length} problem${problems.length > 1 ? 's' : ''}: ${problems.join(', ')}.${eye}`, summaryState: 'bad' };
 }
 
 /** The card's one-line verdict on the checks (tests, and the live card). */
 export function cardSummary(v: GateShown): string { return cardLines(v).summary; }
 /** The problems the card flags (to explain each kind once per shift). */
-export function cardProblems(v: GateShown): string[] { return cardLines(v).lines.filter((l) => l.problem).map((l) => l.problem!); }
+export function cardProblems(v: GateShown): string[] { return cardLines(v).lines.flatMap((l) => [l.problem, l.teach].filter((x): x is string => !!x)); }
 
 /**
  * The clerk's card (header, summary, camera group, system group) from a snapshot. Used live and in the review.
@@ -196,7 +198,7 @@ export function cardProblems(v: GateShown): string[] { return cardLines(v).lines
 function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
   const d = v.docs;
   const { lines, summary, summaryState } = cardLines(v);
-  const show = (l: CardLine) => plain || (!!seen && !!l.problem && !seen.has(l.problem));
+  const show = (l: CardLine) => plain || (!!seen && [l.problem, l.teach].some((x) => !!x && !seen.has(x)));
   const rows = (g: CardLine['group']) => lines.filter((l) => l.group === g).map((l) => row(l.label, l.value, l.state, show(l) ? l.plain : '')).join('');
   const photo = v.kind === 'DROP' ? doorPhoto(v.box, d.sealOnDoor, 'IN-GATE CAM 2 · REAR DOORS', v.iso) : '';
   const cam = v.kind === 'DROP'

@@ -60,7 +60,7 @@ describe('Phase 1: gate stint', () => {
     const g = new GameLoop('gate-stint', 3);
     const ls = g.sim.landside!;
     const want: Record<string, RegExp> = {
-      CLEAN: /All checks pass/, SEAL_MISMATCH: /1 problem: seal/, NO_VGM: /1 problem: no VGM/, NO_BOOKING: /1 problem: no booking/,
+      CLEAN: /(All|System) checks pass/, SEAL_MISMATCH: /^✓ System checks pass\. Now check the seal by eye\.$/, NO_VGM: /1 problem: no VGM/, NO_BOOKING: /1 problem: no booking/,
       OCR_MISREAD: /check digit.*camera image/, CUSTOMS_HOLD: /customs hold/, LINE_HOLD: /line hold/, NOT_AVAILABLE: /box not here/, NO_APPOINTMENT: /no appointment/,
     };
     const seen = new Set<string>();
@@ -185,7 +185,7 @@ describe('Typed OCR correction (C3)', () => {
     expect(k.ocr!.read).toBe('ABCD1234567'); expect(k.ocr!.fixed).toBe(false);
     g.command({ type: 'GATE', truck: k.id, action: 'FIX', value: k.box.slice(0, 4) + ' ' + k.box.slice(4) }); g.sim.step();
     expect(k.ocr!.read).toBe(k.box); expect(k.ocr!.fixed).toBe(true);
-    expect(cardSummary(g.sim.landside!.shown(k))).toContain('All checks pass');
+    expect(cardSummary(g.sim.landside!.shown(k))).toContain('checks pass');
     const k2 = untilAtGate(g, (x) => x.kind === 'DROP' && x.gcase === 'CLEAN' && x.id !== k.id);
     const typo = k2.box.slice(0, 10) + String((Number(k2.box[10]) + 1) % 10);
     g.command({ type: 'GATE', truck: k2.id, action: 'FIX', value: typo });
