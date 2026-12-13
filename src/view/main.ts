@@ -70,6 +70,12 @@ actions.on('crane.toggleHold', () => {
 actions.on('view.zoom', (a) => renderer.zoomAt(a.n ?? 1, a.x, a.y));
 actions.on('view.pan', (a) => { if (a.s === 'px') renderer.panPx(a.n ?? 0, a.m ?? 0); else renderer.cam.x += a.n ?? 0; });
 actions.on('view.fit', () => renderer.fit());
+actions.on('ui.menu', () => { const on = document.body.classList.toggle('menuOpen'); $('menuBtn').textContent = on ? 'Menu ▴' : 'Menu ▾'; });
+actions.on('ui.map', () => {
+  const off = document.body.classList.toggle('mapOff');
+  $('mapBtn').textContent = `Map: ${off ? 'off' : 'on'}`;
+  if (!off) requestAnimationFrame(() => renderer.clamp());
+});
 actions.on('view.all', () => renderer.fitAll());
 // Tap on the map: what is this? (A tap in the yard stint's block view still works through the console.)
 let info: Pick | null = null;
@@ -413,7 +419,7 @@ function renderPanel(force = false): void {
   else if (role === 'yard') c += yardConsoleHtml(sim, yardUi, renderer.hl);
   const i = role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml();
   const pc = $('pc'), pi = $('pi');
-  if (force || c !== panelHtml.c) { pc.innerHTML = c; panelHtml.c = c; }
+  if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; }
   if (role === 'gate') {
     const card = document.getElementById('gatecard');
     const id = card ? Number(card.dataset.truck) : null;
@@ -432,6 +438,25 @@ function renderPanel(force = false): void {
       if (active && !wis.matches(':hover')) wis.scrollTop = active.offsetTop - 60;
     }
   }
+}
+
+/**
+ * Replace only the top-level parts of `el` whose HTML changed, so a ticking timer in the lane list doesn't
+ * re-create the truck card (which would drop a text selection or a half-finished tap).
+ */
+const partCache = new WeakMap<HTMLElement, string[]>();
+function patchChildren(el: HTMLElement, html: string, force = false): void {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const next = [...tpl.content.children] as HTMLElement[];
+  const nextHtml = next.map((n) => n.outerHTML);
+  const old = partCache.get(el);
+  if (force || !old || old.length !== next.length || el.children.length !== next.length) {
+    el.replaceChildren(...next);
+  } else {
+    nextHtml.forEach((h, i) => { if (h !== old[i]) el.children[i].replaceWith(next[i]); });
+  }
+  partCache.set(el, nextHtml);
 }
 
 function stintHud(): string {

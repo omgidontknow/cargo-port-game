@@ -5,7 +5,7 @@
 export type ActionId =
   | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
   | 'crane.toggleHold'
-  | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.tap' | 'view.infoClose'
+  | 'ui.menu' | 'ui.map' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.tap' | 'view.infoClose'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain'

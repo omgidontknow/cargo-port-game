@@ -11,9 +11,13 @@
     <strong class="title">Stack Overflow <span class="dim">Coldharbour</span></strong>
     <span id="build" class="buildTag" title="Build (git commit). Tell Claude this to confirm you have the latest version."></span>
     <span id="preview" class="previewTag" hidden></span>
-    <label>Scenario <select id="scenario"></select></label>
+    <button id="menuBtn" data-action="ui.menu" title="Scenario, seed, saves">Menu ▾</button>
+    <button id="mapBtn" data-action="ui.map" title="Show or hide the map">Map: on</button>
+    <span class="more"><label>Scenario <select id="scenario"></select></label>
     <label>Seed <input id="seed" type="number" value="1" min="1" /></label>
     <button data-action="game.new">New game</button>
+    <button data-action="save.export" title="Download the save as a JSON file">Export save</button>
+    <button data-action="save.import" title="Load a save file">Import save</button></span>
     <span class="sep"></span>
     <button id="play" data-action="time.togglePause" title="Space">⏸ Pause</button>
     <button data-action="time.step" title="One tick (0.5 s) · key .">Step</button>
@@ -21,8 +25,6 @@
     <span id="speeds"></span>
     <span class="clock" id="clock">00:00:00</span>
     <span class="sep"></span>
-    <button data-action="save.export" title="Download the save as a JSON file">Export save</button>
-    <button data-action="save.import" title="Load a save file">Import save</button>
     <input id="importFile" type="file" accept=".json,application/json" hidden />
     <button data-action="codex.open" title="All the terms, explained">Codex</button>
     <button id="plainBtn" data-action="dev.plain" title="Everyday explanations under every line, and a 'What should I do?' button at the gate">Plain English: off</button>
