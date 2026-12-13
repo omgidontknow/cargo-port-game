@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Type the box number yourself (C3)
+- "Correct the box number" opens a box where you type the number from the camera image, as real remote clerks do. The check digit is checked as you type. Enter to use it, Escape to cancel.
+- A typo is yours: it stays on the card, the booking lookup finds nothing for a wrong number, and admitting it is an inventory error ("Admitted with a wrong box number (typed)").
+- Bots and old saves still use the one-tap correction (a FIX command without a number).
+
 ### Playtest round 2: map, screen layout, gate card, guided first shift
 - **New layout**: the gate, trouble window (now 6 bays) and a new 4-bay holding area sit south of the yard, so the whole terminal fits the screen. A decided truck stays in its lane until there is room ahead, and the lane says so ("admitted, waiting for space…"). The trouble-window clock starts when the truck reaches a bay.
 - **Map**: opens on the whole terminal; **+ / − / Whole map / My area** buttons; can't zoom or pan off into empty space; gentler trackpad zoom; labels stay readable; rings on held-up vehicles (amber 30 s, red 2 min); **tap a truck, tractor, crane, reach stacker, stack or bay** for a plain-words pop-up.

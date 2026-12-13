@@ -10,11 +10,12 @@ _Updated before every merge to `main`._
 - Foundations: game loop with command log, input → action layer, saves, `?dev=1` dev menu, harness in `npm run check`, CI, per-branch previews, phone layout.
 - Release `v0.1-playtest` (Phase 0 + foundations).
 - Playtest feedback round 1: decision review pop-up; gate card UX pass; plain-English helper (`?plain=1`).
+- Typed box-number correction at the gate (C3).
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Owner reading `docs/plans/IMPACT_PROPOSAL.md` (challenge and impact). C2/C3 (typed OCR correction, more kinds of misread) await a decision.
+- Owner reading `docs/plans/IMPACT_PROPOSAL.md` (challenge and impact). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
 
 ## Known issues
 - On a phone the whole-map view is small; use My area or pinch. Illustrated view later (backlog #6).
@@ -24,5 +25,5 @@ _Updated before every merge to `main`._
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Decide on the impact proposal and C2/C3, then `v0.2-playtest`.
+2. Decide on the impact proposal and C2, then `v0.2-playtest`.
 3. Phase 2 plan (dispatcher: tractors by hand).

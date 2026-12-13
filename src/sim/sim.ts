@@ -29,7 +29,8 @@ export type Command =
   | { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' }
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
   | { type: 'RS_CANCEL'; rs: number } // drop the last queued order
-  | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason }
+  /** FIX with `value`: the clerk types the number from the image (C3). Without: corrected for you (bots, old saves). */
+  | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason; value?: string }
   /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
   | { type: 'DEV_TRUCKS'; n: number; gcase?: GateCase };
 
@@ -208,7 +209,7 @@ export class Sim {
     }
     if (c.type === 'RS_CANCEL') { const r = this.rs[c.rs]; if (r && r.orders.length) r.orders.pop(); }
     if (c.type === 'GATE') {
-      const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player') : 'no gate';
+      const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player', c.value) : 'no gate';
       if (err) this.reject(err);
     }
     if (c.type === 'DEV_TRUCKS') {

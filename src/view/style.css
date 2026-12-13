@@ -204,3 +204,8 @@ body[data-role="gate"] .decide .lbl { font-size: 13px; }
 .grp { border: 1px solid #2f414d; border-radius: 6px; padding: 6px 8px; margin: 8px 0; background: rgba(0,0,0,.12); }
 .grph { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin-bottom: 4px; }
 .grp.cam .camimg { margin-bottom: 6px; }
+/* Typed box-number correction (C3) */
+.fixbox { background: #1d2a33; border: 1px solid var(--accent); border-radius: 6px; padding: 8px; margin: 6px 0; }
+.fixbox label { display: block; margin-bottom: 4px; }
+.fixbox input { width: 100%; font: 600 20px/1.3 'DejaVu Sans Mono', 'Courier New', monospace; letter-spacing: .08em; padding: 6px 8px; text-transform: uppercase; }
+.fixbox #fixCd { margin: 4px 0 6px; }

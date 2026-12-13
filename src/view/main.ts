@@ -1,6 +1,6 @@
 import { SCENARIOS } from '../sim/scenarios';
 import { checkInvariants } from '../sim/invariants';
-import { formatContainerNumber } from '../sim/iso6346';
+import { formatContainerNumber, isValidContainerNumber } from '../sim/iso6346';
 import { TERMS, TERM_CATS } from '../data/terms';
 import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
@@ -35,7 +35,7 @@ let violation: string | null = null;
 const PLAIN_KEY = 'stack-overflow/plain';
 const plainPref = () => params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
 const plainStart = plainPref();
-const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, seen: new Set() };
+const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, fixing: null, seen: new Set() };
 const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
 let debriefShown = false;
 let lastRejectT = -1;
@@ -157,7 +157,40 @@ function captureCard(kind: 'first' | 'decided'): void {
   shots.set(id, s);
   if (shots.size > 80) shots.delete(shots.keys().next().value as number);
 }
-actions.on('gate.fix', () => { const k = decidable(); if (k) send({ type: 'GATE', truck: k.id, action: 'FIX' }); });
+// Correcting the box number (C3): the clerk types what they read off the image; the check digit is checked as they type.
+actions.on('gate.fix', () => {
+  const k = gateTruck();
+  if (!k || k.kind !== 'DROP') return;
+  gateUi.fixing = k.id; renderPanel(true);
+  const inp = document.getElementById('fixIn') as HTMLInputElement | null;
+  if (inp) { inp.focus(); inp.select(); fixFeedback(); }
+});
+actions.on('gate.fixCancel', () => { gateUi.fixing = null; renderPanel(true); });
+actions.on('gate.fixApply', () => {
+  const k = decidable(); const inp = document.getElementById('fixIn') as HTMLInputElement | null;
+  if (!k || !inp || gateUi.fixing !== k.id) return;
+  const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!/^[A-Z]{4}\d{7}$/.test(v)) { fixFeedback('A box number is 4 letters and 7 digits (the last is the check digit).'); return; }
+  gateUi.fixing = null;
+  send({ type: 'GATE', truck: k.id, action: 'FIX', value: v });
+});
+function fixFeedback(msg?: string): void {
+  const inp = document.getElementById('fixIn') as HTMLInputElement | null, out = document.getElementById('fixCd');
+  if (!inp || !out) return;
+  const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (msg) { out.className = 'bad'; out.textContent = msg; return; }
+  if (v.length < 11) { out.className = 'dim'; out.textContent = `${v.length} of 11 characters: 4 letters, 6 digits, then the check digit.`; return; }
+  if (!/^[A-Z]{4}\d{7}$/.test(v)) { out.className = 'bad'; out.textContent = 'Format: 4 letters, then 7 digits.'; return; }
+  const ok = isValidContainerNumber(v);
+  out.className = ok ? 'ok' : 'bad';
+  out.textContent = ok ? '✓ Check digit adds up.' : '✗ Check digit does not add up: compare again with the image.';
+}
+panel.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'fixIn') fixFeedback(); });
+panel.addEventListener('keydown', (e) => {
+  if ((e.target as HTMLElement).id !== 'fixIn') return;
+  if (e.key === 'Enter') { e.preventDefault(); actions.trigger('gate.fixApply', {}, 'keyboard'); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); actions.trigger('gate.fixCancel', {}, 'keyboard'); }
+});
 const seenProblems = (k: { id: number }) => { const t = game.sim.landside?.trucks.find((x) => x.id === k.id); if (t) for (const p of cardProblems(game.sim.landside!.shown(t))) gateUi.seen.add(p); };
 actions.on('gate.admit', () => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'ADMIT' }); } });
 actions.on('gate.trouble', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'TROUBLE', reason: a.s as GateReason }); } });

@@ -407,7 +407,7 @@ export class Landside {
   // ------------------------------------------------------------------ gate decisions
   /** What the clerk should see as wrong right now (OCR fixed or not). */
   effectiveCase(k: Truck): GateCase {
-    if (k.gcase === 'OCR_MISREAD' && k.ocr?.fixed) return 'CLEAN';
+    if (k.gcase === 'OCR_MISREAD' && k.ocr && k.ocr.read === k.box) return 'CLEAN';
     return k.gcase;
   }
 
@@ -418,13 +418,22 @@ export class Landside {
   }
 
   /** Apply a gate decision. Returns an error message, or null when done. */
-  decide(truckId: number, action: GateAction | 'FIX', reason: GateReason | null, by: 'player' | 'auto'): string | null {
+  decide(truckId: number, action: GateAction | 'FIX', reason: GateReason | null, by: 'player' | 'auto', value?: string): string | null {
     const sim = this.sim;
     const k = this.truck(truckId);
     if (!k) return 'that truck has gone';
     if (k.state !== 'atGate') return `${k.plate} is not at a gate lane`;
     if (action === 'FIX') {
       if (!k.ocr) return 'no box on the chassis to read';
+      if (value !== undefined) {
+        // The clerk keys in what they read off the image. A typo is the clerk's, and it is kept.
+        const v = value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!/^[A-Z]{4}\d{7}$/.test(v)) return 'a box number is 4 letters and 7 digits';
+        if (v === k.ocr.read) return 'that is the number already on the card';
+        k.ocr.read = v; k.ocr.typed = true; k.ocr.fixed = v === k.box;
+        sim.log('gate', `${k.plate}: clerk corrected the OCR read to ${formatContainerNumber(v)}`);
+        return null;
+      }
       if (k.ocr.read === k.box) return 'the OCR read already matches the box';
       k.ocr.fixed = true;
       k.ocr.read = k.box;
@@ -468,7 +477,7 @@ export class Landside {
     const h = inYard && c?.holds ? { ...c.holds } : inYard ? { customs: false, line: false, terminal: false } : null;
     return {
       plate: k.plate, haulier: k.haulier, kind: k.kind, gcase: k.gcase, box: k.box, docs: { ...k.docs },
-      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, inYard, pos, holds: h, iso: c?.iso ?? '45G1',
+      ocrRead: k.ocr ? k.ocr.read : null, ocrFixed: !!k.ocr?.fixed, ocrTyped: !!k.ocr?.typed, inYard, pos, holds: h, iso: c?.iso ?? '45G1',
     };
   }
 
@@ -478,15 +487,15 @@ export class Landside {
     const base = { action, reason, by, t: this.sim.t, expected: EXPECTED[k.gcase].label, shown: this.shown(k) };
     const ok = (verdict: string): GateDecision => ({ ...base, correct: true, verdict, kind: 'ok' });
     const bad = (kind: GateDecision['kind'], verdict: string): GateDecision => ({ ...base, correct: false, verdict, kind });
-    const unfixedOcr = k.gcase === 'OCR_MISREAD' && !k.ocr?.fixed;
+    const unfixedOcr = !!k.ocr && k.ocr.read !== k.box;
     if (action === 'ADMIT') {
-      if (unfixedOcr) return bad('inventory', 'Admitted with a wrong box number: the yard now has a box the TOS cannot find');
+      if (unfixedOcr) return bad('inventory', `Admitted with a wrong box number${k.ocr?.typed ? ' (typed)' : ''}: the yard now has a box the TOS cannot find`);
       if (ec === 'CLEAN') return ok(k.gcase === 'OCR_MISREAD' ? 'Fixed the misread and admitted' : 'Admitted a clean truck');
       return bad('wrongAdmit', `Admitted ${TRUCK_TEXT[ec]}`);
     }
-    if (unfixedOcr) {
+    if (unfixedOcr && k.gcase === 'OCR_MISREAD') {
       return action === 'TROUBLE'
-        ? bad('needlessTicket', 'Sent an OCR misread to the trouble window: the image showed the right number')
+        ? bad('needlessTicket', k.ocr?.typed ? 'Trouble ticket with a mistyped box number: the image showed the right number' : 'Sent an OCR misread to the trouble window: the image showed the right number')
         : bad('wrongRefuse', 'Refused a good truck because of an OCR misread');
     }
     const fixable = exp.action === 'TROUBLE';

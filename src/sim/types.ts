@@ -136,7 +136,7 @@ export interface GateShown {
   plate: string; haulier: string; kind: TruckKind; gcase: GateCase;
   box: string; // the real number (what the door camera image shows)
   docs: TruckDocs;
-  ocrRead: string | null; ocrFixed: boolean; // DROP only
+  ocrRead: string | null; ocrFixed: boolean; ocrTyped?: boolean; // DROP only
   inYard: boolean; pos: string; holds: { customs: boolean; line: boolean; terminal: boolean } | null; // PICK only
   iso: string; // size/type code painted on the box (and read by the OCR portal)
 }
@@ -156,7 +156,7 @@ export interface Truck {
   box: string; // carried (DROP) or to collect (PICK)
   gcase: GateCase;
   docs: TruckDocs;
-  ocr: { read: string; fixed: boolean } | null; // DROP only: OCR read of the box on the chassis
+  ocr: { read: string; fixed: boolean; typed?: boolean } | null; // DROP only: OCR read of the box on the chassis (typed = the clerk keyed it in)
   state: TruckState;
   stateSince: number;
   veh: Vehicle | null;

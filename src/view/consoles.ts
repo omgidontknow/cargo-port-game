@@ -15,7 +15,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // =====================================================================================================
 // Gate clerk console
 // =====================================================================================================
-export interface GateUi { sel: number | null; plain: boolean; answer: number | null; /** problems explained once this shift (C5) */ seen: Set<string> }
+export interface GateUi { sel: number | null; plain: boolean; answer: number | null; /** truck whose box number the clerk is typing (C3) */ fixing: number | null; /** problems explained once this shift (C5) */ seen: Set<string> }
 
 /** Plain-English helper (dev switch): a short everyday explanation under a line. */
 const plainLine = (on: boolean, text: string) => (on ? `<div class="plain">${text}</div>` : '');
@@ -94,7 +94,13 @@ function transactionCard(sim: Sim, k: Truck, ui: GateUi): string {
       ${cardView(v, ui.plain, ui.seen)}
       <div class="decide">
         ${answer}
-        <div class="row1">${k.kind === 'DROP' ? '<button data-action="gate.fix" title="key F">Fix OCR read from image</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
+        ${ui.fixing === k.id && k.ocr ? `<div class="fixbox">
+          <label for="fixIn">Type the box number you see in the image</label>
+          <input id="fixIn" value="${fmt(k.ocr.read)}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="16" enterkeyhint="done">
+          <div id="fixCd" class="dim">4 letters, 6 digits, then the check digit.</div>
+          <div class="row1"><button class="primary" data-action="gate.fixApply">Use this number</button><button data-action="gate.fixCancel">Cancel</button></div>
+        </div>` : ''}
+        <div class="row1">${k.kind === 'DROP' && ui.fixing !== k.id ? '<button data-action="gate.fix" title="key F">Correct the box number</button>' : ''}<button class="primary" data-action="gate.admit" title="key A">Admit</button></div>
         ${plainLine(ui.plain, 'Admit = let the truck in. Trouble ticket = send it to the office window to sort out a problem that can be fixed there. Refuse = turn it away: only someone else (customs, the line, the haulier) can fix it.')}
         <div class="lbl">${term('Trouble', 'Trouble ticket')}:</div><div class="reasons">${rs.trouble.map((r) => btn('trouble', r)).join('')}</div>
         <div class="lbl">Refuse:</div><div class="reasons">${rs.refuse.map((r) => btn('refuse', r)).join('')}</div>
@@ -120,12 +126,14 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
   if (v.kind === 'DROP') {
     const read = v.ocrRead ?? v.box;
     const cdOk = isValidContainerNumber(read);
-    const booked = d.booking !== null;
-    const pend = (what: string) => `? can't check yet: the ${what} is looked up by box number, and the OCR read looks wrong`;
-    if (!cdOk) pendingWhy = 'The OCR read fails its check digit, so it is probably misread. Compare it with the number in the camera image, then fix the read.';
+    // The system looks everything up by the number on the card: a wrong number finds no booking.
+    const lookupOk = read === v.box;
+    const booked = d.booking !== null && lookupOk;
+    const pend = (what: string) => `? can't check yet: the ${what} is looked up by box number, and the number looks wrong`;
+    if (!cdOk) pendingWhy = 'The OCR read fails its check digit, so it is probably misread. Compare it with the number in the camera image, then press "Correct the box number" and type it in.';
     lines.push({
       label: `Box number <span class="dim">(${term('OCR', 'OCR')})</span>`, group: 'cam',
-      value: `<b>${fmt(read)}</b>${v.ocrFixed ? ' <span class="dim">(you corrected it)</span>' : ''} · ${cdOk ? `${term('CheckDigit', 'check digit')} ✓` : `${term('CheckDigit', 'check digit')} ✗ does not add up`}`,
+      value: `<b>${fmt(read)}</b>${v.ocrTyped ? ' <span class="dim">(typed by you)</span>' : v.ocrFixed ? ' <span class="dim">(corrected)</span>' : ''} · ${cdOk ? `${term('CheckDigit', 'check digit')} ✓` : `${term('CheckDigit', 'check digit')} ✗ does not add up`}`,
       state: cdOk ? 'ok' : 'bad', problem: cdOk ? undefined : 'OCR misread',
       plain: 'What the camera\'s text reader made of the number painted on the door. Compare it with the image: it can get a digit wrong. The last digit is a check digit calculated from the others, so a misread usually makes it fail.',
     });
@@ -147,12 +155,12 @@ function cardLines(v: GateShown): { lines: CardLine[]; summary: string; summaryS
     lines.push(!cdOk
       ? { label: 'Booking ref', group: 'sys', value: pend('booking'), state: 'pend', plain: 'The shipping line\'s notice that this box is booked onto a ship.' }
       : {
-        label: 'Booking ref', group: 'sys', value: booked ? `✓ booking found: <b>${d.booking}</b>` : `✗ No booking from the line <span class="dim">(${term('Booking', 'COPARN')})</span>`,
+        label: 'Booking ref', group: 'sys', value: booked ? `✓ booking found: <b>${d.booking}</b>` : d.booking && !lookupOk ? '✗ No booking found for this box number' : `✗ No booking from the line <span class="dim">(${term('Booking', 'COPARN')})</span>`,
         state: booked ? 'ok' : 'bad', problem: booked ? undefined : 'no booking',
         plain: 'The truck\'s pre-advice gives a booking number; the system looks for the line\'s booking for this box. Without one the terminal does not know which ship the box is for.',
       });
     if (cdOk && booked) lines.push({ label: 'For', group: 'sys', value: `${d.line} · ${d.vessel} → ${d.pod}`, state: '', plain: 'The ship and port the box is booked for (information).' });
-    lines.push(!cdOk
+    lines.push(!cdOk || !lookupOk
       ? { label: 'Weight', group: 'sys', value: pend('weight'), state: 'pend', plain: 'The box\'s verified weight.' }
       : {
         label: `Weight <span class="dim">(${term('VGM')})</span>`, group: 'sys', value: d.vgmKg ? `✓ received: ${d.vgmKg.toLocaleString('en-GB')} kg` : '✗ No verified weight received',
@@ -212,7 +220,7 @@ function cardView(v: GateShown, plain = false, seen?: Set<string>): string {
 /** Why each case has the handling it has (A-019). */
 const WHY: Record<GateCase, string> = {
   CLEAN: 'Every check passed, so the truck should be admitted. A trouble ticket sends a good truck to the window and adds 10–20 minutes to its visit.',
-  OCR_MISREAD: 'The camera image showed the real number, but the OCR got one digit wrong. That broke the check digit, and the booking lookup used the wrong number, so it found nothing. Fix the read from the image: then every check passes and you admit.',
+  OCR_MISREAD: 'The camera image showed the real number, but the OCR got one digit wrong. That broke the check digit, and the booking lookup used the wrong number, so it found nothing. Type the number from the image ("Correct the box number"): then every check passes and you admit.',
   SEAL_MISMATCH: 'The seal on the door is not the seal on the booking. It is usually paperwork (a typo, or customs re-sealed the box after an inspection), but it must be checked before the terminal accepts the box: the trouble window contacts the line or shipper.',
   NO_BOOKING: 'The terminal has no booking (COPARN) for this box, so it does not know which ship it is for. The trouble window checks with the line; often the booking is just late.',
   NO_VGM: 'No VGM (verified gross mass) has been received. Under SOLAS a box cannot be loaded without one. The trouble window gets it from the shipper.',
@@ -232,7 +240,7 @@ function checksFor(v: GateShown): Check[] {
     const read = v.ocrRead ?? v.box;
     const same = read === v.box;
     const out: Check[] = [
-      { what: 'Box number: camera image vs OCR read', saw: `image <b>${fmt(v.box)}</b> · OCR <b>${fmt(read)}</b>`, result: same ? (v.ocrFixed ? 'match (you corrected the read)' : 'match') : 'different: the OCR misread a digit. Use "Fix OCR read from image"', ok: same },
+      { what: 'Box number: camera image vs OCR read', saw: `image <b>${fmt(v.box)}</b> · OCR <b>${fmt(read)}</b>`, result: same ? (v.ocrFixed ? 'match (you corrected the read)' : 'match') : (v.ocrTyped ? 'different: the number typed does not match the image' : 'different: the OCR misread a digit. Use "Correct the box number" and type it from the image'), ok: same },
       { what: 'Check digit of the OCR read', saw: fmt(read), result: isValidContainerNumber(read) ? 'valid' : 'invalid: a sign the read is wrong, not the box', ok: isValidContainerNumber(read) },
       {
         what: 'Booking for this box', saw: d.booking ? `booking ${d.booking} (${d.line}) for ${fmt(v.box)}` : 'no booking (COPARN) for this box',

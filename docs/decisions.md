@@ -117,3 +117,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-13 · Guided first shift as its own scenario
 - **What**: `gate-first` (rung "Gate clerk: first shift (guided)") with a scripted problem order and the helper on; the night shift stays as the harder stint.
 - **Why**: D6. Lighter than the Phase 9 onboarding flow; the script and explanations can feed it later.
+
+## 2026-12-13 · The clerk types the box-number correction (C3)
+- **What**: `GATE FIX` takes an optional `value`: the number the player typed. It replaces the read even if wrong (`typed`), and the card looks everything up by the number shown. Without `value` (bots, old saves) the read is corrected automatically.
+- **Why**: owner noticed fixing was one tap; real remote clerks key the correction from the image. The skill is reading the image carefully; the check digit helps, as in real systems.

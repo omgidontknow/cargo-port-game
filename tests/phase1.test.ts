@@ -176,3 +176,20 @@ describe('Guided first shift (D6)', () => {
     expect(seen).toEqual(script.slice(0, seen.length));
   });
 });
+
+describe('Typed OCR correction (C3)', () => {
+  test('typing the right number fixes the read; a typo is kept and admitting it is an inventory error', () => {
+    const g = new GameLoop('gate-stint', 1);
+    const k = untilAtGate(g, (x) => x.gcase === 'OCR_MISREAD');
+    g.command({ type: 'GATE', truck: k.id, action: 'FIX', value: 'abcd1234567' }); g.sim.step();
+    expect(k.ocr!.read).toBe('ABCD1234567'); expect(k.ocr!.fixed).toBe(false);
+    g.command({ type: 'GATE', truck: k.id, action: 'FIX', value: k.box.slice(0, 4) + ' ' + k.box.slice(4) }); g.sim.step();
+    expect(k.ocr!.read).toBe(k.box); expect(k.ocr!.fixed).toBe(true);
+    expect(cardSummary(g.sim.landside!.shown(k))).toContain('All checks pass');
+    const k2 = untilAtGate(g, (x) => x.kind === 'DROP' && x.gcase === 'CLEAN' && x.id !== k.id);
+    const typo = k2.box.slice(0, 10) + String((Number(k2.box[10]) + 1) % 10);
+    g.command({ type: 'GATE', truck: k2.id, action: 'FIX', value: typo });
+    g.command({ type: 'GATE', truck: k2.id, action: 'ADMIT' }); g.sim.step();
+    expect(k2.decision!.kind).toBe('inventory');
+  });
+});
