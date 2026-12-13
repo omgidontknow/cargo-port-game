@@ -34,7 +34,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // 2. Geometric double-check: no two vehicle bodies closer than their widths.
   if (opt.geometry) {
     const poses = tr.vehicles.map((v) => tr.pose(v, 5));
-    for (const p of poses) if (p.front.x < -110 || p.front.x > 650 || p.front.y < -60 || p.front.y > 240) errs.push('vehicle outside world');
+    for (const p of poses) if (p.front.x < -60 || p.front.x > 480 || p.front.y < -60 || p.front.y > 360) errs.push('vehicle outside world');
     for (let i = 0; i < tr.vehicles.length; i++) for (let j = i + 1; j < tr.vehicles.length; j++) {
       const a = tr.vehicles[i], b = tr.vehicles[j];
       const fa = poses[i].front, fb = poses[j].front;

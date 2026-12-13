@@ -68,11 +68,12 @@ export class WorldRenderer {
 
     if (L.land) {
       // Outside the terminal fence: public roads.
+      const F = L.land;
       g.fillStyle = '#20262a';
-      g.fillRect(545, 50, 600, 400); g.fillRect(-500, 50, 486, 400); g.fillRect(-500, 236, 1600, 300);
+      g.fillRect(-500, 50, 500 + F.fenceX0, 600); g.fillRect(-500, F.fenceY, 1600, 400);
       g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
-      line(g, -14, 50, -14, 145); line(g, -14, 155, -14, 236); line(g, -14, 236, 545, 236);
-      line(g, 545, 50, 545, 208); line(g, 545, 222, 545, 236);
+      line(g, F.fenceX0, 50, F.fenceX0, F.outY - 5); line(g, F.fenceX0, F.outY + 5, F.fenceX0, F.fenceY);
+      line(g, F.fenceX0, F.fenceY, F.colX - 14, F.fenceY); line(g, F.colX + 14, F.fenceY, 470, F.fenceY);
       g.setLineDash([]);
       // Zone shading for the player's reach stacker.
     }
@@ -223,24 +224,27 @@ export class WorldRenderer {
   }
 
   private drawLandside(g: CanvasRenderingContext2D, sim: Sim): void {
-    const land = sim.layout.land!;
-    // In-gate canopy and booths.
-    g.fillStyle = 'rgba(201,180,88,0.10)'; g.fillRect(land.gateX - 13, 203, 26, 24);
-    g.strokeStyle = '#c9b458'; g.lineWidth = 0.3; g.strokeRect(land.gateX - 13, 203, 26, 24);
-    g.fillStyle = '#c9b458'; g.fillRect(land.gateX - 1.5, 213.5, 3, 3);
-    // Trouble window office.
-    g.fillStyle = '#5a4636'; g.fillRect(450, 173, 10, 16); g.strokeStyle = '#c98a58'; g.strokeRect(450, 173, 10, 16);
+    const L = sim.layout.land!;
+    const x = L.colX;
+    // In-gate canopy across both lanes, with the clerk's camera booth.
+    g.fillStyle = 'rgba(201,180,88,0.10)'; g.fillRect(x - 13, L.gateY - 13, 26, 26);
+    g.strokeStyle = '#c9b458'; g.lineWidth = 0.3; g.strokeRect(x - 13, L.gateY - 13, 26, 26);
+    g.fillStyle = '#c9b458'; g.fillRect(x - 1.5, L.gateY - 1.5, 3, 3);
+    // Trouble window office (west side) and the holding area outline.
+    g.fillStyle = '#5a4636'; g.fillRect(x - 38, L.troubleY - 8, 10, 16); g.strokeStyle = '#c98a58'; g.strokeRect(x - 38, L.troubleY - 8, 10, 16);
+    g.strokeStyle = 'rgba(135,150,163,0.5)'; g.lineWidth = 0.25; g.setLineDash([1, 1]); g.strokeRect(x - 18, L.holdY - 14, 36, 28); g.setLineDash([]);
     // Out-gate OCR portal.
-    g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, 100, 145.5, 100, 154.5);
-    g.fillStyle = '#c9b458'; g.fillRect(99, 144, 2, 1.5); g.fillRect(99, 154.5, 2, 1.5);
-    g.fillStyle = '#b7c2ca'; g.font = '3px sans-serif';
-    g.fillText('In-gate', land.gateX - 6, 200.5);
-    g.fillText('Trouble window', 448, 170.5);
-    g.fillText('Out-gate (OCR)', 92, 142.5);
-    g.fillText('Public road', 560, 211);
-    g.fillText('to the motorway', -60, 146);
-    g.font = '2.4px sans-serif'; g.fillStyle = '#8796a3';
-    g.fillText('Gate 1', land.gateX + 14, 209.4); g.fillText('Gate 2', land.gateX + 14, 222.4);
+    g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, L.outGateX, L.outY - 4.5, L.outGateX, L.outY + 4.5);
+    g.fillStyle = '#c9b458'; g.fillRect(L.outGateX - 1, L.outY - 6, 2, 1.5); g.fillRect(L.outGateX - 1, L.outY + 4.5, 2, 1.5);
+    g.fillStyle = '#b7c2ca'; g.font = '3.4px sans-serif';
+    g.fillText('In-gate', x + 15, L.gateY + 1);
+    g.fillText('Trouble window', x - 62, L.troubleY - 10);
+    g.fillText('Holding area', x - 40, L.holdY + 1);
+    g.fillText('Out-gate (OCR)', L.outGateX - 10, L.outY - 7);
+    g.fillText('Public road', x + 4, L.fenceY + 14);
+    g.fillText('to the motorway', -44, L.outY - 4);
+    g.font = '2.6px sans-serif'; g.fillStyle = '#8796a3';
+    g.fillText('Gate 1', x - 12, L.gateY + 16.5); g.fillText('Gate 2', x + 2, L.gateY + 16.5);
   }
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {

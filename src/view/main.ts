@@ -369,8 +369,8 @@ const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 
 let panelHtml = { c: '', i: '' };
 const TSTATE: Record<string, string> = {
   outside: 'queuing outside', toGateLine: '→ gate', atGateLine: 'waiting for a lane', toGate: '→ gate lane', atGate: 'at the gate',
-  waitTrouble: 'waiting for trouble bay', toTrouble: '→ trouble window', atTrouble: 'at trouble window', toYardLine: '→ yard',
-  atYardLine: 'waiting for a TP', toTP: '→ TP', atTP: 'at TP', toOutGate: '→ out-gate', atOutGate: 'out-gate', leaving: 'leaving',
+  waitTrouble: 'waiting for trouble bay', toTrouble: '→ trouble window', atTrouble: 'at trouble window', waitHold: 'admitted, waiting for space', toHold: '→ holding area',
+  atHold: 'holding: waiting for a TP', toTP: '→ TP', atTP: 'at TP', toOutGate: '→ out-gate', atOutGate: 'out-gate', leaving: 'leaving',
 };
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */

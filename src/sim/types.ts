@@ -117,7 +117,7 @@ export type GateAction = 'ADMIT' | 'TROUBLE' | 'REFUSE';
 export type GateReason = 'SEAL' | 'NO_BOOKING' | 'NO_VGM' | 'TERMINAL_HOLD' | 'CUSTOMS_HOLD' | 'LINE_HOLD' | 'NO_APPOINTMENT' | 'NOT_AVAILABLE';
 export type TruckState =
   | 'outside' | 'toGateLine' | 'atGateLine' | 'toGate' | 'atGate' | 'waitTrouble' | 'toTrouble' | 'atTrouble'
-  | 'toYardLine' | 'atYardLine' | 'toTP' | 'atTP' | 'toOutGate' | 'atOutGate' | 'leaving' | 'gone';
+  | 'waitHold' | 'toHold' | 'atHold' | 'toTP' | 'atTP' | 'toOutGate' | 'atOutGate' | 'leaving' | 'gone';
 
 export interface TruckDocs {
   containerNo: string; // number on the pickup order / delivery documents (the true box number)
@@ -163,7 +163,7 @@ export interface Truck {
   load: string | null;
   tArrive: number; tGate: number; tDecision: number; tTP: number; tOut: number;
   decision: GateDecision | null;
-  trouble: { until: number; outcome: 'ADMIT' | 'REFUSE' } | null;
+  trouble: { until: number; dur: number; outcome: 'ADMIT' | 'REFUSE' } | null; // until = Infinity until it reaches a bay
   autoAt: number;
   refused: boolean;
   dryRun: boolean;

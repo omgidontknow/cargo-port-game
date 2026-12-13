@@ -197,8 +197,8 @@ export class Landside {
           k.autoAt = this.sim.t + 60 + this.rng.next() * 90 + (k.ocr && k.ocr.read !== k.box ? 40 : 0);
           this.sim.log('gate', `${k.plate} at ${this.net.stands[k.stand].name}: ${k.kind === 'DROP' ? 'drop-off' : 'pick-up'} ${formatContainerNumber(k.box)}`);
           break;
-        case 'toTrouble': this.set(k, 'atTrouble'); break;
-        case 'toYardLine': this.set(k, 'atYardLine'); break;
+        case 'toTrouble': this.set(k, 'atTrouble'); if (k.trouble) k.trouble.until = this.sim.t + k.trouble.dur; break;
+        case 'toHold': this.set(k, 'atHold'); break;
         case 'toTP': this.set(k, 'atTP'); k.tTP = this.sim.t; break;
         case 'toOutGate': this.set(k, 'atOutGate'); k.autoAt = this.sim.t + 20 + this.rng.next() * 20; break;
         case 'leaving': this.remove(k); break;
@@ -253,11 +253,11 @@ export class Landside {
     this.set(k, 'toOutGate');
   }
 
+  /** Admitted: drive to a free holding bay, or wait where it is (keeping its gate lane or trouble bay) until one frees. */
   private goYard(k: Truck): void {
-    this.vacate(k);
-    const l = this.net.links[this.land.yardLineLink];
-    this.route(k, l.id, l.line.length);
-    this.set(k, 'toYardLine');
+    const st = this.land.holdStands.find((s) => this.sim.standFree(s));
+    if (st !== undefined) this.goStand(k, st, 'toHold');
+    else this.set(k, 'waitHold');
   }
 
   private think(k: Truck): void {
@@ -283,8 +283,12 @@ export class Landside {
         k.waitReason = 'at the trouble window';
         if (k.trouble && sim.t >= k.trouble.until) this.resolveTrouble(k);
         break;
-      case 'atYardLine': {
-        k.waitReason = 'waiting for a transfer point';
+      case 'waitHold':
+        k.waitReason = 'admitted: waiting for space in the holding area';
+        this.goYard(k);
+        break;
+      case 'atHold': {
+        k.waitReason = 'in the holding area: waiting for a transfer point';
         const box = k.kind === 'PICK' ? sim.containers.get(k.box) : null;
         if (k.kind === 'PICK' && (!box || box.loc.k !== 'yard')) {
           // Dry run: nothing to collect. Drive through and out.
@@ -414,9 +418,9 @@ export class Landside {
       this.goOut(k);
     } else {
       this.stats.troubleTickets++;
-      k.trouble = this.troubleOutcome(k, reason!);
-      this.vacate(k);
-      this.set(k, 'waitTrouble');
+      const to = this.troubleOutcome(k, reason!);
+      k.trouble = { until: Infinity, dur: to.until - sim.t, outcome: to.outcome }; // the clock starts at the window
+      this.set(k, 'waitTrouble'); // keeps its gate lane until a trouble bay is free
       this.think(k);
     }
     return null;
