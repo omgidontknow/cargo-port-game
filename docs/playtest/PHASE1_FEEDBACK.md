@@ -6,7 +6,7 @@ Build: `main@5356686`. Each item: what you saw → real-world note (if any) → 
 ## A. Map (world view)
 | # | Observation | Proposal | When |
 |---|---|---|---|
-| A1 | Map is wide; unused space above/below | In a stint, fit the map to its role area (gate stint: gate + trouble window + yard line; yard stint: the block and TPs). Keep the "systems map" style. | Now |
+| A1 | Map is wide; unused space above/below. Owner: the **whole** map should fit the screen too, so you can watch the whole system. | Re-lay the terminal more compactly: road and lane **lengths stay the same** (travel times stay right) but the roads fold, and the gate and landside move **behind the yard (south)** instead of off to the east. That is also more realistic: the gate is usually on the land side, opposite the quay. The map opens fitted to the screen; a "My area" button zooms to the role's area. Layout is sim geometry, so it needs a soak and regenerated fixtures, and old saves stop replaying. | Now |
 | A2 | Can't click entities | Tap a vehicle, stack, crane, gate lane or trouble bay → info pop-up (what it is, what it's doing, why it's waiting). | Now |
 | A3 | Vehicle labels appear at some zooms; status not visible | Labels shown above a zoom threshold (that's why they appeared). Add status markers on the map: ⏸ waiting (with reason), ⛔ blocked >2 min (red ring). | Now |
 | A4 | Trackpad zoom too sensitive; can zoom/scroll far off the map | Gentler wheel/trackpad zoom; + / − / fit buttons on the map; clamp zoom and pan to the terminal area. | Now |
@@ -29,7 +29,7 @@ Build: `main@5356686`. Each item: what you saw → real-world note (if any) → 
 | C5 | "COPARN" meaningless | — | Show plain words first, the term second, with a tap-for-definition: "No booking from the line *(COPARN)*". Every first use of a term in a shift gets a one-line explanation. | Now |
 | C6 | "No appointment" presented differently from "no booking" | — | Make it a check line like the others (VBS appointment ✓/✗). | Now |
 | C7 | Seal discrepancy offered when there's no booking | Correct: no booking means no booking seal to compare against. | Seal check shows "can't check: no booking". Reason list: discussed in D2. | Now |
-| C8 | Review: "Admitted a problem" sounds like a confession | — | Reword: "You let in a truck with a customs hold", etc. | Now |
+| C8 | Review: "Admitted a problem" sounds like a confession ("admitted" itself is fine) | — | Reword to name the truck and the problem: "Admitted a truck with a customs hold". | Now |
 
 ## D. Gate flow and difficulty
 | # | Observation | Real-world note | Proposal | When |
