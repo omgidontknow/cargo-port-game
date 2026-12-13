@@ -92,3 +92,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-12 · Card-switch guard at the gate
 - **What**: gate decisions are ignored for 1 s (0.3 s after the player picks a lane) after the card changes truck.
 - **Why**: a double tap decided a second, unseen truck. Likely cause of the owner's "the fields differed" report.
+
+## 2026-12-13 · Keep the diagram view alongside the future illustrated view
+- **What**: when the illustrated renderer arrives (backlog #6), the current diagram-style "systems" view stays as a switchable view. Both draw the same sim geometry.
+- **Why**: owner likes the diagram view for watching the whole system flow; the illustrated view adds appeal.
