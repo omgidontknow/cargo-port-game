@@ -10,7 +10,7 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 - Each session works on its own branch. Commit working changes with short, clear messages and push the branch.
 - Merge to `main` only when all checks pass. **`main` must always be playable**: it is what I playtest.
 - Big experiments stay on their branch until I say "merge it" or "bin it". Never commit broken code.
-- Show check results (check, soak, CI) before asking to merge to `main`.
+- Merge to `main` automatically once all checks pass (check, soak when `src/sim` changed, browser smoke, CI); don't ask first. Report the check results and the live build ref afterwards. Big experiments still wait for "merge it".
 - Never pipe git commands through `tail` (or anything else): a failure must stop the command.
 
 ## Polish bar
