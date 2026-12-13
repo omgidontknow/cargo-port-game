@@ -3,19 +3,21 @@
 **Build:** Act I. Two hands-on stints at Coldharbour: **Gate clerk** and **Yard operator (reach stacker)**. Each stint is one game hour (~12 real minutes at ×5), then a debrief.
 
 ## How to start
-- Pick the scenario "Act I: Gate clerk" or "Act I: Yard operator" in the top bar, or open `?scenario=gate-stint` / `?scenario=yard-stint`.
+- New to ports? Start with **Act I: Gate clerk, first shift (guided)** (`?scenario=gate-first`): problems one at a time, everything explained.
+- Then "Act I: Gate clerk (night shift)" or "Act I: Yard operator" (Menu ▾ in the top bar), or `?scenario=gate-stint` / `?scenario=yard-stint`.
+- Map: **Whole map** / **My area** buttons; tap anything on the map for what it is and what it's doing.
 - Read the brief, press **Start the shift**. The terminal is already running; you take over.
 - **Codex** (top bar) explains every underlined word.
-- Dev: `?dev=1`, then rungs Gate / Yard, fixtures `gate-mid` / `yard-mid`, and Autoplay (a bot plays your seat).
+- Dev: `?dev=1`, then rungs, fixtures `gate-mid` / `yard-mid`, Autoplay (a bot plays your seat) and **Send trucks now** (5 at once, or one with a chosen problem).
 
 ## New to ports? Use the plain-English helper
 Add `?plain=1` to the URL (or Dev menu → Plain-English helper). Every line gets an everyday explanation, and the gate has a **What should I do?** button that shows the right call and why.
 
 ## Gate clerk: what to try
-1. Tap a lane (Gate 1 / Gate 2). Compare the door camera with the OCR read: a red check digit means a misread. Press **Fix OCR read from image**, then decide.
+1. Tap a lane (Gate 1 / Gate 2). Compare the camera image with the OCR box number: a red check digit means a misread. Press **Fix OCR read from image**, then decide.
 2. Drop-offs: check booking, VGM and seal. Pick-ups: check customs, line and terminal holds and whether the box is in the yard.
 3. **Admit**, **Trouble ticket** (reason) or **Refuse** (reason). Try admitting a held box once: the debrief explains why it costs points.
-4. Watch trucks queue at the gate, the trouble window and the yard line. Report any overlap or stuck truck.
+4. Watch trucks at the gate, the trouble window and the holding area. A red ring means a vehicle has been held up for over 2 minutes. Report any overlap or stuck truck.
 
 ## Yard operator: what to try
 1. Pick a job (truck or tractor at a TP). Drop-off: tap the stack to put the box on. Pick-up: if the box is buried, tap stacks to move the boxes on top (rehandles), then it goes to the truck.

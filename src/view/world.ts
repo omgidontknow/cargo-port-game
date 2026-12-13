@@ -309,7 +309,7 @@ export class WorldRenderer {
         g.fillRect(bx - 6.1, rowY(rowNo) - 1.15, 12.2, 2.3);
       }
       g.fillStyle = '#c9d2d8'; g.font = this.f(2.2);
-      g.fillText(String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1);
+      if (this.cam.scale >= 3) g.fillText(String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1);
     });
     g.fillStyle = '#e7eef3'; g.font = this.f(3, true);
     g.fillText(`${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8);

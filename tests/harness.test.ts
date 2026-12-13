@@ -29,4 +29,9 @@ describe('headless stint check: 8 h x seeds, bot in the seat', () => {
       });
     }
   }
+  test('gate-first (guided) seed 1, careless bot', () => {
+    const { sim, violations } = runChecked('gate-first', 1, { hours: 8, bot: 'fuzz' });
+    expect(violations).toEqual([]);
+    expect(sim.landside!.stats.arrived).toBeGreaterThan(40);
+  });
 });

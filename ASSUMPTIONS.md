@@ -139,7 +139,7 @@ Status: open
 ## A-018 Coldharbour gate layout and policy
 Tag: SIMPLIFIED / INVENTED (layout)
 Real world: gates have several in-lanes, a trouble window/parking, and several out-lanes. Many terminals refuse trucks without a VBS appointment; others take walk-ins in spare slots.
-Game: two in-gate lanes with a remote clerk (camera + OCR), four trouble-window bays, one out-gate lane. **Coldharbour policy: no appointment = refused** (INVENTED house rule, flagged as such in the codex). Import boxes become available as soon as they are discharged (real: often the next shift or business day). The clerk checks the seal from the door camera.
+Game: the landside sits south of the yard: two in-gate lanes with a remote clerk (camera + OCR), a six-bay trouble window, a four-bay holding area before the yard, one out-gate lane. A decided truck keeps its gate lane (or trouble bay) until there is space ahead; the trouble-window clock starts when the truck reaches a bay. Distances are kept realistic; the geographic arrangement is compacted to fit the screen (INVENTED layout). **Coldharbour policy: no appointment = refused** (INVENTED house rule, flagged as such in the codex). Import boxes become available as soon as they are discharged (real: often the next shift or business day). The clerk checks the seal from the door camera.
 Source: ABB OCR gate and remote clerk: https://www.abb.com/gb/en/industries/ports/solutions/ocr-systems/gate-solutions; https://www.worldcargonews.com/automation/2024/04/what-does-gate-automation-look-like-for-the-people-involved/
 Confidence: medium
 Status: open
@@ -187,3 +187,13 @@ Real world: TOS job priority rules vary by terminal; waterside work usually come
 Game: the automatic driver serves waterside jobs (crane order) first; a truck waiting more than 15 min jumps the queue. In the yard stint the player sets the order manually.
 Confidence: medium
 Status: open
+
+## A-025 Guided first shift: teaching order
+Tag: INVENTED
+Real world: new gate clerks learn on the job, usually shadowing an experienced clerk.
+Game: the first gate shift is quieter (15 trucks/h) and, once the player takes over, problems arrive in a fixed teaching order (clean trucks first, then one new problem at a time), then the normal mix. Plain-English explanations are on; each problem is explained the first time it appears in a shift.
+
+## A-026 Gate card: what the camera reads
+Tag: SIMPLIFIED
+Real world: OCR portals read the container number and ISO size/type, and usually the truck plate; seal numbers are often checked by the clerk from the image rather than read by OCR (practice varies; unverified detail).
+Game: the card groups "From the gate camera" (box number and size/type by OCR, seal from the image) and "From the system" (booking ref, weight/VGM, appointment, holds). Only the box number can be misread for now (C2/C3 awaiting the owner).

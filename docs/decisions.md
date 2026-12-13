@@ -96,3 +96,24 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-13 · Keep the diagram view alongside the future illustrated view
 - **What**: when the illustrated renderer arrives (backlog #6), the current diagram-style "systems" view stays as a switchable view. Both draw the same sim geometry.
 - **Why**: owner likes the diagram view for watching the whole system flow; the illustrated view adds appeal.
+
+## 2026-12-13 · Landside south of the yard, with a holding area
+- **What**: the gate, trouble window (6 bays) and a 4-bay holding area sit in a column south of the yard; the out road runs west. A truck keeps its lane or bay until it can move on; the trouble clock starts at the bay.
+- **Why**: the whole terminal now fits the screen (owner: keep distances realistic, not the geography); playtest showed lanes reading "empty" while a decided truck still blocked them, and trucks with nowhere to wait.
+- **Result**: 8 h bot runs: no stuck vehicles; gate stint 252 trucks (was 225), turn time 12–18 min average.
+
+## 2026-12-13 · Map: whole terminal by default, "My area" button
+- **What**: the map opens on the whole terminal; +/−, Whole map and My area buttons; zoom and pan limited to the terminal; labels never smaller than 10 screen px; amber/red rings on vehicles held up over 30 s / 2 min; tap anything for a plain-words info pop-up.
+- **Why**: playtest items A1–A5.
+
+## 2026-12-13 · Shift screen: console first
+- **What**: in a stint the console takes ~56% of a desktop screen with larger text; rarely used controls move behind Menu; on phones the map can be switched off. Only changed parts of the console redraw.
+- **Why**: B1–B3. Full redraws several times a second made card text impossible to select and the card hard to read.
+
+## 2026-12-13 · Dev trucks are sim commands
+- **What**: "Send trucks" in the dev menu issues `DEV_TRUCKS` commands (n, optional problem). They go in the command log like player input.
+- **Why**: saves are replays; anything that changes the sim must be a logged command or replays diverge.
+
+## 2026-12-13 · Guided first shift as its own scenario
+- **What**: `gate-first` (rung "Gate clerk: first shift (guided)") with a scripted problem order and the helper on; the night shift stays as the harder stint.
+- **Why**: D6. Lighter than the Phase 9 onboarding flow; the script and explanations can feed it later.

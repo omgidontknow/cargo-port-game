@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Playtest round 2: map, screen layout, gate card, guided first shift
+- **New layout**: the gate, trouble window (now 6 bays) and a new 4-bay holding area sit south of the yard, so the whole terminal fits the screen. A decided truck stays in its lane until there is room ahead, and the lane says so ("admitted, waiting for space…"). The trouble-window clock starts when the truck reaches a bay.
+- **Map**: opens on the whole terminal; **+ / − / Whole map / My area** buttons; can't zoom or pan off into empty space; gentler trackpad zoom; labels stay readable; rings on held-up vehicles (amber 30 s, red 2 min); **tap a truck, tractor, crane, reach stacker, stack or bay** for a plain-words pop-up.
+- **Shift screen**: the console is the main area with larger text; the card stands out; rare controls are under **Menu**; phones get a **Map: on/off** button. The card no longer redraws while you read it (text can be selected).
+- **Gate card**: "From the gate camera" (box number and size/type by OCR, seal from the image) and "From the system" (booking ref, ship, weight, appointment). Plain words first, the term in brackets ("No booking from the line (COPARN)"). Appointment is a check line. Seal says "can't check: no booking" when there is none. Each problem is explained the first time you meet it in a shift.
+- **Verdicts** name the truck: "Admitted a truck whose box has a customs hold".
+- **Guided first shift** (new scenario and rung): quieter, problems one at a time in a teaching order, Plain English on.
+- **Dev menu** (`?dev=1`): send 1 or 5 trucks, or a truck with a chosen problem.
+
 ### Build tag and Plain English button
 - Top bar shows the build (`main@<commit>` on the live site, `<branch>@<commit>` on previews) so you can tell which version is loaded.
 - **Plain English** on/off button in the top bar (no dev link needed).

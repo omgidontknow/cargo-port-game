@@ -34,7 +34,7 @@ The top bar shows `build main@<commit>` (previews: `<branch>@<commit>`). Claude 
 
 ## Bots (Phase 1)
 - `src/game/bots.ts`: `makeBot('good' | 'fuzz', seed)` plays the player's seat in a stint (gate decisions after a 15–55 s think; manual RS orders). `fuzz` makes random choices 35% of the time at the gate and random shifts in the yard.
-- The harness runs `gate-stint` and `yard-stint` 8 h × seeds 1–3 with a bot (seed 3 careless). `tests/phase1.test.ts` checks scoring, wrong admits, OCR fix, RS order validation and mid-stint save/resume.
+- The harness runs `gate-stint` and `yard-stint` 8 h × seeds 1–3 with a bot (seed 3 careless), and the guided `gate-first` 8 h with a careless bot. `tests/phase1.test.ts` checks scoring, wrong admits, OCR fix, RS order validation, mid-stint save/resume, dev trucks (`DEV_TRUCKS` replays identically) and the guided shift's teaching order.
 - Dev menu "Autoplay" lets the good bot take the seat in the browser.
 - Fixtures `gate-mid` and `yard-mid` load a stint 25 / 20 minutes in.
 
