@@ -336,7 +336,7 @@ function poly(p: Vec[]): void { g.beginPath(); g.moveTo(p[0].x, p[0].y); for (le
 // ------------------------------------------------------------------ sheets
 const sheet = $('sheet'), card = $('card');
 function brief(): void {
-  card.innerHTML = `<div class="kick">Stack Overflow · fun test v2</div><h2>Feed the crane</h2>
+  card.innerHTML = `<div class="kick">Stack Overflow · fun test v3</div><h2>Feed the crane</h2>
     <p>Two quay cranes are working a ship and ${TUNE.tractors} tractors are waiting on <b>you</b>. Every tractor stops when its job's done and waits for orders, right where it is. The ship sails at ${mmss(TUNE.length)}.</p>
     <ul>
       <li><b>Tap a tractor, then where it goes.</b> After each order the next tractor that's waiting is picked for you.</li>
