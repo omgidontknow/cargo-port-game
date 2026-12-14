@@ -18,6 +18,7 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
+- **Fun demo "Feed the crane"** (`demos/feed-the-crane/`, branch `claude/quirky-franklin-o1t2ue` preview only): tractor dispatching mini-game. Awaiting owner playtest: merge it or bin it.
 - Design pillars `docs/00_AGENCY_AND_FUN.md` added as the top design source; Claude's "Proposed addition" blocks await the owner's accept or cut.
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): part 1 (yard) built; next part 2 (radio calls, map signals, health strip, waves). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
 

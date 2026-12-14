@@ -1,0 +1,336 @@
+import { Demo, TUNE, BLOCK_NAMES, LOOP_Y0, LOOP_Y1, LOOP_X0, LOOP_X1, poseOf, runAuto, naiveDispatch, type Tractor, type Vec } from './sim';
+
+const W = 320, H = 252;
+const $ = (id: string) => document.getElementById(id)!;
+const canvas = $('c') as HTMLCanvasElement, g = canvas.getContext('2d')!;
+const C = { water: '#123047', quay: '#394047', yard: '#2b3136', road: '#3d454c', roadEdge: '#4d575f', lane: '#4a535b', tractor: '#f0e442', imp: '#56b4e9', exp: '#e69f00', rs: '#d55e00', crane: '#c8d1d8', craneDark: '#6c7a85', text: '#d9e2ea', dim: '#8796a3' };
+
+let seed = 1;
+let d = new Demo(seed);
+let sel = -1;
+let speed = 1, paused = true, auto = false, acc = 0, last = performance.now();
+const turbo = Number(new URLSearchParams(location.search).get('turbo')) || 1; // test hook: ?turbo=20
+let scale = 1, flash: { t: number; msg: string } | null = null;
+
+// ------------------------------------------------------------------ layout
+function resize(): void {
+  const w = canvas.parentElement!.clientWidth;
+  const h = Math.min(w * (H / W), window.innerHeight * 0.62);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.height = `${h}px`;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  scale = Math.min(w / W, h / H) * dpr;
+}
+window.addEventListener('resize', resize);
+
+function toWorld(e: PointerEvent): Vec {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const ox = (canvas.width - W * scale) / 2, oy = (canvas.height - H * scale) / 2;
+  return { x: ((e.clientX - r.left) * dpr - ox) / scale, y: ((e.clientY - r.top) * dpr - oy) / scale };
+}
+
+// ------------------------------------------------------------------ input
+canvas.addEventListener('pointerdown', (e) => {
+  const p = toWorld(e);
+  // Tractor under the finger (generous: about a body length).
+  let best = -1, bd = 14;
+  for (const tr of d.tractors) {
+    const q = poseOf(d, tr), cx = q.p.x - Math.cos(q.h) * 6, cy = q.p.y - Math.sin(q.h) * 6;
+    const dd = Math.hypot(cx - p.x, cy - p.y);
+    if (dd < bd) { bd = dd; best = tr.id; }
+  }
+  if (best >= 0) { select(best); return; }
+  for (const c of d.cranes) if (Math.abs(p.x - c.x) < 22 && p.y < LOOP_Y0 - 4) { tapCrane(c.id); return; }
+  sel = -1; ui();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key >= '1' && e.key <= '5') select(Number(e.key) - 1);
+  else if (e.key === 'q' || e.key === 'Q') tapCrane(0);
+  else if (e.key === 'w' || e.key === 'W') tapCrane(1);
+  else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  else if (e.key === 'Escape') { sel = -1; ui(); }
+});
+function select(id: number): void { sel = sel === id ? -1 : id; ui(); }
+function tapCrane(cid: number): void {
+  if (sel < 0) { toast('Pick a tractor first (tap it, or its button below).'); return; }
+  const tr = d.tractors[sel];
+  if (tr.job && tr.next === cid) { d.cancelNext(tr.id); toast(`${tr.name}: next job cancelled.`); sel = -1; ui(); return; }
+  const busy = !!tr.job;
+  const err = d.assign(sel, cid);
+  if (err) toast(err);
+  else toast(busy ? `${tr.name} will go to ${d.cranes[cid].name} when it's free.` : `${tr.name} → ${d.cranes[cid].name}`);
+  sel = -1; ui();
+}
+function toast(msg: string): void { flash = { t: performance.now(), msg }; }
+function togglePause(): void { if (d.over) return; paused = !paused; ui(); }
+$('pause').onclick = togglePause;
+$('speed').onclick = () => { speed = speed === 1 ? 2 : 1; ui(); };
+
+// ------------------------------------------------------------------ text helpers
+const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+function doing(tr: Tractor): string {
+  const j = tr.job;
+  if (!j) return tr.stand?.k === 'pool' ? 'idle in the pool' : 'back to the pool';
+  const c = d.cranes[j.crane].name, b = BLOCK_NAMES[j.block];
+  if (j.kind === 'DSCH') return j.leg === 0 ? `→ ${c} for a box` : `box → Block ${b}`;
+  return j.leg === 0 ? `→ Block ${b} for ${c}'s box` : `box → ${c}`;
+}
+
+// ------------------------------------------------------------------ panels
+let lastPanel = '';
+function ui(): void {
+  $('pause').textContent = paused ? '▶ Play' : 'Pause';
+  $('speed').textContent = `×${speed}`;
+  const chips = d.tractors.map((tr) => `<button class="chip ${sel === tr.id ? 'sel' : ''}" data-tr="${tr.id}"><span class="nm">${tr.name}</span><span class="st">${doing(tr)}</span>${tr.next >= 0 ? `<span class="nx">next: ${d.cranes[tr.next].name}</span>` : ''}</button>`).join('');
+  const cranes = d.cranes.map((c) => {
+    const done = c.moves.filter((m) => m.done).length, m = c.moves[c.k];
+    const coming = d.tractors.filter((t) => t.job?.crane === c.id && ((t.job.kind === 'DSCH' && t.job.leg === 0) || (t.job.kind === 'LOAD'))).length;
+    const st = c.phase === 'off' ? `starts in ${Math.ceil(c.startAt - d.t)} s` : c.phase === 'done' ? 'finished ✓'
+      : `${m.kind === 'DSCH' ? 'discharging' : 'loading'} · ${coming} tractor${coming === 1 ? '' : 's'} coming${c.phase === 'ready' && c.waitNow > 1 ? ` · <b style="color:var(--bad)">waiting ${Math.floor(c.waitNow)} s</b>` : ''}`;
+    return `<button class="crane ${c.phase === 'ready' && c.waitNow > 1 ? 'waiting' : ''} ${sel >= 0 ? 'target' : ''}" data-cr="${c.id}"><span class="nm">${c.name}</span> <span class="st">${done}/${c.moves.length} · ${st}</span><div class="bar"><i style="width:${(100 * done) / c.moves.length}%"></i></div></button>`;
+  }).join('');
+  const radio = d.radio.slice(-4).reverse().map((r) => `<div class="${r.level}"><span class="t">${mmss(r.t)}</span><span class="who">${r.who}</span>${r.msg}</div>`).join('');
+  // Patch buttons in place: rebuilding them mid-tap would swallow the click.
+  patch($('chips'), chips); patch($('cranes'), cranes);
+  if (radio !== lastPanel) { lastPanel = radio; $('radio').innerHTML = radio; }
+  $('clock').textContent = mmss(TUNE.length - d.t);
+  $('moves').textContent = `${d.movesDone()}/${d.movesTotal()}`;
+  const sp = sel >= 0 ? d.tractors[sel] : null;
+  const fl = flash && performance.now() - flash.t < 2600 ? flash.msg : '';
+  $('prompt').textContent = sp ? (sp.job ? `${sp.name} is busy: tap a crane to give it its next job` : `${sp.name}: tap a crane to send it`) : fl;
+}
+$('chips').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-tr]') as HTMLElement | null; if (b) select(Number(b.dataset.tr)); });
+$('cranes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-cr]') as HTMLElement | null; if (b) tapCrane(Number(b.dataset.cr)); });
+
+const tmpl = document.createElement('div');
+function patch(host: HTMLElement, html: string): void {
+  tmpl.innerHTML = html;
+  const want = [...tmpl.children] as HTMLElement[];
+  if (host.children.length !== want.length) { host.innerHTML = html; return; }
+  want.forEach((w, i) => {
+    const el = host.children[i] as HTMLElement;
+    if (el.className !== w.className) el.className = w.className;
+    if (el.innerHTML !== w.innerHTML) el.innerHTML = w.innerHTML;
+  });
+}
+
+// ------------------------------------------------------------------ drawing
+function draw(): void {
+  const dpr = window.devicePixelRatio || 1;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#20262a'; g.fillRect(0, 0, canvas.width, canvas.height);
+  g.setTransform(scale, 0, 0, scale, (canvas.width - W * scale) / 2, (canvas.height - H * scale) / 2);
+  const now = d.t;
+  // ground
+  g.fillStyle = C.water; g.fillRect(-40, -40, W + 80, 60);
+  g.fillStyle = C.quay; g.fillRect(-40, 20, W + 80, LOOP_Y0 + 12 - 20);
+  g.fillStyle = C.yard; g.fillRect(-40, LOOP_Y0 + 12, W + 80, H);
+  g.fillStyle = '#8a9299'; g.fillRect(-40, 19.4, W + 80, 1.2); // quay edge
+  // ship
+  g.fillStyle = '#5b2f2f'; roundRect(55, 2, 225, 16, 3); g.fill();
+  g.fillStyle = '#ece6da'; g.fillRect(262, 4, 12, 12);
+  for (const c of d.cranes) {
+    const dsLeft = c.moves.filter((m) => m.kind === 'DSCH' && !m.done).length, ld = c.moves.filter((m) => m.kind === 'LOAD' && m.done).length;
+    for (let i = 0; i < 8; i++) {
+      const col = i < dsLeft ? C.imp : i < dsLeft + ld ? C.exp : null;
+      if (!col) continue;
+      g.fillStyle = col; g.fillRect(c.x - 20 + (i % 4) * 10, 4 + Math.floor(i / 4) * 6.5, 9, 5.5);
+    }
+  }
+  // crane rails
+  g.fillStyle = '#596670'; g.fillRect(-40, 24, W + 80, 0.8); g.fillRect(-40, 54, W + 80, 0.8);
+  drawRoad();
+  drawBlocks();
+  // tractors (under the cranes)
+  for (const tr of d.tractors) drawTractor(tr);
+  for (const c of d.cranes) drawCrane(c, now);
+  // labels
+  g.fillStyle = C.dim; g.font = '5px system-ui'; g.textAlign = 'center';
+  g.fillText('POOL', LOOP_X0 - 24, LOOP_Y1 - 150);
+  drawLegend();
+  void dpr;
+}
+
+function drawLegend(): void {
+  const cx = (LOOP_X0 + LOOP_X1) / 2, cy = (LOOP_Y0 + LOOP_Y1) / 2;
+  g.textAlign = 'center';
+  g.fillStyle = 'rgba(217,226,234,0.16)'; g.font = 'bold 11px system-ui'; g.fillText('COLDHARBOUR', cx, cy - 14);
+  g.font = '5.5px system-ui'; g.fillStyle = 'rgba(217,226,234,0.45)'; g.fillText('one-way loop · clockwise', cx, cy - 5);
+  const items: [string, string][] = [[C.imp, 'import box (ship → yard)'], [C.exp, 'export box (yard → ship)']];
+  items.forEach(([col, txt], i) => {
+    const y = cy + 6 + i * 9;
+    g.fillStyle = col; g.fillRect(cx - 42, y - 3.5, 8, 4.5);
+    g.fillStyle = 'rgba(217,226,234,0.6)'; g.textAlign = 'left'; g.fillText(txt, cx - 31, y + 0.5); g.textAlign = 'center';
+  });
+}
+
+function roundRect(x: number, y: number, w: number, h: number, r: number): void { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+function drawRoad(): void {
+  const P = d.path;
+  g.lineJoin = 'round';
+  g.strokeStyle = C.roadEdge; g.lineWidth = 11; g.beginPath(); P.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke();
+  g.strokeStyle = C.road; g.lineWidth = 9.6; g.stroke();
+  // direction arrows
+  g.fillStyle = 'rgba(255,255,255,0.18)';
+  for (let s = 20; s < P.L; s += 55) {
+    const a = P.at(s); g.save(); g.translate(a.p.x, a.p.y); g.rotate(a.h);
+    g.beginPath(); g.moveTo(3, 0); g.lineTo(-2, -2.2); g.lineTo(-2, 2.2); g.closePath(); g.fill(); g.restore();
+  }
+  // lanes and ramps
+  for (const st of d.allStands()) {
+    const a = P.at(st.entryS).p, b = P.at(st.exitS).p;
+    g.strokeStyle = C.lane; g.lineWidth = 6;
+    if (st.ref.k === 'pool') {
+      const q = st.slots[0];
+      g.lineWidth = 4.5; g.strokeStyle = 'rgba(74,83,91,0.75)';
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(q.x + 2, q.y); g.lineTo(b.x, b.y); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.4; g.strokeRect(q.x - 14, q.y - 3.2, 15, 6.4);
+      continue;
+    }
+    const first = st.slots[st.slots.length - 1], front = st.slots[0];
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(first.x, first.y); g.lineTo(front.x, front.y); g.lineTo(b.x, b.y); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.4;
+    for (const q of st.slots) g.strokeRect(Math.min(q.x, q.x + Math.cos(st.h) * -13) - 0.5, q.y - 3.2, 14, 6.4);
+  }
+}
+
+function drawBlocks(): void {
+  for (const b of d.blocks) {
+    const x0 = b.x - 38, y0 = LOOP_Y1 + 26;
+    // stacks of containers
+    const n = 16;
+    for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) {
+      const full = ((i * 7 + r * 3 + b.id * 5) % 10) / 10 < b.fill;
+      g.fillStyle = full ? ((i + r + b.id) % 3 === 0 ? C.exp : (i + r) % 4 === 0 ? '#c9a227' : C.imp) : 'rgba(255,255,255,0.06)';
+      g.fillRect(x0 + i * 4.8, y0 + r * 6.5, 4.3, 5.8);
+    }
+    const broken = d.broken(b);
+    // reach stacker / RTG at the front of the lane
+    const mx = b.x - 17, my = LOOP_Y1 + 24;
+    g.fillStyle = broken ? '#7a2b20' : C.rs; g.fillRect(mx - 4, my - 2, 8, 6);
+    g.strokeStyle = broken ? '#e0603a' : '#f08a40'; g.lineWidth = 1; g.beginPath(); g.moveTo(mx, my + 1); g.lineTo(mx + (b.serving >= 0 ? -1 : 3), my - 8); g.stroke();
+    g.fillStyle = C.text; g.font = 'bold 6px system-ui'; g.textAlign = 'center';
+    g.fillText(b.name, b.x, y0 + 26);
+    if (broken) {
+      const left = Math.ceil(TUNE.breakTo - d.t);
+      g.fillStyle = '#e0603a'; g.font = 'bold 5.5px system-ui'; g.fillText(`FAULT · ${left}s`, b.x + 14, my - 6);
+    } else if (b.serving >= 0) {
+      const f = 1 - b.busy / (d.tractors[b.serving].load ? TUNE.blockDrop : TUNE.blockPick);
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(mx - 6, my + 5.5, 12, 1.4);
+      g.fillStyle = C.rs; g.fillRect(mx - 6, my + 5.5, 12 * Math.max(0, Math.min(1, f)), 1.4);
+    }
+  }
+}
+
+function drawCrane(c: typeof d.cranes[number], now: number): void {
+  const x = c.x;
+  // trolley: over the ship while getting the next box, over the lane when ready, lowering on handover
+  let ty = 46;
+  if (c.phase === 'prep') { const f = 1 - c.t / TUNE.cranePrep; ty = 10 + 36 * (f < 0.5 ? 0 : (f - 0.5) * 2); }
+  else if (c.phase === 'off' || c.phase === 'done') ty = 30;
+  const m = c.moves[c.k];
+  // portal
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x - 11 + 2, 24 + 2, 22, 31);
+  g.fillStyle = C.craneDark; g.fillRect(x - 11, 23, 22, 2); g.fillRect(x - 11, 53, 22, 2); g.fillRect(x - 11, 23, 2, 32); g.fillRect(x + 9, 23, 2, 32);
+  // boom over the water
+  g.fillStyle = C.crane; g.fillRect(x - 1.6, -40, 3.2, 96);
+  // trolley + spreader (+ box)
+  g.fillStyle = '#2a3238'; g.fillRect(x - 3.5, ty - 2.5, 7, 5);
+  const carrying = (m && m.kind === 'DSCH' && (c.phase === 'ready' || (c.phase === 'prep' && ty > 12))) || (c.phase === 'hand' && m?.kind === 'DSCH');
+  if (carrying) { g.fillStyle = C.imp; g.fillRect(x - 6, ty - 1.4, 12, 2.8); }
+  // wait warning
+  const waiting = c.phase === 'ready' && c.waitNow > 1;
+  if (waiting) {
+    const pulse = 0.5 + 0.5 * Math.sin(now * 6);
+    g.strokeStyle = `rgba(224,96,58,${0.5 + 0.5 * pulse})`; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(x, 39, 17 + pulse * 1.5, 0, Math.PI * 2); g.stroke();
+  }
+  g.font = 'bold 6px system-ui'; g.textAlign = 'center';
+  g.fillStyle = 'rgba(15,20,24,0.8)'; g.fillRect(x - 15, 56, 30, 8);
+  g.fillStyle = waiting ? '#ff9a7a' : C.text;
+  g.fillText(waiting ? `${c.name} · ${Math.floor(c.waitNow)}s` : c.name, x, 62);
+  if (sel >= 0 && !d.over) { g.strokeStyle = 'rgba(240,228,66,0.7)'; g.lineWidth = 0.8; g.setLineDash([2, 1.5]); g.strokeRect(x - 20, 21, 40, 36); g.setLineDash([]); }
+}
+
+function drawTractor(tr: Tractor): void {
+  // Body points along the road (the original game's look): front, mid, back.
+  let pts: Vec[];
+  if (tr.mode === 'loop') pts = [0, 6.5, 13].map((k) => d.path.at(tr.s - k).p);
+  else { const q = poseOf(d, tr), c = Math.cos(q.h), s = Math.sin(q.h); pts = [0, 6.5, 13].map((k) => ({ x: q.p.x - c * k, y: q.p.y - s * k })); }
+  const [f, mid, b] = pts;
+  if (sel === tr.id) { g.strokeStyle = 'rgba(240,228,66,0.55)'; g.lineWidth = 8; g.lineCap = 'round'; poly([b, mid, f]); g.stroke(); g.lineCap = 'butt'; }
+  g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 4.6; g.save(); g.translate(0.6, 0.6); poly([b, mid, f]); g.stroke(); g.restore();
+  g.strokeStyle = '#9aa5ad'; g.lineWidth = 4.2; poly([b, mid, f]); g.stroke();
+  g.strokeStyle = '#6b767e'; g.lineWidth = 2.6; poly([b, mid, f]); g.stroke();
+  if (tr.load) { g.strokeStyle = tr.load.kind === 'DSCH' ? C.imp : C.exp; g.lineWidth = 4.2; poly([b, d2(mid, f, 0.5)]); g.stroke(); }
+  const h = Math.atan2(f.y - mid.y, f.x - mid.x);
+  g.save(); g.translate(f.x, f.y); g.rotate(h);
+  g.fillStyle = C.tractor; g.fillRect(-4, -2.5, 4.2, 5);
+  g.fillStyle = '#222'; g.fillRect(-1.2, -1.9, 0.8, 3.8);
+  g.restore();
+  g.fillStyle = sel === tr.id ? '#f0e442' : '#fff'; g.font = 'bold 5px system-ui'; g.textAlign = 'center';
+  g.fillText(tr.name + (tr.next >= 0 ? '+' : ''), mid.x, mid.y - 4.5);
+}
+function d2(a: Vec, b: Vec, f: number): Vec { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+function poly(p: Vec[]): void { g.beginPath(); g.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) g.lineTo(p[i].x, p[i].y); }
+
+// ------------------------------------------------------------------ sheets
+const sheet = $('sheet'), card = $('card');
+function brief(): void {
+  card.innerHTML = `<div class="kick">Stack Overflow · fun test</div><h2>Feed the crane</h2>
+    <p>You're the tractor dispatcher at Coldharbour. Two quay cranes are working a ship and they must never wait: a waiting crane is a waiting ship.</p>
+    <ul>
+      <li><b>Tap a tractor, then a crane</b> to send it. The tractor works out the rest: it collects a box from the crane, or fetches one from the yard for it.</li>
+      <li>Cranes <b>discharge first, then load</b>. A tractor sent for a load fetches its box from a yard block first, so send it early.</li>
+      <li>Busy tractors can be given their <b>next job</b> in advance. Tractors with nothing to do drive back to the pool.</li>
+      <li>The road is one-way. A tractor that can't get in where it's going drives round again.</li>
+      <li>Something will go wrong. Keep an eye on the radio.</li>
+    </ul>
+    <p class="small">Goal: all ${d.movesTotal()} moves before the ship's window closes (${mmss(TUNE.length)}). Keys: 1–5 tractors, Q/W cranes, Space pause.</p>
+    <div class="btns"><button class="primary" id="go">Start</button></div>`;
+  sheet.hidden = false;
+  $('go').onclick = () => { sheet.hidden = true; paused = false; ui(); };
+}
+function results(): void {
+  paused = true;
+  const a = runAuto(seed);
+  const row = (x: Demo) => {
+    const fin = x.cranes.every((c) => c.phase === 'done') ? `✓ at ${mmss(Math.max(...x.cranes.map((c) => c.doneAt)))}` : '✗ not finished';
+    return `<td>${x.movesDone()}/${x.movesTotal()}</td><td>${fin}</td><td>${x.cranes.map((c) => `${Math.round(c.waitTotal)} s`).join(' · ')}</td><td>${x.tractors.reduce((s, t) => s + t.passes, 0)}</td>`;
+  };
+  const you = d.movesDone() * 1000 - Math.max(...d.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
+  const bot = a.movesDone() * 1000 - Math.max(...a.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
+  card.innerHTML = `<div class="kick">${auto ? 'Auto dispatcher run' : 'Shift over'}</div><h2>${d.cranes.every((c) => c.phase === 'done') ? 'Ship finished!' : 'The ship sailed short'}</h2>
+    <table class="res"><tr><th></th><th>Moves</th><th>Ship</th><th>Crane waiting (STS1 · STS2)</th><th>Laps wasted</th></tr>
+    <tr><th>${auto ? 'Auto' : 'You'}</th>${row(d)}</tr>${auto ? '' : `<tr><th>Auto dispatcher</th>${row(a)}</tr>`}</table>
+    ${auto ? '' : `<p>${you > bot ? '🎉 You beat the automatic dispatcher on this shift.' : you === bot ? 'Dead level with the automatic dispatcher.' : 'The automatic dispatcher did better this time. It sends each free tractor to whichever crane needs its next move soonest.'}</p>`}
+    <p class="small">The automatic dispatcher only reacts. It never gives tractors their next job early, and it doesn't think about where the tractor is.</p>
+    <div class="btns"><button class="primary" id="again">Try again (same shift)</button><button id="newshift">New shift</button><button id="watch">Watch the auto dispatcher</button></div>`;
+  sheet.hidden = false;
+  $('again').onclick = () => restart(seed, false);
+  $('newshift').onclick = () => restart(seed + 1, false);
+  $('watch').onclick = () => restart(seed, true);
+}
+function restart(s: number, watch: boolean): void {
+  seed = s; d = new Demo(seed); sel = -1; auto = watch; lastPanel = ''; sheet.hidden = true; paused = false; speed = watch ? 2 : 1; ui();
+}
+
+// ------------------------------------------------------------------ loop
+let shownEnd = false;
+function frame(nowMs: number): void {
+  const dt = Math.min(0.1, (nowMs - last) / 1000); last = nowMs;
+  if (!paused && !d.over) {
+    acc += dt * speed * turbo;
+    while (acc >= TUNE.dt) { if (auto) naiveDispatch(d); d.step(); acc -= TUNE.dt; if (d.over) break; }
+    shownEnd = false;
+  }
+  if (d.over && !shownEnd) { shownEnd = true; ui(); results(); }
+  draw();
+  ui();
+  requestAnimationFrame(frame);
+}
+resize();
+ui();
+brief();
+requestAnimationFrame(frame);

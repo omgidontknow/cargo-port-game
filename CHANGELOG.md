@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fun test: "Feed the crane" demo (experiment, branch only)
+- A standalone mini-game at `demos/feed-the-crane/`: you dispatch 5 tractors on a one-way loop to keep two quay cranes fed (8 moves each, discharge then load) through a 3.5-minute ship window. Tap a tractor, then a crane; busy tractors can be given their next job early.
+- A yard machine breaks down mid-shift; cranes call on the radio when nobody's coming.
+- At the end you're compared with an automatic dispatcher on the same shift, and can watch it play.
+- Its own small sim (not the game's), deterministic from a seed; tested for no overlapping tractors and no deadlocks.
+
 ### Yard: jobs show what you've already ordered
 - A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.
 - A collection you're digging out shows an amber tag: "digging ordered: 1 more to move", or "on top once dug out: tap its stack to hand it over" when only the hand-over is left.

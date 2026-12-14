@@ -181,3 +181,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-14 · Schematic vehicles stay drawn along the road (owner)
 - Tried a rigid cab + trailer (first pinned to the road, then towed with off-tracking); owner preferred the original drawing: the body laid along the road centreline, as the map has done since Phase 0. Reverted.
+
+## 2026-12-14 · Fun demos as throwaway pages (owner asked for mini demos; picked "Feed the crane")
+- **Why**: the owner isn't convinced the game is fun yet. Small single-mechanic demos test the fun cheaply before building it into the game.
+- **How**: each demo is its own page under `demos/<name>/` with its own tiny sim, built as an extra Vite page. It doesn't touch `src/`. It stays on its branch (preview link) until the owner says "merge it" or "bin it".
+- **Feed the crane** tests whether tractor dispatching (who goes where, and who goes next) is a fun decision. INVENTED numbers (cycle times, loop size, 16 moves in 3.5 min) are tuned for feel, not realism. Cranes admit tractors by move kind (discharge/load), not by a strict tractor sequence: a SIMPLIFIED take on real job lists, where the crane works its own sequence and any empty tractor can take the next discharge.
+
