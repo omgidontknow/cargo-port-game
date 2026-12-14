@@ -95,7 +95,12 @@ export class Landside {
   truck(id: number): Truck | undefined { return this.trucks.find((k) => k.id === id); }
   private get land() { return this.sim.layout.land!; }
   private get net() { return this.sim.layout.net; }
-  private interArrival(): number { return -Math.log(1 - this.rng.next()) * (3600 / this.cfg.trucksPerHour); }
+  /** Exponential gap at the rate in force at time `t` (truck waves multiply it; SIMPLIFIED, A-031). */
+  private interArrival(t = 0): number {
+    const p = this.cfg.peaks?.find((x) => t >= x.from && t < x.to);
+    return -Math.log(1 - this.rng.next()) * (3600 / (this.cfg.trucksPerHour * (p ? p.mult : 1)));
+  }
+  get peaks() { return this.cfg.peaks; }
   private set(k: Truck, s: TruckState): void { k.state = s; k.stateSince = this.sim.t; }
 
   // ------------------------------------------------------------------ arrivals (VBS)
@@ -207,7 +212,7 @@ export class Landside {
   // ------------------------------------------------------------------ per tick
   beforeTraffic(): void {
     const sim = this.sim;
-    while (sim.t >= this.nextArrival) { this.arrive(); this.nextArrival += this.interArrival(); }
+    while (sim.t >= this.nextArrival) { this.arrive(); this.nextArrival += this.interArrival(this.nextArrival); }
     this.trySpawn();
     for (const k of this.trucks) this.think(k);
   }

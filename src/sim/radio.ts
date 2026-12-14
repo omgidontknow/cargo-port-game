@@ -1,0 +1,241 @@
+import type { Sim } from './sim';
+import type { Vec } from './geometry';
+import type { Truck } from './types';
+
+/**
+ * Radio calls, map signals and health samples (impact part 2, docs/plans/IMPACT_PART2.md).
+ * Read-only: it watches the sim and never changes its state, RNG or event log, so replays and the
+ * events hash are unaffected. Thresholds are INVENTED (A-031); the situations are REAL.
+ */
+export type Level = 'good' | 'info' | 'warn' | 'bad';
+export interface RadioCall { id: number; t: number; who: string; msg: string; level: Level; at: Vec | null }
+export interface HealthSample {
+  t: number;
+  /** Trucks waiting to reach a gate lane (outside the fence plus the gate line). */
+  queue: number;
+  /** Of those, still on the public road. */
+  outside: number;
+  /** Average turn time (in-gate to out-gate) of trucks that left in the last 30 min, minutes (-1: none). */
+  turn: number;
+  /** Share of the last minute the crane stood waiting (tractors or yard), %. */
+  craneWait: number;
+  /** Vehicles standing ready at transfer points (average over the last minute). */
+  tpWait: number;
+  /** Yard fill, %. */
+  fill: number;
+}
+export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' }
+
+const SAMPLE = 60; // s between health samples
+const KEEP = 240; // samples kept (4 h)
+const EVAL = 2; // s between radio checks
+const MAX_CALLS = 60;
+
+const mins = (s: number) => {
+  const m = Math.round(s / 60);
+  return m === 1 ? 'a minute' : `${m} minutes`;
+};
+
+/** A truck peak window for the planner's heads-up (from the landside config). */
+export interface Peak { from: number; to: number; mult: number }
+
+export class Radio {
+  calls: RadioCall[] = [];
+  health: HealthSample[] = [];
+  private nextId = 1;
+  private nextEval = 0;
+  private nextSample = SAMPLE;
+  /** Episode keys already called (cleared when the situation ends) and cooldowns. */
+  private live = new Map<string, number>();
+  private cool = new Map<string, number>();
+  private last = { tp: 0 };
+  private streakMoves = 0;
+  private lastMoves = 0;
+  private lastWaitSum = 0;
+
+  constructor(private sim: Sim) {}
+
+  step(): void {
+    const sim = this.sim;
+    if (sim.t >= this.nextSample) { this.nextSample += SAMPLE; this.sample(); }
+    if (sim.t < this.nextEval) return;
+    this.nextEval = sim.t + EVAL;
+    this.crane();
+    this.yard();
+    this.landside();
+  }
+
+  /** Signals for the map: current waits worth seeing, worst first. */
+  signals(): Signal[] {
+    const sim = this.sim, out: Signal[] = [];
+    const cw = this.craneWaiting();
+    if (cw >= 20) out.push({ p: this.cranePos(), text: `waiting ${this.clock(cw)}`, level: cw >= 180 ? 'bad' : 'warn', kind: 'crane' });
+    for (const st of sim.layout.net.stands) {
+      if (st.kind !== 'yard' || st.bookedBy < 0) continue;
+      const c = sim.clientAt(st.id);
+      if (!c || !sim.clientReady(c) || !(sim.clientDrop(c) || sim.clientWants(c))) continue;
+      const w = this.tpSince(st.id);
+      if (w < 30) continue;
+      const lim = c.kind === 'tractor' ? 90 : 240;
+      const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
+      if (!v) continue;
+      out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: w >= lim * 2 ? 'bad' : w >= lim ? 'warn' : 'info', kind: 'tp' });
+    }
+    const ls = sim.landside, land = sim.layout.land;
+    if (ls && land) {
+      const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+      if (outside > 0) out.push({ p: this.roadPos(), text: `${outside} on the public road`, level: outside >= 4 ? 'bad' : 'warn', kind: 'outside' });
+      const wt = ls.trucks.filter((k) => k.state === 'waitTrouble').length;
+      if (wt > 0) out.push({ p: { x: land.colX, y: land.troubleY }, text: `window full, ${wt} waiting`, level: wt >= 3 ? 'bad' : 'warn', kind: 'trouble' });
+    }
+    const rank = { bad: 0, warn: 1, info: 2, good: 3 } as const;
+    return out.sort((a, b) => rank[a.level] - rank[b.level]);
+  }
+
+  // ------------------------------------------------------------------ calls
+  private say(who: string, msg: string, level: Level, at: Vec | null): void {
+    this.calls.push({ id: this.nextId++, t: this.sim.t, who, msg, level, at: at ? { x: at.x, y: at.y } : null });
+    if (this.calls.length > MAX_CALLS) this.calls.splice(0, this.calls.length - MAX_CALLS);
+  }
+
+  /** Call once per episode: `key` stays live while `on` holds; after it ends, `cooldown` s before it can fire again. */
+  private episode(key: string, on: boolean, cooldown: number, fire: () => void): void {
+    const t = this.sim.t;
+    if (!on) { if (this.live.has(key)) { this.live.delete(key); this.cool.set(key, t + cooldown); } return; }
+    if (this.live.has(key)) return;
+    if ((this.cool.get(key) ?? -Infinity) > t) return;
+    this.live.set(key, t);
+    fire();
+  }
+
+  private waitSince = new Map<string, number>();
+  /** Per transfer point: which vehicle is there and how far its complaints have escalated (0-2). */
+  private tpLevel = new Map<number, { veh: number; n: number }>();
+  /** Seconds a condition has held (0 when it does not). */
+  private held(key: string, on: boolean): number {
+    if (!on) { this.waitSince.delete(key); return 0; }
+    const t0 = this.waitSince.get(key);
+    if (t0 === undefined) { this.waitSince.set(key, this.sim.t); return 0; }
+    return this.sim.t - t0;
+  }
+
+  private craneWaiting(): number {
+    const r = this.sim.crane.waitReason;
+    return this.held('crane', !!r && r !== 'held by controller' && this.craneWorking());
+  }
+  private craneWorking(): boolean {
+    const c = this.sim.calls[this.sim.activeCall];
+    return !!c && c.status === 'working';
+  }
+  private cranePos(): Vec { return { x: this.sim.crane.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
+  private tpSince(stand: number): number { const t0 = this.waitSince.get(`tp${stand}`); return t0 === undefined ? 0 : this.sim.t - t0; }
+  private roadPos(): Vec {
+    const sim = this.sim, land = sim.layout.land!;
+    const l = sim.layout.net.links[land.spawnLink];
+    return l.line.at(Math.min(8, l.line.length)).p;
+  }
+  private clock(s: number): string { const m = Math.floor(s / 60), x = Math.floor(s % 60); return `${m}:${String(x).padStart(2, '0')}`; }
+
+  private crane(): void {
+    const sim = this.sim, cr = sim.crane;
+    const w = this.craneWaiting();
+    const why = cr.waitReason === 'waiting for yard (no free transfer point)' ? 'no free transfer point in the yard' : 'waiting on a tractor';
+    this.episode('crane45', w >= 45, 150, () => this.say(cr.name, `Stood here ${mins(w)}: ${why}.`, 'warn', this.cranePos()));
+    this.episode('crane180', w >= 180, 120, () => this.say(cr.name, `Still waiting, ${mins(w)} now. The ship's going nowhere.`, 'bad', this.cranePos()));
+    // Rhythm (P11): moves in a row without a real wait.
+    const moves = sim.kpi.craneMovesTotal;
+    if (w >= 20) this.streakMoves = moves;
+    else if (moves > this.lastMoves) {
+      const streak = moves - this.streakMoves;
+      for (const n of [10, 20, 30, 50]) {
+        if (streak >= n && this.lastMoves - this.streakMoves < n) this.say(cr.name, `${n} moves straight, no waiting. Lovely rhythm, keep it coming.`, 'good', this.cranePos());
+      }
+    }
+    this.lastMoves = moves;
+    if (!this.craneWorking()) this.streakMoves = moves;
+  }
+
+  private yard(): void {
+    const sim = this.sim, mine = sim.stintActive && sim.scenario.stint?.role === 'yard' ? sim.scenario.stint.rs ?? -1 : -1;
+    for (const st of sim.layout.net.stands) {
+      if (st.kind !== 'yard') continue;
+      const c = st.bookedBy >= 0 ? sim.clientAt(st.id) : null;
+      const waiting = !!c && sim.clientReady(c) && !!(sim.clientDrop(c) || sim.clientWants(c));
+      const w = this.held(`tp${st.id}`, waiting);
+      // In the yard stint, only the player's zone talks: the other reach stacker isn't theirs to fix.
+      const heard = mine < 0 || st.zone === mine;
+      const occ = c ? (c.kind === 'tractor' ? c.t.id : c.k.id) : -1;
+      let lv = this.tpLevel.get(st.id);
+      if (!lv || lv.veh !== occ) { lv = { veh: occ, n: 0 }; this.tpLevel.set(st.id, lv); }
+      if (!c || !heard || !waiting) continue;
+      const rs = sim.rs[st.zone];
+      const you = st.zone === mine ? " (that's you)" : '';
+      const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
+      const at = v ? sim.traffic.pose(v, 2).front : null;
+      if (c.kind === 'tractor') {
+        // Only when it's true: the crane is standing waiting while this tractor waits.
+        if (this.craneWaiting() < 20) continue;
+        if (lv.n === 0 && w >= 90) { lv.n = w >= 240 ? 2 : 1; this.say(c.t.name, `${rs.name}${you}, I've been at ${st.name} ${mins(w)}. Crane's waiting on me.`, lv.n === 2 ? 'bad' : 'warn', at); }
+        else if (lv.n === 1 && w >= 240) { lv.n = 2; this.say(c.t.name, `Still sat at ${st.name}, ${mins(w)}. ${rs.name}?`, 'bad', at); }
+      } else {
+        const k = c.k;
+        if (lv.n === 0 && w >= 240) { lv.n = w >= 600 ? 2 : 1; this.say(this.haulier(k), `Been sat at ${st.name} ${mins(w)}, mate. ${rs.name}${you}?`, lv.n === 2 ? 'bad' : 'warn', at); }
+        else if (lv.n === 1 && w >= 600) { lv.n = 2; this.say(this.haulier(k), `${mins(w)} at ${st.name} now. I'm logging this with the office.`, 'bad', at); }
+      }
+    }
+  }
+
+  private haulier(k: Truck): string { return `${k.plate} (${k.haulier})`; }
+
+  private landside(): void {
+    const sim = this.sim, ls = sim.landside, land = sim.layout.land;
+    if (!ls || !land) return;
+    const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+    const o = this.held('outside', outside >= 1);
+    this.episode('outside1', o >= 20, 300, () => this.say('Gate', `Queue's backed onto the public road: ${outside} truck${outside > 1 ? 's' : ''} outside the fence.`, 'warn', this.roadPos()));
+    this.episode('outside4', outside >= 4, 300, () => this.say('Gate', `${outside} trucks on the public road now. Police will be on to us.`, 'bad', this.roadPos()));
+    const wt = ls.trucks.filter((k) => k.state === 'waitTrouble').length;
+    const tw = this.held('trouble', wt >= 1);
+    this.episode('trouble', tw >= 30, 300, () => this.say('Trouble window', `All bays full, ${wt} waiting to get in.`, 'warn', { x: land.colX, y: land.troubleY }));
+    for (const k of ls.trucks) {
+      if (k.state === 'outside' || k.tGate < 0) continue;
+      const on = sim.t - k.tArrive >= 35 * 60;
+      if (on && !this.live.has(`visit${k.id}`)) {
+        this.live.set(`visit${k.id}`, sim.t);
+        this.say(this.haulier(k), `Thirty-five minutes since I joined your queue. That's my next job gone.`, 'bad', k.veh ? sim.traffic.pose(k.veh, 2).front : null);
+      }
+    }
+    // Planner heads-up 5 min before a truck peak (REAL: the appointment system shows booked slots ahead).
+    for (const [i, p] of (ls.peaks ?? []).entries()) {
+      const key = `peak${i}`;
+      if (!this.live.has(key) && sim.t >= p.from - 300 && sim.t < p.from) {
+        this.live.set(key, sim.t);
+        this.say('Planner', `Heads up: the appointment system shows a truck wave from ${this.hhmm(p.from)}, about ${p.mult}× normal for ${mins(p.to - p.from)}. Tidy up now.`, 'info', this.roadPos());
+      }
+    }
+  }
+
+  private hhmm(t: number): string {
+    return `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+  }
+
+  // ------------------------------------------------------------------ health
+  private sample(): void {
+    const sim = this.sim, ls = sim.landside;
+    const QUEUE = new Set(['outside', 'toGateLine', 'atGateLine', 'toGate']);
+    const queue = ls ? ls.trucks.filter((k) => QUEUE.has(k.state)).length : 0;
+    const outside = ls ? ls.trucks.filter((k) => k.state === 'outside').length : 0;
+    const recent = ls ? ls.done.filter((k) => k.tOut >= 0 && k.tGate >= 0 && !k.refused && sim.t - k.tOut <= 1800) : [];
+    const turn = recent.length ? recent.reduce((a, k) => a + (k.tOut - k.tGate), 0) / recent.length / 60 : -1;
+    const waitSum = sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard;
+    const craneWait = Math.min(100, (100 * (waitSum - this.lastWaitSum)) / SAMPLE);
+    this.lastWaitSum = waitSum;
+    const tpSum = sim.kpi.tpWait.reduce((a, b) => a + b, 0);
+    const tpWait = (tpSum - this.last.tp) / SAMPLE;
+    this.last.tp = tpSum;
+    const cap = sim.yard.capacity();
+    const fill = cap ? (100 * sim.yard.count()) / cap : 0;
+    this.health.push({ t: sim.t, queue, outside, turn, craneWait, tpWait, fill });
+    if (this.health.length > KEEP) this.health.splice(0, this.health.length - KEEP);
+  }
+}

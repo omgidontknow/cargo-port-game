@@ -10,6 +10,7 @@ import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, Tr
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
+import { Radio } from './radio';
 
 const V = <T>(x: { value: T }) => x.value;
 const DT = V(EQ.sim.tickSeconds);
@@ -128,6 +129,8 @@ export class Sim {
   traces: YardTrace[] = [];
   /** Boxes dug off a box that a vehicle is waiting for, until it is handed over. */
   private digs = new Map<string, YardTrace['digs']>();
+  /** Radio calls, map signals and health samples: read-only observer (impact part 2). */
+  readonly radio: Radio;
 
   constructor(public scenario: Scenario, public seed: number | string) {
     this.rng = Rng.create(seed);
@@ -156,6 +159,7 @@ export class Sim {
     this.seedYard();
     if (scenario.calls > 0) this.createCall(0, 0);
     if (scenario.landside) this.landside = new Landside(this, scenario.landside);
+    this.radio = new Radio(this);
   }
 
   // ---------------------------------------------------------------- public API
@@ -184,6 +188,7 @@ export class Sim {
       if (c && this.clientReady(c) && (this.clientDrop(c) || this.clientWants(c))) this.kpi.tpWait[st.zone] += DT;
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
+    this.radio.step();
     this.tick++;
     this.t = this.tick * DT;
   }

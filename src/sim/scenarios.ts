@@ -9,6 +9,8 @@ export interface LandsideConfig {
   /** Guided shift: once the player takes over, arrivals follow this list of problems in order, then the mix. */
   /** 'OCR_MISREAD+NO_VGM' = a misread that hides a second problem. */
   script?: (GateCase | `OCR_MISREAD+${GateCase}`)[];
+  /** Truck waves: between `from` and `to` (game s) arrivals run at `mult` × the base rate (SIMPLIFIED, A-031). */
+  peaks?: { from: number; to: number; mult: number }[];
 }
 
 /** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
@@ -117,7 +119,8 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'A feeder is working and trucks are coming through the gate. You drive RS1 in Block A, bays 01-08.',
     tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
-    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal' },
+    // A truck wave lands 20-35 min into the stint, while the crane is busy (INVENTED size and timing, A-031).
+    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }] },
     stint: {
       role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0,
       brief: [
@@ -126,6 +129,7 @@ export const SCENARIOS: Scenario[] = [
         'Pick a job, then tap where the box goes. Buried boxes must be dug out first: every box you move out of the way is a rehandle.',
         'Stack with the future in mind: exports for the next ship should not sit under imports, and heavy exports are loaded first.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
+        'Listen to the radio. The planner will warn you before the trucks come in a wave: use the quiet before it to tidy up.',
       ],
     },
   },
