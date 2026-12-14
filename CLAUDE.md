@@ -4,7 +4,7 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 
 ## Every session
 - **At the start of every session and after any compaction, read this file and `docs/progress.md`.**
-- Design sources, in priority order: `docs/07_POLISH_AND_QUALITY.md` > `02_DOMAIN_REFERENCE` > `06_REALISM_PROTOCOL` > `01_GAME_DESIGN_BRIEF` > `03_SYSTEMS_SPEC` > `04_TECH_ARCHITECTURE` > `05_BUILD_PLAN`. Also read `docs/platforms.md`, `docs/testing.md` and `docs/decisions.md`. If the docs conflict, or are wrong about real ports, flag it. Don't silently pick one.
+- Design sources, in priority order: `docs/00_AGENCY_AND_FUN.md` (design pillars: read before planning or building any phase; apply its §7 checklist in every plan) > `docs/07_POLISH_AND_QUALITY.md` > `02_DOMAIN_REFERENCE` > `06_REALISM_PROTOCOL` > `01_GAME_DESIGN_BRIEF` > `03_SYSTEMS_SPEC` > `04_TECH_ARCHITECTURE` > `05_BUILD_PLAN`. Also read `docs/platforms.md`, `docs/testing.md` and `docs/decisions.md`. If the docs conflict, or are wrong about real ports, flag it. Don't silently pick one.
 
 ## Git
 - Each session works on its own branch. Commit working changes with short, clear messages and push the branch.
