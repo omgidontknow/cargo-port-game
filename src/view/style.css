@@ -367,9 +367,7 @@ i.b.dn { border-right: 5px solid #ff3348; }
 body.isPaused #pausePill { display: block; }
 #pausePill { white-space: nowrap; }
 @media (max-width: 900px) { #pausePill { position: fixed; top: auto; bottom: 18px; transform: translateX(-50%); font-size: 15px; padding: 10px 18px; } }
-/* Yard hint: fixed text area so the Now card and jobs below don't jump as the message changes. */
-.yhint .ht { min-height: calc(2 * 1.45em); }
-.yhint .hb { display: flex; gap: 6px; }
-.yhint .hb button { margin-top: 4px; }
-@media (max-width: 900px) { .yhint .ht { min-height: calc(3 * 1.45em); } }
+.nowcard .rsbtns { float: right; display: flex; gap: 4px; margin: 0 0 4px 8px; }
+.nowcard .rsbtns button { margin-left: 0; }
+.nowcard .rsbtns button[disabled] { opacity: .45; cursor: default; }
 .pausedTag { color: #f0e442; font-weight: 700; margin-left: 6px; }

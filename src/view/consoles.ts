@@ -469,18 +469,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const buried = buriedDue(sim, r.zone);
   const buriedIds = new Set(buried.map((b) => b.c.id));
 
-  let hint = buried.length && !jobs.some((j) => j.ready)
-    ? 'Quiet moment: housekeeping. Dig out a box that is due soon (list below), so the next vehicle doesn\'t wait.'
-    : 'Pick a job below, or tap a stack to move its top box.';
-  if (ui.src) hint = `Tap the stack where the top box of ${posOf(ui.src)} should go (tap it again to cancel).`;
-  else if (job?.kind === 'drop') hint = `Tap a stack to land ${fmt(job.box)} from ${job.vehicle}.`;
-  else if (job?.kind === 'collect' && wantedSpot) {
-    const above = heightAfterQueue(sim, rsId, wantedSpot) - 1 - wantedSpot.tier;
-    hint = above > 0
-      ? `${fmt(job.box)} is under ${above} box${above > 1 ? 'es' : ''} at ${posOf(wantedSpot)}. Tap that stack, then tap where the top box goes (a ${term('Rehandle', 'rehandle')}).`
-      : `${fmt(job.box)} will be on top at ${posOf(wantedSpot)}: tap that stack to put it on ${job.vehicle}.`;
-  }
-
   // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
   const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
   const covered = (j: Job): string | null => {
@@ -585,13 +573,11 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   return `
     <h3>${term('RS', 'Reach stacker')} ${r.name} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
-    <div class="hint yhint"><div class="ht">${hint}</div>
-      <div class="hb">${ui.job !== null || ui.src ? '<button data-action="yard.clear">Cancel</button>' : ''}<button data-action="yard.hint">${ui.hint ? 'Hide tip' : 'Tip'}</button></div>${sug ? `<div class="dim">Tip: the automatic driver would do <b>${orderText(sim, sug)}</b>.</div>` : ''}</div>
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
-    <div class="card"><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
-      <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div></div>
+    <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
+      <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
     ${loads.length ? `<div class="loads"><span class="dim">Crane's next loads:</span> ${loads.slice(0, 10).map((w, i) => `<i class="lw ${i < SOON_LOADS ? 'soon' : ''}">${w}</i>`).join('')}</div>` : ''}

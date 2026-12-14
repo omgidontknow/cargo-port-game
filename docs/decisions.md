@@ -241,3 +241,4 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Job rows are `div role="button"` (text in a `<button>` can't be drag-selected in Chromium; tested). Enter/Space activate them. A tap that ends with text selected in the row doesn't trigger it, and `patchChildren` leaves a part alone while a selection sits in it.
 - Full-stack dimming dropped: it read as a box property, and a full stack is plain to see (owner). No replacement marker.
 - STS–yard tractor queue: proposed in `docs/plans/YARD_QUEUE.md`, waiting for the owner.
+- Owner: removed the yard instruction box. The picked job (highlighted row) and picked stack (yellow) already show the step; Cancel/Tip moved into the Now card (stable height). Step-by-step instructions are gone; the Plain English lines stay.
