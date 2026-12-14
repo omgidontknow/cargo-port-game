@@ -267,6 +267,8 @@ actions.on('yard.dig', (a) => {
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
 actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
+actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
+actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
 actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {
@@ -606,7 +608,14 @@ function patchChildren(el: HTMLElement, html: string, force = false): void {
   if (force || !old || old.length !== next.length || el.children.length !== next.length) {
     el.replaceChildren(...next);
   } else {
-    nextHtml.forEach((h, i) => { if (h !== old[i]) el.children[i].replaceWith(next[i]); });
+    // Leave a part alone while the player has text selected in it (copying a box number); it catches up after.
+    const sel = window.getSelection();
+    const held = sel && !sel.isCollapsed && sel.anchorNode ? sel.anchorNode : null;
+    nextHtml.forEach((h, i) => {
+      if (h === old[i]) return;
+      if (held && el.children[i].contains(held)) { nextHtml[i] = old[i]; return; }
+      el.children[i].replaceWith(next[i]);
+    });
   }
   partCache.set(el, nextHtml);
 }

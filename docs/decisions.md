@@ -234,3 +234,10 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-14 · Cancel any queued reach stacker order
 - Owner asked for a ✕ on each queued order instead of "Undo last". `RS_CANCEL` takes an optional `index` into the queue; without it, it still drops the last order (older saves replay unchanged). An out-of-range index does nothing. The order in progress stays uncancellable, since the machine may be holding a box.
+- Same day: `RS_MOVE {rs, index, by}` swaps a queued order with its neighbour. Not validated at reorder time: the existing check at execution cancels an order that no longer fits, with a message (the player's call, visible).
+
+## 2026-12-14 · Block plan shows the queue; job rows selectable
+- The view projects RS's current + queued orders onto the block (`projectQueue` in consoles.ts) and draws arrivals as "planned" boxes and departures as "leaving". If arrivals would overflow the drawn tiers, it draws the stack as it will be. The term "planned" is a generic TOS word, not a specific product's.
+- Job rows are `div role="button"` (text in a `<button>` can't be drag-selected in Chromium; tested). Enter/Space activate them. A tap that ends with text selected in the row doesn't trigger it, and `patchChildren` leaves a part alone while a selection sits in it.
+- Full-stack dimming dropped: it read as a box property. Replaced by a no-go border while choosing a destination.
+- STS–yard tractor queue: proposed in `docs/plans/YARD_QUEUE.md`, waiting for the owner.

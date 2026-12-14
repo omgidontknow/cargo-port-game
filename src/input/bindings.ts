@@ -22,6 +22,10 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
     const el = actionAt(document.elementFromPoint(e.clientX, e.clientY));
     if (!el || el.dataset.action !== d.attr) return;
+    // A press that ends with text selected inside the element (double-click a word, long-press on a phone) is for
+    // copying, not choosing.
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) return;
     const { id, args } = parseActionAttr(d.attr);
     actions.trigger(id, args, e.pointerType || 'pointer');
   });
@@ -35,6 +39,14 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
   });
 
   window.addEventListener('keydown', (e) => {
+    // Rows drawn as role="button" (so their text can be selected) activate with Enter or Space like buttons.
+    const t = e.target as HTMLElement;
+    if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute?.('role') === 'button' && t.dataset.action) {
+      e.preventDefault();
+      const { id, args } = parseActionAttr(t.dataset.action);
+      actions.trigger(id, args, 'keyboard');
+      return;
+    }
     const tag = (e.target as HTMLElement).tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     const b = KEY_BINDINGS[e.key];

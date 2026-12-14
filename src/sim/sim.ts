@@ -30,6 +30,7 @@ export type Command =
   | { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' }
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
   | { type: 'RS_CANCEL'; rs: number; index?: number } // drop a queued order (by position; without: the last one)
+  | { type: 'RS_MOVE'; rs: number; index: number; by: number } // move a queued order up (-1) or down (+1) the queue
   /** FIX with `value`: the clerk types the number from the image (C3). Without: corrected for you (bots, old saves). */
   | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason; value?: string }
   /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
@@ -221,6 +222,12 @@ export class Sim {
       // The order in progress can't be cancelled (the machine may be holding a box); queued ones can, any of them.
       if (r && c.index === undefined) r.orders.pop();
       else if (r && c.index !== undefined && c.index >= 0 && c.index < r.orders.length) r.orders.splice(c.index, 1);
+    }
+    if (c.type === 'RS_MOVE') {
+      // Reordering is the player's call: an order that no longer fits when its turn comes is cancelled with a message.
+      const r = this.rs[c.rs];
+      const j = c.index + Math.sign(c.by);
+      if (r && c.index >= 0 && c.index < r.orders.length && j >= 0 && j < r.orders.length) [r.orders[c.index], r.orders[j]] = [r.orders[j], r.orders[c.index]];
     }
     if (c.type === 'GATE') {
       const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player', c.value) : 'no gate';

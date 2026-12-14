@@ -16,7 +16,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
 - Two map views: site plan (to scale, aerial style) and schematic (every road at its true length, bent into an L to fit the screen; turned on its side on a phone). Berth moved 50 m west for it.
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
-- Yard console: ✕ to cancel any queued order (owner request).
+- Yard console: ✕ and ▲▼ on queued orders; planned/leaving boxes in the block plan; corner tag for "you put it here"; selectable job text (owner requests).
 - Yard due-out cues and housekeeping (owner request): truck collections booked 20–90 min ahead, slot hours on boxes, due soon/now marks, crane's next loads, "due out soon" list with tap-to-dig.
 - Impact proposal v2, part 2: radio calls with go-there, map wait signals (both views), terminal health strip, truck wave in the yard stint (`docs/plans/IMPACT_PART2.md`).
 - Impact proposal v2, part 1 (yard): causal traces ("what cost you time"), slot hints (first shift on), this-ship/next-ship and "yours" cues in the block plan, debrief with overall total + per-area grades + personal bests + biggest time losses.
@@ -35,6 +35,7 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
+0. Owner decides on the STS–yard tractor queue (`docs/plans/YARD_QUEUE.md`).
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.

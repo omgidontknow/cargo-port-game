@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-### Yard console: cancel any queued order (owner request)
-- Each queued order has its own ✕ to cancel it; "Undo last" is gone. The order RS1 is doing now can't be cancelled (it may be holding the box).
+### Yard console: queue and block plan (owner requests)
+- Each queued order has its own ✕ to cancel it, and ▲▼ to do it earlier or later. "Undo last" is gone. The order RS1 is doing now can't be cancelled (it may be holding the box). An order that no longer fits when its turn comes is cancelled with a message.
+- Block plan shows the queue's effect: boxes a queued move will land are drawn as dashed "planned" boxes; boxes a queued move will lift away are faded ("leaving"). Hover for which order.
+- "You put it here" is now a dark corner tag (like a spreadsheet cell note) instead of a white underline that looked like "box wanted".
+- Full stacks are no longer dimmed (it looked like the boxes differed); while you choose where a box goes, full stacks get a dashed red border.
+- Text in a job row can be selected (e.g. to copy a box number). A tap still picks the job; a drag or double-click selects text, and the row stops refreshing while text is selected.
 - Clearer wording: a box the crane has already asked for now says "the crane needs it now" (was "being loaded now").
 
 ### Fix: "RS1 stuck" (second report)

@@ -68,4 +68,17 @@ describe('reach stacker orders', () => {
     s.dispatch({ type: 'RS_CANCEL', rs: 0 }); s.step();
     expect(r.orders.some((x) => (x as { from: { bay: number } }).from.bay === 4)).toBe(false);
   });
+  test('RS_MOVE swaps a queued order with its neighbour; ends of the queue stay put', () => {
+    const s = createSim(scenarioById('yard-stint'), 1);
+    s.run(s.scenario.stint!.start + 1);
+    const r = s.rs[0];
+    const o = (b: number) => ({ k: 'shift' as const, from: { bay: b, row: 0 }, to: { bay: b, row: 1 } });
+    const bays = () => r.orders.map((x) => (x as { from: { bay: number } }).from.bay);
+    r.orders = [o(1), o(2), o(3)];
+    s.dispatch({ type: 'RS_MOVE', rs: 0, index: 2, by: -1 }); s.dispatch({ type: 'RS_MOVE', rs: 0, index: 0, by: -1 }); s.step();
+    const b = bays();
+    expect(b.slice(-2)).toEqual([3, 2]);
+    s.dispatch({ type: 'RS_MOVE', rs: 0, index: r.orders.length - 1, by: 1 }); s.step();
+    expect(bays().slice(-2)).toEqual([3, 2]);
+  });
 });
