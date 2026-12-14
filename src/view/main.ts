@@ -16,6 +16,7 @@ import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
+import { healthHtml, radioHtml, tickerHtml } from './radio';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -88,6 +89,15 @@ actions.on('ui.bigMap', () => {
   requestAnimationFrame(() => renderer.fitAll());
 });
 actions.on('view.all', () => renderer.fitAll());
+// Radio "go there": show the map (if hidden), centre on the call's place and ring it.
+actions.on('radio.go', (a) => {
+  const c = game.sim.radio.calls.find((x) => x.id === a.n);
+  if (!c?.at) return;
+  if (document.body.classList.contains('mapOff')) actions.trigger('ui.map');
+  const at = c.at;
+  requestAnimationFrame(() => { renderer.centreOn(at); renderer.ping = { p: at, until: performance.now() + 2200 }; });
+  if (window.matchMedia('(max-width: 900px)').matches) $('worldWrap').scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
 // Site plan (to scale) or schematic (not to scale): the player's choice, remembered.
 const MAP_MODE_KEY = 'so.mapMode';
 function syncMapMode(): void {
@@ -511,6 +521,7 @@ function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.fl
 const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)' };
 
 let panelHtml = { c: '', i: '' };
+let tickerCache = '';
 let infoHtml = '';
 function renderInfo(): void {
   const el = $('info');
@@ -540,7 +551,10 @@ function renderPanel(force = false): void {
   if (hud !== hudHtml) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
   else if (role === 'yard') c += yardConsoleHtml(sim, yardUi, renderer.hl);
-  const i = role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml();
+  const pulse = healthHtml(sim) + radioHtml(sim);
+  const i = pulse + (role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml());
+  const tk = tickerHtml(sim);
+  if (tk !== tickerCache) { $('ticker').innerHTML = tk; tickerCache = tk; }
   const pc = $('pc'), pi = $('pi');
   if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; }
   if (role === 'gate') {

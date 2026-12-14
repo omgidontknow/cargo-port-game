@@ -1,5 +1,6 @@
 import type { Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
+import type { Signal } from '../sim/radio';
 import { rowY, VESSEL_CLASS } from '../sim/vessel';
 import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
@@ -170,6 +171,71 @@ export class WorldRenderer {
     } else this.drawPlan(g, sim, prev, alpha, prevRs, prevCrane);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawHud(g);
+    this.drawSignals(g, sim.radio.signals());
+  }
+
+  /** A "go there" target from the radio: briefly ringed on the map. */
+  ping: { p: Vec; until: number } | null = null;
+
+  /** World metres -> screen pixels (both views). */
+  worldToScreen(p: Vec): Vec {
+    const d = this.mode === 'schematic' && this.diagram ? this.toDisp(this.diagram.p(p)) : p;
+    return { x: (d.x - this.cam.x) * this.cam.scale, y: (d.y - this.cam.y) * this.cam.scale };
+  }
+
+  /** Centre the view on a world point, zooming in to at least `minScale` px/m. */
+  centreOn(p: Vec, minScale = 3.2): void {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.cam.scale = Math.max(this.cam.scale, minScale);
+    const d = this.mode === 'schematic' && this.diagram ? this.toDisp(this.diagram.p(p)) : p;
+    this.cam.x = d.x - w / 2 / this.cam.scale; this.cam.y = d.y - h / 2 / this.cam.scale;
+    this.clamp();
+  }
+
+  /**
+   * Live waits on the map (impact part 2): a marker at the place and a timer badge above it, amber then red.
+   * Screen space, so badges stay readable at any zoom; stacked so they never cover each other.
+   */
+  private drawSignals(g: CanvasRenderingContext2D, sig: Signal[]): void {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const now = performance.now();
+    const placed: [number, number, number, number][] = [];
+    g.font = 'bold 12px sans-serif'; g.textBaseline = 'middle';
+    for (const s of sig) {
+      const q = this.worldToScreen(s.p);
+      if (q.x < -20 || q.y < -20 || q.x > w + 20 || q.y > h + 20) continue;
+      const col = SIGNAL[s.level];
+      const pulse = s.level === 'bad' ? 0.5 + 0.5 * Math.sin(now / 160) : 1;
+      // Marker ring at the place.
+      g.strokeStyle = col; g.lineWidth = 2.5; g.globalAlpha = 0.5 + 0.5 * pulse;
+      g.beginPath(); g.arc(q.x, q.y, 9 + (s.level === 'bad' ? 3 * pulse : 0), 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1;
+      // Badge above, nudged up past any badge already drawn.
+      const icon = s.kind === 'crane' ? '⏱ STS ' : s.kind === 'tp' ? '⏱ ' : s.kind === 'outside' ? '⚠ ' : '⚠ ';
+      const text = icon + s.text;
+      const tw = g.measureText(text).width + 14, th = 22;
+      let x = Math.max(4, Math.min(w - tw - 4, q.x - tw / 2)), y = q.y - 16 - th;
+      for (let guard = 0; guard < 8; guard++) {
+        const hit = placed.find(([a, b, c, d]) => x < c && x + tw > a && y < d && y + th > b);
+        if (!hit) break;
+        y = hit[1] - th - 3;
+      }
+      y = Math.max(4, y);
+      placed.push([x, y, x + tw, y + th]);
+      g.strokeStyle = col; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(q.x, q.y - 9); g.lineTo(Math.max(x + 6, Math.min(x + tw - 6, q.x)), y + th); g.stroke();
+      g.fillStyle = 'rgba(12,16,19,0.92)'; roundRect(g, x, y, tw, th, 11); g.fill();
+      g.strokeStyle = col; g.lineWidth = 1.5; roundRect(g, x, y, tw, th, 11); g.stroke();
+      g.fillStyle = '#f2f5f7'; g.fillText(text, x + 7, y + th / 2 + 0.5);
+    }
+    if (this.ping && now < this.ping.until) {
+      const q = this.worldToScreen(this.ping.p), k = (this.ping.until - now) / 2200;
+      g.strokeStyle = '#6cb6ff'; g.lineWidth = 3; g.globalAlpha = Math.min(1, k * 1.5);
+      g.beginPath(); g.arc(q.x, q.y, 14 + 30 * (1 - k), 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1;
+    } else this.ping = null;
+    g.textBaseline = 'alphabetic';
   }
 
   /** Scale bar and north arrow (site plan only). Screen space. */
@@ -571,6 +637,10 @@ export class WorldRenderer {
   }
 }
 
+const SIGNAL: Record<Signal['level'], string> = { bad: '#ef5b52', warn: '#f2b134', info: '#6cb6ff', good: '#5cc98a' };
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
 function line(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
 function poly(g: CanvasRenderingContext2D, pts: Vec[]): void { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); }
 function lerpV(a: Vec, b: Vec, t: number): Vec { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }

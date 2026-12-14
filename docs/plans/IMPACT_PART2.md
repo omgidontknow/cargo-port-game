@@ -1,6 +1,6 @@
 # Impact proposal part 2: radio, map signals, health strip, waves
 
-> Status: building (owner said "go", 2026-12-14). Parent: `IMPACT_PROPOSAL.md` §1c, §2a, §2b.
+> Status: built (owner said "go", 2026-12-14). Parent: `IMPACT_PROPOSAL.md` §1c, §2a, §2b.
 > Lesson from the shelved crane demo (decisions 2026-12-14): being busy isn't fun by itself. Every call and signal must point at a decision the player can make.
 
 ## What gets built
@@ -30,5 +30,5 @@ Story debrief timeline (2c), gate as flow (part 3), sound (P11; later with the r
 7. Automation: none added.
 8. Decision density: the wave raises it mid-stint; before it, the quiet spell is the time to tidy.
 9. Calm to pressure: the wave comes about 20 min into the 60 min stint.
-10. Realism: queues onto public roads are REAL (domain §8.1, §11). Truck appointment systems show peaks ahead (REAL: VBS slots). Haulier idle-time complaints at ~30+ min are REAL as a concern (domain §8.1 [26]). Thresholds and the wave's size are INVENTED (A-031).
+10. Realism: truck appointment slots are REAL (VBS, domain §8.1 [21]), so a planner can see a peak coming. Tidying in quiet periods is REAL (housekeeping, domain [19]). Yard congestion → gate queues → idle-truck fines is REAL as a chain (domain §11). Gate queues spilling onto public roads: widely reported, but not sourced in our docs: **unverified**. Thresholds, wording, the wave's size and timing are INVENTED (A-031).
 11. Polish: badges are screen-sized and drawn after vehicles; nothing moves vehicles.

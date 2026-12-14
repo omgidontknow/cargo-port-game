@@ -209,3 +209,11 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Names: owner chose real firms' names where possible**, including for hauliers with habits. Claude flagged a defamation/trademark risk; every real name gets reviewed before any public release, and persons stay invented.
 - C2 (more kinds of misread) parked as BACKLOG #20: close to "not fun".
 
+
+## 2026-12-14 · Impact part 2: radio, signals, health, waves
+- The radio is a read-only observer inside `src/sim` (`radio.ts`): deterministic from the sim state, it never touches the RNG, the event log or `eventsHash`, so replays and existing tests are unchanged.
+- Calls must be true and point at a decision: a tractor only says "crane's waiting on me" when the crane is waiting; in the yard stint only the player's zone talks; each vehicle escalates at most twice. Early probes without these rules gave ~60 calls an hour, mostly noise.
+- Signals are drawn in screen space after the world in both views, so they stay readable at any zoom and never move or hide vehicles.
+- Wave size 3× for 15 min (2.2× barely changed anything). The good bot still scores 87–100 across seeds 1–4, so it stays fair; the pressure is on human attention, which bots don't model.
+- Saves need nothing new: loading replays the run, which rebuilds the radio and health history exactly.
+- Real names (pillars review) not applied yet to hauliers in calls; that needs the per-name review first.

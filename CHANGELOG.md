@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Radio, map signals, health strip and truck waves (impact proposal v2, part 2)
+- **Radio**: the crane, tractors, hauliers, the gate, the trouble window and the planner call in when something waits too long ("STS1: Stood here a minute: waiting on a tractor", "HK54 HNS (Fenmoor Freight): Been sat at TP4 4 minutes, mate. RS1 (that's you)?"). Good runs get a call too ("10 moves straight, no waiting"). Each call escalates once at most, with cooldowns, so the radio never spams. In the yard stint only your own transfer points call.
+- **Go there**: tap a call (on the map's ticker or in the panel's radio log) to centre the map on it, with a ring.
+- **Map signals** in both views: a timer on the crane when it waits, timers on vehicles waiting at transfer points, "N on the public road" when the gate queue spills out, "window full" at the trouble window. Amber, then red and pulsing.
+- **Terminal health** strip in the panel: gate queue, turn time, crane waiting, waiting at TPs, yard fill, each with the last 30 game minutes as a sparkline. Your role's gauges come first and are highlighted.
+- **Truck wave** in the yard stint: arrivals triple for 15 minutes, 20 minutes into the shift, while the crane is busy. The planner warns you 5 minutes ahead: tidy up while it's quiet.
+
 ### Yard: jobs show what you've already ordered
 - A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.
 - A collection you're digging out shows an amber tag: "digging ordered: 1 more to move", or "on top once dug out: tap its stack to hand it over" when only the hand-over is left.
