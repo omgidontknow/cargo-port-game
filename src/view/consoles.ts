@@ -500,9 +500,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
   // One fixed row per transfer point, in TP order, so the panel below never jumps as vehicles come and go.
   const flowOf = (j: Job): string => (sim.containers.get(j.box)?.flow === 'IMP' ? 'imp' : 'exp');
-  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow f-${flowOf(j)} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
+  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow f-${flowOf(j)} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
       <b>${j.name}</b> <i class="b ${flowOf(j)} fl">${j.kind === 'drop' ? '↓' : '↑'}</i> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
-      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</div>`;
+      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</span></div>`;
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);

@@ -7,7 +7,7 @@
 - Block plan shows the queue's effect: boxes a queued move will land are drawn as dashed "planned" boxes; boxes a queued move will lift away are faded ("leaving"). Hover for which order.
 - "You put it here" is now a dark corner tag (like a spreadsheet cell note) instead of a white underline that looked like "box wanted".
 - Full stacks are no longer dimmed (it looked like the boxes differed, and a full stack is plain to see).
-- Jobs at your transfer points now sit above the Now/Queued card.
+- Jobs at your transfer points now sit above the Now/Queued card; their text is centred vertically in its fixed-height row.
 - The instruction box ("Pick a job below, or tap a stack…") is gone. Cancel and Tip sit in the top-right of the Now card; Cancel is greyed out until you've picked a job or stack, and the tip shows as a line in the card.
 - Job rows are coloured by flow, as in the block plan: imports blue, exports orange (left bar and a small box chip), with ↓ for a drop into the yard and ↑ for a collect.
 - Jobs list keeps one row per transfer point, in TP order, with a fixed height (2 lines on desktop, 3 on a phone; an empty TP shows "TP4 · empty"), so the panel below doesn't jump. A vehicle with a box to drop and one to collect still adds a second row.

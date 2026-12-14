@@ -130,6 +130,7 @@ table.tx td { white-space: normal; }
 .jobs i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; vertical-align: -2px; font-size: 11px; font-weight: 700; margin: 0 2px; }
 .jobs .job.empty { border: 1px dashed #2c3842; border-radius: 4px; padding: 4px 8px; display: flex; align-items: center; gap: 4px; color: var(--dim); }
 /* Rows keep one height (two lines on a phone) whether a TP is empty or busy, so nothing below moves. */
+.jobs .job { display: flex; align-items: center; }
 .jobs .job { box-sizing: border-box; min-height: calc(2.8em + 10px); }
 @media (max-width: 900px) { .jobs .job { min-height: calc(4.2em + 10px); } }
 .q { display: inline-flex; align-items: center; gap: 4px; background: #222c34; border-radius: 3px; padding: 0 0 0 6px; margin: 2px 2px 2px 0; font-size: 12px; }
