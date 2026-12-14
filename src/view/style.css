@@ -290,3 +290,6 @@ body.bigMap #barR { display: none; }
 
 #speeds.paused button.on { background: #1f3342; border-style: dashed; opacity: .8; }
 .traces { margin-bottom: 10px; }
+.jobs .job.done { opacity: .55; border-style: dashed; }
+.jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #1f3a2b; color: #8fdcae; }
+.jobst.part { background: #3a321f; color: #f0c96a; }

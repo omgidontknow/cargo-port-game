@@ -97,3 +97,25 @@ describe('Yard impact: slot hints and blocking', () => {
     if (full) expect(slotHint(sim, imp.id, full.bay, full.row)).toBeNull();
   });
 });
+
+describe('Yard console: jobs show the orders already given', () => {
+  test('after ordering a drop, its job says so instead of looking like it still needs you', async () => {
+    const { yardConsoleHtml, yardJobs, yardTapStack } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-stint', 1);
+    const ui = { job: null as number | null, src: null, hint: false, plain: false, slots: false, focus: null };
+    const hl = { vehicles: new Set<number>(), stacks: [], zone: null };
+    let job = yardJobs(g.sim, 0).find((j) => j.kind === 'drop');
+    for (let i = 0; i < 4000 && !job; i++) { g.sim.step(); job = yardJobs(g.sim, 0).find((j) => j.kind === 'drop'); }
+    expect(job).toBeTruthy();
+    const count = (h: string) => (h.match(/class="jobst/g) ?? []).length;
+    const before = count(yardConsoleHtml(g.sim, ui, hl as never));
+    ui.job = job!.stand;
+    const spot = g.sim.zoneSpots(0).find((s) => g.sim.yard.stacks[s.bay][s.row].length < g.sim.yard.maxTiers[s.row])!;
+    const o = yardTapStack(g.sim, ui, spot)!;
+    g.command({ type: 'RS_ORDER', rs: 0, order: o });
+    g.sim.step();
+    const html = yardConsoleHtml(g.sim, ui, hl as never);
+    expect(count(html)).toBe(before + 1);
+    expect(html).toMatch(/✓ ordered|doing it now/);
+  });
+});

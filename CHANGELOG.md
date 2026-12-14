@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Yard: jobs show what you've already ordered
+- A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.
+- A collection you're digging out shows an amber tag: "digging ordered: 1 more to move", or "on top once dug out: tap its stack to hand it over" when only the hand-over is left.
+
 ### Schematic: articulated trucks
 - Tractors and road trucks are drawn as a rigid cab and a rigid trailer joined at the hitch, instead of bending along the road like a snake. On bends the trailer cuts the corner, as real ones do.
 

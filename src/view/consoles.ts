@@ -444,9 +444,28 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
       : `${fmt(job.box)} will be on top at ${posOf(wantedSpot)}: tap that stack to put it on ${job.vehicle}.`;
   }
 
-  const jobRows = jobs.length ? jobs.map((j) => `<button class="job ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'}" data-action="yard.job:${j.stand}">
+  // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
+  const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
+  const covered = (j: Job): string | null => {
+    const hit = orders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
+    if (hit) return hit.now ? '▶ doing it now' : `✓ ordered (${hit.o.k === 'take' ? `→ ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`})`;
+    if (j.kind === 'collect') {
+      const c = sim.containers.get(j.box);
+      if (c && c.loc.k === 'yard') {
+        const at = { bay: c.loc.bay, row: c.loc.row };
+        const above = heightAfterQueue(sim, rsId, at) - 1 - c.loc.tier;
+        const digs = orders.filter(({ o }) => o.k === 'shift' && spotKey(o.from) === spotKey(at)).length;
+        if (digs && above <= 0) return '◐ on top once dug out: tap its stack to hand it over';
+        if (digs) return `◐ digging ordered: ${above} more to move`;
+      }
+    }
+    return null;
+  };
+  const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
+  tagged.sort((a, b) => Number(!!a.cov && !a.cov.startsWith('◐')) - Number(!!b.cov && !b.cov.startsWith('◐')));
+  const jobRows = jobs.length ? tagged.map(({ j, cov }) => `<button class="job ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
       <b>${j.name}</b> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
-      <span class="dim">${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span></button>`).join('')
+      <span class="dim">${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</button>`).join('')
     : '<div class="dim">No vehicles at your transfer points.</div>';
 
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
