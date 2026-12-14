@@ -138,7 +138,6 @@ table.tx td { white-space: normal; }
 .plan .bayhead span { text-align: center; color: var(--dim); font-size: 11px; }
 .plan .stk { display: flex; flex-direction: column; gap: 1px; padding: 3px; min-height: 0; height: auto; background: #1b242b; border: 1px solid #2c3842; }
 .plan .stk.src { border-color: #f0e442; box-shadow: 0 0 0 1px #f0e442 inset; }
-.plan .stk.nogo { border-style: dashed; border-color: #7a4040; cursor: not-allowed; }
 i.b, i.e { display: block; height: 12px; border-radius: 2px; font-style: normal; font-size: 9px; line-height: 12px; text-align: center; color: #111; }
 i.e { background: transparent; border: 1px dashed #2f3a43; }
 i.b.imp { background: #56b4e9; } i.b.exp { background: #e69f00; }

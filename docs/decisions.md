@@ -239,5 +239,5 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-14 · Block plan shows the queue; job rows selectable
 - The view projects RS's current + queued orders onto the block (`projectQueue` in consoles.ts) and draws arrivals as "planned" boxes and departures as "leaving". If arrivals would overflow the drawn tiers, it draws the stack as it will be. The term "planned" is a generic TOS word, not a specific product's.
 - Job rows are `div role="button"` (text in a `<button>` can't be drag-selected in Chromium; tested). Enter/Space activate them. A tap that ends with text selected in the row doesn't trigger it, and `patchChildren` leaves a part alone while a selection sits in it.
-- Full-stack dimming dropped: it read as a box property. Replaced by a no-go border while choosing a destination.
+- Full-stack dimming dropped: it read as a box property, and a full stack is plain to see (owner). No replacement marker.
 - STS–yard tractor queue: proposed in `docs/plans/YARD_QUEUE.md`, waiting for the owner.

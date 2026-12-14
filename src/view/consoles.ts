@@ -509,8 +509,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const bays = sim.yard.baysInZone(r.zone);
   const cells: string[] = [];
   const proj = projectQueue(sim, rsId, jobs);
-  // Choosing where a box goes (a stack picked, or a drop job): full stacks are marked as no-go.
-  const choosing = !!ui.src || job?.kind === 'drop';
   for (let row = 0; row < sim.yard.g.rows; row++) {
     for (const bay of bays) {
       const st = sim.yard.stacks[bay][row];
@@ -551,7 +549,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
       const full = heightAfterQueue(sim, rsId, s) >= max;
       const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
       const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
-      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${full && choosing ? 'nogo' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
+      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
   const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
