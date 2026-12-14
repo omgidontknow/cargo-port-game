@@ -17,7 +17,8 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Owner reading `docs/plans/IMPACT_PROPOSAL.md` (challenge and impact). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
+- Design pillars `docs/00_AGENCY_AND_FUN.md` added as the top design source; Claude's "Proposed addition" blocks await the owner's accept or cut.
+- Owner reading `docs/plans/IMPACT_PROPOSAL.md` v2 (rewritten against the pillars: yard first, radio calls and map signals, causal traces, per-dimension grades, gate as flow). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
 
 ## Known issues
 - On a phone the whole-map view is small; the schematic turns on its side to help, or use My area or pinch.
@@ -28,5 +29,5 @@ _Updated before every merge to `main`._
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Decide on the impact proposal and C2, then `v0.2-playtest`.
-3. Phase 2 plan (dispatcher: tractors by hand).
+2. Accept/cut the proposed pillar additions; decide on impact proposal v2 and C2, then `v0.2-playtest`.
+3. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.

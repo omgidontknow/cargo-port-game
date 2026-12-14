@@ -1,84 +1,105 @@
-# Proposal: challenge and impact for the Act I stints
+# Proposal: challenge and impact for the Act I stints (v2)
 
 **Status: for the owner to read. Nothing here is built yet.**
+v2 (2026-12-14) is rewritten against `docs/00_AGENCY_AND_FUN.md` (the pillars, P1–P9, plus proposed P10–P12). v1 (a text impact feed and more gate checks) is in git history.
 Source: playtest feedback round 2 (D3–D5 in `docs/playtest/PHASE1_FEEDBACK.md`). Grounding: domain §8 (gate), §11 (disruptions); systems spec §5 (gate monitor), §6 (KPIs, fines).
 
 ## The problem in one line
-Right now the gate stint is "spot the red cross, press the matching button". The system has done the thinking, mistakes cost points but nothing visible happens, and you can't feel the port around you.
+The gate stint is "spot the red cross, press the matching button": a form with right answers (pillars §1 risk 2, §3.1). The yard stint has real decisions, but their payoff (rehandles at loading) mostly lands after the shift, so you can't feel it. And in both, you can't see the port reacting to you.
 
 ## Design goal
-Your seat should have **visible, felt consequences in the live terminal**. Difficulty should come from **the real pressures of the job**: volume, limited capacity, judgement calls, things breaking. It should not come from deciphering the screen.
+Your seat has **visible, felt consequences on the map**. Difficulty comes from **the real pressures of the job**: volume, limited capacity, trade-offs, things breaking. It never comes from deciphering the screen or ticking a checklist.
+
+## What changes from v1
+| v1 | v2 | Why (pillars) |
+|---|---|---|
+| Text "impact feed" in the console | Radio calls + map signals + causal traces | §3.5, §6: calls point at the map; traces close cause and effect |
+| More gate checks (DG, reefer, wrong box…) | Clean trucks auto-admitted; the clerk manages flow and judgement cases | §3.1, P5, P6: no right-answer forms |
+| One score | A grade per dimension, each with its own personal best | P7 vs §3.4 (proposed resolution) |
+| Yard last | Yard first | P2 is the core loop; the yard stint already has map decisions |
 
 ---
 
-## 1. Make consequences visible (impact)
+## 1. Yard operator first
 
-### 1a. A live "impact feed" in your console (REAL causes, SIMPLIFIED numbers)
-Short lines that appear when something you did (or didn't do) has an effect:
-- "Queue reached the public road: 9 trucks waiting outside (council complaint risk)." *(REAL: gate queues spill onto public roads; domain §8.1, §11.)*
-- "TL16 JNP waited 34 min: over the 30-min idle limit." *(REAL: California terminals have been fined for trucks idling more than 30 min, domain §8.1 [26]. Coldharbour gets an INVENTED equivalent penalty.)*
-- "You admitted NWLU 100045 6 with a customs hold. It left the terminal: customs penalty and the line is asking questions." *(REAL consequence type; amount INVENTED.)*
-- "Box admitted under the wrong number: the yard can't find it. A reach stacker will spend 12 min searching tomorrow." *(REAL failure mode; time INVENTED.)*
-- "Needless trouble ticket: KP53 FVW lost 18 min; the haulier logs a complaint."
+The yard stint already works on the map (tap a job, tap a stack). It needs the information to judge by eye, and the payoff inside the shift.
 
-### 1b. A "terminal health" strip (always visible, all roles)
-Four or five live gauges, with your role's gauges highlighted:
-- **Gate queue** (trucks waiting outside), with a red line where it reaches the public road.
-- **Truck turn time**: average, and the share of visits under 30 min. *(REAL KPI, domain §8.1 [25].)*
-- **Trouble window**: bays used out of the total.
-- **Yard fill %** and **crane waiting** *(so the gate clerk sees the yard, and vice versa)*.
+### 1a. Read the yard at a glance (§3.1, P10)
+- Each box shows **port of discharge** (colour), **weight class** (shade or bar), import/export (shape or edge) and **dwell time** (fades as it ages). A legend and codex entries teach the real terms.
+- Tapping a job highlights good slots softly (green: no future rehandle expected; amber: likely one). It's a hint, not the answer: switchable off, and off at higher difficulty. *(INVENTED aid.)*
+- Phone: tap-then-tap with big targets, as now.
 
-A sparkline for each shows the trend over the last 30 min, so you can see your own effect ("the queue grew while I was slow").
+### 1b. Your past self is your opponent, within one shift (P2, §6)
+- Scenario built so **exports you receive early in the shift are loaded onto a ship later in the same shift**. *(SIMPLIFIED: real receiving windows run days; logged as a time compression in ASSUMPTIONS.)*
+- When a box you buried is needed, the stack lights up and a **causal trace** appears:
+  `STS1 waited 4 min ← box NWLU 100045 6 under 2 others ← you placed it at 14:02`. Tap the trace to jump there.
 
-### 1c. Debrief tells the story, not just the score
-- A timeline of the shift: queue length and turn time over time, with your mistakes marked on it.
-- "What it cost": idle-limit breaches, complaints, penalties (in Coldharbour's INVENTED currency until the economy exists in Phase 6).
-- Real-world ranges for comparison (e.g. "real automated gates: a few minutes at the gate itself" [24]).
+### 1c. Pressure and trade-offs (P1, P4, P6)
+- **Waves**: a crane discharge plus a truck peak arrive together. Do you serve the waiting trucks (truck turn time) or the crane (moves/h)? Both are fair answers; each costs on a different grade.
+- **Housekeeping in quiet spells**: tidy a messy stack now (machine busy if a wave lands) or leave it.
+- Calm, then chaos: the shift opens readable and builds.
 
-## 2. Make the job challenging (challenge)
+## 2. Make consequences visible, for every seat
 
-### 2a. Volume and waves (REAL)
-Trucks arrive in **waves** (appointment-slot peaks, a ship's imports released at once), not at a steady rate. A wave arriving while the trouble window is full is the core pressure. *(Domain §8.1: slot windows; §11: bunching.)*
+### 2a. Radio calls (§3.5, proposed "attention is scarce")
+Short in-world calls that are atmosphere **and** information; each has a "go there" tap:
+- Crane driver: "STS1, waiting on boxes at TP3."
+- Gate: "Queue's back to the roundabout." *(REAL: gate queues spill onto public roads; domain §8.1, §11.)*
+- Haulier: "Been sat here 35 minutes, mate." *(REAL: idle-time limits exist, e.g. California fines for trucks idling >30 min, domain §8.1 [26]; Coldharbour's equivalent penalty is INVENTED.)*
+- Planner: "Ship's early, her exports need to be on top."
 
-### 2b. The trouble window is a limited resource (REAL)
-Four bays. When it's full, each ticket means a truck waits in the lanes, which blocks the gate. Now there's a real judgement call:
-- ticket it (it'll probably be fixed, but it blocks a lane if the window is full);
-- refuse it (the queue keeps moving, but you send a fixable truck away: the haulier is unhappy, and the box misses its ship);
-- or hold it briefly in the lane while you serve the other lane.
+### 2b. Map signals (P3)
+Live on the map, not in a panel: queue length with a red mark where it reaches the public road, wait timers over waiting cranes, trucks and machines, the trouble window's bays filling up. A small health strip (gate queue, truck turn time, crane waiting, yard fill) with sparklines sits in the console, with your role's gauges highlighted.
 
-There's no single right button; the score judges the outcome.
+### 2c. Story debrief (P7, P8, §6)
+- A timeline: queue and turn time over the shift, your decisions and the radio calls marked on it.
+- The three biggest time losses, each with its causal trace.
+- **A grade per dimension** (e.g. yard: crane moves/h, rehandles, truck turn time; gate: queue, turn time, mistakes that left the terminal), each with a personal best per scenario. No combined total. *(Proposed resolution of P7 vs §3.4: owner to confirm.)*
+- Real-world ranges for comparison (e.g. "real automated gates: a few minutes at the gate itself", domain [24]).
 
-### 2c. More kinds of case, some needing judgement (REAL catalogue, domain §8, §11)
-- **Too early / after cut-off**: the export arrived before its ship's receiving window opened, or after the CY cut-off. This makes the vessel/POD line on the card matter.
-- **Wrong container for the booking**: a booking exists, but for a different box.
-- **Damage**: the camera image shows a dent or hole. Accept with a damage note on the EIR, or refuse?
-- **Dangerous goods**: a DG placard is visible on the image, but the booking doesn't declare DG (refuse/ticket), or does (check the DG cut-off).
-- **Reefer**: set temperature on the booking vs the unit's display.
-- **Ambiguous reads**: dirt or a damaged digit, where you must type what you see (pairs with the typed-correction change, C3).
+## 3. Gate clerk: from form to flow
 
-### 2d. Curveballs mid-shift (REAL disruptions, domain §11)
-- **OCR outage**: for 10 minutes you type every number yourself.
-- **Customs exam call**: a box you just admitted is selected for scanning; you must stop it at the out-gate.
-- **Yard congestion**: the yard line is full, so stop admitting for a bit (metering).
-- Each shift gets one or two, scaled to difficulty.
+### 3a. Clean trucks admit themselves (P5, REAL)
+Trucks whose OCR read, booking and appointment all match pass the gate automatically, as at real automated gates (domain §8.1 [24]). The first shift is still by hand, to teach the checks; auto-admit is the reward once you've done it.
 
-### 2e. Speed matters, but fairly
-- The score values **throughput and accuracy together**: getting it right but slowly still lets the queue grow, and you see that happen in 1a/1b.
-- Speed ×1 is the default for the first shift; later shifts run at ×5 with waves.
+### 3b. The clerk's real job: flow and judgement (P1, P6)
+- **The trouble window is a limited resource** (REAL): four bays. When it's full, ticket (it blocks a lane), refuse (the haulier is unhappy and the box may miss its ship), or hold briefly while you serve the other lane. No single right button; the grades judge the outcome.
+- **Metering** (REAL): when the yard line is full, stop admitting for a while. The queue grows outside; the yard recovers.
+- **Late box after the CY cut-off** (REAL type, domain §8): accept it (the yard and ship planner have to squeeze it in) or refuse (the customer misses the ship). One sourced case first; more only with sources.
+- Soft information (§3.3): learnable hauliers ("Ostley's always early; Fenmoor's paperwork is often wrong"). *(INVENTED firms.)*
 
-## 3. Yard stint: the same ideas
-- Impact feed: "Crane STS1 waited 4 min for a tractor at TP3", "HK54 HNS waited 25 min at TP4", "You buried 3 exports for tomorrow's ship: expect about 6 rehandles at loading."
-- Health strip: crane waiting, truck waits at TPs, blocked boxes.
-- Challenge: waves (crane discharging plus a truck peak), "ship arriving early, its exports needed on top", a reach stacker breakdown in the other zone (you cover two zones).
+### 3c. One curveball per shift (P8)
+- **OCR outage**: 10 minutes of typing every number (pairs with typed correction, C3).
+- Later: a customs exam call for a box you just admitted; yard congestion forcing metering.
 
-## 4. What I'd build first (if you approve)
-1. Health strip + impact feed + story debrief (1a–1c): biggest gain in "my role matters".
-2. Waves + trouble-window pressure (2a, 2b) + metering.
-3. Two new judgement cases: too early / after cut-off, and damage (2c).
-4. One curveball: OCR outage (2d), with typed correction (C3).
-5. Then the yard versions (3).
+## 4. Build order (if you approve)
+1. **Yard**: at-a-glance box cues, same-shift loading with causal traces, per-dimension grades and personal bests in the debrief.
+2. **Radio calls + map signals + health strip** (all seats), then waves.
+3. **Gate**: auto-admit clean trucks after the first shift, trouble-window pressure and metering on the map, the late-box case, the OCR outage.
+4. Later, with Phase 3+ automation: the computer suggests slots (§3.6), imperfect in learnable ways.
 
-## 5. Realism tags and open questions
-- Penalty amounts, complaint mechanics, the idle-limit rule at Coldharbour: **INVENTED** (logged in ASSUMPTIONS when built).
-- Damage acceptance practice (accept with notation vs refuse) varies by terminal and line: I need a source before building it, or we tag it SIMPLIFIED.
-- **Your call:** should mistakes ever end a shift early (e.g. three wrong admits of held boxes = sent home)? I'd suggest no: keep it recoverable, as the brief says (§9).
+## 5. Pillars checklist (§7), short form
+| # | Yard (1) | Gate (3) |
+|---|---|---|
+| 1 Pillars | P2, P3, P6, P10 | P1, P5, P6, P8 |
+| 2 Trade-off | crane vs trucks; density vs access | queue vs customer; lane vs window |
+| 3 On the map | yes | yes (lanes, window, holding) |
+| 4 Soft info | dwell, early ship | haulier habits |
+| 5 See it going wrong | timers, calls | queue mark, calls |
+| 6 Trace | causal trace | debrief traces |
+| 7 Automation | slot hints, switchable | auto-admit, overridable |
+| 8 Density | waves, housekeeping | judgement cases, metering |
+| 9 Calm → chaos | yes | yes |
+| 10 Realism | compression tagged SIMPLIFIED | penalties INVENTED |
+| 11 Polish | no new vehicle rules | holding flow already tested |
+| 12 Phone | tap-then-tap | tap-then-tap |
+| 13 Attention | calls with "go there" | calls with "go there" |
+
+## 6. Realism tags and open questions
+- Penalty amounts, complaint mechanics, the Coldharbour idle-limit rule, the hauliers: **INVENTED** (logged in ASSUMPTIONS when built).
+- Same-shift loading of exports received that shift: **SIMPLIFIED** time compression.
+- Damage acceptance practice varies by terminal and line: not in this proposal until sourced.
+- **Your calls:**
+  1. Per-dimension grades with no total: yes?
+  2. Should mistakes ever end a shift early? I'd suggest no: keep it recoverable (brief §9).
+  3. Slot hints in the yard: on by default for the first shift, then off?
