@@ -1,6 +1,8 @@
 /**
- * "Feed the crane": a throwaway fun-test demo (not the game sim). Two ship-to-shore cranes work a ship; five
- * tractors on a one-way loop carry boxes between the cranes and three yard blocks. The player dispatches by hand.
+ * "Feed the crane": a throwaway fun-test demo (not the game sim). Two ship-to-shore cranes work a ship; four
+ * tractors (never enough) on a one-way loop carry boxes between the cranes and three yard blocks. The player
+ * dispatches by hand. v2 adds the choices: which crane to starve (the long crane sets when the ship sails) and
+ * dual cycling (drop an import at a block, pick up an export there for the other crane).
  * Question it answers: is keeping cranes fed under time pressure fun? (pillars P1, P3, P6).
  * Everything here is SIMPLIFIED: compressed times (about ×6), one-way loop, fixed crane sequences.
  * Deterministic from a seed; fixed step; no DOM.
@@ -51,16 +53,19 @@ function loopPath(): Path {
 
 // --------------------------------------------------------------------------- state
 export const TUNE = {
-  dt: 0.05, length: 210, vmax: 30, acc: 8, dec: 20, spacing: 17, rampSpeed: 8,
-  cranePrep: 7, craneHand: 3, blockPick: 7, blockDrop: 5,
-  sts2Start: 20, breakFrom: 95, breakTo: 125, breakBlock: 1 as BlockId,
+  dt: 0.05, length: 240, tractors: 4,
+  /** Crane work lists: D = discharge, L = load. Mid-ship the cranes dual cycle (alternate D and L). */
+  plan: ['DDLDLDLDLL', 'DLDLDLDLDLLL'],
+  vmax: 38, acc: 12, dec: 22, spacing: 17, rampSpeed: 10,
+  cranePrep: 6, craneHand: 3, blockPick: 5, blockDrop: 4,
+  sts2Start: 20, starve: 12, typicalCycle: 18, breakFrom: 95, breakTo: 125, breakBlock: 1 as BlockId,
 };
 
 export interface Move { kind: 'DSCH' | 'LOAD'; block: BlockId; tractor: number; done: boolean }
 export interface Crane {
   id: number; name: string; x: number; moves: Move[]; k: number;
   phase: 'off' | 'prep' | 'ready' | 'hand' | 'done'; t: number; startAt: number;
-  waitTotal: number; waitNow: number; called: boolean; lane: number[]; doneAt: number;
+  waitTotal: number; waitNow: number; called: boolean; lane: number[]; doneAt: number; hands: number[];
 }
 export interface Block { id: BlockId; name: string; x: number; lane: number[]; busy: number; serving: number; fill: number }
 export type StandRef = { k: 'crane' | 'block' | 'pool'; i: number };
@@ -70,9 +75,9 @@ export interface Tractor {
   id: number; name: string; mode: 'loop' | 'bay'; s: number; v: number;
   job: Job | null; next: number; load: { kind: 'DSCH' | 'LOAD'; block: BlockId } | null;
   stand: StandRef | null; slot: number; pos: Vec; h: number; anim: Anim | null; leaving: boolean;
-  target: StandRef | null; passes: number; trips: number;
+  target: StandRef | null; passes: number; trips: number; duals: number;
 }
-export interface Radio { t: number; who: string; msg: string; level: 'info' | 'warn' | 'bad' }
+export interface Radio { t: number; who: string; msg: string; level: 'info' | 'warn' | 'bad' | 'good' }
 
 export interface Stand { ref: StandRef; entryS: number; exitS: number; slots: Vec[]; h: number }
 
@@ -90,14 +95,10 @@ export class Demo {
 
   constructor(readonly seed = 1) {
     this.rng = mulberry32(seed);
-    const plan = (n: number): Move[] => {
-      const out: Move[] = [];
-      for (let i = 0; i < n; i++) out.push({ kind: i < Math.ceil(n / 2) ? 'DSCH' : 'LOAD', block: Math.floor(this.rng() * 3) as BlockId, tractor: -1, done: false });
-      return out;
-    };
+    const plan = (seq: string): Move[] => [...seq].map((ch) => ({ kind: ch === 'D' ? 'DSCH' : 'LOAD', block: Math.floor(this.rng() * 3) as BlockId, tractor: -1, done: false }));
     this.cranes = [
-      { id: 0, name: 'STS1', x: 110, moves: plan(8), k: 0, phase: 'off', t: 0, startAt: 0, waitTotal: 0, waitNow: 0, called: false, lane: [-1, -1, -1], doneAt: -1 },
-      { id: 1, name: 'STS2', x: 215, moves: plan(8), k: 0, phase: 'off', t: 0, startAt: TUNE.sts2Start, waitTotal: 0, waitNow: 0, called: false, lane: [-1, -1, -1], doneAt: -1 },
+      { id: 0, name: 'STS1', x: 110, moves: plan(TUNE.plan[0]), k: 0, phase: 'off', t: 0, startAt: 0, waitTotal: 0, waitNow: 0, called: false, lane: [-1, -1, -1], doneAt: -1, hands: [] },
+      { id: 1, name: 'STS2', x: 215, moves: plan(TUNE.plan[1]), k: 0, phase: 'off', t: 0, startAt: TUNE.sts2Start, waitTotal: 0, waitNow: 0, called: false, lane: [-1, -1, -1], doneAt: -1, hands: [] },
     ];
     this.blocks = [250, 165, 80].map((x, i) => ({ id: i as BlockId, name: `Block ${BLOCK_NAMES[i]}`, x, lane: [-1, -1, -1], busy: 0, serving: -1, fill: 0.45 + this.rng() * 0.3 }));
     const P = this.path;
@@ -109,10 +110,10 @@ export class Demo {
       this.stands.set(`pool${i}`, { ref: { k: 'pool', i }, entryS: P.project({ x: LOOP_X0, y: y + 7 }), exitS: P.project({ x: LOOP_X0, y: y - 7 }), slots: [{ x: LOOP_X0 - 18, y }], h: Math.PI });
       this.pool.push(-1);
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < TUNE.tractors; i++) {
       const st = this.stand({ k: 'pool', i });
       this.pool[i] = i;
-      this.tractors.push({ id: i, name: `T${i + 1}`, mode: 'bay', s: 0, v: 0, job: null, next: -1, load: null, stand: st.ref, slot: 0, pos: st.slots[0], h: st.h, anim: null, leaving: false, target: { k: 'pool', i: -1 }, passes: 0, trips: 0 });
+      this.tractors.push({ id: i, name: `T${i + 1}`, mode: 'bay', s: 0, v: 0, job: null, next: -1, load: null, stand: st.ref, slot: 0, pos: st.slots[0], h: st.h, anim: null, leaving: false, target: { k: 'pool', i: -1 }, passes: 0, trips: 0, duals: 0 });
     }
     this.say('Ops', 'STS1 starting on the ship. Tap a tractor, then a crane, to send it.', 'info');
   }
@@ -124,6 +125,64 @@ export class Demo {
   movesDone(): number { return this.cranes.reduce((a, c) => a + c.moves.filter((m) => m.done).length, 0); }
   movesTotal(): number { return this.cranes.reduce((a, c) => a + c.moves.length, 0); }
   nextFree(c: Crane): number { return c.moves.findIndex((m) => m.tractor < 0 && !m.done); }
+
+  /** Seconds this crane still needs if it never waits again (its own work only). */
+  earliest(c: Crane): number {
+    if (c.phase === 'done') return 0;
+    const cyc = TUNE.cranePrep + TUNE.craneHand, left = c.moves.length - c.k;
+    if (c.phase === 'off') return c.startAt - this.t + left * cyc;
+    if (c.phase === 'prep') return c.t + TUNE.craneHand + (left - 1) * cyc;
+    if (c.phase === 'ready') return TUNE.craneHand + (left - 1) * cyc;
+    return c.t + (left - 1) * cyc;
+  }
+  /** When this crane will finish at its recent pace (time between its last few moves, the current gap included).
+   * Before it has a pace, assume a typical tractor-fed cycle. INVENTED estimate for the demo. */
+  projected(c: Crane): number {
+    if (c.phase === 'done') return c.doneAt;
+    const h = c.hands.slice(-4), left = c.moves.length - c.k;
+    const since = h.length ? this.t - h[h.length - 1] : 0;
+    let pace = TUNE.typicalCycle;
+    if (h.length >= 2) pace = (h[h.length - 1] - h[0]) / (h.length - 1);
+    pace = Math.min(45, Math.max(pace, since, TUNE.cranePrep + TUNE.craneHand)); // capped: a long stall isn't the new pace
+    const t0 = Math.max(this.t, c.startAt);
+    return Math.max(this.t + this.earliest(c), t0 + left * pace - Math.min(since, pace));
+  }
+  /** Time to spare before the ship sails at this crane's recent pace. Negative: it will be late. */
+  slack(c: Crane): number { return TUNE.length - this.projected(c); }
+  /** The crane that decides when the ship can sail (least slack). */
+  longCrane(): Crane | null {
+    const live = this.cranes.filter((c) => c.phase !== 'done');
+    return live.length ? live.reduce((a, b) => (this.slack(b) < this.slack(a) ? b : a)) : null;
+  }
+  /** Where the tractor will be when its current job ends: at a block (after dropping an import), under a crane
+   * (after handing over an export), or wherever it stands now if it has no job. */
+  endsAt(tr: Tractor): StandRef | null {
+    const j = tr.job;
+    if (!j) return tr.mode === 'bay' ? tr.stand : null;
+    return j.kind === 'DSCH' ? { k: 'block', i: j.block } : { k: 'crane', i: j.crane };
+  }
+  /** Index of the move a dual cycle would give this tractor at crane c from where it stands (-1: none). */
+  private dualMove(tr: Tractor, c: Crane): number {
+    if (tr.mode !== 'bay' || !tr.stand || tr.load) return -1;
+    return this.dualFrom(tr.stand, c);
+  }
+  private dualFrom(at: StandRef, c: Crane, now = true): number {
+    if (at.k === 'block') return c.moves.findIndex((m) => m.kind === 'LOAD' && !m.done && m.tractor < 0 && m.block === at.i);
+    if (at.k === 'crane' && at.i === c.id) {
+      // Only when the crane's very next move is a discharge (otherwise the tractor would block its lane).
+      const k = c.moves.findIndex((m, i) => i >= c.k && m.kind === 'DSCH' && m.tractor < 0);
+      return k >= 0 && (!now || c.moves[c.k]?.kind === 'DSCH') ? k : -1;
+    }
+    return -1;
+  }
+  /** Would giving this tractor crane c as its next job be a dual cycle? Says where it would happen. */
+  dualAt(tr: Tractor, c: Crane): 'block' | 'crane' | null {
+    const at = this.endsAt(tr);
+    if (!at || at.k === 'pool' || (!tr.job && tr.load)) return null;
+    return this.dualFrom(at, c, !tr.job) >= 0 ? (at.k as 'block' | 'crane') : null;
+  }
+  /** Export boxes still to be fetched for a crane, by block (in sequence order). */
+  loadsLeft(c: Crane): BlockId[] { return c.moves.filter((m) => m.kind === 'LOAD' && !m.done && m.tractor < 0).map((m) => m.block); }
 
   // --------------------------------------------------------------------------- commands
   /** Send a tractor to a crane: now if it is free, otherwise as its next job. Returns an error or null. */
@@ -139,8 +198,17 @@ export class Demo {
   cancelNext(trId: number): void { const tr = this.tractors[trId]; if (tr) tr.next = -1; }
 
   private startJob(tr: Tractor, craneId: number): void {
-    const c = this.cranes[craneId], mi = this.nextFree(c);
+    const c = this.cranes[craneId];
+    let mi = this.nextFree(c);
     if (mi < 0) return;
+    // Dual cycling: no empty leg if the tractor can take a box where it already is.
+    // At a block: an export for this crane stored here. Under this crane: its next import.
+    // (The crane takes boxes of one kind in any order here: SIMPLIFIED, see the demo notes.)
+    const dual = this.dualMove(tr, c);
+    if (dual >= 0) {
+      mi = dual; tr.duals++;
+      this.say(tr.name, tr.stand!.k === 'block' ? `Dual cycle: ${c.name}'s export is right here at ${this.blocks[tr.stand!.i].name}. No empty run.` : `Dual cycle: ${c.name} gives me an import straight back. No empty run.`, 'good');
+    }
     const m = c.moves[mi];
     m.tractor = tr.id;
     tr.job = { crane: craneId, move: mi, kind: m.kind, block: m.block, leg: 0 };
@@ -182,8 +250,11 @@ export class Demo {
     const tr = c.lane[0] >= 0 ? this.tractors[c.lane[0]] : null;
     const m = c.moves[c.k];
     if (c.phase === 'ready') {
-      const ok = tr && !tr.anim && !tr.leaving && this.unserved(c, tr) && tr.job!.kind === m.kind;
-      if (ok) { c.phase = 'hand'; c.t = TUNE.craneHand; c.waitNow = 0; c.called = false; return; }
+      const ok = tr && !tr.anim && !tr.leaving && this.unserved(c, tr) && this.accepts(c, tr.job!.kind);
+      if (ok) {
+        if (tr.job!.kind !== m.kind) this.bringForward(c, tr.job!.kind, c.waitNow >= TUNE.starve);
+        c.phase = 'hand'; c.t = TUNE.craneHand; c.waitNow = 0; c.called = false; return;
+      }
       c.waitTotal += dt; c.waitNow += dt;
       if (!c.called && c.waitNow >= 6) {
         c.called = true;
@@ -207,12 +278,31 @@ export class Demo {
     if (m.kind === 'DSCH') { tr!.load = { kind: 'DSCH', block: m.block }; tr!.job!.block = m.block; tr!.job!.leg = 1; }
     else { tr!.load = null; tr!.job = null; }
     m.done = true;
+    c.hands.push(this.t);
     c.k++;
     if (c.k >= c.moves.length) { c.phase = 'done'; c.doneAt = this.t; this.say(c.name, 'Last move done. Bay finished.', 'info'); }
     else { c.phase = 'prep'; c.t = TUNE.cranePrep; }
     this.retarget(tr!);
   }
 
+  unservedPub(c: Crane, tr: Tractor): boolean { return this.unserved(c, tr); }
+
+  /** Can the crane work this kind of move now? Its next two moves can go in either order (SIMPLIFIED: the
+   * planner allows small swaps). A crane starved for a while takes whatever comes: the planner re-sequences. */
+  accepts(c: Crane, kind: 'DSCH' | 'LOAD', at = 0): boolean {
+    const a = c.moves[c.k + at], b = c.moves[c.k + at + 1];
+    if (a?.kind === kind || b?.kind === kind) return true;
+    return at === 0 && c.waitNow >= TUNE.starve && c.moves.some((m, i) => i >= c.k && m.kind === kind);
+  }
+  /** Move the first undone move of this kind up to the crane's current position. */
+  private bringForward(c: Crane, kind: 'DSCH' | 'LOAD', resequenced: boolean): void {
+    const j = c.moves.findIndex((m, i) => i >= c.k && m.kind === kind);
+    if (j <= c.k) return;
+    const [m] = c.moves.splice(j, 1);
+    c.moves.splice(c.k, 0, m);
+    for (const t of this.tractors) if (t.job && t.job.crane === c.id) t.job.move = c.moves.findIndex((x) => x.tractor === t.id && !x.done);
+    if (resequenced) this.say('Planner', `${c.name} was starved: re-sequenced to take ${kind === 'LOAD' ? 'an export' : 'an import'} first.`, 'warn');
+  }
   /** Tractor still waiting for its turn at this crane (not yet loaded/unloaded there). */
   private unserved(c: Crane, tr: Tractor): boolean {
     const j = tr.job;
@@ -274,11 +364,22 @@ export class Demo {
       }
     }
     if (tr.anim || tr.leaving) return;
-    if (this.sameStand(tr.stand, tr.target)) return;
+    // At the front under a crane that wants the other kind of move next: pull out and come round again.
+    let wrongKind = false;
+    if (tr.stand?.k === 'crane' && tr.slot === 0 && tr.job) {
+      const c = this.cranes[tr.stand.i], m = c.moves[c.k];
+      wrongKind = this.unserved(c, tr) && c.phase !== 'hand' && !!m && !this.accepts(c, tr.job.kind);
+    }
+    if (!wrongKind && this.sameStand(tr.stand, tr.target)) return;
     const st = this.stand(tr.stand!);
     // Lanes are single file: only the front tractor can pull out.
     if (st.ref.k !== 'pool' && tr.slot !== 0) return;
     if (!this.gapAt(st.exitS)) return;
+    if (wrongKind) {
+      const c = this.cranes[tr.stand!.i];
+      tr.passes++;
+      this.say(tr.name, `${c.name} wants ${c.moves[c.k].kind === 'LOAD' ? 'an export' : 'an empty tractor'} next, not me. Going round.`, 'warn');
+    }
     tr.leaving = true;
     this.animate(tr, this.path.at(st.exitS).p, this.path.at(st.exitS).h);
   }
@@ -292,7 +393,7 @@ export class Demo {
 
   private animate(tr: Tractor, to: Vec, toH: number): void {
     const d = Math.hypot(to.x - tr.pos.x, to.y - tr.pos.y);
-    tr.anim = { from: tr.pos, to, t0: this.t, dur: Math.max(0.8, 0.6 + d / 14), fromH: tr.h, toH };
+    tr.anim = { from: tr.pos, to, t0: this.t, dur: Math.max(0.6, 0.4 + d / 22), fromH: tr.h, toH };
   }
 
   /** Is the loop clear around s (room to pull out, and for anyone behind to brake)? */
@@ -328,8 +429,7 @@ export class Demo {
       const c = this.cranes[r.i];
       if (!tr.job || tr.job.crane !== c.id || !this.unserved(c, tr)) return null;
       const ahead = lane.filter((id) => id >= 0 && this.unserved(c, this.tractors[id])).length;
-      const m = c.moves[c.k + ahead];
-      if (!m || m.kind !== tr.job.kind) return null;
+      if (!this.accepts(c, tr.job.kind, ahead)) return null;
     }
     return { ref: r, slot };
   }
@@ -388,7 +488,7 @@ export class Demo {
           tr.passes++;
           if (st.ref.k === 'crane') {
             const c = this.cranes[st.ref.i], full = c.lane.every((x) => x >= 0);
-            this.say(tr.name, full ? `${c.name}'s queue is full, going round.` : `${c.name} isn't ready for a ${tr.job?.kind === 'LOAD' ? 'load box' : 'discharge'} yet (still ${tr.job?.kind === 'LOAD' ? 'discharging' : 'loading'}). Going round.`, 'warn');
+            this.say(tr.name, full ? `${c.name}'s queue is full, going round.` : `${c.name} needs ${tr.job?.kind === 'LOAD' ? 'empty tractors' : 'exports'} first. Going round with ${tr.job?.kind === 'LOAD' ? 'my export' : 'no box'}.`, 'warn');
           }
           else this.say(tr.name, `${this.blocks[st.ref.i].name} lane is full, going round.`, 'warn');
         }
@@ -411,6 +511,22 @@ export function naiveDispatch(d: Demo): void {
       const i = d.nextFree(c);
       if (i < 0) continue;
       if (i - c.k < urg) { urg = i - c.k; best = c.id; }
+    }
+    if (best >= 0) d.assign(tr.id, best);
+  }
+}
+
+/** A planning dispatcher (for tuning and tests, not shown): always queues next jobs, feeds the long crane, dual cycles. */
+export function smartDispatch(d: Demo, W = { dual: 60, coming: 20 }): void {
+  for (const tr of d.tractors) {
+    if (tr.next >= 0) continue;
+    let best = -1, score = Infinity;
+    for (const c of d.cranes) {
+      if (d.nextFree(c) < 0 || d.t < c.startAt - 15) continue;
+      const coming = d.tractors.filter((t) => (t.job?.crane === c.id && d.unservedPub(c, t)) || t.next === c.id).length;
+      let sc = d.slack(c) + coming * W.coming;
+      if (d.dualAt(tr, c)) sc -= W.dual;
+      if (sc < score) { score = sc; best = c.id; }
     }
     if (best >= 0) d.assign(tr.id, best);
   }

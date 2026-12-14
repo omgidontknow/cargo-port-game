@@ -2,10 +2,14 @@
 
 ## Unreleased
 
-### Fun test: "Feed the crane" demo (experiment, branch only)
-- A standalone mini-game at `demos/feed-the-crane/`: you dispatch 5 tractors on a one-way loop to keep two quay cranes fed (8 moves each, discharge then load) through a 3.5-minute ship window. Tap a tractor, then a crane; busy tractors can be given their next job early.
-- A yard machine breaks down mid-shift; cranes call on the radio when nobody's coming.
-- At the end you're compared with an automatic dispatcher on the same shift, and can watch it play.
+### Fun test: "Feed the crane" demo v2 (experiment, branch only)
+- A standalone mini-game at `demos/feed-the-crane/`: dispatch **4 tractors (never enough)** to keep two quay cranes working a 22-move ship before it sails at 4:00.
+- v2, after the owner found v1 had no meaningful choices:
+  - Cranes **dual cycle** mid-ship (alternate import and export). A tractor that drops an import at a block can pick up an export there; one that brings an export can take an import straight back. Planned chains roughly double what a tractor does per lap.
+  - **Long crane**: each crane shows its time to spare at its recent pace, and the one with the least is flagged. It turns red as soon as you starve it.
+  - Each crane shows its next 6 moves (▲ import, A/B/C export from that block). With a tractor picked, cranes show whether sending it would be a dual cycle.
+  - Too few tractors, and a deadline the automatic dispatcher never meets (a planning bot always does).
+- A yard machine still breaks down mid-shift. A crane starved for 12 s gets re-sequenced by the planner (no deadlocks).
 - Its own small sim (not the game's), deterministic from a seed; tested for no overlapping tractors and no deadlocks.
 
 ### Yard: jobs show what you've already ordered

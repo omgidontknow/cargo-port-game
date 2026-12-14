@@ -187,3 +187,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **How**: each demo is its own page under `demos/<name>/` with its own tiny sim, built as an extra Vite page. It doesn't touch `src/`. It stays on its branch (preview link) until the owner says "merge it" or "bin it".
 - **Feed the crane** tests whether tractor dispatching (who goes where, and who goes next) is a fun decision. INVENTED numbers (cycle times, loop size, 16 moves in 3.5 min) are tuned for feel, not realism. Cranes admit tractors by move kind (discharge/load), not by a strict tractor sequence: a SIMPLIFIED take on real job lists, where the crane works its own sequence and any empty tractor can take the next discharge.
 
+## 2026-12-14 · Feed the crane v2: scarcity and dual cycling (owner: "no meaningful choices"; "too much to do, too little time and/or meaningful choices")
+- v1 had none: on a one-way loop every move costs exactly one lap, so who goes where barely mattered and a simple reactive rule played as well as a person.
+- v2 creates choices from real practice. **Dual cycling** (REAL: quay cranes alternating discharge and load, tractors carrying a box both ways) makes chaining worth up to 2 moves per lap. **Long crane** (REAL term: the crane with the most work left sets the ship's finish) makes starving one crane a deliberate trade. **Scarcity** (4 tractors) means you can't feed both.
+- SIMPLIFIED: a crane takes its next two moves in either order, and boxes of one kind in any order. A crane starved for 12 s takes whatever comes (planner re-sequences) so the player can't deadlock it.
+- INVENTED: all times, the 4:00 window, and the pace-based finish estimate. Tuned so a planning bot makes the deadline on every test seed and the reactive auto dispatcher never does.
+

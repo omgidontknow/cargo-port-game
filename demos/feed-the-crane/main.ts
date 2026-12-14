@@ -81,13 +81,23 @@ let lastPanel = '';
 function ui(): void {
   $('pause').textContent = paused ? '▶ Play' : 'Pause';
   $('speed').textContent = `×${speed}`;
-  const chips = d.tractors.map((tr) => `<button class="chip ${sel === tr.id ? 'sel' : ''}" data-tr="${tr.id}"><span class="nm">${tr.name}</span><span class="st">${doing(tr)}</span>${tr.next >= 0 ? `<span class="nx">next: ${d.cranes[tr.next].name}</span>` : ''}</button>`).join('');
+  const chips = d.tractors.map((tr) => {
+    const nx = tr.next >= 0 ? `<span class="nx">next: ${d.cranes[tr.next].name}${d.dualAt(tr, d.cranes[tr.next]) ? ' ↻' : ''}</span>` : tr.job ? '<span class="nx none">no next job</span>' : '';
+    return `<button class="chip ${sel === tr.id ? 'sel' : ''} ${!tr.job && tr.next < 0 ? 'idle' : ''}" data-tr="${tr.id}"><span class="nm">${tr.name}</span><span class="st">${doing(tr)}</span>${nx}</button>`;
+  }).join('');
+  const sp0 = sel >= 0 ? d.tractors[sel] : null, long = d.longCrane();
   const cranes = d.cranes.map((c) => {
-    const done = c.moves.filter((m) => m.done).length, m = c.moves[c.k];
-    const coming = d.tractors.filter((t) => t.job?.crane === c.id && ((t.job.kind === 'DSCH' && t.job.leg === 0) || (t.job.kind === 'LOAD'))).length;
-    const st = c.phase === 'off' ? `starts in ${Math.ceil(c.startAt - d.t)} s` : c.phase === 'done' ? 'finished ✓'
-      : `${m.kind === 'DSCH' ? 'discharging' : 'loading'} · ${coming} tractor${coming === 1 ? '' : 's'} coming${c.phase === 'ready' && c.waitNow > 1 ? ` · <b style="color:var(--bad)">waiting ${Math.floor(c.waitNow)} s</b>` : ''}`;
-    return `<button class="crane ${c.phase === 'ready' && c.waitNow > 1 ? 'waiting' : ''} ${sel >= 0 ? 'target' : ''}" data-cr="${c.id}"><span class="nm">${c.name}</span> <span class="st">${done}/${c.moves.length} · ${st}</span><div class="bar"><i style="width:${(100 * done) / c.moves.length}%"></i></div></button>`;
+    const done = c.moves.filter((m) => m.done).length;
+    const coming = d.tractors.filter((t) => (t.job?.crane === c.id && d.unservedPub(c, t)) || t.next === c.id).length;
+    const sl = Math.round(d.slack(c));
+    const left = c.moves.length - done;
+    const slack = d.over && c.phase !== 'done' ? `<span class="late">sailed ${left} short</span>` : c.phase === 'done' ? `<span class="ok">done ✓ ${sl} s early</span>` : sl >= 0 ? `<span class="${sl < 20 ? 'tight' : 'ok'}">${sl} s spare</span>` : `<span class="late">${-sl} s late</span>`;
+    const wait = c.phase === 'ready' && c.waitNow > 1 ? ` · <b class="late">waiting ${Math.floor(c.waitNow)} s</b>` : c.phase === 'off' ? ` · starts in ${Math.ceil(c.startAt - d.t)} s` : '';
+    // The crane's next moves: D = needs an empty tractor, A/B/C = needs an export from that block. Taken ones dimmed.
+    const seq = c.moves.slice(c.k, c.k + 6).map((x) => `<i class="mv ${x.kind === 'DSCH' ? 'd' : 'l'} ${x.tractor >= 0 ? 'taken' : ''}">${x.kind === 'DSCH' ? '▲' : BLOCK_NAMES[x.block]}</i>`).join('');
+    const dual = sp0 && c.phase !== 'done' ? d.dualAt(sp0, c) : null;
+    const hint = sp0 && c.phase !== 'done' ? `<div class="hint ${dual ? 'dual' : ''}">${dual === 'block' ? `↻ dual cycle: picks up ${c.name}'s export where it drops its import` : dual === 'crane' ? `↻ dual cycle: takes ${c.name}'s next import straight back` : 'single trip (one leg empty)'}</div>` : '';
+    return `<button class="crane ${c.phase === 'ready' && c.waitNow > 1 ? 'waiting' : ''} ${sel >= 0 ? 'target' : ''} ${dual ? 'dualok' : ''}" data-cr="${c.id}"><span class="nm">${c.name}</span>${long === c && c.phase !== 'done' ? ' <span class="long">⚑ long crane</span>' : ''} <span class="st">${done}/${c.moves.length} · ${slack} · ${coming} coming${wait}</span><div class="seq">${seq}</div>${hint}<div class="bar"><i style="width:${(100 * done) / c.moves.length}%"></i></div></button>`;
   }).join('');
   const radio = d.radio.slice(-4).reverse().map((r) => `<div class="${r.level}"><span class="t">${mmss(r.t)}</span><span class="who">${r.who}</span>${r.msg}</div>`).join('');
   // Patch buttons in place: rebuilding them mid-tap would swallow the click.
@@ -97,7 +107,7 @@ function ui(): void {
   $('moves').textContent = `${d.movesDone()}/${d.movesTotal()}`;
   const sp = sel >= 0 ? d.tractors[sel] : null;
   const fl = flash && performance.now() - flash.t < 2600 ? flash.msg : '';
-  $('prompt').textContent = sp ? (sp.job ? `${sp.name} is busy: tap a crane to give it its next job` : `${sp.name}: tap a crane to send it`) : fl;
+  $('prompt').textContent = sp ? (sp.job ? `${sp.name} is busy: tap a crane for its next job` : `${sp.name}: tap a crane to send it`) : fl;
 }
 $('chips').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-tr]') as HTMLElement | null; if (b) select(Number(b.dataset.tr)); });
 $('cranes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-cr]') as HTMLElement | null; if (b) tapCrane(Number(b.dataset.cr)); });
@@ -131,10 +141,11 @@ function draw(): void {
   g.fillStyle = '#ece6da'; g.fillRect(262, 4, 12, 12);
   for (const c of d.cranes) {
     const dsLeft = c.moves.filter((m) => m.kind === 'DSCH' && !m.done).length, ld = c.moves.filter((m) => m.kind === 'LOAD' && m.done).length;
-    for (let i = 0; i < 8; i++) {
+    const n = c.moves.length, cols = Math.ceil(n / 2), w = 44 / cols;
+    for (let i = 0; i < n; i++) {
       const col = i < dsLeft ? C.imp : i < dsLeft + ld ? C.exp : null;
       if (!col) continue;
-      g.fillStyle = col; g.fillRect(c.x - 20 + (i % 4) * 10, 4 + Math.floor(i / 4) * 6.5, 9, 5.5);
+      g.fillStyle = col; g.fillRect(c.x - 22 + (i % cols) * w, 4 + Math.floor(i / cols) * 6.5, w - 1, 5.5);
     }
   }
   // crane rails
@@ -250,7 +261,8 @@ function drawCrane(c: typeof d.cranes[number], now: number): void {
   g.fillStyle = 'rgba(15,20,24,0.8)'; g.fillRect(x - 15, 56, 30, 8);
   g.fillStyle = waiting ? '#ff9a7a' : C.text;
   g.fillText(waiting ? `${c.name} · ${Math.floor(c.waitNow)}s` : c.name, x, 62);
-  if (sel >= 0 && !d.over) { g.strokeStyle = 'rgba(240,228,66,0.7)'; g.lineWidth = 0.8; g.setLineDash([2, 1.5]); g.strokeRect(x - 20, 21, 40, 36); g.setLineDash([]); }
+  const dual = sel >= 0 && c.phase !== 'done' && d.dualAt(d.tractors[sel], c);
+  if (sel >= 0 && !d.over) { g.strokeStyle = dual ? 'rgba(123,216,143,0.95)' : 'rgba(240,228,66,0.7)'; g.lineWidth = 0.8; g.setLineDash([2, 1.5]); g.strokeRect(x - 20, 21, 40, 36); g.setLineDash([]); }
 }
 
 function drawTractor(tr: Tractor): void {
@@ -278,16 +290,15 @@ function poly(p: Vec[]): void { g.beginPath(); g.moveTo(p[0].x, p[0].y); for (le
 // ------------------------------------------------------------------ sheets
 const sheet = $('sheet'), card = $('card');
 function brief(): void {
-  card.innerHTML = `<div class="kick">Stack Overflow · fun test</div><h2>Feed the crane</h2>
-    <p>You're the tractor dispatcher at Coldharbour. Two quay cranes are working a ship and they must never wait: a waiting crane is a waiting ship.</p>
+  card.innerHTML = `<div class="kick">Stack Overflow · fun test v2</div><h2>Feed the crane</h2>
+    <p>Two quay cranes are working a ship, and you have <b>${TUNE.tractors} tractors. It's not enough.</b> The ship sails at ${mmss(TUNE.length)} whatever happens.</p>
     <ul>
-      <li><b>Tap a tractor, then a crane</b> to send it. The tractor works out the rest: it collects a box from the crane, or fetches one from the yard for it.</li>
-      <li>Cranes <b>discharge first, then load</b>. A tractor sent for a load fetches its box from a yard block first, so send it early.</li>
-      <li>Busy tractors can be given their <b>next job</b> in advance. Tractors with nothing to do drive back to the pool.</li>
-      <li>The road is one-way. A tractor that can't get in where it's going drives round again.</li>
-      <li>Something will go wrong. Keep an eye on the radio.</li>
+      <li><b>Tap a tractor, then a crane.</b> Tap a crane while the tractor is busy to queue its <b>next</b> job. Tractors with no next job drive off to the pool.</li>
+      <li>Each crane shows its next moves: <b>▲</b> = it lifts an import off the ship (send an empty tractor), <b>A/B/C</b> = it loads an export from that yard block.</li>
+      <li><b>↻ Dual cycling</b>: a tractor that drops an import at Block A can pick up an export there, and one that brings an export can take an import straight back. No empty run. Pick a tractor and the cranes show you when it's on.</li>
+      <li><b>⚑ Long crane</b>: the crane with the least time to spare decides when the ship can sail. Starve the other one if you must.</li>
     </ul>
-    <p class="small">Goal: all ${d.movesTotal()} moves before the ship's window closes (${mmss(TUNE.length)}). Keys: 1–5 tractors, Q/W cranes, Space pause.</p>
+    <p class="small">Keys: 1–${TUNE.tractors} tractors, Q/W cranes, Space pause.</p>
     <div class="btns"><button class="primary" id="go">Start</button></div>`;
   sheet.hidden = false;
   $('go').onclick = () => { sheet.hidden = true; paused = false; ui(); };
@@ -297,15 +308,15 @@ function results(): void {
   const a = runAuto(seed);
   const row = (x: Demo) => {
     const fin = x.cranes.every((c) => c.phase === 'done') ? `✓ at ${mmss(Math.max(...x.cranes.map((c) => c.doneAt)))}` : '✗ not finished';
-    return `<td>${x.movesDone()}/${x.movesTotal()}</td><td>${fin}</td><td>${x.cranes.map((c) => `${Math.round(c.waitTotal)} s`).join(' · ')}</td><td>${x.tractors.reduce((s, t) => s + t.passes, 0)}</td>`;
+    return `<td>${x.movesDone()}/${x.movesTotal()}</td><td>${fin}</td><td>${x.cranes.map((c) => `${Math.round(c.waitTotal)} s`).join(' · ')}</td><td>${x.tractors.reduce((s, t) => s + t.duals, 0)}</td>`;
   };
   const you = d.movesDone() * 1000 - Math.max(...d.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
   const bot = a.movesDone() * 1000 - Math.max(...a.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
   card.innerHTML = `<div class="kick">${auto ? 'Auto dispatcher run' : 'Shift over'}</div><h2>${d.cranes.every((c) => c.phase === 'done') ? 'Ship finished!' : 'The ship sailed short'}</h2>
-    <table class="res"><tr><th></th><th>Moves</th><th>Ship</th><th>Crane waiting (STS1 · STS2)</th><th>Laps wasted</th></tr>
+    <table class="res"><tr><th></th><th>Moves</th><th>Ship</th><th>Crane waiting (STS1 · STS2)</th><th>Dual cycles</th></tr>
     <tr><th>${auto ? 'Auto' : 'You'}</th>${row(d)}</tr>${auto ? '' : `<tr><th>Auto dispatcher</th>${row(a)}</tr>`}</table>
-    ${auto ? '' : `<p>${you > bot ? '🎉 You beat the automatic dispatcher on this shift.' : you === bot ? 'Dead level with the automatic dispatcher.' : 'The automatic dispatcher did better this time. It sends each free tractor to whichever crane needs its next move soonest.'}</p>`}
-    <p class="small">The automatic dispatcher only reacts. It never gives tractors their next job early, and it doesn't think about where the tractor is.</p>
+    ${auto ? '' : `<p>${you > bot ? '🎉 You beat the automatic dispatcher on this shift.' : you === bot ? 'Dead level with the automatic dispatcher.' : 'The automatic dispatcher did better this time.'}</p>`}
+    <p class="small">The automatic dispatcher only reacts: when a tractor is free it goes to whichever crane is furthest behind. It never plans a dual cycle or thinks about the long crane.</p>
     <div class="btns"><button class="primary" id="again">Try again (same shift)</button><button id="newshift">New shift</button><button id="watch">Watch the auto dispatcher</button></div>`;
   sheet.hidden = false;
   $('again').onclick = () => restart(seed, false);

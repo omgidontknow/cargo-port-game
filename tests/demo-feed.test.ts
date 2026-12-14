@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Demo, naiveDispatch, runAuto, poseOf, bodiesOverlap } from '../demos/feed-the-crane/sim';
+import { Demo, naiveDispatch, smartDispatch, runAuto, poseOf, bodiesOverlap } from '../demos/feed-the-crane/sim';
 
 function overlaps(d: Demo): number {
   let n = 0;
@@ -28,7 +28,16 @@ describe('feed the crane demo', () => {
     expect(bad).toBe(0);
     expect(d.movesDone()).toBeGreaterThanOrEqual(12);
   });
-  test.each([1, 2, 3])('random player: no overlaps, no deadlock (seed %i)', (seed) => {
+  test.each([1, 2, 3, 4, 5, 6])('planning beats reacting: a planner makes the deadline, the auto dispatcher does not (seed %i)', (seed) => {
+    const p = new Demo(seed);
+    let bad = 0;
+    while (!p.over) { smartDispatch(p); p.step(); bad += overlaps(p); }
+    expect(bad).toBe(0);
+    expect(p.movesDone()).toBe(p.movesTotal());
+    const a = runAuto(seed);
+    expect(a.movesDone()).toBeLessThan(a.movesTotal());
+  });
+  test.each([1, 2, 3, 4, 5, 6, 7, 8])('random player: no overlaps, no deadlock (seed %i)', (seed) => {
     const d = new Demo(seed), bot = randomBot(seed);
     let bad = 0;
     while (!d.over) { bot(d); naiveDispatch(d); d.step(); bad += overlaps(d); }
