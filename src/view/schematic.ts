@@ -35,6 +35,32 @@ function rectVia(m: (p: Vec) => Vec, x0: number, y0: number, x1: number, y1: num
   return [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)];
 }
 
+/**
+ * Trailer state per vehicle (view only): where the trailer's rear axle is. A real semi-trailer is towed at the
+ * hitch, so its rear follows the hitch at a fixed distance and cuts inside bends (off-tracking). Each frame the
+ * rear is pulled towards the hitch along the path the hitch took, in small steps, so the swing stays smooth at
+ * any game speed.
+ */
+const trailers = new Map<number, { D: Diagram; r0: number; hs: number; hitch: Vec; rear: Vec; seen: number }>();
+let trailerFrame = 0;
+export function trailerRear(D: Diagram, veh: Vehicle, hs: number, trailerLen: number): Vec {
+  const hitch = D.routeAt(veh, hs);
+  const st = trailers.get(veh.id);
+  const fresh = (): Vec => { const rear = D.routeAt(veh, hs - trailerLen); trailers.set(veh.id, { D, r0: veh.route[0], hs, hitch, rear, seen: trailerFrame }); return rear; };
+  if (!st || st.D !== D) return fresh();
+  const pull = (h: Vec) => {
+    const dx = h.x - st.rear.x, dy = h.y - st.rear.y, d = Math.hypot(dx, dy);
+    if (d > 1e-6) st.rear = { x: h.x - (dx / d) * trailerLen, y: h.y - (dy / d) * trailerLen };
+  };
+  if (st.r0 === veh.route[0] && hs >= st.hs && hs - st.hs < 60) {
+    for (let x = st.hs + 0.5; x < hs; x += 0.5) pull(D.routeAt(veh, x));
+    pull(hitch);
+  } else if (Math.hypot(hitch.x - st.hitch.x, hitch.y - st.hitch.y) < 8) pull(hitch); // new route, same place
+  else return fresh(); // jumped (load, replay): start straight on the road
+  st.r0 = veh.route[0]; st.hs = hs; st.hitch = hitch; st.seen = trailerFrame;
+  return st.rear;
+}
+
 export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram, c: SchemCtx, view: [number, number, number, number]): void {
   const L = sim.layout, net = L.net, s = c.scale, F = L.land;
   const [vx0, vy0, vx1, vy1] = view;
@@ -136,6 +162,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   const vehs: { veh: Vehicle; load: string | null; cab: string; id: number; name: string; refused?: boolean; awaiting?: boolean }[] = [];
   for (const t of sim.tractors) vehs.push({ veh: t.veh, load: t.load, cab: c.colors.tractor, id: t.veh.id, name: t.name });
   if (sim.landside) for (const k of sim.landside.trucks) if (k.veh) vehs.push({ veh: k.veh, load: k.load, cab: c.cab(k.haulier), id: k.id, name: k.plate, refused: k.refused, awaiting: !k.load && k.kind === 'PICK' && !k.served });
+  trailerFrame++;
   for (const v of vehs) {
     const p = c.prev.get(v.veh.id);
     const sNow = p && p.s !== undefined && p.r0 === v.veh.route[0] ? p.s + (v.veh.s - p.s) * c.alpha : v.veh.s;
@@ -143,7 +170,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const CAB = 4, HITCH = 3.2;
     const front = D.routeAt(v.veh, sNow);
     const hitch = D.routeAt(v.veh, sNow - HITCH);
-    const back = D.routeAt(v.veh, sNow - v.veh.len);
+    const back = trailerRear(D, v.veh, sNow - HITCH, v.veh.len - HITCH);
     const cabDir = Math.atan2(front.y - hitch.y, front.x - hitch.x);
     const bar = (p0: Vec, p1: Vec, w: number, col: string, inset = 0) => {
       const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
@@ -166,6 +193,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.restore();
     if (s > 3) { g.fillStyle = '#fff'; g.font = c.f(2.2); tx(v.name, back.x - 1, back.y - 2); }
   }
+  for (const [id, t] of trailers) if (trailerFrame - t.seen > 600) trailers.delete(id); // vehicles gone
   for (const v of vehs) {
     if (!v.veh.blockedBy) continue;
     const held = sim.t - v.veh.blockedSince;
