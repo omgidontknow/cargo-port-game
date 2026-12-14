@@ -1,9 +1,24 @@
 import { defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+
+/** Hash of the simulation code and data: saves replay identically only on the same sim (decisions.md). */
+function simHash(): string {
+  const h = createHash('sha1');
+  const walk = (dir: string): void => {
+    for (const f of readdirSync(dir).sort()) {
+      const p = `${dir}/${f}`;
+      if (statSync(p).isDirectory()) walk(p); else h.update(p).update(readFileSync(p));
+    }
+  };
+  walk('src/sim'); walk('src/data');
+  return h.digest('hex').slice(0, 10);
+}
 
 function gitInfo(): string {
   try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'local'; }
 }
 const build = process.env.BUILD_LABEL || gitInfo();
 
-export default defineConfig({ base: './', define: { __BUILD__: JSON.stringify(build) } });
+export default defineConfig({ base: './', define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) } });

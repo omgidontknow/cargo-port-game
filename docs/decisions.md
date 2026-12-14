@@ -227,3 +227,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-14 · Bug report "RS1 appears stuck" (seed 2, yard-stint, tick 7708)
 - Replayed on its build (1084165): the sim never stalled; RS1 finished every order and then waited for orders, as a manual machine should. The last two orders came one tick apart with the save one tick later: the game was paused (when paused, each order steps one tick).
 - One way to stay paused without meaning to: Debrief (pauses) → Codex → close. Fixed. Added a paused pill so the state can't be missed on a phone.
+
+## 2026-12-14 · Bug report "RS1 stuck again" (seed 2, yard-stint, tick 9184, build f9e9428)
+- Replayed on its build: no stall in the sim. The autosave's first orders came from the 1084165 session; resumed on f9e9428 (new truck bookings, different yard), they were rejected, leaving RS1 idle with vehicles waiting. The last two orders were again one tick apart (paused).
+- Decision: saves carry `sim`, a hash of `src/sim` + `src/data` baked in at build time. An autosave with a different (or no) hash starts the same scenario and seed fresh, with a toast. Imported files and fixtures still load as before. This replaces the known issue "replay saves diverge after sim code changes" for autosaves.

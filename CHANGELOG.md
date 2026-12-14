@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix: "RS1 stuck" (second report)
+- Cause: the autosave was started on an older version and resumed on a newer one whose simulation differs, so earlier orders no longer fitted ("SA98 UFV at TP3 is not collecting a box") and RS1 sat idle. Saves now record a hash of the simulation code; an autosave from different simulation code starts its scenario fresh with a message, instead of replaying into a different game.
+- The Now card says when RS1 is idle with vehicles waiting ("idle · 2 vehicles waiting for your orders") and when the game is paused.
+
 ### Yard console layout (owner request)
 - The instruction box ("Pick a job below, or tap a stack…") now sits right under the reach stacker heading, so the Now/Queued card is next to the jobs list.
 - It keeps a fixed height (2 lines of text, 3 on a phone) with its buttons on their own row, so the cards below no longer jump when the message changes. Only switching the Tip on makes it taller.

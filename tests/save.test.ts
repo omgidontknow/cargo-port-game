@@ -67,3 +67,17 @@ describe('save / load', () => {
     }
   });
 });
+
+describe('sim version in saves', () => {
+  test('a save keeps the sim hash through parsing, so a same-sim autosave resumes', async () => {
+    const { GameLoop } = await import('../src/game/loop');
+    const { makeSave, parseSave, sameSim } = await import('../src/game/save');
+    const g = new GameLoop('default', 1);
+    const s = parseSave(JSON.stringify(makeSave(g)));
+    expect(sameSim(s)).toBe(true);
+    const old = parseSave(JSON.stringify({ ...makeSave(g), sim: undefined }));
+    expect(sameSim(old)).toBe(false);
+    const other = parseSave(JSON.stringify({ ...makeSave(g), sim: 'abc' }));
+    expect(sameSim(other)).toBe(false);
+  });
+});

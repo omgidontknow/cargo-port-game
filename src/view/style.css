@@ -345,3 +345,4 @@ body.isPaused #pausePill { display: block; }
 .yhint .hb { display: flex; gap: 6px; }
 .yhint .hb button { margin-top: 4px; }
 @media (max-width: 900px) { .yhint .ht { min-height: calc(3 * 1.45em); } }
+.pausedTag { color: #f0e442; font-weight: 700; margin-left: 6px; }

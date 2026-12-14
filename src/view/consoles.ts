@@ -337,7 +337,7 @@ export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean, shots?
 // Yard operator console (reach stacker)
 // =====================================================================================================
 /** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
-export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null }
+export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** game paused (said in the Now card) */ paused?: boolean }
 
 /** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
 export function traceText(tr: YardTrace, shiftStart = 0): string {
@@ -507,7 +507,10 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     }
   }
   const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
-  const doing = r.program ? `${r.current ? orderText(sim, r.current) : ''} · ${r.program.current?.label ?? ''}` : 'idle';
+  // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
+  const waitingN = jobs.filter((j) => j.ready).length;
+  const doing = (r.program ? `${r.current ? orderText(sim, r.current) : ''} · ${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle')
+    + (ui.paused ? ' <span class="pausedTag">⏸ game paused</span>' : '');
   const queue = r.orders.map((o, i) => `<span class="q">${i + 1}. ${orderText(sim, o)}</span>`).join(' ');
   const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();

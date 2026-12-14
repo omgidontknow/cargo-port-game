@@ -27,7 +27,7 @@ _Updated before every merge to `main`._
 ## Known issues
 - On a phone the whole-map view is small; the schematic turns on its side to help, or use My area or pinch.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
-- Replay saves diverge after sim code changes (decisions.md).
+- Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
 - Per-area grades judge only what happened: a yard player who does nothing still gets A for rehandles (the overall total and productivity grade catch it).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
 - On a phone the health strip and radio log sit below the console; the map ticker carries the latest calls.

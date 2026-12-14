@@ -11,7 +11,7 @@ import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
 import { GameLoop } from '../game/loop';
-import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, Save, SaveError } from '../game/save';
+import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, sameSim, Save, SaveError } from '../game/save';
 import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
@@ -564,7 +564,7 @@ function renderPanel(force = false): void {
   const hud = sim.scenario.stint ? stintHud() : '';
   if (hud !== hudHtml) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
-  else if (role === 'yard') c += yardConsoleHtml(sim, yardUi, renderer.hl);
+  else if (role === 'yard') { yardUi.paused = game.paused; c += yardConsoleHtml(sim, yardUi, renderer.hl); }
   const pulse = healthHtml(sim) + radioHtml(sim);
   const i = pulse + (role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml());
   const tk = tickerHtml(sim);
@@ -692,6 +692,8 @@ function vesselInfo(full: boolean): string {
   const f = fx ? FIXTURES.find((x) => x.id === fx) : undefined;
   const auto = params.has('scenario') || params.get('new') === '1' ? null : readAutosave(localStorage);
   if (f) startFromSave(f.save);
+  // An autosave from different sim code would replay into a different game (old orders failing silently): start that scenario fresh.
+  else if (auto && !sameSim(auto)) { try { newGame(auto.scenario, auto.seed); } catch (e) { console.error(e); newGame('default', 1); } toast('New version of the game: your saved shift was started again.'); }
   else if (auto) { try { startFromSave(auto); toast('Resumed your autosave. "New game" starts fresh.'); } catch { newGame('default', 1); } }
   else newGame(params.get('scenario') ?? 'default', Number(params.get('seed') ?? 1));
   syncMapMode();

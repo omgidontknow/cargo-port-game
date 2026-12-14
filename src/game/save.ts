@@ -13,6 +13,8 @@ export interface SaveV1 {
   game: typeof GAME_ID;
   savedAt: string;
   build: string;
+  /** Hash of the sim code that made it (optional: older saves lack it). Replays match only on the same sim. */
+  sim?: string;
   scenario: string;
   seed: number;
   tick: number;
@@ -27,7 +29,7 @@ export const MIGRATIONS: Record<number, Migration> = {};
 
 export function makeSave(g: GameLoop, build = BUILD): Save {
   return {
-    schema: 1, game: GAME_ID, savedAt: new Date().toISOString(), build,
+    schema: 1, game: GAME_ID, savedAt: new Date().toISOString(), build, sim: SIM,
     scenario: g.scenarioId, seed: g.seed, tick: g.sim.tick, speed: g.speed, commands: g.log.map((c) => ({ tick: c.tick, cmd: { ...c.cmd } })),
   };
 }
@@ -68,6 +70,7 @@ function validateV1(o: Record<string, unknown>): Save {
   }
   return {
     schema: 1, game: GAME_ID, savedAt: String(o.savedAt ?? ''), build: String(o.build ?? ''),
+    ...(typeof o.sim === 'string' ? { sim: o.sim } : {}),
     scenario: o.scenario as string, seed: o.seed as number, tick: o.tick as number,
     speed: Number.isFinite(o.speed) ? (o.speed as number) : 5, commands: o.commands as LoggedCommand[],
   };
@@ -81,6 +84,10 @@ export function loadSave(s: Save): GameLoop {
 
 export const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
 declare const __BUILD__: string;
+export const SIM = typeof __SIM__ !== 'undefined' ? __SIM__ : 'dev';
+declare const __SIM__: string;
+/** Would this save replay into the same game on this build? (Different sim code = a different game.) */
+export function sameSim(s: Save): boolean { return s.sim === SIM; }
 
 /** Storage adapter (localStorage in the browser, a Map in tests). */
 export interface KV { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
