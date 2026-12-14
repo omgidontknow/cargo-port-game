@@ -171,13 +171,14 @@ Status: open
 Tag: INVENTED
 Real world: terminals judge clerks and operators on KPIs (turn time, errors, moves/h, rehandles), not a 0–100 score.
 Game: score = 100 − penalties, graded A–E. Gate: wrong admit 15, held box released 10, inventory error 10, wrong refusal 6, needless ticket 4, slow-but-safe 2, wrong reason 2, slow gate (avg − 2 min) × 4/min; cap 40 per group. Yard: rehandles 1.5 each (cap 30), truck wait over 4 min × 3/min, productivity under 12 moves/h × 3, blocked boxes added × 1 (cap 20). The debrief shows the real KPIs next to the score.
+Update 2026-12-14 (owner): the overall total stays, shown with a grade per dimension, each graded from the share of its own penalty cap kept. Gate: nothing wrong got through (wrong admits, held boxes released; cap 30), hauliers served fairly (wrong refusals, needless tickets, slow-but-safe; 24), records right (inventory, wrong reason; 20), gate speed (40). Yard: productivity (30), vehicle wait (30), rehandles (30), yard left tidy (20). Personal bests (total and each dimension) are kept per scenario in the browser.
 Confidence: high (it is a game choice)
 Status: open
 
 ## A-023 Blocked-box metric
 Tag: INVENTED
 Real world: yard planners watch "digging" risk informally, or via TOS stacking rules.
-Game: a box counts as blocked when a box due out later sits on top of it, or an import sits on an export (imports leave by truck at unknown times). The debrief compares the count at stint start and end.
+Game: a box counts as blocked when a box due out later sits on top of it, or an import sits on an export (imports leave by truck at unknown times). Exports leave by ship order first (this ship before the next), then heavy before medium before light. The debrief compares the count at stint start and end. The yard's slot hints (A-030) use the same rule.
 Confidence: medium
 Status: open
 
@@ -215,4 +216,11 @@ Tag: SIMPLIFIED
 Real world: control-room and ATC ground displays are schematic but keep distances where it matters.
 Game: the schematic draws every road at its real length (a few short junction connectors are off by up to ~11 m, listed in decisions.md) but moves and turns areas to fit the screen; the site plan is the to-scale map. The berth position (bow 100 m along the quay) is INVENTED for the fictional terminal and was chosen so the crane works on the diagram's straight quay.
 Confidence: high
+Status: open
+
+## A-030 Yard slot hints and causal traces
+Tag: INVENTED (aids), REAL (the cause they show)
+Real world: a TOS suggests or enforces yard slots from stacking rules; nobody traces a rehandle back to the clerk or driver who caused it in real time, though planners do this informally afterwards.
+Game: with a box in hand, each stack in your bays is outlined green (landing it buries nothing, by the A-023 rule) or amber (it would bury a box). On for the first yard shift, then off; switchable. When a vehicle gets a box that had to be dug out, the console and debrief show a trace: the vehicle and its wait, the buried box, and who put each box on top and when ("you", "already there when your shift began", or the other machine). The wait counted is the whole time the vehicle stood at the transfer point, not only the digging.
+Confidence: high (game aids)
 Status: open

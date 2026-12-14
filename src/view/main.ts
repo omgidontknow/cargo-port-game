@@ -6,7 +6,7 @@ import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi, traceText, hhmm } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { RUNGS } from '../data/rungs';
@@ -38,7 +38,10 @@ const PLAIN_KEY = 'stack-overflow/plain';
 const plainPref = () => params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
 const plainStart = plainPref();
 const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, fixing: null, seen: new Set() };
-const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart };
+const YARD_SHIFTS_KEY = 'so.yardShifts';
+const yardShiftsDone = () => { try { return Number(localStorage.getItem(YARD_SHIFTS_KEY) ?? '0') || 0; } catch { return 0; } };
+// Slot hints: on for the first yard shift, then off (owner decision 2026-12-14); the button switches them either way.
+const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
@@ -242,6 +245,14 @@ actions.on('yard.stack', (a) => {
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
 actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
+actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
+actions.on('yard.trace', (a) => {
+  const tr = game.sim.traces[a.n ?? -1];
+  if (!tr) return;
+  const same = yardUi.focus && yardUi.focus.bay === tr.bay && yardUi.focus.row === tr.row;
+  yardUi.focus = same ? null : { bay: tr.bay, row: tr.row };
+  renderPanel(true);
+});
 actions.on('dev.copyState', async () => {
   const s = makeSave(game);
   const text = JSON.stringify({ bug: 'paste into an issue', seed: s.seed, scenario: s.scenario, tick: s.tick, gameTime: hhmmss(game.sim.t), url: location.href, save: s });
@@ -315,11 +326,32 @@ function showBrief(): void {
     <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
     <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`, 'stint.begin', false);
 }
+/** Personal bests per scenario (overall total and each dimension), kept in this browser. */
+type Pb = { total: number; dims: Record<string, number> };
+let pbRecorded = false;
+function readPb(id: string): Pb | null { try { const v = localStorage.getItem(`so.pb.${id}`); return v ? JSON.parse(v) as Pb : null; } catch { return null; } }
 function showDebrief(): void {
   const r = stintReport(game.sim);
   if (!r) { toast('The stint has not started yet.'); return; }
   game.paused = true; syncButtons();
-  openModal(`<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span></h2>
+  const id = game.sim.scenario.id;
+  const old = readPb(id);
+  const best = (v: number, b: number | undefined) => b === undefined ? '' : v > b ? ' <span class="ok">new best!</span>' : ` <span class="dim">best ${b}</span>`;
+  if (r.over && !pbRecorded) {
+    pbRecorded = true;
+    const pb: Pb = { total: Math.max(r.score, old?.total ?? 0), dims: { ...(old?.dims ?? {}) } };
+    for (const d of r.dims) pb.dims[d.key] = Math.max(d.score, pb.dims[d.key] ?? 0);
+    try {
+      localStorage.setItem(`so.pb.${id}`, JSON.stringify(pb));
+      if (r.role === 'yard') localStorage.setItem(YARD_SHIFTS_KEY, String(yardShiftsDone() + 1));
+    } catch { /* storage blocked */ }
+  }
+  const dimRows = r.dims.map((d) => `<tr><th>${d.label}</th><td><span class="grade g${d.grade}">${d.grade}</span> ${d.score}${best(d.score, old?.dims[d.key])}</td></tr>`).join('');
+  const losses = r.losses.length ? `<h3>Biggest time losses</h3><ul class="mist">${r.losses.map((l) => `<li><span class="dim">${hhmm(l.t)}</span> ${traceText(l, game.sim.scenario.stint?.start ?? 0)}</li>`).join('')}</ul>` : '';
+  openModal(`<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span>${best(r.score, old?.total)}</h2>
+    <table class="rep dims">${dimRows}</table>
+    ${losses}
+    <h3>The numbers</h3>
     <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
     ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m, i) => `<li>${m}${r.mistakeRefs[i] !== undefined ? ` <button class="small" data-action="gate.review:d${r.mistakeRefs[i]}">Review</button>` : ''}</li>`).join('')}</ul>` : ''}
@@ -394,7 +426,7 @@ function startFromSave(s: Save): void {
 function attach(g: GameLoop): void {
   game = g;
   prev = new Map(); prevRs = new Map(); prevCrane = null; violation = null;
-  gateUi.sel = null; gateUi.seen.clear(); yardUi.job = null; yardUi.src = null; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
+  gateUi.sel = null; gateUi.seen.clear(); pbRecorded = false; yardUi.job = null; yardUi.src = null; yardUi.focus = null; yardUi.slots = yardShiftsDone() === 0; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
   autoplay = null;
   closeModal();
   $('banner').hidden = true;

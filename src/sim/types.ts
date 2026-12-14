@@ -32,6 +32,17 @@ export interface Container {
   truckRef?: number;
   /** Seal number on the door (exports). */
   seal?: string;
+  /** When and by whom the box was last put down in the yard ('you' = the player; 'before' = before the shift). */
+  yIn?: { t: number; by: string };
+}
+
+/** Causal trace (pillars §6): a vehicle waited because its box was buried; the boxes dug off it and who put them there. */
+export interface YardTrace {
+  t: number; rs: number; box: string; client: string; tp: string; forCrane: boolean;
+  /** Seconds the vehicle stood at the transfer point before it got its box. */
+  wait: number;
+  bay: number; row: number;
+  digs: { box: string; t: number; by: string }[];
 }
 
 export type WiKind = 'DSCH' | 'LOAD' | 'HATCH_OFF' | 'HATCH_ON' | 'SHIFT';

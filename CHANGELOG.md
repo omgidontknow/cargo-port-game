@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Yard operator: see your past self (impact proposal v2, part 1)
+- **What cost you time**: when a vehicle waits because its box was buried, the yard console traces it: "T5 (loading STS1) waited 3.8 min at TP4 ← NWLU 100140 5 was under 1 box ← you put NWLU 100164 2 on it at 01:08". Tap a line to mark the stack.
+- **Slot hints**: with a box in hand, stacks are outlined green (good slot) or amber (would bury a box). On for your first yard shift, then off; the "Slot hints" button switches them.
+- **Block plan cues**: exports for the ship working now (orange) vs the next ship (striped); boxes you put down this shift are underlined in white.
+- **Debrief**: the overall score now comes with a grade per area (yard: productivity, vehicle wait, rehandles, yard left tidy; gate: nothing wrong got through, hauliers served fairly, records right, gate speed), personal bests per scenario, and the yard's three biggest time losses with their causes.
+- Blocked-box rule: an export for the next ship on one for this ship now counts as blocking.
+
 ### Two map views: site plan and schematic
 - **Site plan · to scale**: the map the simulation runs on, now drawn as an aerial plan: concrete paving with slab joints, tarmac roads with painted edge lines and direction arrows, painted bays, quay edge with fenders and bollards, crane rails, the fence, grass outside, and shadows under containers, vehicles, the crane and the ship. Scale bar and north arrow in the corner.
 - **Schematic · true lengths** (new): the same roads rearranged to fit the screen, in the original map's flat look (owner preferred it to a mimic-panel style). Every road is drawn at its real length (checked by a test; the worst is one 18 m junction drawn about 11 m long). The tractor loop is bent into an L: quay along the top, Block A running north–south beside the yard road, tractor pool under the quay, and the gate, trouble window and holding area along the bottom with the public road down the west edge. About 1.4× more zoom on the whole map on a desktop. On a wide map area (a phone) the diagram turns on its side, water on the left, about 1.2× more zoom.

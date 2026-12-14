@@ -1,6 +1,6 @@
 # Proposal: challenge and impact for the Act I stints (v2)
 
-**Status: for the owner to read. Nothing here is built yet.**
+**Status: part 1 (yard) built 2026-12-14; parts 2–4 not yet.**
 v2 (2026-12-14) is rewritten against `docs/00_AGENCY_AND_FUN.md` (the pillars, P1–P9, plus proposed P10–P12). v1 (a text impact feed and more gate checks) is in git history.
 Source: playtest feedback round 2 (D3–D5 in `docs/playtest/PHASE1_FEEDBACK.md`). Grounding: domain §8 (gate), §11 (disruptions); systems spec §5 (gate monitor), §6 (KPIs, fines).
 

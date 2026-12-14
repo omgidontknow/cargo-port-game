@@ -6,7 +6,7 @@ import { Traffic, Vehicle } from './traffic';
 import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
 import { bayPos, bayWorkSequence, emptyBays, fillOrder, LoadSlot, rowY, slotBaseZ, VESSEL_CLASS } from './vessel';
-import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI } from './types';
+import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
@@ -124,6 +124,10 @@ export class Sim {
   lastReject: { t: number; msg: string } | null = null;
   stintSnap: StintSnap | null = null;
   private stintOverLogged = false;
+  /** Causal traces for buried boxes (newest last, capped). */
+  traces: YardTrace[] = [];
+  /** Boxes dug off a box that a vehicle is waiting for, until it is handed over. */
+  private digs = new Map<string, YardTrace['digs']>();
 
   constructor(public scenario: Scenario, public seed: number | string) {
     this.rng = Rng.create(seed);
@@ -257,7 +261,7 @@ export class Sim {
       const bay = this.rngGen.int(0, this.yard.g.bays - 1);
       const row = this.rngGen.int(0, this.yard.g.rows - 1);
       const st = this.yard.stacks[bay][row];
-      if (st.length < this.yard.maxTiers[row]) { st.push(c.id); c.loc = { k: 'yard', bay, row, tier: st.length - 1 }; return; }
+      if (st.length < this.yard.maxTiers[row]) { st.push(c.id); c.loc = { k: 'yard', bay, row, tier: st.length - 1 }; c.yIn = { t: this.t, by: 'before' }; return; }
     }
     throw new Error('yard full while seeding');
   }
@@ -1047,6 +1051,7 @@ export class Sim {
     acts.push({ label: 'reach & unlock', dur: V(EQ.reachStacker.unlockSeconds) + dest.row * 3, onStart: () => { r.reachRow = dest.row; }, onEnd: () => {
       if (stack.length >= this.yard.maxTiers[dest.row]) throw new Error('RS drop: stack full');
       stack.push(c.id); r.load = null; c.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: stack.length - 1 }; r.phase = 2;
+      c.yIn = { t: this.t, by: this.placer(r) };
     } });
     lift(RS_CARRY_Z, false);
     return new Program(acts);
@@ -1077,6 +1082,7 @@ export class Sim {
     acts.push({ label: 'unlock', dur: V(EQ.reachStacker.unlockSeconds), onEnd: () => {
       if (!this.clientReady(cl) || this.clientWants(cl) !== c.id) throw new Error('RS pick: vehicle not ready');
       r.load = null; this.kpi.rsProductive++; r.stats.gives++; r.phase = 2;
+      this.traceHandover(r, cl, c.id, from);
       if (cl.kind === 'tractor') { cl.t.load = c.id; c.loc = { k: 'tractor', id: cl.t.id }; }
       else { cl.k.load = c.id; c.loc = { k: 'truck', id: cl.k.id }; }
     } });
@@ -1098,6 +1104,7 @@ export class Sim {
     lift((stack.length - 1) * 2.59, false);
     acts.push({ label: 'reach & lock', dur: V(EQ.reachStacker.lockSeconds) + from.row * 3, onStart: () => { r.reachRow = from.row; }, onEnd: () => {
       if (stack[stack.length - 1] !== topId) throw new Error('RS dig: top changed');
+      this.noteDig(stack, top);
       stack.pop(); r.load = topId; top.loc = { k: 'rs', id: r.id }; r.phase = 1;
     } });
     lift(RS_CARRY_Z, true);
@@ -1108,11 +1115,37 @@ export class Sim {
     acts.push({ label: 'reach & unlock', dur: V(EQ.reachStacker.unlockSeconds) + dest.row * 3, onStart: () => { r.reachRow = dest.row; }, onEnd: () => {
       if (ds.length >= this.yard.maxTiers[dest.row]) throw new Error('RS dig: stack full');
       ds.push(topId); r.load = null; top.loc = { k: 'yard', bay: dest.bay, row: dest.row, tier: ds.length - 1 }; r.phase = 2;
+      top.yIn = { t: this.t, by: this.placer(r) };
       this.kpi.rehandles++; r.stats.shifts++;
       this.log('yard', `${r.name}: rehandle ${formatContainerNumber(topId)} to ${this.yard.pos(dest.bay, dest.row, ds.length - 1)}`);
     } });
     lift(RS_CARRY_Z, false);
     return new Program(acts);
+  }
+
+  // ----- causal traces (pillars §6; REAL cause, the record itself is a game aid)
+  private placer(r: RS): string { return r.manual ? 'you' : r.name; }
+
+  /** A box is lifted off a stack: remember it against every box below that a vehicle or the ship is waiting for. */
+  private noteDig(stack: string[], top: Container): void {
+    for (let i = 0; i < stack.length - 1; i++) {
+      const b = this.containers.get(stack[i])!;
+      if (b.boundWi < 0 && (b.truckRef ?? -1) < 0) continue;
+      const list = this.digs.get(b.id) ?? [];
+      list.push({ box: top.id, t: top.yIn?.t ?? 0, by: top.yIn?.by ?? 'before' });
+      this.digs.set(b.id, list);
+    }
+  }
+
+  /** The box reaches its vehicle: if boxes had to be dug off it, record what that cost and why. */
+  private traceHandover(r: RS, cl: Client, box: string, from: { bay: number; row: number }): void {
+    const digs = this.digs.get(box);
+    if (!digs) return;
+    this.digs.delete(box);
+    const since = cl.kind === 'tractor' ? cl.t.legSince : cl.k.tTP >= 0 ? cl.k.tTP : this.t;
+    const tr: YardTrace = { t: this.t, rs: r.id, box, client: this.clientName(cl), tp: this.layout.net.stands[cl.stand].name, forCrane: cl.kind === 'tractor', wait: Math.max(0, this.t - since), bay: from.bay, row: from.row, digs };
+    this.traces.push(tr);
+    if (this.traces.length > 200) this.traces.splice(0, this.traces.length - 200);
   }
 
   // ---------------------------------------------------------------- KPIs / fingerprint

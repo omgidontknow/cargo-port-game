@@ -172,3 +172,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Score**: overall total kept, shown with a grade per dimension (e.g. moves/h, rehandles, truck turn time); personal best for each. Resolves pillars P7 vs §3.4 in favour of a total, with the breakdown so trade-offs stay visible.
 - **No early end**: mistakes never end a shift; always recoverable (brief §9).
 - **Yard slot hints**: on by default in the first yard shift, off after (switchable).
+
+## 2026-12-14 · Impact proposal part 1 (yard) as built
+- **Causal traces** are recorded in the sim (`Sim.traces`) at the moment a dug-out box reaches its vehicle: each box lifted off a box that a vehicle or the ship is waiting for (`boundWi`/`truckRef`) is remembered with who last put it down (`Container.yIn`). Deterministic, no RNG; replays rebuild them. Wait = whole time the vehicle stood at the TP (honest and simple; it includes time the machine spent elsewhere).
+- **Same-shift payoff** needed no scenario change: the yard stint's ship already loads exports from the yard during the shift, so burying them bites within the hour. The proposal's "dwell fade" cue was swapped for a "you put it there" marker, which serves the trace better in a one-hour shift.
+- **Slot hints** reuse the blocked-box rule (A-023), now ordering exports by ship then weight. First-shift default via a browser counter of finished yard shifts.
+- **Per-area grades** come from the existing penalties grouped by area, each graded against its own cap, so the overall total is unchanged.

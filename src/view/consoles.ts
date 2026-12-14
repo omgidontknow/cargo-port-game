@@ -1,5 +1,6 @@
 import type { Sim, RsOrder, Spot } from '../sim/sim';
-import type { Truck, GateReason, GateShown, GateCase, GateDecision } from '../sim/types';
+import type { Truck, GateReason, GateShown, GateCase, GateDecision, YardTrace } from '../sim/types';
+import { slotHint } from '../sim/stint';
 import { formatContainerNumber as fmt, isValidContainerNumber } from '../sim/iso6346';
 import { EXPECTED, REASON_LABEL } from '../sim/landside';
 import type { Highlights } from './world';
@@ -334,7 +335,28 @@ export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean, shots?
 // =====================================================================================================
 // Yard operator console (reach stacker)
 // =====================================================================================================
-export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean }
+/** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
+export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null }
+
+/** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
+export function traceText(tr: YardTrace, shiftStart = 0): string {
+  const n = tr.digs.length;
+  const yours = (d: YardTrace['digs'][number]) => d.by === 'you' && d.t >= shiftStart;
+  const before = (d: YardTrace['digs'][number]) => !yours(d) && (d.by === 'before' || d.t < shiftStart);
+  let why: string;
+  if (n === 1) {
+    const d = tr.digs[0];
+    why = yours(d) ? `you put ${fmt(d.box)} on it at ${hhmm(d.t)}` : before(d) ? `${fmt(d.box)} was already on it when your shift began` : `${d.by} put ${fmt(d.box)} on it at ${hhmm(d.t)}`;
+  } else {
+    const mine = tr.digs.filter(yours), old = tr.digs.filter(before).length, other = n - mine.length - old;
+    const parts: string[] = [];
+    if (mine.length) parts.push(`you put ${mine.length} there (first at ${hhmm(Math.min(...mine.map((d) => d.t)))})`);
+    if (old) parts.push(`${old} ${old === 1 ? 'was' : 'were'} already there when your shift began`);
+    if (other) parts.push(`${other} put there by ${[...new Set(tr.digs.filter((d) => !yours(d) && !before(d)).map((d) => d.by))].join(', ')}`);
+    why = parts.join('; ');
+  }
+  return `<b>${tr.client}</b>${tr.forCrane ? ' (loading STS1)' : ''} waited ${mins(tr.wait)} at ${tr.tp} ← ${fmt(tr.box)} was under ${n} box${n > 1 ? 'es' : ''} ← ${why}`;
+}
 
 interface Job { stand: number; name: string; vehicle: string; kind: 'drop' | 'collect'; box: string; ready: boolean; since: number; truck: boolean }
 
@@ -402,6 +424,15 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   if (job) { const c = sim.clientAt(job.stand); if (c) hl.vehicles.add(c.kind === 'tractor' ? c.t.id : c.k.id); }
   if (wantedSpot) hl.stacks.push({ bay: wantedSpot.bay, row: wantedSpot.row, color: '#56b4e9' });
   if (ui.src) hl.stacks.push({ bay: ui.src.bay, row: ui.src.row, color: '#f0e442' });
+  if (ui.focus) hl.stacks.push({ bay: ui.focus.bay, row: ui.focus.row, color: '#d55e00' });
+  // The box in hand, for slot hints: the one a vehicle is dropping, or the top box of the stack being moved.
+  let inHand: string | null = null;
+  if (job?.kind === 'drop') inHand = job.box;
+  else if (ui.src) { const st = sim.yard.stacks[ui.src.bay][ui.src.row]; inHand = st[st.length - 1] ?? null; }
+  const showSlots = ui.slots && !!inHand;
+  const shipCall = sim.calls[sim.activeCall];
+  const thisShip = shipCall && shipCall.status !== 'gone' ? shipCall.id : -1;
+  const t0 = sim.scenario.stint?.start ?? 0;
 
   let hint = 'Pick a job below, or tap a stack to move its top box.';
   if (ui.src) hint = `Tap the stack where the top box of ${posOf(ui.src)} should go (tap it again to cancel).`;
@@ -430,18 +461,26 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
         const id = st[t];
         const c = id ? sim.containers.get(id) : undefined;
         const want = id && wanted && id === wanted.id;
-        tiers.push(c ? `<i class="b ${c.flow === 'IMP' ? 'imp' : 'exp'} ${want ? 'want' : ''}">${c.flow === 'IMP' ? '' : c.wclass}</i>` : '<i class="e"></i>');
+        const cls = !c ? '' : c.flow === 'IMP' ? 'imp' : c.outCall === thisShip ? 'exp' : 'exp nx';
+        const mine = c?.yIn?.by === 'you' && c.yIn.t >= t0;
+        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''}">${c.flow === 'IMP' ? '' : c.wclass}</i>` : '<i class="e"></i>');
       }
       const s = { bay, row };
       const isSrc = ui.src && spotKey(ui.src) === spotKey(s);
       const full = heightAfterQueue(sim, rsId, s) >= max;
-      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}">${tiers.join('')}</button>`);
+      const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
+      const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
+      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}">${tiers.join('')}</button>`);
     }
   }
   const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
   const doing = r.program ? `${r.current ? orderText(sim, r.current) : ''} · ${r.program.current?.label ?? ''}` : 'idle';
   const queue = r.orders.map((o, i) => `<span class="q">${i + 1}. ${orderText(sim, o)}</span>`).join(' ');
   const sug = ui.hint ? sim.autoRsOrder(r) : null;
+  const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
+  const traceRows = traces.length
+    ? traces.map(({ tr, i }) => `<button class="trace ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</button>`).join('')
+    : '<div class="dim">Nothing yet. When a vehicle waits because its box was buried, the cause shows here.</div>';
   return `
     <h3>${term('RS', 'Reach stacker')} ${r.name} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
@@ -452,11 +491,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
-    <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span></h3>
+    <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
-    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export (weight class: ${term('Stacking', 'heavy loads first')}) <i class="b want"></i> box wanted</div>
+    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b mine"></i> you put it there <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
+    <h3>What cost you time</h3>
+    ${plainLine(ui.plain, 'Each line traces a wait back to its cause: which vehicle waited, which box was buried, and who put the box on top of it. Tap a line to see the stack.')}
+    <div class="traces">${traceRows}</div>
     ${plainLine(ui.plain, 'A bird\'s-eye map of your stacks. Each square is one stack seen from the side: the bottom box went down first. To reach a box you must first move every box on top of it: each such move is a rehandle, which is wasted time. Tap a stack to put a box there, or to move its top box somewhere else.')}
-    ${plainLine(ui.plain, 'Blue = imports: they leave by truck at times nobody knows. Orange = exports waiting for the next ship; H/M/L = heavy/medium/light. Heavy boxes are loaded onto the ship first, so they should sit on top. Try not to put imports on exports or the other way round.')}`;
+    ${plainLine(ui.plain, 'Blue = imports: they leave by truck at times nobody knows. Orange = exports for the ship that is working now; pale striped orange = exports for the next ship, which leave later. H/M/L = heavy/medium/light. Heavy boxes are loaded onto the ship first, so they should sit on top. Try not to put imports on exports or the other way round.')}`;
 }
 
 /** Turn a tap on a stack into reach-stacker orders. Returns the order to send, or null (selection changed). */

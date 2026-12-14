@@ -133,7 +133,17 @@ i.b, i.e { display: block; height: 12px; border-radius: 2px; font-style: normal;
 i.e { background: transparent; border: 1px dashed #2f3a43; }
 i.b.imp { background: #56b4e9; } i.b.exp { background: #e69f00; }
 i.b.want { outline: 2px solid #fff; outline-offset: -1px; }
+i.b.exp.nx { background: repeating-linear-gradient(135deg, #f6d48a 0 3px, #b9852a 3px 5px); }
+i.b.mine { box-shadow: inset 0 -3px 0 #fff; }
+.plan .stk.good { border-color: #4caf7a; box-shadow: 0 0 0 1px #4caf7a inset; }
+.plan .stk.risky { border-color: #e0a030; box-shadow: 0 0 0 1px #e0a030 inset; }
+.plan .stk.focus { border-color: #d55e00; box-shadow: 0 0 0 2px #d55e00 inset; }
+.okc { color: #6fd39a; } .riskc { color: #f0b84a; }
+.traces { display: grid; gap: 4px; }
+.traces .trace { text-align: left; line-height: 1.4; font-size: 12px; }
+.traces .trace.on { border-color: #d55e00; }
 .legendline i.b { display: inline-block; width: 16px; vertical-align: middle; margin: 0 2px 0 8px; }
+.legendline i.b.mine { background: #5a6670; }
 #modal { position: fixed; inset: 0; background: rgba(5,8,10,.66); z-index: 20; display: flex; align-items: center; justify-content: center; padding: 12px; }
 #modal[hidden] { display: none; }
 #modal .sheet { background: var(--panel); border: 1px solid #3a4853; border-radius: 8px; max-width: 620px; width: 100%; max-height: 92vh; overflow-y: auto; padding: 16px 18px; line-height: 1.5; }
@@ -279,3 +289,4 @@ body.bigMap #barR { display: none; }
 @media (min-width: 1500px) { #bar .title .dim { display: inline; } #scenario { max-width: 260px; } }
 
 #speeds.paused button.on { background: #1f3342; border-style: dashed; opacity: .8; }
+.traces { margin-bottom: 10px; }

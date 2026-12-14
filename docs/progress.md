@@ -14,20 +14,23 @@ _Updated before every merge to `main`._
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
 - Two map views: site plan (to scale, aerial style) and schematic (every road at its true length, bent into an L to fit the screen; turned on its side on a phone). Berth moved 50 m west for it.
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
+- Impact proposal v2, part 1 (yard): causal traces ("what cost you time"), slot hints (first shift on), this-ship/next-ship and "yours" cues in the block plan, debrief with overall total + per-area grades + personal bests + biggest time losses.
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
 - Design pillars `docs/00_AGENCY_AND_FUN.md` added as the top design source; Claude's "Proposed addition" blocks await the owner's accept or cut.
-- Owner reading `docs/plans/IMPACT_PROPOSAL.md` v2 (rewritten against the pillars: yard first, radio calls and map signals, causal traces, per-dimension grades, gate as flow). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
+- Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): part 1 (yard) built; next part 2 (radio calls, map signals, health strip, waves). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
 
 ## Known issues
 - On a phone the whole-map view is small; the schematic turns on its side to help, or use My area or pinch.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes (decisions.md).
+- Per-area grades judge only what happened: a yard player who does nothing still gets A for rehandles (the overall total and productivity grade catch it).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Accept/cut the proposed pillar additions; build impact proposal v2 (owner answered its open questions 2026-12-14); decide C2, then `v0.2-playtest`.
-3. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.
+2. Owner playtests the yard changes; accept/cut the proposed pillar additions; decide C2.
+3. Impact proposal part 2 (radio calls, map signals, health strip, waves), then part 3 (gate as flow), then `v0.2-playtest`.
+4. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.

@@ -1,5 +1,5 @@
 import type { Sim } from './sim';
-import type { Container, GateDecision } from './types';
+import type { Container, GateDecision, YardTrace } from './types';
 
 /**
  * Stint debrief (docs/01 §3 Act I): real KPI names, an INVENTED score (A-022) and the mistakes that cost points.
@@ -18,7 +18,12 @@ export interface StintReport {
   mistakes: string[];
   /** Truck id behind each mistake (gate only; same order as `mistakes`), for the review pop-up. */
   mistakeRefs: number[];
+  /** Grade per dimension alongside the overall total (owner decision 2026-12-14). */
+  dims: Dim[];
+  /** Yard: the biggest time losses with their causes (pillars §6). */
+  losses: YardTrace[];
 }
+export interface Dim { key: string; label: string; score: number; grade: string }
 
 const grade = (s: number) => (s >= 90 ? 'A' : s >= 75 ? 'B' : s >= 60 ? 'C' : s >= 40 ? 'D' : 'E');
 const mm = (sec: number) => `${(sec / 60).toFixed(1)} min`;
@@ -32,10 +37,19 @@ export function stintReport(sim: Sim): StintReport | null {
   return s.role === 'gate' ? gateReport(sim, t0, t1, minutes) : yardReport(sim, t0, t1, minutes);
 }
 
-function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: { what: string; points: number }[], mistakes: string[], mistakeRefs: number[] = []): StintReport {
+type Penalty = { what: string; points: number; dim: string };
+/** Dimensions: key, label and the most points its penalties can take (a dimension's grade is its share kept). */
+type DimDef = { key: string; label: string; max: number };
+
+function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: Penalty[], defs: DimDef[], mistakes: string[], mistakeRefs: number[] = [], losses: YardTrace[] = []): StintReport {
   const lost = penalties.reduce((a, p) => a + p.points, 0);
   const score = Math.max(0, Math.round(100 - lost));
-  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5), mistakes, mistakeRefs };
+  const dims = defs.map((d) => {
+    const p = penalties.filter((x) => x.dim === d.key).reduce((a, x) => a + x.points, 0);
+    const sc = Math.max(0, Math.round(100 * (1 - p / d.max)));
+    return { key: d.key, label: d.label, score: sc, grade: grade(sc) };
+  });
+  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5).map(({ what, points }) => ({ what, points })), mistakes, mistakeRefs, dims, losses };
 }
 
 function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
@@ -60,22 +74,28 @@ function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { label: 'Trouble ticket rate', value: decided.length ? `${Math.round((100 * tickets) / decided.length)}%` : '-', term: 'Trouble', note: 'real terminals: about 5%' },
     { label: 'Trucks still queuing outside', value: String(queued) },
   ];
-  const penalties = [
-    { what: `Admitted a truck that should have been stopped (${count('wrongAdmit')})`, points: 15 * count('wrongAdmit') },
-    { what: `Box on hold left the terminal (${held})`, points: 10 * held },
-    { what: `Wrong box number recorded (${count('inventory')})`, points: 10 * count('inventory') },
-    { what: `Refused a truck that could be fixed (${count('wrongRefuse')})`, points: 6 * count('wrongRefuse') },
-    { what: `Needless trouble tickets (${count('needlessTicket')})`, points: 4 * count('needlessTicket') },
-    { what: `Unfixable problem sent to the window (${count('slowButSafe')})`, points: 2 * count('slowButSafe') },
-    { what: `Wrong reason given (${count('wrongReason')})`, points: 2 * count('wrongReason') },
-    { what: `Slow gate (avg ${mm(avgWait)} per truck; target under 2 min)`, points: Math.min(40, Math.max(0, (avgWait - 120) / 60) * 4) },
+  const penalties: Penalty[] = [
+    { what: `Admitted a truck that should have been stopped (${count('wrongAdmit')})`, points: 15 * count('wrongAdmit'), dim: 'security' },
+    { what: `Box on hold left the terminal (${held})`, points: 10 * held, dim: 'security' },
+    { what: `Wrong box number recorded (${count('inventory')})`, points: 10 * count('inventory'), dim: 'records' },
+    { what: `Refused a truck that could be fixed (${count('wrongRefuse')})`, points: 6 * count('wrongRefuse'), dim: 'service' },
+    { what: `Needless trouble tickets (${count('needlessTicket')})`, points: 4 * count('needlessTicket'), dim: 'service' },
+    { what: `Unfixable problem sent to the window (${count('slowButSafe')})`, points: 2 * count('slowButSafe'), dim: 'service' },
+    { what: `Wrong reason given (${count('wrongReason')})`, points: 2 * count('wrongReason'), dim: 'records' },
+    { what: `Slow gate (avg ${mm(avgWait)} per truck; target under 2 min)`, points: Math.min(40, Math.max(0, (avgWait - 120) / 60) * 4), dim: 'speed' },
+  ];
+  const defs: DimDef[] = [
+    { key: 'security', label: 'Nothing wrong got through', max: 30 },
+    { key: 'service', label: 'Hauliers served fairly', max: 24 },
+    { key: 'records', label: 'Records right', max: 20 },
+    { key: 'speed', label: 'Gate speed', max: 40 },
   ];
   const wrong = decided.filter((d) => !d.d.correct);
   const mistakes = wrong.map((d) => `${fmtT(d.t)} ${d.plate}: ${d.d.verdict}. Should be: ${d.d.expected}.`);
-  return finish('gate', sim.scenario.stint!.title, minutes, sim.stintEnded, lines, penalties, mistakes, wrong.map((d) => d.truck));
+  return finish('gate', sim.scenario.stint!.title, minutes, sim.stintEnded, lines, penalties, defs, mistakes, wrong.map((d) => d.truck));
 }
 
-function yardReport(sim: Sim, _t0: number, _t1: number, minutes: number): StintReport {
+function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
   const s = sim.scenario.stint!;
   const r = sim.rs[s.rs ?? 0];
   const snap = sim.stintSnap!;
@@ -95,19 +115,43 @@ function yardReport(sim: Sim, _t0: number, _t1: number, minutes: number): StintR
     { label: 'Crane waiting (tractors + yard)', value: mm(craneWait), term: 'Starvation' },
     { label: 'Blocked boxes in your bays', value: `${blocked} (${blockedDelta >= 0 ? '+' : ''}${blockedDelta} since you started)`, term: 'Blocked', note: 'boxes with a later-leaving box on top: future rehandles' },
   ];
-  const penalties = [
-    { what: `Rehandles (${shifts})`, points: Math.min(30, shifts * 1.5) },
-    { what: `Vehicles waited ${mm(avgWait)} per move (target under 4 min)`, points: Math.min(30, Math.max(0, (avgWait - 240) / 60) * 3) },
-    { what: `Low productivity (${perH.toFixed(1)} moves/h; target 12+)`, points: Math.min(30, Math.max(0, 12 - perH) * 3) },
-    { what: `More blocked boxes than you started with (+${Math.max(0, blockedDelta)})`, points: Math.min(20, Math.max(0, blockedDelta) * 1) },
+  const penalties: Penalty[] = [
+    { what: `Rehandles (${shifts})`, points: Math.min(30, shifts * 1.5), dim: 'rehandles' },
+    { what: `Vehicles waited ${mm(avgWait)} per move (target under 4 min)`, points: Math.min(30, Math.max(0, (avgWait - 240) / 60) * 3), dim: 'wait' },
+    { what: `Low productivity (${perH.toFixed(1)} moves/h; target 12+)`, points: Math.min(30, Math.max(0, 12 - perH) * 3), dim: 'moves' },
+    { what: `More blocked boxes than you started with (+${Math.max(0, blockedDelta)})`, points: Math.min(20, Math.max(0, blockedDelta) * 1), dim: 'order' },
   ];
-  return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, []);
+  const defs: DimDef[] = [
+    { key: 'moves', label: 'Productivity (moves/h)', max: 30 },
+    { key: 'wait', label: 'Vehicle wait', max: 30 },
+    { key: 'rehandles', label: 'Rehandles', max: 30 },
+    { key: 'order', label: 'Yard left tidy', max: 20 },
+  ];
+  // Biggest time losses: your vehicles that waited while you dug their box out, longest first.
+  const losses = sim.traces.filter((x) => x.rs === r.id && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);
+  return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], losses);
 }
 
-/** Group a box leaves by: imports any time (customers decide), exports heavy first (domain §7.1). */
+/** Order a box leaves in: imports any time (customers decide); exports by ship, then heavy first (domain §7.1). */
 function rank(c: Container): number | null {
   if (c.flow === 'IMP') return null;
-  return c.wclass === 'H' ? 1 : c.wclass === 'M' ? 2 : 3;
+  const call = c.outCall >= 0 ? c.outCall : 99;
+  return call * 10 + (c.wclass === 'H' ? 1 : c.wclass === 'M' ? 2 : 3);
+}
+
+/** Does `above`, sitting over `below`, block it (it will probably have to be moved first)? INVENTED metric, A-023. */
+export function blocks(below: Container, above: Container): boolean {
+  const rb = rank(below), ra = rank(above);
+  return (rb !== null && ra === null) || (rb === null && ra !== null) || (rb !== null && ra !== null && ra > rb);
+}
+
+/** Slot hint (INVENTED aid): would landing `box` on this stack block a box already in it? null = stack full. */
+export function slotHint(sim: Sim, boxId: string, bay: number, row: number): 'good' | 'risky' | null {
+  const box = sim.containers.get(boxId);
+  const st = sim.yard.stacks[bay][row];
+  if (!box || st.length >= sim.yard.maxTiers[row]) return null;
+  for (const id of st) { if (id === boxId) continue; const b = sim.containers.get(id); if (b && blocks(b, box)) return 'risky'; }
+  return 'good';
 }
 
 /**
@@ -119,18 +163,13 @@ export function blockedBoxes(sim: Sim, zone: number): number {
   for (const bay of sim.yard.baysInZone(zone)) for (const stack of sim.yard.stacks[bay]) {
     for (let i = 0; i < stack.length; i++) {
       const b = sim.containers.get(stack[i])!;
-      const rb = rank(b);
-      for (let j = i + 1; j < stack.length; j++) {
-        const a = sim.containers.get(stack[j])!;
-        const ra = rank(a);
-        if ((rb !== null && ra === null) || (rb === null && ra !== null) || (rb !== null && ra !== null && ra > rb)) { n++; break; }
-      }
+      for (let j = i + 1; j < stack.length; j++) if (blocks(b, sim.containers.get(stack[j])!)) { n++; break; }
     }
   }
   return n;
 }
 
-function fmtT(t: number): string {
+export function fmtT(t: number): string {
   const h = Math.floor(t / 3600) % 24, m = Math.floor((t % 3600) / 60);
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
