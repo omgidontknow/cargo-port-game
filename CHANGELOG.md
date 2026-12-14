@@ -6,9 +6,6 @@
 - A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.
 - A collection you're digging out shows an amber tag: "digging ordered: 1 more to move", or "on top once dug out: tap its stack to hand it over" when only the hand-over is left.
 
-### Schematic: articulated trucks
-- Tractors and road trucks are drawn as a rigid cab and a rigid trailer joined at the hitch, instead of bending along the road like a snake. The trailer is towed: its rear follows the hitch at a fixed distance, so it swings smoothly through bends and cuts inside them (off-tracking), as real ones do.
-
 ### Yard operator: see your past self (impact proposal v2, part 1)
 - **What cost you time**: when a vehicle waits because its box was buried, the yard console traces it: "T5 (loading STS1) waited 3.8 min at TP4 ← NWLU 100140 5 was under 1 box ← you put NWLU 100164 2 on it at 01:08". Tap a line to mark the stack.
 - **Slot hints**: with a box in hand, stacks are outlined green (good slot) or amber (would bury a box). On for your first yard shift, then off; the "Slot hints" button switches them.

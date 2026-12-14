@@ -52,28 +52,3 @@ describe('schematic diagram', () => {
     });
   }
 });
-
-describe('Schematic: articulated trucks', () => {
-  it('the trailer keeps its length and swings smoothly through bends (no jumps)', async () => {
-    const { GameLoop } = await import('../src/game/loop');
-    const { trailerRear } = await import('../src/view/schematic');
-    const g = new GameLoop('gate-stint', 2);
-    const D = new Diagram(g.sim.layout);
-    const last = new Map<number, { x: number; y: number }>();
-    let checked = 0;
-    for (let i = 0; i < 4000; i++) {
-      for (const k of g.sim.landside!.trucks) if (k.state === 'atGate' && !k.decision) g.command({ type: 'GATE', truck: k.id, action: 'ADMIT' });
-      g.sim.step();
-      for (const k of g.sim.landside!.trucks) {
-        if (!k.veh) continue;
-        const v = k.veh, len = v.len - 3.2;
-        const hitch = D.routeAt(v, v.s - 3.2), rear = trailerRear(D, v, v.s - 3.2, len);
-        expect(Math.abs(Math.hypot(hitch.x - rear.x, hitch.y - rear.y) - len)).toBeLessThan(0.05);
-        const p = last.get(k.id);
-        if (p) expect(Math.hypot(rear.x - p.x, rear.y - p.y)).toBeLessThan(6); // one 0.5 s tick of driving; a snap back onto the road would be ~16 m
-        last.set(k.id, rear); checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(1000);
-  });
-});

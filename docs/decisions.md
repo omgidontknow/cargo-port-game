@@ -178,3 +178,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Same-shift payoff** needed no scenario change: the yard stint's ship already loads exports from the yard during the shift, so burying them bites within the hour. The proposal's "dwell fade" cue was swapped for a "you put it there" marker, which serves the trace better in a one-hour shift.
 - **Slot hints** reuse the blocked-box rule (A-023), now ordering exports by ship then weight. First-shift default via a browser counter of finished yard shifts.
 - **Per-area grades** come from the existing penalties grouped by area, each graded against its own cap, so the overall total is unchanged.
+
+## 2026-12-14 · Schematic vehicles stay drawn along the road (owner)
+- Tried a rigid cab + trailer (first pinned to the road, then towed with off-tracking); owner preferred the original drawing: the body laid along the road centreline, as the map has done since Phase 0. Reverted.
