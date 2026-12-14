@@ -6,6 +6,7 @@ _Updated before every merge to `main`._
 **Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
 
 ## Done
+- Pillars doc reviewed with the owner: P10–P12, phone tap-then-tap, attention, learnable people (real firms' names, legal risk flagged), rules as a toy, four more decisions, time compression, seeded challenges accepted; two extra checklist questions cut.
 - Fun demo "Feed the crane" (three versions) tried and shelved: not fun yet; BACKLOG #19 to revisit.
 - Phase 0: deterministic sim core, reservation traffic, STS + reach stacker ops, ship call, KPIs, debug view, soak (see CHANGELOG).
 - Foundations: game loop with command log, input → action layer, saves, `?dev=1` dev menu, harness in `npm run check`, CI, per-branch previews, phone layout.
@@ -19,8 +20,7 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Design pillars `docs/00_AGENCY_AND_FUN.md` added as the top design source; Claude's "Proposed addition" blocks await the owner's accept or cut.
-- Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): part 1 (yard) built; next part 2 (radio calls, map signals, health strip, waves). C2 (more kinds of misread) awaits a decision; C3 (typed correction) is built.
+- Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): part 1 (yard) built; next part 2 (radio calls, map signals, health strip, waves). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
 - On a phone the whole-map view is small; the schematic turns on its side to help, or use My area or pinch.
@@ -32,6 +32,6 @@ _Updated before every merge to `main`._
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Owner playtests the yard changes; accept/cut the proposed pillar additions; decide C2.
+2. Owner playtests the yard changes.
 3. Impact proposal part 2 (radio calls, map signals, health strip, waves), then part 3 (gate as flow), then `v0.2-playtest`.
 4. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.

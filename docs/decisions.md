@@ -203,3 +203,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Owner verdict on v3: not fun as it is, but worth more experiments later. Removed from the branch so it can merge; the code is in git history at ff2633f. BACKLOG #19.
 - Lessons: free resources gave no choices (v1); scarcity made the player wait (v2); a stream of orders kept the player busy but wasn't enough on its own (v3). Being busy isn't fun by itself: the next experiment needs decisions whose consequences you can see and that you care about.
 
+## 2026-12-14 · Pillars doc review (owner)
+- Accepted into `docs/00_AGENCY_AND_FUN.md`: pillars P10 Real knowledge pays, P11 Rhythm and flow, P12 Stakes beyond the shift; phone tap-then-tap (§3.1); attention is the scarce resource (as written, §3.2); learnable people (§3.3); rules as a toy (§3.6); restows, load-order edits, empties, rail added to the decision inventory (§4); time compression as a realism flag; seeded challenges and replays (§6).
+- Cut: the two extra checklist questions (phone, attention).
+- **Names: owner chose real firms' names where possible**, including for hauliers with habits. Claude flagged a defamation/trademark risk; every real name gets reviewed before any public release, and persons stay invented.
+- C2 (more kinds of misread) parked as BACKLOG #20: close to "not fun".
+

@@ -3,7 +3,7 @@
 > Status: guiding design document. Read this before planning or building any phase.
 > Where an existing phase spec conflicts with these pillars, flag the conflict and propose a change. Don't silently follow either one.
 
-> Owner's document (2026-12-14). Blocks marked **Proposed addition** were suggested by Claude in review and are waiting for the owner to accept or cut them. Until accepted, treat them as suggestions, not rules.
+> Owner's document (2026-12-14). Additions Claude suggested in review were accepted or cut by the owner on 2026-12-14; the accepted ones are now part of the text.
 
 ## 1. The core problem this document solves
 
@@ -33,18 +33,11 @@ Every feature should serve at least one pillar. Use these as a checklist (see §
 | P7 | **Scores worth chasing** | Clear end-of-shift / end-of-vessel metrics: moves/hr, rehandles, truck turn time, berth-window adherence. Keep a personal best per scenario. |
 | P8 | **Things go wrong, and it makes stories** | Breakdowns, late or early ships, weather, wrong data. Disruptions test how well the player recovers. |
 | P9 | **Satisfying to watch** | A smoothly running port must look and feel good. Polish is part of the reward: no traffic overlapping, no stuck vehicles. |
+| P10 | **Real knowledge pays** | Knowing how real terminals work gives the player an edge in play (e.g. grouping exports by port of discharge and weight, keeping cranes fed before tidying the yard). Learning the real job is part of the reward, which is why realism (`06_REALISM_PROTOCOL`) and the codex matter. Realism is a source of fun, not just a constraint. |
+| P11 | **Rhythm and flow** | The best moment is when the operation hums: the crane in a steady cycle, tractors arriving just in time, the gate queue steady. Reward that state so players notice it: sound, a "crane never waited" streak, a satisfying box landing. Extends P9 from "looks good" to "feels good". |
+| P12 | **Stakes beyond the shift** | Short-term play links to a long-term purpose: Coldharbour's future, keeping or losing a shipping service, winning a new one. The acts in the design brief carry this; each stint should say what it means for the terminal. |
 
-> **Proposed addition: more pillars**
->
-> | # | Pillar | What it means here |
-> |---|--------|--------------------|
-> | P10 | **Real knowledge pays** | Knowing how real terminals work gives the player an edge in play (e.g. grouping exports by port of discharge and weight, keeping cranes fed before tidying the yard). Learning the real job is part of the reward, which is why realism (`06_REALISM_PROTOCOL`) and the codex matter. Realism is a source of fun, not just a constraint. |
-> | P11 | **Rhythm and flow** | The best moment is when the operation hums: the crane in a steady cycle, tractors arriving just in time, the gate queue steady. Reward that state so players notice it: sound, a "crane never waited" streak, a satisfying box landing. Extends P9 from "looks good" to "feels good". |
-> | P12 | **Stakes beyond the shift** | Short-term play links to a long-term purpose: Coldharbour's future, keeping or losing a shipping service, winning a new one. The acts in the design brief carry this; each stint should say what it means for the terminal. |
->
-> **P7 and §3.4 pull apart** ("scores worth chasing" vs "no single score"). Suggested resolution: a grade per dimension (crane productivity, rehandles, truck turn time, schedule), each with its own personal best, and no combined total.
->
-> **Owner decision (2026-12-14):** keep an overall total, shown alongside the per-dimension grades, each with a personal best. §3.4 still applies to the design: no single number may be maximisable in a way that plays the game for you.
+**Scores (P7 with §3.4), owner decision 2026-12-14:** an overall total shown alongside a grade per dimension (e.g. crane productivity, rehandles, truck turn time, schedule), each with a personal best. §3.4 still applies to the design: no single number may be maximisable in a way that plays the game for you.
 
 ---
 
@@ -57,13 +50,13 @@ Apply these rules to every player-facing decision.
 - The yard must show the information needed to judge by eye: stack height, port of discharge, weight class, reefer/hazardous status, and how long each box has been in the yard. Colour, shape and pattern carry this, so players don't have to open a table.
 - Avoid flows where the player picks from a list as the main interaction. Lists are fine for detail and confirmation, not for primary play.
 
-> **Proposed addition: phone version of "spatial".** Dragging to a small target is fiddly on a phone. Every map interaction must also work as **tap the thing, then tap the target**, with large tap targets and a confirm step for costly moves. Same named action on mouse, keyboard and touch (`src/input/actions.ts`).
+- **Phone version.** Dragging to a small target is fiddly on a phone. Every map interaction must also work as **tap the thing, then tap the target**, with large tap targets and a confirm step for costly moves. Same named action on mouse, keyboard and touch (`src/input/actions.ts`).
 
 ### 3.2 Real time, with pressure
 - Main play runs in real time (with pause/speed controls tuned per role; see §5).
 - A slightly imperfect decision made quickly should usually beat a perfect decision made late. A waiting crane costs money every second.
 
-> **Proposed addition: attention is the scarce resource.** As in ATC, much of the skill is knowing where to look next. A port has many places needing attention at once, so the game should steer attention, not just display state: radio calls and map signals that pull the eye, a one-tap jump to the trouble spot, and rising urgency that is visible at a glance. Design each role's screen around "what needs me now?".
+- **Attention is the scarce resource.** As in ATC, much of the skill is knowing where to look next. A port has many places needing attention at once, so the game should steer attention, not just display state: radio calls and map signals that pull the eye, a one-tap jump to the trouble spot, and rising urgency that is visible at a glance. Design each role's screen around "what needs me now?".
 
 ### 3.3 Soft, messy information
 The simulation must include information that is uncertain or qualitative, where human judgement has an edge:
@@ -73,7 +66,8 @@ The simulation must include information that is uncertain or qualitative, where 
 - Data that can be wrong (e.g. a declared weight that's incorrect, flagged by a planner's note).
 - Load plans / stowage info that arrives late or changes.
 
-> **Proposed addition: learnable people.** Give the soft information names and habits: crane drivers, gate staff, hauliers ("Ostley's trucks are always early; Fenmoor's paperwork is often wrong"). Cheap to build, characterful, and it rewards players who pay attention (P10).
+- **Learnable people.** Give the soft information names and habits: crane drivers, gate staff, hauliers ("Ostley's trucks are always early; Fenmoor's paperwork is often wrong"). Cheap to build, characterful, and it rewards players who pay attention (P10).
+- **Names (owner decision 2026-12-14): use real firms' names where possible.** ⚠ Claude flagged the risk: giving a real company invented habits (late trucks, wrong paperwork) can be defamatory, and using its name or brand can raise trademark issues. Review every real name before any public release; persons stay invented.
 
 ### 3.4 Conflicting goals, no single score
 - At planner level and above, the player balances goals that compete with each other: customer relationships, berth windows, labour/overtime limits, equipment wear, cost.
@@ -88,7 +82,7 @@ The simulation must include information that is uncertain or qualitative, where 
 - It's deliberately imperfect in **realistic, learnable ways**: greedy / short-sighted, and blind to soft information (doesn't know a ship is running late, doesn't know a machine is flaky, trusts wrong data).
 - A large part of the player's skill at higher levels is spotting when the computer is about to make a bad call. This matches how real terminal planners work.
 
-> **Proposed addition: rules as a toy.** At planner level, writing a stacking or dispatch rule and watching it play out (and fail) is fun in itself, not only a way to remove tedium. Make rules quick to try and easy to compare: run the same shift with two rules, see the difference.
+- **Rules as a toy.** At planner level, writing a stacking or dispatch rule and watching it play out (and fail) is fun in itself, not only a way to remove tedium. Make rules quick to try and easy to compare: run the same shift with two rules, see the difference.
 
 ---
 
@@ -109,15 +103,10 @@ The real decisions available in a container terminal. Phases should introduce th
 | Commercial | Accept a late ship that bumps another; take on contracts | Revenue/reputation vs schedule risk |
 | Labour & equipment | Call an extra crew on overtime; push equipment due for maintenance | Cost / breakdown risk vs throughput |
 | Constraints | Reefer plugs, hazardous segregation, weight classes, port of discharge grouping | Limits that turn placement into a puzzle |
-
-> **Proposed addition: missing decisions.**
->
-> | Area | Decision | Key trade-off |
-> |------|----------|---------------|
-> | Ship | Restows: move a box on board now, or leave it and pay at the next port | Crane time now vs cost/relationship later |
-> | Ship | Edit the load sequence when a box is late or buried | Keep the plan vs keep the crane moving |
-> | Empties | Where to stack empties; when to release them to lines | Yard space vs line service |
-> | Rail (later) | Train load order and cut-off | Rail window vs yard workload |
+| Ship | Restows: move a box on board now, or leave it and pay at the next port | Crane time now vs cost/relationship later |
+| Ship | Edit the load sequence when a box is late or buried | Keep the plan vs keep the crane moving |
+| Empties | Where to stack empties; when to release them to lines | Yard space vs line service |
+| Rail (later) | Train load order and cut-off | Rail window vs yard workload |
 
 ---
 
@@ -148,9 +137,9 @@ The weakness of port time horizons is that cause and effect drift too far apart 
 - **End-of-period debrief:** KPIs, the biggest time-losses with their causes, and comparison with personal best.
 - **Time compression** so a decision and its consequence fall within one play session.
 
-> **Proposed addition: time compression is a design job, and a realism flag.** Real placement mistakes often show days later (when the ship loads). Bringing cause and effect into one session needs scenarios built for it (e.g. an export receiving window that ends with its ship's call in the same shift), plus fast-forward through quiet stretches. Tag each compression SIMPLIFIED in `ASSUMPTIONS.md`; never silently shrink real durations.
+- **Time compression is a design job, and a realism flag.** Real placement mistakes often show days later (when the ship loads). Bringing cause and effect into one session needs scenarios built for it (e.g. an export receiving window that ends with its ship's call in the same shift), plus fast-forward through quiet stretches. Tag each compression SIMPLIFIED in `ASSUMPTIONS.md`; never silently shrink real durations.
 
-> **Proposed addition: seeded challenges and replays.** The sim is deterministic from a seed, so a shared seeded shift (daily or weekly) costs little: everyone plays the same ships, trucks and breakdowns, so scores and personal bests are directly comparable. Replays of a shift (already a command log) can show where the player lost time. Disruption scenarios can be framed as rescues ("the night shift left the yard a mess; the ship berths at 06:00").
+- **Seeded challenges and replays.** The sim is deterministic from a seed, so a shared seeded shift (daily or weekly) costs little: everyone plays the same ships, trucks and breakdowns, so scores and personal bests are directly comparable. Replays of a shift (already a command log) can show where the player lost time. Disruption scenarios can be framed as rescues ("the night shift left the yard a mess; the ship berths at 06:00").
 
 ---
 
@@ -169,10 +158,6 @@ Before implementing a feature, answer these questions in the plan. If an answer 
 9. Does it build from calm to pressure?
 10. Is it realistic? (Flag any assumption about port operations that may be unrealistic.)
 11. Does it meet the polish bar (no overlapping or stuck traffic, readable visuals)?
-
-> **Proposed addition: two more checks.**
-> 12. Does it work on a phone (tap-then-tap, large targets)?
-> 13. Does it steer the player's attention to where it's needed, or does the player have to hunt?
 
 ---
 
