@@ -1,4 +1,4 @@
-import { Demo, TUNE, BLOCK_NAMES, LOOP_Y0, LOOP_Y1, LOOP_X0, LOOP_X1, poseOf, runAuto, naiveDispatch, type Tractor, type Vec } from './sim';
+import { Demo, TUNE, BLOCK_NAMES, LOOP_Y0, LOOP_Y1, LOOP_X0, LOOP_X1, poseOf, smartDispatch, type Tractor, type Vec } from './sim';
 
 const W = 320, H = 252;
 const $ = (id: string) => document.getElementById(id)!;
@@ -15,7 +15,7 @@ let scale = 1, flash: { t: number; msg: string } | null = null;
 // ------------------------------------------------------------------ layout
 function resize(): void {
   const w = canvas.parentElement!.clientWidth;
-  const h = Math.min(w * (H / W), window.innerHeight * 0.62);
+  const h = Math.min(w * (H / W), window.innerHeight * (window.innerWidth < 640 ? 0.42 : 0.62));
   const dpr = window.devicePixelRatio || 1;
   canvas.style.height = `${h}px`;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -41,25 +41,51 @@ canvas.addEventListener('pointerdown', (e) => {
   }
   if (best >= 0) { select(best); return; }
   for (const c of d.cranes) if (Math.abs(p.x - c.x) < 22 && p.y < LOOP_Y0 - 4) { tapCrane(c.id); return; }
+  if (p.y > LOOP_Y1 + 6) { for (const b of d.blocks) if (Math.abs(p.x - b.x) < 42) { tapBlock(b.id); return; } }
+  if (p.x < LOOP_X0 - 4 && p.y > LOOP_Y0) { tapPool(); return; }
   sel = -1; ui();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key >= '1' && e.key <= '5') select(Number(e.key) - 1);
-  else if (e.key === 'q' || e.key === 'Q') tapCrane(0);
-  else if (e.key === 'w' || e.key === 'W') tapCrane(1);
+  const k = e.key.toLowerCase();
+  if (e.key >= '1' && e.key <= '9') { if (Number(e.key) <= d.tractors.length) select(Number(e.key) - 1); }
+  else if (k === 'q') tapCrane(0);
+  else if (k === 'w') tapCrane(1);
+  else if (k === 'a') tapBlock(0);
+  else if (k === 's') tapBlock(1);
+  else if (k === 'd') tapBlock(2);
+  else if (k === 'p') tapPool();
   else if (e.key === ' ') { e.preventDefault(); togglePause(); }
   else if (e.key === 'Escape') { sel = -1; ui(); }
 });
 function select(id: number): void { sel = sel === id ? -1 : id; ui(); }
+/** After an order, pick the tractor that has waited longest for one, so the next order is one tap. */
+function afterOrder(): void {
+  const w = d.tractors.filter((t) => d.waiting(t) && t.idleSince >= 0).sort((a, b) => a.idleSince - b.idleSince);
+  sel = w.length ? w[0].id : -1; ui();
+}
 function tapCrane(cid: number): void {
   if (sel < 0) { toast('Pick a tractor first (tap it, or its button below).'); return; }
   const tr = d.tractors[sel];
   if (tr.job && tr.next === cid) { d.cancelNext(tr.id); toast(`${tr.name}: next job cancelled.`); sel = -1; ui(); return; }
   const busy = !!tr.job;
   const err = d.assign(sel, cid);
-  if (err) toast(err);
-  else toast(busy ? `${tr.name} will go to ${d.cranes[cid].name} when it's free.` : `${tr.name} → ${d.cranes[cid].name}`);
-  sel = -1; ui();
+  if (err) { toast(err); ui(); return; }
+  toast(busy ? `${tr.name} will go to ${d.cranes[cid].name} when it's free.` : `${tr.name} → ${d.cranes[cid].name}`);
+  afterOrder();
+}
+function tapBlock(b: number): void {
+  if (sel < 0) { toast('Pick a tractor with an import first.'); return; }
+  const tr = d.tractors[sel], err = d.sendTo(sel, b);
+  if (err) { toast(err); ui(); return; }
+  toast(`${tr.name}: import → Block ${BLOCK_NAMES[b]}`);
+  afterOrder();
+}
+function tapPool(): void {
+  if (sel < 0) { toast('Pick a tractor first.'); return; }
+  const tr = d.tractors[sel], err = d.park(sel);
+  if (err) { toast(err); ui(); return; }
+  toast(`${tr.name} → pool`);
+  afterOrder();
 }
 function toast(msg: string): void { flash = { t: performance.now(), msg }; }
 function togglePause(): void { if (d.over) return; paused = !paused; ui(); }
@@ -70,7 +96,14 @@ $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; ui(); };
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 function doing(tr: Tractor): string {
   const j = tr.job;
-  if (!j) return tr.stand?.k === 'pool' ? 'idle in the pool' : 'back to the pool';
+  const w = tr.idleSince >= 0 ? ` ${Math.floor(d.t - tr.idleSince)} s` : '';
+  if (d.needsBlock(tr)) return `<b class="late">import: which block?${w}</b>`;
+  if (!j) {
+    if (tr.stand?.k === 'pool' && tr.mode === 'bay') return 'in the pool';
+    if (tr.target?.k === 'pool') return '→ pool';
+    const at = tr.stand?.k === 'crane' ? d.cranes[tr.stand.i].name : tr.stand ? `Block ${BLOCK_NAMES[tr.stand.i]}` : '';
+    return `<b class="late">needs orders · ${at}${w}</b>`;
+  }
   const c = d.cranes[j.crane].name, b = BLOCK_NAMES[j.block];
   if (j.kind === 'DSCH') return j.leg === 0 ? `→ ${c} for a box` : `box → Block ${b}`;
   return j.leg === 0 ? `→ Block ${b} for ${c}'s box` : `box → ${c}`;
@@ -82,8 +115,8 @@ function ui(): void {
   $('pause').textContent = paused ? '▶ Play' : 'Pause';
   $('speed').textContent = `×${speed}`;
   const chips = d.tractors.map((tr) => {
-    const nx = tr.next >= 0 ? `<span class="nx">next: ${d.cranes[tr.next].name}${d.dualAt(tr, d.cranes[tr.next]) ? ' ↻' : ''}</span>` : tr.job ? '<span class="nx none">no next job</span>' : '';
-    return `<button class="chip ${sel === tr.id ? 'sel' : ''} ${!tr.job && tr.next < 0 ? 'idle' : ''}" data-tr="${tr.id}"><span class="nm">${tr.name}</span><span class="st">${doing(tr)}</span>${nx}</button>`;
+    const nx = tr.next >= 0 ? `<span class="nx">next: ${d.cranes[tr.next].name}${d.dualAt(tr, d.cranes[tr.next]) ? ' ↻' : ''}</span>` : '';
+    return `<button class="chip ${sel === tr.id ? 'sel' : ''} ${d.waiting(tr) ? 'idle' : ''}" data-tr="${tr.id}"><span class="nm">${tr.name}</span><span class="st">${doing(tr)}</span>${nx}</button>`;
   }).join('');
   const sp0 = sel >= 0 ? d.tractors[sel] : null, long = d.longCrane();
   const cranes = d.cranes.map((c) => {
@@ -96,20 +129,26 @@ function ui(): void {
     // The crane's next moves: D = needs an empty tractor, A/B/C = needs an export from that block. Taken ones dimmed.
     const seq = c.moves.slice(c.k, c.k + 6).map((x) => `<i class="mv ${x.kind === 'DSCH' ? 'd' : 'l'} ${x.tractor >= 0 ? 'taken' : ''}">${x.kind === 'DSCH' ? '▲' : BLOCK_NAMES[x.block]}</i>`).join('');
     const dual = sp0 && c.phase !== 'done' ? d.dualAt(sp0, c) : null;
-    const hint = sp0 && c.phase !== 'done' ? `<div class="hint ${dual ? 'dual' : ''}">${dual === 'block' ? `↻ dual cycle: picks up ${c.name}'s export where it drops its import` : dual === 'crane' ? `↻ dual cycle: takes ${c.name}'s next import straight back` : 'single trip (one leg empty)'}</div>` : '';
+    const hint = sp0 && c.phase !== 'done' && !d.needsBlock(sp0) ? `<div class="hint ${dual ? 'dual' : ''}">${dual === 'block' ? `↻ its export is right there: no empty run` : dual === 'crane' ? `↻ takes an import straight back: no empty run` : 'one leg empty'}</div>` : '';
     return `<button class="crane ${c.phase === 'ready' && c.waitNow > 1 ? 'waiting' : ''} ${sel >= 0 ? 'target' : ''} ${dual ? 'dualok' : ''}" data-cr="${c.id}"><span class="nm">${c.name}</span>${long === c && c.phase !== 'done' ? ' <span class="long">⚑ long crane</span>' : ''} <span class="st">${done}/${c.moves.length} · ${slack} · ${coming} coming${wait}</span><div class="seq">${seq}</div>${hint}<div class="bar"><i style="width:${(100 * done) / c.moves.length}%"></i></div></button>`;
   }).join('');
   const radio = d.radio.slice(-4).reverse().map((r) => `<div class="${r.level}"><span class="t">${mmss(r.t)}</span><span class="who">${r.who}</span>${r.msg}</div>`).join('');
+  const nb = sp0 ? d.needsBlock(sp0) : false;
+  const blocks = [...d.blocks].sort((a, b) => a.x - b.x).map((b) => {
+    const q = b.lane.filter((x) => x >= 0).length, ex = d.exportsAt(b.id), br = d.broken(b);
+    return `<button class="blk ${nb ? 'target' : ''} ${nb && ex > 0 && !br ? 'dualok' : ''}" data-bl="${b.id}"><span class="nm">Block ${BLOCK_NAMES[b.id]}</span><span class="st">${br ? '<b class="late">machine down</b>' : `lane ${q}/3`}${ex ? ` · ${ex} exp${nb && !br ? ' ↻' : ''}` : ''}</span></button>`;
+  }).join('') + `<button class="blk pool ${sp0 && !sp0.job && sp0.stand?.k !== 'pool' ? 'target' : ''}" data-pool="1"><span class="nm">Pool</span><span class="st">park</span></button>`;
   // Patch buttons in place: rebuilding them mid-tap would swallow the click.
-  patch($('chips'), chips); patch($('cranes'), cranes);
+  patch($('chips'), chips); patch($('cranes'), cranes); patch($('blocks'), blocks);
   if (radio !== lastPanel) { lastPanel = radio; $('radio').innerHTML = radio; }
   $('clock').textContent = mmss(TUNE.length - d.t);
   $('moves').textContent = `${d.movesDone()}/${d.movesTotal()}`;
   const sp = sel >= 0 ? d.tractors[sel] : null;
   const fl = flash && performance.now() - flash.t < 2600 ? flash.msg : '';
-  $('prompt').textContent = sp ? (sp.job ? `${sp.name} is busy: tap a crane for its next job` : `${sp.name}: tap a crane to send it`) : fl;
+  $('prompt').textContent = sp ? (d.needsBlock(sp) ? `${sp.name} has an import: tap a block` : sp.job ? `${sp.name} is busy: tap a crane for its next job` : `${sp.name}: tap a crane (or the pool)`) : fl;
 }
 $('chips').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-tr]') as HTMLElement | null; if (b) select(Number(b.dataset.tr)); });
+$('blocks').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-bl],[data-pool]') as HTMLElement | null; if (!b) return; if (b.dataset.pool) tapPool(); else tapBlock(Number(b.dataset.bl)); });
 $('cranes').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-cr]') as HTMLElement | null; if (b) tapCrane(Number(b.dataset.cr)); });
 
 const tmpl = document.createElement('div');
@@ -283,6 +322,13 @@ function drawTractor(tr: Tractor): void {
   g.restore();
   g.fillStyle = sel === tr.id ? '#f0e442' : '#fff'; g.font = 'bold 5px system-ui'; g.textAlign = 'center';
   g.fillText(tr.name + (tr.next >= 0 ? '+' : ''), mid.x, mid.y - 4.5);
+  if (d.waiting(tr) && tr.idleSince >= 0 && !d.over) {
+    // Waiting for orders: a pulsing red badge that grows more urgent with time.
+    const w = d.t - tr.idleSince, pulse = 0.5 + 0.5 * Math.sin(d.t * (w > 4 ? 10 : 5));
+    g.fillStyle = `rgba(224,72,50,${0.65 + 0.35 * pulse})`;
+    g.beginPath(); g.arc(mid.x + 7, mid.y - 7, 3.6 + pulse * 0.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 5px system-ui'; g.fillText(d.needsBlock(tr) ? '?' : '!', mid.x + 7, mid.y - 5.3);
+  }
 }
 function d2(a: Vec, b: Vec, f: number): Vec { return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
 function poly(p: Vec[]): void { g.beginPath(); g.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) g.lineTo(p[i].x, p[i].y); }
@@ -291,33 +337,40 @@ function poly(p: Vec[]): void { g.beginPath(); g.moveTo(p[0].x, p[0].y); for (le
 const sheet = $('sheet'), card = $('card');
 function brief(): void {
   card.innerHTML = `<div class="kick">Stack Overflow · fun test v2</div><h2>Feed the crane</h2>
-    <p>Two quay cranes are working a ship, and you have <b>${TUNE.tractors} tractors. It's not enough.</b> The ship sails at ${mmss(TUNE.length)} whatever happens.</p>
+    <p>Two quay cranes are working a ship and ${TUNE.tractors} tractors are waiting on <b>you</b>. Every tractor stops when its job's done and waits for orders, right where it is. The ship sails at ${mmss(TUNE.length)}.</p>
     <ul>
-      <li><b>Tap a tractor, then a crane.</b> Tap a crane while the tractor is busy to queue its <b>next</b> job. Tractors with no next job drive off to the pool.</li>
-      <li>Each crane shows its next moves: <b>▲</b> = it lifts an import off the ship (send an empty tractor), <b>A/B/C</b> = it loads an export from that yard block.</li>
-      <li><b>↻ Dual cycling</b>: a tractor that drops an import at Block A can pick up an export there, and one that brings an export can take an import straight back. No empty run. Pick a tractor and the cranes show you when it's on.</li>
-      <li><b>⚑ Long crane</b>: the crane with the least time to spare decides when the ship can sail. Starve the other one if you must.</li>
+      <li><b>Tap a tractor, then where it goes.</b> After each order the next tractor that's waiting is picked for you.</li>
+      <li><b>Empty tractor → a crane.</b> ▲ on a crane means it needs an empty tractor for an import. A/B/C means it needs an export, fetched from that block.</li>
+      <li><b>Import on → a block.</b> Until you choose, it sits under the crane and the crane can't lift the next box.</li>
+      <li>A tractor waiting in a lane <b>blocks everyone behind it</b>. If there's nothing for it to do, send it to the <b>pool</b>.</li>
+      <li><b>↻ Dual cycle</b>: drop an import where an export is waiting, then send that tractor to the crane that wants it. No empty run.</li>
     </ul>
-    <p class="small">Keys: 1–${TUNE.tractors} tractors, Q/W cranes, Space pause.</p>
+    <p>🥇 by ${mmss(TUNE.gold)} · 🥈 by ${mmss(TUNE.silver)} · 🥉 before it sails.</p>
+    <p class="small">Keys: 1–${TUNE.tractors} tractors, Q/W cranes, A/S/D blocks A/B/C, P pool, Space pause.</p>
     <div class="btns"><button class="primary" id="go">Start</button></div>`;
   sheet.hidden = false;
   $('go').onclick = () => { sheet.hidden = true; paused = false; ui(); };
 }
+const BEST_KEY = 'so.demo.feed.best';
 function results(): void {
   paused = true;
-  const a = runAuto(seed);
-  const row = (x: Demo) => {
-    const fin = x.cranes.every((c) => c.phase === 'done') ? `✓ at ${mmss(Math.max(...x.cranes.map((c) => c.doneAt)))}` : '✗ not finished';
-    return `<td>${x.movesDone()}/${x.movesTotal()}</td><td>${fin}</td><td>${x.cranes.map((c) => `${Math.round(c.waitTotal)} s`).join(' · ')}</td><td>${x.tractors.reduce((s, t) => s + t.duals, 0)}</td>`;
-  };
-  const you = d.movesDone() * 1000 - Math.max(...d.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
-  const bot = a.movesDone() * 1000 - Math.max(...a.cranes.map((c) => (c.doneAt < 0 ? 999 : c.doneAt)));
-  card.innerHTML = `<div class="kick">${auto ? 'Auto dispatcher run' : 'Shift over'}</div><h2>${d.cranes.every((c) => c.phase === 'done') ? 'Ship finished!' : 'The ship sailed short'}</h2>
-    <table class="res"><tr><th></th><th>Moves</th><th>Ship</th><th>Crane waiting (STS1 · STS2)</th><th>Dual cycles</th></tr>
-    <tr><th>${auto ? 'Auto' : 'You'}</th>${row(d)}</tr>${auto ? '' : `<tr><th>Auto dispatcher</th>${row(a)}</tr>`}</table>
-    ${auto ? '' : `<p>${you > bot ? '🎉 You beat the automatic dispatcher on this shift.' : you === bot ? 'Dead level with the automatic dispatcher.' : 'The automatic dispatcher did better this time.'}</p>`}
-    <p class="small">The automatic dispatcher only reacts: when a tractor is free it goes to whichever crane is furthest behind. It never plans a dual cycle or thinks about the long crane.</p>
-    <div class="btns"><button class="primary" id="again">Try again (same shift)</button><button id="newshift">New shift</button><button id="watch">Watch the auto dispatcher</button></div>`;
+  const finished = d.cranes.every((c) => c.phase === 'done');
+  const fin = finished ? Math.max(...d.cranes.map((c) => c.doneAt)) : -1;
+  const medal = !finished ? '' : fin <= TUNE.gold ? '🥇' : fin <= TUNE.silver ? '🥈' : '🥉';
+  const idle = d.tractors.reduce((s, t) => s + t.idleTotal + (t.idleSince >= 0 && t.stand?.k !== 'pool' ? d.t - t.idleSince : 0), 0);
+  const worst = [...d.tractors].sort((a, b) => b.idleTotal - a.idleTotal)[0];
+  let best = Number(localStorage.getItem(BEST_KEY) || 0) || 0, nb = false;
+  if (!auto && finished && (!best || fin < best)) { best = fin; nb = true; localStorage.setItem(BEST_KEY, String(fin)); }
+  card.innerHTML = `<div class="kick">${auto ? 'Robot run (instant reactions)' : 'Shift over'}</div><h2>${finished ? `${medal} Ship finished at ${mmss(fin)}` : `The ship sailed ${d.movesTotal() - d.movesDone()} moves short`}</h2>
+    <table class="res">
+      <tr><th>Moves</th><td>${d.movesDone()}/${d.movesTotal()}</td></tr>
+      <tr><th>Crane idle (STS1 · STS2)</th><td>${d.cranes.map((c) => `${Math.round(c.waitTotal)} s`).join(' · ')}</td></tr>
+      <tr><th>Tractors waiting for orders</th><td>${Math.round(idle)} s in total${worst && worst.idleTotal > 5 ? ` (most: ${worst.name}, ${Math.round(worst.idleTotal)} s)` : ''}</td></tr>
+      <tr><th>Dual cycles</th><td>${d.tractors.reduce((s, t) => s + t.duals, 0)}</td></tr>
+      <tr><th>Medals</th><td>🥇 ${mmss(TUNE.gold)} · 🥈 ${mmss(TUNE.silver)} · 🥉 ${mmss(TUNE.length)}</td></tr>
+      ${best ? `<tr><th>Your best</th><td>${mmss(best)}${nb ? ' · new best!' : ''}</td></tr>` : ''}
+    </table>
+    <div class="btns"><button class="primary" id="again">Try again (same shift)</button><button id="newshift">New shift</button><button id="watch">Watch a robot play</button></div>`;
   sheet.hidden = false;
   $('again').onclick = () => restart(seed, false);
   $('newshift').onclick = () => restart(seed + 1, false);
@@ -333,7 +386,7 @@ function frame(nowMs: number): void {
   const dt = Math.min(0.1, (nowMs - last) / 1000); last = nowMs;
   if (!paused && !d.over) {
     acc += dt * speed * turbo;
-    while (acc >= TUNE.dt) { if (auto) naiveDispatch(d); d.step(); acc -= TUNE.dt; if (d.over) break; }
+    while (acc >= TUNE.dt) { if (auto) smartDispatch(d); d.step(); acc -= TUNE.dt; if (d.over) break; }
     shownEnd = false;
   }
   if (d.over && !shownEnd) { shownEnd = true; ui(); results(); }

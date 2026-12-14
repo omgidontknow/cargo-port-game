@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Demo, naiveDispatch, smartDispatch, runAuto, poseOf, bodiesOverlap } from '../demos/feed-the-crane/sim';
+import { Demo, naiveDispatch, humanBot, runAuto, poseOf, bodiesOverlap } from '../demos/feed-the-crane/sim';
 
 function overlaps(d: Demo): number {
   let n = 0;
@@ -28,14 +28,16 @@ describe('feed the crane demo', () => {
     expect(bad).toBe(0);
     expect(d.movesDone()).toBeGreaterThanOrEqual(12);
   });
-  test.each([1, 2, 3, 4, 5, 6])('planning beats reacting: a planner makes the deadline, the auto dispatcher does not (seed %i)', (seed) => {
-    const p = new Demo(seed);
+  test.each([1, 2, 3, 4, 5, 6])('attention matters: quick orders finish, slow ones run late (seed %i)', (seed) => {
+    const quick = new Demo(seed), qb = humanBot(1.5, 1);
     let bad = 0;
-    while (!p.over) { smartDispatch(p); p.step(); bad += overlaps(p); }
+    while (!quick.over) { qb(quick); quick.step(); bad += overlaps(quick); }
     expect(bad).toBe(0);
-    expect(p.movesDone()).toBe(p.movesTotal());
-    const a = runAuto(seed);
-    expect(a.movesDone()).toBeLessThan(a.movesTotal());
+    expect(quick.movesDone()).toBe(quick.movesTotal());
+    const slow = new Demo(seed), sb = humanBot(6, 3);
+    while (!slow.over) { sb(slow); slow.step(); }
+    const fin = (x: Demo) => (x.cranes.every((c) => c.phase === 'done') ? Math.max(...x.cranes.map((c) => c.doneAt)) : 999);
+    expect(fin(slow)).toBeGreaterThan(fin(quick) + 20);
   });
   test.each([1, 2, 3, 4, 5, 6, 7, 8])('random player: no overlaps, no deadlock (seed %i)', (seed) => {
     const d = new Demo(seed), bot = randomBot(seed);

@@ -2,15 +2,16 @@
 
 ## Unreleased
 
-### Fun test: "Feed the crane" demo v2 (experiment, branch only)
-- A standalone mini-game at `demos/feed-the-crane/`: dispatch **4 tractors (never enough)** to keep two quay cranes working a 22-move ship before it sails at 4:00.
-- v2, after the owner found v1 had no meaningful choices:
-  - Cranes **dual cycle** mid-ship (alternate import and export). A tractor that drops an import at a block can pick up an export there; one that brings an export can take an import straight back. Planned chains roughly double what a tractor does per lap.
-  - **Long crane**: each crane shows its time to spare at its recent pace, and the one with the least is flagged. It turns red as soon as you starve it.
-  - Each crane shows its next 6 moves (▲ import, A/B/C export from that block). With a tractor picked, cranes show whether sending it would be a dual cycle.
-  - Too few tractors, and a deadline the automatic dispatcher never meets (a planning bot always does).
-- A yard machine still breaks down mid-shift. A crane starved for 12 s gets re-sequenced by the planner (no deadlocks).
-- Its own small sim (not the game's), deterministic from a seed; tested for no overlapping tractors and no deadlocks.
+### Fun test: "Feed the crane" demo v3 (experiment, branch only)
+- A standalone mini-game at `demos/feed-the-crane/`. v3 makes **your attention the bottleneck**, after the owner said v2's tractor shortage meant waiting around, and asked for many actions at once:
+  - **8 tractors, 30 moves, 3:30.** Every tractor stops when its job is done and waits for orders where it is. Left in a lane, it blocks everyone behind it, so a crane can stall.
+  - **Imports need a block.** The crane hands an import over and the tractor sits under the crane, so the crane can't lift the next box, until you tap a block. Drop it where exports are waiting, then send that tractor to the crane that wants one: a dual cycle, no empty run.
+  - About 45 orders a shift (one every ~4 s). After each order the longest-waiting tractor is picked for you, so most orders are one tap.
+  - **Pool** order to clear a tractor out of the way.
+  - Waiting tractors pulse red on the map and in their buttons. The radio nags after 4 s.
+  - **Medals** for finish time (🥇 2:55, 🥈 3:10, 🥉 before it sails), tuned from bots that react in 1.5 s and 2.5 s. Your best time is kept. "Watch a robot play" shows a bot with instant reactions.
+  - Kept from v2: crane move strips (▲ import, A/B/C export from that block), time to spare per crane, the long-crane flag, a block machine fault mid-shift.
+- Tested: no overlapping tractors in 75 messy runs (random orders and parking), no deadlocks; quick reactions finish, slow ones finish 20 s or more later.
 
 ### Yard: jobs show what you've already ordered
 - A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.

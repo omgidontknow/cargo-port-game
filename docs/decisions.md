@@ -193,3 +193,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - SIMPLIFIED: a crane takes its next two moves in either order, and boxes of one kind in any order. A crane starved for 12 s takes whatever comes (planner re-sequences) so the player can't deadlock it.
 - INVENTED: all times, the 4:00 window, and the pace-based finish estimate. Tuned so a planning bot makes the deadline on every test seed and the reactive auto dispatcher never does.
 
+## 2026-12-14 · Feed the crane v3: attention is the bottleneck (owner: "many actions for the player to complete simultaneously")
+- v2's shortage of tractors made the player wait for things to finish. v3 gives plenty of tractors (8), and every one stops and waits for orders after each leg, blocking its lane. The player's speed and choices are what limit the ship.
+- Each import needs a block choice while it blocks the crane. That's the action that's both frequent and meaningful (dual cycling, queues, the broken machine).
+- One-tap flow: after an order, the longest-waiting tractor is auto-selected; the player still picks every destination.
+- INVENTED: the medal times (from bots with 1.5 s and 2.5 s reactions) and all timings. Tractors waiting for orders with no automatic fallback is INVENTED for the demo; real terminals' systems assign jobs automatically.
+
