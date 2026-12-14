@@ -122,6 +122,10 @@ table.tx td { white-space: normal; }
 .jobs { display: grid; gap: 4px; }
 .jobs .job { text-align: left; line-height: 1.4; }
 .jobs .job.arriving { opacity: .7; }
+.jobs .job.empty { border: 1px dashed #2c3842; border-radius: 4px; padding: 4px 8px; display: flex; align-items: center; gap: 4px; color: var(--dim); }
+/* Rows keep one height (two lines on a phone) whether a TP is empty or busy, so nothing below moves. */
+.jobs .job { box-sizing: border-box; min-height: calc(2.8em + 10px); }
+@media (max-width: 380px) { .jobs .job { min-height: calc(4.2em + 10px); } }
 .q { display: inline-flex; align-items: center; gap: 4px; background: #222c34; border-radius: 3px; padding: 0 0 0 6px; margin: 2px 2px 2px 0; font-size: 12px; }
 .q .qx { min-width: 28px; min-height: 28px; padding: 0 6px; border: 0; border-left: 1px solid #33414c; border-radius: 0 3px 3px 0; background: transparent; color: #ef9a94; font-size: 13px; }
 .q .qx:hover { background: rgba(239,91,82,.18); color: #fff; }

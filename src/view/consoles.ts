@@ -510,11 +510,15 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     return '';
   };
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
-  tagged.sort((a, b) => Number(!!a.cov && !a.cov.startsWith('◐')) - Number(!!b.cov && !b.cov.startsWith('◐')));
-  const jobRows = jobs.length ? tagged.map(({ j, cov }) => `<div role="button" tabindex="0" class="job selrow ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
+  // One fixed row per transfer point, in TP order, so the panel below never jumps as vehicles come and go.
+  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
       <b>${j.name}</b> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
-      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</div>`).join('')
-    : '<div class="dim">No vehicles at your transfer points.</div>';
+      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</div>`;
+  const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const jobRows = tps.map((st) => {
+    const here = tagged.filter(({ j }) => j.stand === st.id);
+    return here.length ? here.map(jobRow).join('') : `<div class="job empty"><b>${st.name}</b> <span class="dim">· empty</span></div>`;
+  }).join('');
 
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
   const bays = sim.yard.baysInZone(r.zone);

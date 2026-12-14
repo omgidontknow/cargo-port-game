@@ -8,6 +8,7 @@
 - "You put it here" is now a dark corner tag (like a spreadsheet cell note) instead of a white underline that looked like "box wanted".
 - Full stacks are no longer dimmed (it looked like the boxes differed, and a full stack is plain to see).
 - Jobs at your transfer points now sit above the Now/Queued card.
+- Jobs list keeps one row per transfer point, in TP order, with a fixed height (an empty TP shows "TP4 · empty"), so the panel below doesn't jump. A vehicle with a box to drop and one to collect still adds a second row.
 - The "you put it here" tag is bright lime.
 - Housekeeping rows say when digging is under way or queued ("▶ digging now", "◐ 1 move queued, 1 more needed", "✓ all 2 moves ordered: on top once done"), and warn when a queued move lands a box on top.
 - Text in housekeeping rows and "what cost you time" rows can be selected too.
