@@ -15,7 +15,7 @@ Your seat has **visible, felt consequences on the map**. Difficulty comes from *
 |---|---|---|
 | Text "impact feed" in the console | Radio calls + map signals + causal traces | §3.5, §6: calls point at the map; traces close cause and effect |
 | More gate checks (DG, reefer, wrong box…) | Clean trucks auto-admitted; the clerk manages flow and judgement cases | §3.1, P5, P6: no right-answer forms |
-| One score | A grade per dimension, each with its own personal best | P7 vs §3.4 (proposed resolution) |
+| One score | An overall total plus a grade per dimension, each with a personal best | P7 (owner decision 2026-12-14) |
 | Yard last | Yard first | P2 is the core loop; the yard stint already has map decisions |
 
 ---
@@ -26,7 +26,7 @@ The yard stint already works on the map (tap a job, tap a stack). It needs the i
 
 ### 1a. Read the yard at a glance (§3.1, P10)
 - Each box shows **port of discharge** (colour), **weight class** (shade or bar), import/export (shape or edge) and **dwell time** (fades as it ages). A legend and codex entries teach the real terms.
-- Tapping a job highlights good slots softly (green: no future rehandle expected; amber: likely one). It's a hint, not the answer: switchable off, and off at higher difficulty. *(INVENTED aid.)*
+- Tapping a job highlights good slots softly (green: no future rehandle expected; amber: likely one). It's a hint, not the answer: on by default in the first yard shift, off after that (switchable either way), and unavailable at higher difficulty. *(INVENTED aid.)*
 - Phone: tap-then-tap with big targets, as now.
 
 ### 1b. Your past self is your opponent, within one shift (P2, §6)
@@ -54,7 +54,7 @@ Live on the map, not in a panel: queue length with a red mark where it reaches t
 ### 2c. Story debrief (P7, P8, §6)
 - A timeline: queue and turn time over the shift, your decisions and the radio calls marked on it.
 - The three biggest time losses, each with its causal trace.
-- **A grade per dimension** (e.g. yard: crane moves/h, rehandles, truck turn time; gate: queue, turn time, mistakes that left the terminal), each with a personal best per scenario. No combined total. *(Proposed resolution of P7 vs §3.4: owner to confirm.)*
+- **A grade per dimension** (e.g. yard: crane moves/h, rehandles, truck turn time; gate: queue, turn time, mistakes that left the terminal), plus an **overall total**; each has a personal best per scenario. *(Owner decision 2026-12-14.)* The breakdown shows where the total came from, so one number never hides the trade-offs.
 - Real-world ranges for comparison (e.g. "real automated gates: a few minutes at the gate itself", domain [24]).
 
 ## 3. Gate clerk: from form to flow
@@ -99,7 +99,7 @@ Trucks whose OCR read, booking and appointment all match pass the gate automatic
 - Penalty amounts, complaint mechanics, the Coldharbour idle-limit rule, the hauliers: **INVENTED** (logged in ASSUMPTIONS when built).
 - Same-shift loading of exports received that shift: **SIMPLIFIED** time compression.
 - Damage acceptance practice varies by terminal and line: not in this proposal until sourced.
-- **Your calls:**
-  1. Per-dimension grades with no total: yes?
-  2. Should mistakes ever end a shift early? I'd suggest no: keep it recoverable (brief §9).
-  3. Slot hints in the yard: on by default for the first shift, then off?
+- **Owner decisions (2026-12-14):**
+  1. Debrief: overall total **and** per-dimension grades, each with a personal best.
+  2. Mistakes never end a shift early: always recoverable (brief §9).
+  3. Yard slot hints: on for the first shift, then off.

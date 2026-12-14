@@ -167,3 +167,8 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-14 · Agency & fun pillars are the top design source
 - **What**: owner's `docs/00_AGENCY_AND_FUN.md` added and put first in CLAUDE.md's design-source order. Every plan answers its §7 checklist. Claude's review suggestions are in it as marked "Proposed addition" blocks (P10 real knowledge pays, P11 rhythm and flow, P12 stakes beyond the shift, per-dimension grades, phone tap-then-tap, attention as the scarce resource, learnable people, rules as a toy, missing decisions, time compression as a realism flag, seeded challenges), pending the owner's accept/cut.
 - **Conflicts flagged** (§9 of the doc): Phase 1 gate card is a form with right-answer checks; Phase 2 STS driver stint risks the machine-handling anti-pattern; the impact proposal needs revising (yard first; radio, map signals and causal traces instead of a text feed).
+
+## 2026-12-14 · Debrief scoring, shift length, yard hints (owner)
+- **Score**: overall total kept, shown with a grade per dimension (e.g. moves/h, rehandles, truck turn time); personal best for each. Resolves pillars P7 vs §3.4 in favour of a total, with the breakdown so trade-offs stay visible.
+- **No early end**: mistakes never end a shift; always recoverable (brief §9).
+- **Yard slot hints**: on by default in the first yard shift, off after (switchable).

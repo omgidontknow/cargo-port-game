@@ -43,6 +43,8 @@ Every feature should serve at least one pillar. Use these as a checklist (see §
 > | P12 | **Stakes beyond the shift** | Short-term play links to a long-term purpose: Coldharbour's future, keeping or losing a shipping service, winning a new one. The acts in the design brief carry this; each stint should say what it means for the terminal. |
 >
 > **P7 and §3.4 pull apart** ("scores worth chasing" vs "no single score"). Suggested resolution: a grade per dimension (crane productivity, rehandles, truck turn time, schedule), each with its own personal best, and no combined total.
+>
+> **Owner decision (2026-12-14):** keep an overall total, shown alongside the per-dimension grades, each with a personal best. §3.4 still applies to the design: no single number may be maximisable in a way that plays the game for you.
 
 ---
 

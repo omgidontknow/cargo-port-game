@@ -29,5 +29,5 @@ _Updated before every merge to `main`._
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Accept/cut the proposed pillar additions; decide on impact proposal v2 and C2, then `v0.2-playtest`.
+2. Accept/cut the proposed pillar additions; build impact proposal v2 (owner answered its open questions 2026-12-14); decide C2, then `v0.2-playtest`.
 3. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.
