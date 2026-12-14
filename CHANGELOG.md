@@ -12,7 +12,7 @@
 - Job rows are coloured by flow, as in the block plan: imports blue, exports orange (left bar and a small box chip), with ↓ for a drop into the yard and ↑ for a collect.
 - Jobs list keeps one row per transfer point, in TP order, with a fixed height (2 lines on desktop, 3 on a phone; an empty TP shows "TP4 · empty"), so the panel below doesn't jump. A vehicle with a box to drop and one to collect still adds a second row.
 - The "you put it here" tag is bright lime.
-- Housekeeping rows say when digging is under way or queued ("▶ digging now", "◐ 1 move queued, 1 more needed", "✓ all 2 moves ordered: on top once done"), and warn when a queued move lands a box on top.
+- Housekeeping rows say when digging is under way or queued ("▶ digging now", "◐ 1 move queued, 1 more needed", "✓ move(s) ordered: on top once done"), and warn when a queued move lands a box on top.
 - Text in housekeeping rows and "what cost you time" rows can be selected too.
 - Text in a job row can be selected (e.g. to copy a box number). A tap still picks the job; a drag or double-click selects text, and the row stops refreshing while text is selected.
 - Clearer wording: a box the crane has already asked for now says "the crane needs it now" (was "being loaded now").

@@ -492,7 +492,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     const digs = orders.filter(({ o }) => (o.k === 'shift' || o.k === 'give') && spotKey(o.from) === spotKey(at));
     const left = heightAfterQueue(sim, rsId, at) - 1 - b.tier;
     const now = digs.some((d) => d.now) ? '▶ digging now · ' : '';
-    if (digs.length && left <= 0) return ` <span class="jobst">${now}✓ ${digs.length > 1 ? `all ${digs.length} moves` : 'the move'} ordered: on top once done</span>`;
+    if (digs.length && left <= 0) return ` <span class="jobst">${now}✓ move(s) ordered: on top once done</span>`;
     if (digs.length) return ` <span class="jobst part">${now}◐ ${digs.length} move${digs.length > 1 ? 's' : ''} queued, ${left} more needed</span>`;
     if (left > b.above) return ` <span class="jobst warn2">⚠ a queued move lands a box on top</span>`;
     return '';
