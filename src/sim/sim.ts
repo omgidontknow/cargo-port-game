@@ -21,6 +21,11 @@ const RS_CARRY_Z = 1.0;
 
 export type Spot = { bay: number; row: number };
 /** A reach-stacker order: the same vocabulary for the player and the automatic driver. */
+/** Crane wait reason when the yard queue is full (A-033). */
+export const YARD_WAIT = 'waiting for yard (yard queue full)';
+/** Laden tractors that may queue on the crane lane for a transfer point (INVENTED size, A-033). */
+export const YARD_QUEUE_CAP = 4;
+
 export type RsOrder =
   | { k: 'take'; stand: number; to: Spot } // lift the box off the vehicle at a transfer point, land it on a stack
   | { k: 'give'; from: Spot; stand: number } // top box of a stack onto the vehicle at a transfer point
@@ -119,6 +124,8 @@ export class Sim {
   private serial = 100000;
   private pending: PendingCall | null = null;
   private leaving: { stand: number; veh: number }[] = [];
+  /** Yard queue (A-033): laden tractors that left the crane before a transfer point was free, in order. */
+  yardQueue: number[] = [];
   /** Last time anything progressed (for the stall detector). */
   lastProgressT = 0;
   landside: Landside | null = null;
@@ -451,7 +458,7 @@ export class Sim {
     const r = cr.program.step(DT);
     cr.waitReason = r.reason;
     if (r.waited > 0) {
-      if (r.reason === 'waiting for yard (no free transfer point)') this.kpi.craneWaitYard += r.waited;
+      if (r.reason === YARD_WAIT) this.kpi.craneWaitYard += r.waited;
       else this.kpi.craneWaitTractor += r.waited;
     } else this.lastProgressT = this.t;
     if (cr.program.done) { cr.program = null; cr.wi = -1; this.seqIdx++; }
@@ -503,7 +510,7 @@ export class Sim {
       hoist(Z_CLEAR, true, 'hoist');
       trolley(laneY, 'trolley in');
       acts.push({ label: 'wait for tractor', dur: 0, waitReason: 'waiting for tractor', until: () => tractorReady() });
-      acts.push({ label: 'wait for yard', dur: 0, waitReason: 'waiting for yard (no free transfer point)', until: () => instant || this.bookDropStand(this.tractors[wi.tractor]) });
+      acts.push({ label: 'wait for yard', dur: 0, waitReason: YARD_WAIT, until: () => instant || this.dropSlot(this.tractors[wi.tractor]) });
       hoist(Z_CHASSIS, true, 'lower to chassis');
       acts.push({ label: 'land & unlock', dur: V(E.spotLaneSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
         const id = cr.load!;
@@ -670,11 +677,15 @@ export class Sim {
   }
 
   private dispatchTractors(): void {
+    this.serveYardQueue();
     // Strictly in crane order: never assign WI k+1 before WI k (keeps the crane queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
       const wi = this.nextUnassigned();
       if (!wi) break;
-      const free = this.tractors.filter((t) => this.isFree(t));
+      // A tractor stuck behind the yard queue on the crane lane must not book a transfer point: the queue's head
+      // could then wait for a point held by a tractor that can't get past it.
+      const behindQueue = (t: Tractor) => this.yardQueue.length > 0 && wi.kind === 'LOAD' && this.traffic.currentLink(t.veh) === this.layout.serviceLink;
+      const free = this.tractors.filter((t) => this.isFree(t) && !behindQueue(t));
       if (!free.length) break;
       if (wi.kind === 'LOAD') {
         const pick = this.chooseLoadBox(wi);
@@ -757,6 +768,42 @@ export class Sim {
     return n;
   }
 
+  /**
+   * Somewhere for a discharged box to go, asked as the crane is about to land it: a free transfer point, or else a place
+   * in the yard queue. With others already queued, the tractor queues behind them (first come, first served).
+   */
+  private dropSlot(t: Tractor): boolean {
+    if (t.stand >= 0 && this.layout.net.stands[t.stand].kind === 'yard') return true;
+    if (this.yardQueue.includes(t.id)) return true;
+    if (!this.yardQueue.length && this.bookDropStand(t)) return true;
+    if (this.yardQueue.length >= YARD_QUEUE_CAP) return false;
+    this.leaveStand(t);
+    this.yardQueue.push(t.id);
+    return true;
+  }
+
+  /** Places in the yard queue on the crane lane, head first: distance along the lane of each place's centre. */
+  yardQueueSpots(): number[] {
+    const len = V(EQ.tractor.length), gap = V(EQ.tractor.gap);
+    const end = this.layout.net.links[this.layout.serviceLink].line.length - 0.5;
+    return Array.from({ length: YARD_QUEUE_CAP }, (_, i) => end - len / 2 - i * (len + gap));
+  }
+
+  /** The head of the yard queue takes the first transfer point that frees (the queue is served before new pickups). */
+  private serveYardQueue(): void {
+    while (this.yardQueue.length) {
+      const t = this.tractors[this.yardQueue[0]];
+      if (!this.bookDropStand(t)) return;
+      this.yardQueue.shift();
+      if (t.leg === 'toQueue' || t.leg === 'inQueue') {
+        const st = this.layout.net.stands[t.stand];
+        if (t.wi >= 0) this.wis[t.wi].to = `TP ${st.name}`;
+        this.routeTo(t, st.link, st.stopS);
+        this.setLeg(t, 'toDrop');
+      }
+    }
+  }
+
   /** Book a yard transfer point for a discharged box (at the moment the crane is about to land it). */
   private bookDropStand(t: Tractor): boolean {
     if (t.stand >= 0 && this.layout.net.stands[t.stand].kind === 'yard') return true;
@@ -783,6 +830,13 @@ export class Sim {
   }
 
   private tractorLeavesCraneLaden(t: Tractor, wi: WI): void {
+    if (t.stand < 0) {
+      // No transfer point yet: drive up to the queue's head at the east end of the crane lane and wait there.
+      wi.to = 'yard queue';
+      this.routeTo(t, this.layout.serviceLink, this.layout.net.links[this.layout.serviceLink].line.length - 0.5);
+      this.setLeg(t, 'toQueue');
+      return;
+    }
     const st = this.layout.net.stands[t.stand];
     wi.to = `TP ${st.name}`;
     this.routeTo(t, st.link, st.stopS);
@@ -796,12 +850,13 @@ export class Sim {
 
   private tractorArrivals(t: Tractor): void {
     const v = t.veh;
-    if (!this.traffic.atStop(v)) { t.waitReason = v.blockedBy ? this.describeBlock(v) : null; return; }
+    if (!this.traffic.atStop(v)) { t.waitReason = v.blockedBy ? (t.leg === 'toQueue' ? 'in the yard queue' : this.describeBlock(v)) : null; return; }
     t.waitReason = null;
     switch (t.leg) {
       case 'toPool': this.setLeg(t, 'inPool'); break;
       case 'toPickup': this.setLeg(t, 'atPickup'); break;
       case 'toDrop': this.setLeg(t, 'atDrop'); break;
+      case 'toQueue': this.setLeg(t, 'inQueue'); break;
       case 'toCrane': {
         const cur = this.traffic.currentLink(v);
         if (this.layout.poolStandLinks.has(cur)) {
@@ -816,6 +871,7 @@ export class Sim {
       default: break;
     }
     if (t.leg === 'toCrane' && this.layout.poolStandLinks.has(this.traffic.currentLink(v))) t.waitReason = 'waiting for its turn at the crane';
+    if (t.leg === 'inQueue') t.waitReason = 'first in the yard queue: waiting for a transfer point';
   }
 
   private describeBlock(v: Vehicle): string {

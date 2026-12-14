@@ -26,5 +26,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 18 | Gate | More photo-realistic camera photos: composite free-licence (CC0) textures (corrugated steel, rust, grime) into the drawn door, no real-company logos; number and lock-bar positions stay from the sim so misreads still match. Needs one image host (e.g. ambientcg.com) allowed in the environment network settings, or owner-supplied text-free images. |
 | 19 | Fun | Revisit the "Feed the crane" demo (shelved 2026-12-14, not fun yet). Restore with `git checkout ff2633f -- demos tests/demo-feed.test.ts` plus its vite/tsconfig entries. Tried: v1 free tractors (no real choices), v2 tractor shortage + dual cycling + long crane (waiting, boring), v3 8 tractors waiting on orders + import block choice + medals (busy, still not fun). Next ideas to test: fewer, bigger decisions under pressure; mix in other jobs competing for attention (gate, yard faults); direct control of one machine. See decisions 2026-12-14. |
 | 20 | Gate | C2 (parked 2026-12-14, owner: close to "not fun"): more kinds of OCR misread (size/type, plate, seal read from the photo). Today only the box number can be misread. |
+| 21 | Yard | Drag queued reach stacker orders to reorder them (mouse and touch, same action), instead of ▲▼ one step at a time. |
 
 ## Closed (most recent first)

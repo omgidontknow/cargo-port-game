@@ -128,6 +128,10 @@ table.tx td { white-space: normal; }
 .jobs .job.done.f-imp, .jobs .job.done.f-exp { border-left-style: solid; }
 .jobs .job.f-imp.on, .jobs .job.f-exp.on { background-color: #24445a; background-image: none; }
 .jobs i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; vertical-align: -2px; font-size: 11px; font-weight: 700; margin: 0 2px; }
+.yq { margin: 4px 0 8px; padding: 4px 8px; min-height: 30px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; border: 1px dashed #4a4030; border-radius: 4px; color: var(--dim); }
+.yq.on { border-color: #f2b134; color: var(--text); }
+.yq .yqt { display: inline-flex; align-items: center; gap: 2px; }
+.yq i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; font-size: 11px; font-weight: 700; text-align: center; }
 .jobs .job.empty { border: 1px dashed #2c3842; border-radius: 4px; padding: 4px 8px; display: flex; align-items: center; gap: 4px; color: var(--dim); }
 /* Rows keep one height (two lines on a phone) whether a TP is empty or busy, so nothing below moves. */
 .jobs .job { display: flex; align-items: center; }

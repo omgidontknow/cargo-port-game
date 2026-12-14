@@ -1,6 +1,6 @@
 # Plan: tractor queue between the quay crane and the yard (owner idea, 2026-12-14)
 
-**Status: proposed, waiting for the owner's go.** Touches the layout, so the schematic, the sim, the views and the tests all change.
+**Status: built (owner said go, 2026-12-14).** As built, the queue sits at the east end of the crane lane, not on the yard road: the yard road has only 17 m before TP1. The crane lane is used only by crane-bound tractors, so queuing there doesn't block other traffic.
 
 ## Today
 Discharge: the crane holds the box over the tractor until a transfer point (TP) in the yard is free ("waiting for yard (no free transfer point)"). A busy yard stops the crane at once.

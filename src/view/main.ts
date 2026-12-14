@@ -17,6 +17,7 @@ import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { healthHtml, radioHtml, tickerHtml } from './radio';
+import { buriedDue } from '../sim/due';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -262,6 +263,13 @@ actions.on('yard.dig', (a) => {
   const [bay, row] = (a.s ?? '').split('-').map(Number);
   yardUi.job = null;
   yardUi.src = yardUi.src && yardUi.src.bay === bay && yardUi.src.row === row ? null : { bay, row };
+  // The box's truck, when it's on the map: select it too (info card + highlight), so you can see how close it is.
+  if (yardUi.src) {
+    const sim = game.sim, zone = sim.rs[myRs()].zone;
+    const b = buriedDue(sim, zone).find((x) => x.bay === bay && x.row === row);
+    const k = b && (b.c.truckRef ?? -1) >= 0 ? sim.landside?.truck(b.c.truckRef!) : undefined;
+    if (k?.veh) { info = { kind: 'truck', id: k.id }; renderInfo(); }
+  } else if (info?.kind === 'truck') { info = null; renderInfo(); }
   renderPanel(true);
 });
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
@@ -535,7 +543,7 @@ window.addEventListener('pagehide', doAutosave);
 
 // ---- side panel (TOS-style)
 function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
-const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)' };
+const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)', toQueue: 'yard queue', inQueue: 'yard queue (first)' };
 
 let panelHtml = { c: '', i: '' };
 let tickerCache = '';

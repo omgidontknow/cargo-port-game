@@ -70,7 +70,7 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
       if (!t) return null;
       const LEG: Record<string, string> = {
         idle: 'idle', toPool: 'going to the holding area', inPool: 'waiting for work', toPickup: 'going to collect a box', atPickup: 'collecting a box',
-        toCrane: 'driving to the ship crane', atCrane: 'under the ship crane', toDrop: 'taking a box to the yard', atDrop: 'dropping at the yard',
+        toCrane: 'driving to the ship crane', atCrane: 'under the ship crane', toDrop: 'taking a box to the yard', atDrop: 'dropping at the yard', toQueue: 'in the yard queue (no transfer point free yet)', inQueue: 'first in the yard queue: next free transfer point is its',
       };
       return `<b>Terminal tractor ${t.name}</b><div class="dim">Moves boxes between the ship and the yard</div>
         <div>Now: ${LEG[t.leg] ?? t.leg} · ${mins(sim.t - t.legSince)}</div>

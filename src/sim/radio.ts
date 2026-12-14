@@ -1,4 +1,4 @@
-import type { Sim } from './sim';
+import { YARD_QUEUE_CAP, YARD_WAIT, type Sim } from './sim';
 import type { Vec } from './geometry';
 import type { Truck } from './types';
 
@@ -24,7 +24,7 @@ export interface HealthSample {
   /** Yard fill, %. */
   fill: number;
 }
-export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' }
+export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' | 'queue' }
 
 const SAMPLE = 60; // s between health samples
 const KEEP = 240; // samples kept (4 h)
@@ -80,6 +80,11 @@ export class Radio {
       const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
       if (!v) continue;
       out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: w >= lim * 2 ? 'bad' : w >= lim ? 'warn' : 'info', kind: 'tp' });
+    }
+    const nq = sim.yardQueue.length;
+    if (nq > 0) {
+      const head = sim.tractors[sim.yardQueue[0]];
+      out.push({ p: sim.traffic.pose(head.veh, 2).front, text: `yard queue ${nq}`, level: nq >= YARD_QUEUE_CAP ? 'bad' : nq >= 2 ? 'warn' : 'info', kind: 'queue' });
     }
     const ls = sim.landside, land = sim.layout.land;
     if (ls && land) {
@@ -139,7 +144,7 @@ export class Radio {
   private crane(): void {
     const sim = this.sim, cr = sim.crane;
     const w = this.craneWaiting();
-    const why = cr.waitReason === 'waiting for yard (no free transfer point)' ? 'no free transfer point in the yard' : 'waiting on a tractor';
+    const why = cr.waitReason === YARD_WAIT ? 'the yard queue is full' : 'waiting on a tractor';
     this.episode('crane45', w >= 45, 150, () => this.say(cr.name, `Stood here ${mins(w)}: ${why}.`, 'warn', this.cranePos()));
     this.episode('crane180', w >= 180, 120, () => this.say(cr.name, `Still waiting, ${mins(w)} now. The ship's going nowhere.`, 'bad', this.cranePos()));
     // Rhythm (P11): moves in a row without a real wait.
@@ -157,6 +162,13 @@ export class Radio {
 
   private yard(): void {
     const sim = this.sim, mine = sim.stintActive && sim.scenario.stint?.role === 'yard' ? sim.scenario.stint.rs ?? -1 : -1;
+    // Yard queue: the tractor at its head speaks up once a second tractor is waiting behind it.
+    const nq = sim.yardQueue.length;
+    const head = nq ? sim.tractors[sim.yardQueue[0]] : null;
+    this.episode('yardq', nq >= 2, 240, () => {
+      const at = head ? sim.traffic.pose(head.veh, 2).front : null;
+      this.say(head!.name, `${nq} of us queuing behind the crane for a transfer point. Can the yard clear one?`, nq >= YARD_QUEUE_CAP ? 'bad' : 'warn', at);
+    });
     for (const st of sim.layout.net.stands) {
       if (st.kind !== 'yard') continue;
       const c = st.bookedBy >= 0 ? sim.clientAt(st.id) : null;

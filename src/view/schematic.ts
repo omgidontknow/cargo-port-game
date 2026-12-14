@@ -78,6 +78,19 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     if (st.kind === 'yard') tx(st.name, 208, (a.y + b.y) / 2 + 1);
     else if (s >= 3.5 && st.kind !== 'gate' && horiz) tx(st.name, Math.min(a.x, b.x) + 0.6, a.y - 2.2);
   }
+  // Yard queue (A-033): places at the east end of the crane lane.
+  {
+    const len = 17.5;
+    g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.8)'; g.lineWidth = 0.3;
+    for (const cc of sim.yardQueueSpots()) {
+      const pts = [0, 1, 2, 3, 4].map((k) => D.onLink(sim.layout.serviceLink, cc - len / 2 + (len * k) / 4).p);
+      const a = pts[0], b = pts[4];
+      const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+      if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
+      else g.strokeRect(a.x - 1.6, Math.min(a.y, b.y), 3.2, Math.abs(b.y - a.y));
+    }
+    g.setLineDash([]);
+  }
   if (F) {
     // In-gate canopy, trouble window office, holding area outline, out-gate portal.
     const x = F.colX;
@@ -208,6 +221,9 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left') => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly); g.textAlign = 'left'; };
   g.fillStyle = SCHEM.label;
   lab('Tractor pool', 60, 80, 3.4);
+  { const sp = sim.yardQueueSpots(); const tail = sp[sp.length - 1] - 8.75 - 2, a = D.onLink(sim.layout.serviceLink, tail).p, b = D.onLink(sim.layout.serviceLink, tail - 1).p; g.fillStyle = '#f2b134';
+    // Above (or before) the tail of the queue, centred on the lane, whichever way the lane runs here.
+    lab(`Yard queue ${sim.yardQueue.length}/${sp.length}`, a.x, Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? a.y - 1 : a.y - 2.4, 2.6, 'center'); g.fillStyle = SCHEM.label; }
   if (s >= 2) { lab('Crane lane', 0, 15.3); lab('Through lane', 0, 23.3); }
   lab('Block A', 150, 180, 3.4, 'right');
   if (F) {

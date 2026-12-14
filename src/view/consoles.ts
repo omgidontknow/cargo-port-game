@@ -1,4 +1,4 @@
-import type { Sim, RsOrder, Spot } from '../sim/sim';
+import { YARD_QUEUE_CAP, type Sim, type RsOrder, type Spot } from '../sim/sim';
 import type { Truck, GateReason, GateShown, GateCase, GateDecision, YardTrace } from '../sim/types';
 import { slotHint } from '../sim/stint';
 import { buriedDue, dueOut, nextLoads, SOON_LOADS } from '../sim/due';
@@ -454,6 +454,11 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   hl.vehicles = new Set();
   hl.stacks = [];
   if (job) { const c = sim.clientAt(job.stand); if (c) hl.vehicles.add(c.kind === 'tractor' ? c.t.id : c.k.id); }
+  // A picked stack: highlight the trucks on the map that are coming for its boxes.
+  if (ui.src) for (const id of sim.yard.stacks[ui.src.bay][ui.src.row]) {
+    const c = sim.containers.get(id), k = c && (c.truckRef ?? -1) >= 0 ? sim.landside?.truck(c.truckRef!) : undefined;
+    if (k?.veh) hl.vehicles.add(k.id);
+  }
   if (wantedSpot) hl.stacks.push({ bay: wantedSpot.bay, row: wantedSpot.row, color: '#56b4e9' });
   if (ui.src) hl.stacks.push({ bay: ui.src.bay, row: ui.src.row, color: '#f0e442' });
   if (ui.focus) hl.stacks.push({ bay: ui.focus.bay, row: ui.focus.row, color: '#d55e00' });
@@ -471,6 +476,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
 
   // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
   const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
+  const proj = projectQueue(sim, rsId, jobs);
   const covered = (j: Job): string | null => {
     const hit = orders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
     if (hit) return hit.now ? '▶ doing it now' : `✓ ordered (${hit.o.k === 'take' ? `→ ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`})`;
@@ -478,6 +484,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
       const c = sim.containers.get(j.box);
       if (c && c.loc.k === 'yard') {
         const at = { bay: c.loc.bay, row: c.loc.row };
+        // A queued move that lifts this very box (not onto this vehicle) takes it away: say so.
+        const away = proj.leave.get(c.id);
+        if (away !== undefined) return `⚠ ${away ? `order ${away}` : 'the move in progress'} takes this box to another stack`;
+        const stack = sim.yard.stacks[at.bay][at.row];
+        if (stack[stack.length - 1] === c.id) {
+          const landing = (proj.st.get(spotKey(at)) ?? []).some((x) => x.plan >= 0);
+          return landing ? '⚠ a queued move lands a box on top of it' : null;
+        }
         const above = heightAfterQueue(sim, rsId, at) - 1 - c.loc.tier;
         const digs = orders.filter(({ o }) => o.k === 'shift' && spotKey(o.from) === spotKey(at)).length;
         if (digs && above <= 0) return '◐ on top once dug out: tap its stack to hand it over';
@@ -500,9 +514,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
   // One fixed row per transfer point, in TP order, so the panel below never jumps as vehicles come and go.
   const flowOf = (j: Job): string => (sim.containers.get(j.box)?.flow === 'IMP' ? 'imp' : 'exp');
-  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow f-${flowOf(j)} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
+  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow f-${flowOf(j)} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
       <b>${j.name}</b> <i class="b ${flowOf(j)} fl">${j.kind === 'drop' ? '↓' : '↑'}</i> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
-      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</span></div>`;
+      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : cov.startsWith('⚠') ? 'warn2' : ''}">${cov}</span>` : ''}</span></div>`;
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);
@@ -512,7 +526,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
   const bays = sim.yard.baysInZone(r.zone);
   const cells: string[] = [];
-  const proj = projectQueue(sim, rsId, jobs);
   for (let row = 0; row < sim.yard.g.rows; row++) {
     for (const bay of bays) {
       const st = sim.yard.stacks[bay][row];
@@ -576,6 +589,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
+    <div class="yq ${sim.yardQueue.length ? 'on' : ''}" title="Laden tractors from the ship crane wait here, on the crane lane, until a transfer point is free. They take the next free TP in order.">${term('YardQueue', 'Yard queue')} <span class="dim">(${sim.yardQueue.length}/${YARD_QUEUE_CAP})</span> ${sim.yardQueue.length ? sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return `<span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join(' ') : '<span class="dim">empty: every tractor from the crane has a TP</span>'}</div>
     <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
       <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>

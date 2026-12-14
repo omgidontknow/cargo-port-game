@@ -242,3 +242,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Full-stack dimming dropped: it read as a box property, and a full stack is plain to see (owner). No replacement marker.
 - STS–yard tractor queue: proposed in `docs/plans/YARD_QUEUE.md`, waiting for the owner.
 - Owner: removed the yard instruction box. The picked job (highlighted row) and picked stack (yellow) already show the step; Cancel/Tip moved into the Now card (stable height). Step-by-step instructions are gone; the Plain English lines stay.
+
+## 2026-12-14 · Yard queue on the crane lane (A-033)
+- **What**: laden tractors leave the crane without a TP and queue (up to 4) at the east end of the crane lane; the head takes the next free TP; the crane waits only when the queue is full. Code: `dropSlot`, `serveYardQueue`, legs `toQueue`/`inQueue`, `YARD_QUEUE_CAP`.
+- **Why there**: the yard road has 17 m before TP1, too short for queue stands, and new stands would mean reworking the schematic's hand-placed bends. The crane lane carries only crane-bound tractors (others use the through lane), so a queue there blocks no other flow; tractors queued east of the crane don't stand in the way of the next one coming to the crane from the west.
+- **Deadlock guard**: once someone is queued, a new tractor at the crane queues too (no overtaking for a free TP), and export pickups never give a TP to a tractor stuck on the crane lane behind the queue. Test: 8 tractors with both reach stackers stopped fills the queue to 4 with geometry checks clean.
+- **Signals**: map badge on the queue head, dashed places and a "Yard queue n/4" label in both views, radio call from the head once 2 are queued, a one-line "Yard queue" row under the TP jobs, codex term.

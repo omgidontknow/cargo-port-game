@@ -103,7 +103,8 @@ export interface VesselCall {
 }
 
 export type TractorLeg =
-  | 'idle' | 'toPool' | 'inPool' | 'toPickup' | 'atPickup' | 'toCrane' | 'atCrane' | 'toDrop' | 'atDrop';
+  | 'idle' | 'toPool' | 'inPool' | 'toPickup' | 'atPickup' | 'toCrane' | 'atCrane' | 'toDrop' | 'atDrop'
+  | 'toQueue' | 'inQueue'; // laden from the crane with no transfer point yet: queuing on the crane lane, east of the crane
 
 export interface Tractor {
   id: number;

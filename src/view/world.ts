@@ -350,6 +350,16 @@ export class WorldRenderer {
       if (horiz) g.fillText(st.name, Math.min(a.x, b.x) + 0.8, a.y + 0.65);
       else { g.save(); g.translate(a.x + 0.65, Math.max(a.y, b.y) - 0.8); g.rotate(-Math.PI / 2); g.fillText(st.name, 0, 0); g.restore(); }
     }
+    // Yard queue (A-033): marked places at the east end of the crane lane where laden tractors wait for a TP.
+    {
+      const L = net.links[sim.layout.serviceLink].line, len = 17.5;
+      g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.75)'; g.lineWidth = 0.22;
+      for (const c of sim.yardQueueSpots()) {
+        const a = L.at(c - len / 2).p, b = L.at(c + len / 2).p;
+        g.strokeRect(Math.min(a.x, b.x), a.y - 1.8, Math.abs(b.x - a.x), 3.6);
+      }
+      g.setLineDash([]);
+    }
     if (F) this.drawLandside(g, sim);
 
     // Yard block: painted ground slots, then container roofs with shadows (taller stacks cast longer ones).
@@ -467,6 +477,7 @@ export class WorldRenderer {
     const lf = this.f(3, true);
     this.label(g, 'Tractor pool', 42, 72, lf);
     if (s >= 2) { this.label(g, 'Crane lane', 22, 15.6, this.f(2.4)); this.label(g, 'Through lane', 22, 23.6, this.f(2.4)); }
+    { const sp = sim.yardQueueSpots(), L = sim.layout.net.links[sim.layout.serviceLink].line; const p = L.at(sp[sp.length - 1] - 8.75).p; this.label(g, `Yard queue ${sim.yardQueue.length}/${sp.length}`, p.x, p.y - 2.4, this.f(2.4, true), '#f2b134'); }
     this.label(g, 'Block A', 192, 129, lf);
     this.label(g, 'Quay · berth 1', 4, 46, lf);
     if (F) this.drawLandsideLabels(g, sim);

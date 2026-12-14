@@ -238,3 +238,10 @@ Real world: in a vehicle booking system a haulier books a slot for a named box (
 Game: yard stint only (gate stints keep trucks deciding on arrival). Each visit is booked 20–90 min (uniform) before it arrives; a collection reserves its box at booking. Windows are one hour. "Soon" = slot starting within 30 min, or an export whose class is in the crane's next 6 loads when not enough boxes of that class are on top anywhere. "Now" = its truck has arrived (any state) or the box is bound to a load. Blocking rule (A-023) extended: a booked import under an unbooked one, or under one booked for a later window, is blocked. Bookings made late in a shift can raise the blocked count without the player's fault (accepted: they are visible 20+ min ahead).
 Confidence: medium
 Status: open
+
+## A-033 Yard queue between the ship crane and the yard
+Tag: REAL (tractors leave the crane and queue for the yard), SIMPLIFIED (one first-come-first-served queue, the crane waits only once it is full), INVENTED (where it is and its size: 4 places at the east end of the crane lane)
+Real world: the quay crane does not wait for a specific yard slot; the terminal operating system gives the box a yard position and the tractor drives off and queues at the block. Research models of the quay–yard interface give the stack and the crane buffer lanes where vehicles wait (search leads, not read in full: core.ac.uk 48624641; US patent 6652211). Unverified for Coldharbour's kind of terminal.
+Game: when the crane is about to land a box and no transfer point is free (or others are already queued), the tractor takes a place in the yard queue, leaves the crane and waits at the east end of the crane lane. The head takes the next free TP in any zone (the queue is served before new export pickups). Up to 4 queue; then the crane waits ("yard queue full"). Export pickups don't book a TP with a tractor stuck behind the queue on the crane lane (deadlock guard). With 5–6 tractors in today's scenarios the queue rarely passes 2: the crane then waits for tractors instead.
+Confidence: medium
+Status: open

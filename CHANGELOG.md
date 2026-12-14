@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Yard queue between the ship crane and the yard (owner request, A-033)
+- Tractors no longer wait under the crane for a free transfer point. A tractor with a box and no free TP leaves the crane and queues at the east end of the crane lane (up to 4), then takes the next free TP in order. The crane keeps working while there is room; once the queue is full it waits ("yard queue full").
+- You can see it: dashed queue places and "Yard queue n/4" on both maps, a badge on the first tractor in the queue, a radio call when 2 are waiting, and a "Yard queue" line under your TP jobs. Codex: Yard queue.
+
 ### Yard console: queue and block plan (owner requests)
+- Tapping a housekeeping row whose box has a truck on the map also selects that truck (info card and highlight); picking any stack highlights trucks coming for its boxes.
+- Collect jobs: the badge no longer says "on top once dug out" when the box is already on top. It warns if a queued move would take the wanted box to another stack, or land a box on top of it.
 - Each queued order has its own ✕ to cancel it, and ▲▼ to do it earlier or later. "Undo last" is gone. The order RS1 is doing now can't be cancelled (it may be holding the box). An order that no longer fits when its turn comes is cancelled with a message.
 - Block plan shows the queue's effect: boxes a queued move will land are drawn as dashed "planned" boxes; boxes a queued move will lift away are faded ("leaving"). Hover for which order.
 - "You put it here" is now a dark corner tag (like a spreadsheet cell note) instead of a white underline that looked like "box wanted".
