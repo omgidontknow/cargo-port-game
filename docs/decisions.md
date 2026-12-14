@@ -199,3 +199,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - One-tap flow: after an order, the longest-waiting tractor is auto-selected; the player still picks every destination.
 - INVENTED: the medal times (from bots with 1.5 s and 2.5 s reactions) and all timings. Tractors waiting for orders with no automatic fallback is INVENTED for the demo; real terminals' systems assign jobs automatically.
 
+## 2026-12-14 · Feed the crane shelved (owner)
+- Owner verdict on v3: not fun as it is, but worth more experiments later. Removed from the branch so it can merge; the code is in git history at ff2633f. BACKLOG #19.
+- Lessons: free resources gave no choices (v1); scarcity made the player wait (v2); a stream of orders kept the player busy but wasn't enough on its own (v3). Being busy isn't fun by itself: the next experiment needs decisions whose consequences you can see and that you care about.
+
