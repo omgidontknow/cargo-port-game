@@ -334,3 +334,9 @@ i.b.dn { border-right: 5px solid #ff3348; }
 .dues .due { text-align: left; line-height: 1.4; font-size: 13px; border-left: 3px solid #cc79a7; }
 .dues .due.now { border-left-color: #ff3348; }
 .dues .due.on { border-color: #f0e442; box-shadow: 0 0 0 1px #f0e442 inset; }
+
+/* Paused: say so on the map (easy to miss on a phone). */
+#pausePill { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; font-size: 17px; font-weight: 700; padding: 12px 20px; border-radius: 24px; background: rgba(12,16,19,.9); border: 2px solid #f0e442; color: #f0e442; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+body.isPaused #pausePill { display: block; }
+#pausePill { white-space: nowrap; }
+@media (max-width: 900px) { #pausePill { position: fixed; top: auto; bottom: 18px; transform: translateX(-50%); font-size: 15px; padding: 10px 18px; } }

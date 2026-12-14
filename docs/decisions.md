@@ -223,3 +223,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Imports had no knowable departure time (trucks picked a box on arrival). Made realistic: VBS bookings 20–90 min ahead reserve the box (yard stint only, so gate stints and their tests are unchanged).
 - Exports: any box of the right weight class can fill a load slot, so marking every this-ship export "soon" was noise (first screenshot). Only exports that are needed soon *and* uncovered (no free box of that class on top anywhere) get marked; the "next loads" strip shows the sequence.
 - The housekeeping list is information, not automation: one tap selects the stack to dig; the player still chooses where every box goes (pillars: automation is earned).
+
+## 2026-12-14 · Bug report "RS1 appears stuck" (seed 2, yard-stint, tick 7708)
+- Replayed on its build (1084165): the sim never stalled; RS1 finished every order and then waited for orders, as a manual machine should. The last two orders came one tick apart with the save one tick later: the game was paused (when paused, each order steps one tick).
+- One way to stay paused without meaning to: Debrief (pauses) → Codex → close. Fixed. Added a paused pill so the state can't be missed on a phone.

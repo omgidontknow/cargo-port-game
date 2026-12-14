@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fix: "RS1 stuck" was the game sitting paused
+- Replaying the reported save shows RS1 doing every order; the game was paused, so each order advanced time by one tick only. Paused is now obvious: a "Paused · tap to play" pill on the map (pinned at the bottom of the screen on a phone).
+- Opening the Codex from a mid-shift debrief and closing it now goes back to work, like "Back to work" (it used to leave the game paused).
+
 ### Yard: see what's due out, and tidy ahead (owner request)
 - **Truck appointments are booked ahead** in the yard stint: a haulier books a collection 20–90 minutes before arriving, and the box is reserved then. In the block plan, a booked import shows the hour of its slot (01 = 01:00–02:00).
 - **Due marks**: a pink edge = due soon (truck slot within 30 min, or an export whose weight class the crane needs in its next 6 loads and none is on top elsewhere); red = a vehicle is waiting for it now (with where: queuing at the gate, at TP3…). Hover a stack for every box's due time; jobs show it too.

@@ -169,7 +169,11 @@ actions.on('stint.begin', () => { closeModal(); game.paused = false; syncButtons
 actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButtons(); });
 actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
 actions.on('stint.debrief', () => showDebrief());
-actions.on('codex.open', (a) => showCodex(a.s));
+actions.on('codex.open', (a) => {
+  // Opened from a mid-shift debrief: closing the codex should go back to work, as "Back to work" would.
+  if (!modal.hidden && modalDismiss === 'stint.continue' && !game.sim.stintEnded) resumeAfterReview = true;
+  showCodex(a.s);
+});
 actions.on('codex.close', () => actions.trigger('gate.reviewClose'));
 
 // ---- gate clerk
@@ -294,6 +298,8 @@ function syncButtons(): void {
   for (const b of speedsEl.querySelectorAll('button')) b.classList.toggle('on', Number((b as HTMLElement).dataset.sp) === game.speed);
   speedsEl.classList.toggle('paused', game.paused);
   $('play').textContent = game.paused ? '▶ Play' : '⏸ Pause';
+  // Paused is easy to miss on a phone: say so on the map too (hidden while a pop-up covers the screen).
+  document.body.classList.toggle('isPaused', game.paused);
   scenarioSel.value = game.scenarioId;
   $<HTMLInputElement>('seed').value = String(game.seed);
   renderDev();
