@@ -139,22 +139,31 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   for (const v of vehs) {
     const p = c.prev.get(v.veh.id);
     const sNow = p && p.s !== undefined && p.r0 === v.veh.route[0] ? p.s + (v.veh.s - p.s) * c.alpha : v.veh.s;
-    const r = v.veh.width / 2, len = v.veh.len - 2 * r;
-    const spine: Vec[] = [];
-    for (let i = 0; i <= 6; i++) spine.push(D.routeAt(v.veh, sNow - r - len + (len * i) / 6));
-    const n = spine.length - 1, front = spine[n], back = spine[0];
-    if (c.hl.vehicles.has(v.id)) { g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 4.5; g.lineCap = 'round'; poly(g, spine); g.stroke(); g.lineCap = 'butt'; }
-    g.strokeStyle = '#4a5157'; g.lineWidth = 2.1; poly(g, spine); g.stroke();
-    const hd = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
-    g.save(); g.translate(front.x, front.y); g.rotate(hd);
-    g.fillStyle = v.cab; g.fillRect(-3, -1.15, 4, 2.3);
-    g.fillStyle = '#333'; g.fillRect(0.1, -0.95, 0.7, 1.9);
-    if (v.refused) { g.fillStyle = '#d55e00'; g.fillRect(-3, -1.15, 0.9, 2.3); }
-    g.restore();
-    const boxPts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
+    // Articulated: a rigid cab and a rigid trailer, joined at the hitch (fifth wheel). Only the joint bends.
+    const CAB = 4, HITCH = 3.2;
+    const front = D.routeAt(v.veh, sNow);
+    const hitch = D.routeAt(v.veh, sNow - HITCH);
+    const back = D.routeAt(v.veh, sNow - v.veh.len);
+    const cabDir = Math.atan2(front.y - hitch.y, front.x - hitch.x);
+    const bar = (p0: Vec, p1: Vec, w: number, col: string, inset = 0) => {
+      const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      if (L < 1e-6) return;
+      g.save(); g.translate(p0.x, p0.y); g.rotate(Math.atan2(p1.y - p0.y, p1.x - p0.x));
+      g.fillStyle = col; g.fillRect(inset, -w / 2, Math.max(0, L - 2 * inset), w);
+      g.restore();
+    };
+    if (c.hl.vehicles.has(v.id)) { g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 4.5; g.lineJoin = 'round'; g.lineCap = 'round'; poly(g, [back, hitch, front]); g.stroke(); g.lineCap = 'butt'; g.lineJoin = 'miter'; }
+    bar(back, hitch, 2.1, '#4a5157'); // trailer chassis
     const box = v.load ? sim.containers.get(v.load) : undefined;
-    if (box) { g.strokeStyle = c.boxColor(box); g.lineWidth = 2.0; poly(g, boxPts); g.stroke(); }
-    else if (v.awaiting) { g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 2.0; g.setLineDash([1.2, 0.9]); poly(g, boxPts); g.stroke(); g.setLineDash([]); }
+    if (box) bar(back, hitch, 2.0, c.boxColor(box), 0.15);
+    else if (v.awaiting) {
+      g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 2.0; g.setLineDash([1.2, 0.9]); poly(g, [back, hitch]); g.stroke(); g.setLineDash([]);
+    }
+    g.save(); g.translate(front.x, front.y); g.rotate(cabDir);
+    g.fillStyle = v.cab; g.fillRect(-CAB, -1.15, CAB, 2.3);
+    g.fillStyle = '#333'; g.fillRect(-1.0, -0.95, 0.7, 1.9);
+    if (v.refused) { g.fillStyle = '#d55e00'; g.fillRect(-CAB, -1.15, 0.9, 2.3); }
+    g.restore();
     if (s > 3) { g.fillStyle = '#fff'; g.font = c.f(2.2); tx(v.name, back.x - 1, back.y - 2); }
   }
   for (const v of vehs) {
