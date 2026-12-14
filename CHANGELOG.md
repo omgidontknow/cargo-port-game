@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Yard: see what's due out, and tidy ahead (owner request)
+- **Truck appointments are booked ahead** in the yard stint: a haulier books a collection 20–90 minutes before arriving, and the box is reserved then. In the block plan, a booked import shows the hour of its slot (01 = 01:00–02:00).
+- **Due marks**: a pink edge = due soon (truck slot within 30 min, or an export whose weight class the crane needs in its next 6 loads and none is on top elsewhere); red = a vehicle is waiting for it now (with where: queuing at the gate, at TP3…). Hover a stack for every box's due time; jobs show it too.
+- **Crane's next loads**: the weight classes of the next load moves, e.g. H H H M M L.
+- **Due out soon (housekeeping)**: boxes due soon that have boxes on top, most urgent first. Tap one to start digging it out, then tap where the top box goes. When no vehicle is waiting, the hint suggests it.
+- The "yard left tidy" count now also counts a booked import under one collected later (or not booked yet).
+
 ### Radio, map signals, health strip and truck waves (impact proposal v2, part 2)
 - **Radio**: the crane, tractors, hauliers, the gate, the trouble window and the planner call in when something waits too long ("STS1: Stood here a minute: waiting on a tractor", "HK54 HNS (Fenmoor Freight): Been sat at TP4 4 minutes, mate. RS1 (that's you)?"). Good runs get a call too ("10 moves straight, no waiting"). Each call escalates once at most, with cooldowns, so the radio never spams. In the yard stint only your own transfer points call.
 - **Go there**: tap a call (on the map's ticker or in the panel's radio log) to centre the map on it, with a ring.

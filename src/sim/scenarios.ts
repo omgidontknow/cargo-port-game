@@ -11,6 +11,8 @@ export interface LandsideConfig {
   script?: (GateCase | `OCR_MISREAD+${GateCase}`)[];
   /** Truck waves: between `from` and `to` (game s) arrivals run at `mult` × the base rate (SIMPLIFIED, A-031). */
   peaks?: { from: number; to: number; mult: number }[];
+  /** VBS bookings made this many minutes [min, max] before the truck arrives; a collection reserves its box then (A-032). Unset: trucks decide on arrival. */
+  bookAhead?: [number, number];
 }
 
 /** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
@@ -120,7 +122,7 @@ export const SCENARIOS: Scenario[] = [
     tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
     // A truck wave lands 20-35 min into the stint, while the crane is busy (INVENTED size and timing, A-031).
-    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }] },
+    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
     stint: {
       role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0,
       brief: [

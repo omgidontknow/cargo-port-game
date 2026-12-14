@@ -1,6 +1,7 @@
 import type { Sim, RsOrder, Spot } from '../sim/sim';
 import type { Truck, GateReason, GateShown, GateCase, GateDecision, YardTrace } from '../sim/types';
 import { slotHint } from '../sim/stint';
+import { buriedDue, dueOut, nextLoads, SOON_LOADS } from '../sim/due';
 import { formatContainerNumber as fmt, isValidContainerNumber } from '../sim/iso6346';
 import { EXPECTED, REASON_LABEL } from '../sim/landside';
 import type { Highlights } from './world';
@@ -382,7 +383,8 @@ const posOf = (s: Spot) => `A-${String(s.bay + 1).padStart(2, '0')}-${s.row + 1}
 function boxText(sim: Sim, id: string): string {
   const c = sim.containers.get(id);
   if (!c) return fmt(id);
-  return `${fmt(id)} <span class="dim">${c.flow === 'IMP' ? 'import' : `export ${c.wclass}`}</span>`;
+  const d = dueOut(sim, c);
+  return `${fmt(id)} <span class="dim">${c.flow === 'IMP' ? 'import' : `export ${c.wclass}`} · <span class="due-${d.k}">${d.label}</span></span>`;
 }
 
 export function orderText(sim: Sim, o: RsOrder): string {
@@ -433,8 +435,13 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const shipCall = sim.calls[sim.activeCall];
   const thisShip = shipCall && shipCall.status !== 'gone' ? shipCall.id : -1;
   const t0 = sim.scenario.stint?.start ?? 0;
+  const loads = nextLoads(sim);
+  const buried = buriedDue(sim, r.zone);
+  const buriedIds = new Set(buried.map((b) => b.c.id));
 
-  let hint = 'Pick a job below, or tap a stack to move its top box.';
+  let hint = buried.length && !jobs.some((j) => j.ready)
+    ? 'Quiet moment: housekeeping. Dig out a box that is due soon (list below), so the next vehicle doesn\'t wait.'
+    : 'Pick a job below, or tap a stack to move its top box.';
   if (ui.src) hint = `Tap the stack where the top box of ${posOf(ui.src)} should go (tap it again to cancel).`;
   else if (job?.kind === 'drop') hint = `Tap a stack to land ${fmt(job.box)} from ${job.vehicle}.`;
   else if (job?.kind === 'collect' && wantedSpot) {
@@ -476,20 +483,27 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
       const st = sim.yard.stacks[bay][row];
       const max = sim.yard.maxTiers[row];
       const tiers = [];
+      const tips: string[] = [];
       for (let t = max - 1; t >= 0; t--) {
         const id = st[t];
         const c = id ? sim.containers.get(id) : undefined;
         const want = id && wanted && id === wanted.id;
         const cls = !c ? '' : c.flow === 'IMP' ? 'imp' : c.outCall === thisShip ? 'exp' : 'exp nx';
         const mine = c?.yIn?.by === 'you' && c.yIn.t >= t0;
-        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''}">${c.flow === 'IMP' ? '' : c.wclass}</i>` : '<i class="e"></i>');
+        const d = c ? dueOut(sim, c, loads) : null;
+        // Exports: only flag the ones that matter (needed soon and buried); any box of a class can fill its slot.
+        const flag = c && d && (c.flow === 'IMP' || d.k === 'now' || buriedIds.has(c.id));
+        const dc = !flag ? '' : d?.k === 'now' ? 'dn' : d?.k === 'soon' ? 'ds' : '';
+        const txt = !c ? '' : c.flow === 'IMP' ? (c.pickupSlot !== undefined ? String(Math.floor(c.pickupSlot / 3600) % 24).padStart(2, '0') : '') : c.wclass;
+        if (c && d && d.k !== 'unknown') tips.push(`${fmt(c.id)}: ${d.label}`);
+        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''} ${dc}">${txt}</i>` : '<i class="e"></i>');
       }
       const s = { bay, row };
       const isSrc = ui.src && spotKey(ui.src) === spotKey(s);
       const full = heightAfterQueue(sim, rsId, s) >= max;
       const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
       const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
-      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}">${tiers.join('')}</button>`);
+      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
   const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
@@ -510,14 +524,18 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
+    <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
+    ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
+    ${loads.length ? `<div class="loads"><span class="dim">Crane's next loads:</span> ${loads.slice(0, 10).map((w, i) => `<i class="lw ${i < SOON_LOADS ? 'soon' : ''}">${w}</i>`).join('')}</div>` : ''}
+    <div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<button class="due ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span></button>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
-    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b mine"></i> you put it there <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
+    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b mine"></i> you put it there <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
     <h3>What cost you time</h3>
     ${plainLine(ui.plain, 'Each line traces a wait back to its cause: which vehicle waited, which box was buried, and who put the box on top of it. Tap a line to see the stack.')}
     <div class="traces">${traceRows}</div>
     ${plainLine(ui.plain, 'A bird\'s-eye map of your stacks. Each square is one stack seen from the side: the bottom box went down first. To reach a box you must first move every box on top of it: each such move is a rehandle, which is wasted time. Tap a stack to put a box there, or to move its top box somewhere else.')}
-    ${plainLine(ui.plain, 'Blue = imports: they leave by truck at times nobody knows. Orange = exports for the ship that is working now; pale striped orange = exports for the next ship, which leave later. H/M/L = heavy/medium/light. Heavy boxes are loaded onto the ship first, so they should sit on top. Try not to put imports on exports or the other way round.')}`;
+    ${plainLine(ui.plain, 'Blue = imports: they leave by truck. Once a haulier books a collection in the appointment system, the box shows the hour of its slot (01 = 01:00–02:00); before that nobody knows when it goes. A pink edge = due soon, red = a vehicle is waiting for it now (or on its way). Exports get the pink edge only when the crane needs their weight class soon and none is on top elsewhere. Orange = exports for the ship that is working now; pale striped orange = exports for the next ship, which leave later. H/M/L = heavy/medium/light. Heavy boxes are loaded onto the ship first, so they should sit on top. Try not to put imports on exports or the other way round.')}`;
 }
 
 /** Turn a tap on a stack into reach-stacker orders. Returns the order to send, or null (selection changed). */

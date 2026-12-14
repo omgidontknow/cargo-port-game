@@ -217,3 +217,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Wave size 3× for 15 min (2.2× barely changed anything). The good bot still scores 87–100 across seeds 1–4, so it stays fair; the pressure is on human attention, which bots don't model.
 - Saves need nothing new: loading replays the run, which rebuilds the radio and health history exactly.
 - Real names (pillars review) not applied yet to hauliers in calls; that needs the per-name review first.
+
+## 2026-12-14 · Yard: due-out cues and housekeeping (owner request)
+- Owner: the yard role would be more interesting if you could see which boxes leave soon, and could tidy proactively. Moving a top box anywhere already worked (tap a stack, tap a stack); it wasn't discoverable or motivated.
+- Imports had no knowable departure time (trucks picked a box on arrival). Made realistic: VBS bookings 20–90 min ahead reserve the box (yard stint only, so gate stints and their tests are unchanged).
+- Exports: any box of the right weight class can fill a load slot, so marking every this-ship export "soon" was noise (first screenshot). Only exports that are needed soon *and* uncovered (no free box of that class on top anywhere) get marked; the "next loads" strip shows the sequence.
+- The housekeeping list is information, not automation: one tap selects the stack to dig; the player still chooses where every box goes (pillars: automation is earned).

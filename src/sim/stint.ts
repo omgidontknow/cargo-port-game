@@ -132,7 +132,7 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], losses);
 }
 
-/** Order a box leaves in: imports any time (customers decide); exports by ship, then heavy first (domain §7.1). */
+/** Order a box leaves in: imports when their truck is booked, else any time (customers decide); exports by ship, then heavy first (domain §7.1). */
 function rank(c: Container): number | null {
   if (c.flow === 'IMP') return null;
   const call = c.outCall >= 0 ? c.outCall : 99;
@@ -142,6 +142,8 @@ function rank(c: Container): number | null {
 /** Does `above`, sitting over `below`, block it (it will probably have to be moved first)? INVENTED metric, A-023. */
 export function blocks(below: Container, above: Container): boolean {
   const rb = rank(below), ra = rank(above);
+  // Two imports: a booked collection (VBS, A-032) under one collected later, or not booked yet.
+  if (rb === null && ra === null) return below.pickupSlot !== undefined && (above.pickupSlot === undefined || above.pickupSlot > below.pickupSlot);
   return (rb !== null && ra === null) || (rb === null && ra !== null) || (rb !== null && ra !== null && ra > rb);
 }
 

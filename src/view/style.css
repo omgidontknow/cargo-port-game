@@ -321,3 +321,16 @@ small.lv-bad { color: var(--lv-bad); font-weight: 600; }
 @keyframes rcIn { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 900px) { #ticker { top: 50px; right: 8px; left: 8px; width: auto; } #ticker .rc:nth-child(2) { display: none; } }
 .hg .hx { font-size: 11px; color: var(--lv-bad); font-weight: 600; margin-top: -2px; }
+
+/* ---- due-out cues and housekeeping (A-032) */
+i.b.ds { border-right: 5px solid #cc79a7; }
+i.b.dn { border-right: 5px solid #ff3348; }
+.legendline i.b.ds, .legendline i.b.dn { width: 16px; }
+.due-now { color: #ff6b78; font-weight: 600; } .due-soon { color: #e7a6cb; } .due-later, .due-unknown { color: inherit; }
+.loads { margin: 2px 0 6px; font-size: 13px; }
+.loads i.lw { display: inline-block; min-width: 20px; text-align: center; font-style: normal; font-weight: 700; font-size: 12px; padding: 1px 4px; margin-right: 3px; border-radius: 3px; background: #e69f00; color: #111; opacity: .55; }
+.loads i.lw.soon { opacity: 1; box-shadow: inset -4px 0 0 #cc79a7; }
+.dues { display: grid; gap: 4px; }
+.dues .due { text-align: left; line-height: 1.4; font-size: 13px; border-left: 3px solid #cc79a7; }
+.dues .due.now { border-left-color: #ff3348; }
+.dues .due.on { border-color: #f0e442; box-shadow: 0 0 0 1px #f0e442 inset; }

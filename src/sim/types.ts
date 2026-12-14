@@ -30,6 +30,8 @@ export interface Container {
   holds?: { customs: boolean; line: boolean; terminal: boolean };
   /** Truck visit that will collect this box, or -1. */
   truckRef?: number;
+  /** Booked collection (VBS): the truck's appointment window start, game s (A-032). Set when the slot is booked. */
+  pickupSlot?: number;
   /** Seal number on the door (exports). */
   seal?: string;
   /** When and by whom the box was last put down in the yard ('you' = the player; 'before' = before the shift). */

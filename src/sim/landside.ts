@@ -73,6 +73,9 @@ export interface LandsideStats {
   dryRuns: number; heldReleased: number; inventoryErrors: number; gateOut: number;
 }
 
+/** A booked (or about to arrive) truck visit. */
+interface Plan { id: number; kind: TruckKind; gcase: GateCase; line: string; code: string; box: string; booking: string | null; forceMisread?: boolean; forced: boolean; eta: number }
+
 export class Landside {
   trucks: Truck[] = [];
   /** Recent finished visits (bounded), for stint reports. */
@@ -127,6 +130,8 @@ export class Landside {
 
   private seal(code: string): string { return `${code}${this.rng.int(1000000, 9999999)}`; }
 
+  /** Start of the hour-long appointment window holding `t`. */
+  slotStart(t: number): number { return Math.floor(t / 3600) * 3600; }
   private slotFor(t: number): string {
     const h = Math.floor(t / 3600) % 24;
     const f = (x: number) => `${String(x % 24).padStart(2, '0')}:00`;
@@ -153,22 +158,51 @@ export class Landside {
   }
 
   private createTruck(force?: GateCase, forceKind?: TruckKind, forceMisread?: boolean): boolean {
+    const plan = this.plan(force, forceKind, forceMisread);
+    if (!plan) return false;
+    this.materialize(plan);
+    return true;
+  }
+
+  /** The booking: what kind of visit, which problem, and for a collection which box (reserved now). */
+  private plan(force?: GateCase, forceKind?: TruckKind, forceMisread?: boolean): Plan | null {
     const sim = this.sim;
     const yard = sim.yard;
     let kind: TruckKind = this.rng.next() < this.cfg.exportShare ? 'DROP' : 'PICK';
-    const pending = this.trucks.filter((k) => k.kind === 'DROP' && k.load).length;
+    const pending = this.trucks.filter((k) => k.kind === 'DROP' && k.load).length + this.bookedDrops();
     if ((yard.count() + pending) / yard.capacity() > 0.78) kind = 'PICK';
     const imports = this.availableImports();
     if (kind === 'PICK' && imports.length === 0) kind = 'DROP';
     if (forceKind) kind = forceKind;
-    if (kind === 'PICK' && imports.length === 0 && force !== 'NOT_AVAILABLE') return false;
-    if (kind === 'DROP' && (yard.count() + pending) / yard.capacity() > 0.85) return false; // VBS: no export slots while the yard is this full
+    if (kind === 'PICK' && imports.length === 0 && force !== 'NOT_AVAILABLE') return null;
+    if (kind === 'DROP' && (yard.count() + pending) / yard.capacity() > 0.85) return null; // VBS: no export slots while the yard is this full
     const gcase = force ?? this.pickCase(kind);
     const id = this.nextId++;
     const line = LINES[this.rng.int(0, LINES.length - 1)];
     const code = LINE_CODE[line];
-    let box: string, load: string | null = null;
-    let sealDoc: string | null = null, sealOnDoor: string | null = null, vgm: number | null = null, booking: string | null;
+    let box = '', booking: string | null = null;
+    if (kind === 'PICK' && gcase === 'NOT_AVAILABLE') {
+      box = makeContainerNumber(code, this.serial++);
+      booking = `REL${this.rng.int(100000, 999999)}`;
+    } else if (kind === 'PICK') {
+      const c = imports[this.rng.int(0, imports.length - 1)];
+      c.truckRef = id;
+      if (gcase === 'CUSTOMS_HOLD') c.holds = { customs: true, line: false, terminal: false };
+      if (gcase === 'LINE_HOLD') c.holds = { customs: false, line: true, terminal: false };
+      if (gcase === 'TERMINAL_HOLD') c.holds = { customs: false, line: false, terminal: true };
+      box = c.id;
+      booking = `REL${this.rng.int(100000, 999999)}`;
+    }
+    return { id, kind, gcase, line, code, box, booking, forceMisread, forced: force !== undefined, eta: this.sim.t };
+  }
+
+  /** The truck turns up (now, or at its booked time). */
+  private materialize(p: Plan): void {
+    const sim = this.sim;
+    const { id, kind, gcase, line, code, forceMisread } = p;
+    const force = p.forced ? gcase : undefined;
+    let box = p.box, load: string | null = null, booking = p.booking;
+    let sealDoc: string | null = null, sealOnDoor: string | null = null, vgm: number | null = null;
     let ocr: Truck['ocr'] = null;
     let cam: CamConditions | null = null;
     if (kind === 'DROP') {
@@ -185,17 +219,6 @@ export class Landside {
       const mis = gcase === 'OCR_MISREAD' || alsoMisread;
       if (mis) { const m = misreadConditions(this.camRng, c.id, checkDigitOk); cam = m.cam; ocr = { read: m.read, fixed: false, wasMisread: true }; }
       else ocr = { read: c.id, fixed: false, wasMisread: false };
-    } else if (gcase === 'NOT_AVAILABLE') {
-      box = makeContainerNumber(code, this.serial++);
-      booking = `REL${this.rng.int(100000, 999999)}`;
-    } else {
-      const c = imports[this.rng.int(0, imports.length - 1)];
-      c.truckRef = id;
-      if (gcase === 'CUSTOMS_HOLD') c.holds = { customs: true, line: false, terminal: false };
-      if (gcase === 'LINE_HOLD') c.holds = { customs: false, line: true, terminal: false };
-      if (gcase === 'TERMINAL_HOLD') c.holds = { customs: false, line: false, terminal: true };
-      box = c.id;
-      booking = `REL${this.rng.int(100000, 999999)}`;
     }
     const k: Truck = {
       id, plate: this.plate(), haulier: HAULIERS[this.rng.int(0, HAULIERS.length - 1)], kind, box, gcase,
@@ -206,13 +229,29 @@ export class Landside {
     };
     this.trucks.push(k);
     this.stats.arrived++;
-    return true;
   }
+
+  /** Booked visits not yet at the gate (VBS, A-032), soonest first. */
+  booked: Plan[] = [];
+  private nextLead = 0;
+  private bookedDrops(): number { return this.booked.filter((b) => b.kind === 'DROP').length; }
+  private lead(): number { const [a, b] = this.cfg.bookAhead!; return 60 * (a + (b - a) * this.rng.next()); }
 
   // ------------------------------------------------------------------ per tick
   beforeTraffic(): void {
     const sim = this.sim;
-    while (sim.t >= this.nextArrival) { this.arrive(); this.nextArrival += this.interArrival(this.nextArrival); }
+    if (this.cfg.bookAhead) {
+      // VBS: each visit is booked `lead` before it arrives; a collection reserves its box at booking (A-032).
+      if (this.nextLead === 0) this.nextLead = this.lead();
+      while (sim.t >= this.nextArrival - this.nextLead) {
+        const p = this.plan();
+        if (p) { p.eta = Math.max(sim.t, this.nextArrival); this.booked.push(p); this.booked.sort((a, b) => a.eta - b.eta || a.id - b.id); }
+        if (p?.kind === 'PICK' && p.gcase !== 'NOT_AVAILABLE') { const c = sim.containers.get(p.box); if (c) c.pickupSlot = this.slotStart(p.eta); }
+        this.nextArrival += this.interArrival(this.nextArrival);
+        this.nextLead = this.lead();
+      }
+      while (this.booked.length && this.booked[0].eta <= sim.t) this.materialize(this.booked.shift()!);
+    } else while (sim.t >= this.nextArrival) { this.arrive(); this.nextArrival += this.interArrival(this.nextArrival); }
     this.trySpawn();
     for (const k of this.trucks) this.think(k);
   }
@@ -385,7 +424,7 @@ export class Landside {
   private releaseBox(k: Truck): void {
     if (k.kind !== 'PICK') return;
     const c = this.sim.containers.get(k.box);
-    if (c && c.truckRef === k.id) c.truckRef = -1;
+    if (c && c.truckRef === k.id) { c.truckRef = -1; c.pickupSlot = undefined; }
   }
 
   private remove(k: Truck): void {

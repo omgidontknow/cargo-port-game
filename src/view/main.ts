@@ -252,6 +252,14 @@ actions.on('yard.stack', (a) => {
   const o = yardTapStack(game.sim, yardUi, { bay, row });
   if (o) send({ type: 'RS_ORDER', rs: myRs(), order: o }); else renderPanel(true);
 });
+// Housekeeping: start digging out a box that's due soon (its stack's top box is the one to move).
+actions.on('yard.dig', (a) => {
+  if (game.sim.scenario.stint?.role !== 'yard') return;
+  const [bay, row] = (a.s ?? '').split('-').map(Number);
+  yardUi.job = null;
+  yardUi.src = yardUi.src && yardUi.src.bay === bay && yardUi.src.row === row ? null : { bay, row };
+  renderPanel(true);
+});
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
 actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
