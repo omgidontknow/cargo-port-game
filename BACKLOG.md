@@ -23,5 +23,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 15 | Yard | Housekeeping (pre-marshalling) moves planned between peaks. |
 | 16 | Release | Before v1.0: hide or remove the dev menu (on by default for playtesting). |
 | 17 | Gate | Show the OCR's overall confidence on the card (e.g. "OCR confidence 62%") from the simulated per-character scores (A-028); later, as earned automation, highlight the low-confidence characters in the image. |
+| 18 | Gate | More photo-realistic camera photos: composite free-licence (CC0) textures (corrugated steel, rust, grime) into the drawn door, no real-company logos; number and lock-bar positions stay from the sim so misreads still match. Needs one image host (e.g. ambientcg.com) allowed in the environment network settings, or owner-supplied text-free images. |
 
 ## Closed (most recent first)
