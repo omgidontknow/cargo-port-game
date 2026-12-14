@@ -7,6 +7,7 @@
 - You can see it: dashed queue places and "Yard queue n/4" on both maps, a badge on the first tractor in the queue, a radio call when 2 are waiting, and a "Yard queue" line under your TP jobs. Codex: Yard queue.
 
 ### Yard console: queue and block plan (owner requests)
+- Tap a queued order to show it on the block plan: its box gets a yellow outline and the stacks it moves between get yellow edges (the vehicle too, for a TP move). Tap again or Cancel to clear; it follows the order as it moves up the queue and runs.
 - Tapping a housekeeping row whose box has a truck on the map also selects that truck (info card and highlight); picking any stack highlights trucks coming for its boxes.
 - Collect jobs: the badge no longer says "on top once dug out" when the box is already on top. It warns if a queued move would take the wanted box to another stack, or land a box on top of it.
 - Each queued order has its own ✕ to cancel it, and ▲▼ to do it earlier or later. "Undo last" is gone. The order RS1 is doing now can't be cancelled (it may be holding the box). An order that no longer fits when its turn comes is cancelled with a message.

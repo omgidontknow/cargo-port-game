@@ -337,7 +337,7 @@ export function decisionReviewHtml(d: GateDecision, fromDebrief: boolean, shots?
 // Yard operator console (reach stacker)
 // =====================================================================================================
 /** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
-export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** game paused (said in the Now card) */ paused?: boolean }
+export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean }
 
 /** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
 export function traceText(tr: YardTrace, shiftStart = 0): string {
@@ -415,10 +415,12 @@ type Slot = { id: string | null; plan: number };
  * The block as it will be once RS's current and queued orders are done: boxes not there yet are "planned"
  * (with the order number that lands them, 0 = the one in progress), and boxes that will be lifted away are listed.
  */
-function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Slot[]>; leave: Map<string, number> } {
+type Move = { id: string | null; from: Spot | null; to: Spot | null; stand: number | null };
+function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Slot[]>; leave: Map<string, number>; moves: Map<number, Move> } {
   const r = sim.rs[rsId];
   const st = new Map<string, Slot[]>();
   const leave = new Map<string, number>();
+  const moves = new Map<number, Move>();
   const get = (s: Spot): Slot[] => {
     const k = spotKey(s);
     let a = st.get(k);
@@ -434,10 +436,11 @@ function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Sl
       if (moving && moving.plan < 0 && moving.id) leave.set(moving.id, n);
     }
     if (o.k !== 'give' && moving && phase < 2) get(o.to).push({ id: moving.id, plan: n });
+    moves.set(n, { id: moving?.id ?? null, from: o.k === 'take' ? null : o.from, to: o.k === 'give' ? null : o.to, stand: o.k === 'shift' ? null : o.stand });
   };
   if (r.program && r.current) apply(r.current, 0, r.phase);
   r.orders.forEach((o, i) => apply(o, i + 1, 0));
-  return { st, leave };
+  return { st, leave, moves };
 }
 
 export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
@@ -477,6 +480,13 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
   const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
   const proj = projectQueue(sim, rsId, jobs);
+  const qn = !ui.qsel ? -1 : r.program && r.current === ui.qsel ? 0 : r.orders.indexOf(ui.qsel) + 1;
+  if (qn < 0 || (qn === 0 && ui.qsel && r.current !== ui.qsel)) ui.qsel = null;
+  const qmove = ui.qsel && qn >= 0 ? proj.moves.get(qn) ?? null : null;
+  if (qmove) {
+    for (const sp of [qmove.from, qmove.to]) if (sp) hl.stacks.push({ bay: sp.bay, row: sp.row, color: '#f0e442' });
+    if (qmove.stand !== null) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
+  }
   const covered = (j: Job): string | null => {
     const hit = orders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
     if (hit) return hit.now ? '▶ doing it now' : `✓ ordered (${hit.o.k === 'take' ? `→ ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`})`;
@@ -543,7 +553,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
           const pc = id ? sim.containers.get(id) : undefined;
           const ptxt = !pc ? '' : pc.flow === 'IMP' ? '' : pc.wclass;
           tips.push(`${pc ? fmt(pc.id) : 'a box'}: planned, lands with ${sl.plan ? `order ${sl.plan}` : 'the move in progress'}`);
-          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : 'exp'}">${ptxt}</i>`);
+          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : 'exp'} ${qmove && id && id === qmove.id ? 'qs' : ''}">${ptxt}</i>`);
           continue;
         }
         if (!sl) { tiers.push('<i class="e"></i>'); continue; }
@@ -559,14 +569,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
         const dc = !flag ? '' : d?.k === 'now' ? 'dn' : d?.k === 'soon' ? 'ds' : '';
         const txt = !c ? '' : c.flow === 'IMP' ? (c.pickupSlot !== undefined ? String(Math.floor(c.pickupSlot / 3600) % 24).padStart(2, '0') : '') : c.wclass;
         if (c && d && d.k !== 'unknown') tips.push(`${fmt(c.id)}: ${d.label}`);
-        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''} ${dc} ${lv !== undefined ? 'lv' : ''}">${txt}</i>` : '<i class="e"></i>');
+        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''} ${dc} ${lv !== undefined ? 'lv' : ''} ${qmove && id === qmove.id ? 'qs' : ''}">${txt}</i>` : '<i class="e"></i>');
       }
       const s = { bay, row };
       const isSrc = ui.src && spotKey(ui.src) === spotKey(s);
       const full = heightAfterQueue(sim, rsId, s) >= max;
       const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
       const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
-      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
+      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
   const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
@@ -575,7 +585,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const doing = (r.program ? `${r.current ? orderText(sim, r.current) : ''} · ${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle')
     + (ui.paused ? ' <span class="pausedTag">⏸ game paused</span>' : '');
   const nq = r.orders.length;
-  const queue = r.orders.map((o, i) => `<span class="q"><span class="qt">${i + 1}. ${orderText(sim, o)}</span>`
+  const queue = r.orders.map((o, i) => `<span class="q ${ui.qsel === o ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:${i}" title="Show this move on the block plan">${i + 1}. ${orderText(sim, o)}</span>`
     + (nq > 1 ? `<button class="qm" data-action="yard.up:${i}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${i}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === nq - 1 ? 'disabled' : ''}>▼</button>` : '')
     + `<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>`).join(' ');
   const sug = ui.hint ? sim.autoRsOrder(r) : null;

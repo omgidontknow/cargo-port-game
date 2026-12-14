@@ -43,7 +43,7 @@ const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, fixing: nul
 const YARD_SHIFTS_KEY = 'so.yardShifts';
 const yardShiftsDone = () => { try { return Number(localStorage.getItem(YARD_SHIFTS_KEY) ?? '0') || 0; } catch { return 0; } };
 // Slot hints: on for the first yard shift, then off (owner decision 2026-12-14); the button switches them either way.
-const yardUi: YardUi = { job: null, src: null, hint: false, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
+const yardUi: YardUi = { qsel: null, job: null, src: null, hint: false, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
@@ -272,8 +272,13 @@ actions.on('yard.dig', (a) => {
   } else if (info?.kind === 'truck') { info = null; renderInfo(); }
   renderPanel(true);
 });
-actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
+actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
+actions.on('yard.qsel', (a) => {
+  const o = a.n !== undefined ? game.sim.rs[myRs()].orders[a.n] : undefined;
+  yardUi.qsel = !o || yardUi.qsel === o ? null : o;
+  renderPanel(true);
+});
 actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
 actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
 actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
