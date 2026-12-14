@@ -209,3 +209,10 @@ Real world: OCR portals misread characters that are hidden or degraded in the im
 Game: the sim picks each truck's camera conditions (seeded): light (night, floodlit, dawn, rain), glare, grime and mud, peeling paint, a dent, skew, where the lock bars sit (door make) and where and how large the number is painted, and the seal tag's state (angle, dirt, fading, glare). The photo is drawn from them. Each character gets a simulated confidence from what covers it; on a misread truck a visible cause is placed on one character (letters about 40%, the check digit sometimes) and the OCR swaps the least legible character for a look-alike that breaks the check digit. INVENTED: the confidence numbers and rates. Not a real OCR engine run on the picture. Seal discrepancies are now mostly near misses (one digit changed 50%, two digits swapped 25%, a different seal 25%; INVENTED split). Every cause leaves the character readable by eye.
 Confidence: medium
 Status: open
+
+## A-029 Schematic map: true lengths, moved positions
+Tag: SIMPLIFIED
+Real world: control-room and ATC ground displays are schematic but keep distances where it matters.
+Game: the schematic draws every road at its real length (a few short junction connectors are off by up to ~11 m, listed in decisions.md) but moves and turns areas to fit the screen; the site plan is the to-scale map. The berth position (bow 100 m along the quay) is INVENTED for the fictional terminal and was chosen so the crane works on the diagram's straight quay.
+Confidence: high
+Status: open

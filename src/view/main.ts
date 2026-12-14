@@ -91,8 +91,8 @@ function syncMapMode(): void {
   const plan = renderer.mode === 'plan';
   $('viewChip').innerHTML = plan
     ? '<b>Site plan</b> <span class="dim">· to scale</span> <span class="sw">⇄<span class="swt"> Schematic</span></span>'
-    : '<b>Schematic</b> <span class="dim">· not to scale</span> <span class="sw">⇄<span class="swt"> Site plan</span></span>';
-  $('viewChip').title = plan ? 'Switch to the schematic: the same roads squeezed into a compact diagram (V)' : 'Switch to the site plan: the terminal drawn to scale (V)';
+    : '<b>Schematic</b> <span class="dim">· true lengths</span> <span class="sw">⇄<span class="swt"> Site plan</span></span>';
+  $('viewChip').title = plan ? 'Switch to the schematic: the same roads rearranged to fit the screen, each at its real length (V)' : 'Switch to the site plan: the terminal drawn to scale (V)';
   document.body.classList.toggle('schem', !plan);
   legend();
 }
@@ -291,7 +291,7 @@ const term = (key: string, label?: string) => `<span class="term" data-term="${k
 
 function legend(): void {
   const land = !!game?.sim.layout.land;
-  $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · ${renderer.mode === 'schematic' ? 'not to scale: positions and order are real, distances are not' : 'drag to pan, wheel/pinch to zoom'}`;
+  $('legend').innerHTML = `<i style="background:${COLORS.IMP}"></i>import <i style="background:${COLORS.EXP}"></i>export <i style="background:${COLORS.TS}"></i>transhipment <i style="background:${COLORS.ROB}"></i>on board <i style="background:${COLORS.hatch}"></i>hatch cover <i style="background:${COLORS.tractor}"></i>tractor${land ? ' <i style="background:#e8e8e8"></i>road truck' : ''} <i style="background:${COLORS.rs}"></i>reach stacker · ${renderer.mode === 'schematic' ? 'schematic: every road at its real length, bent and moved to fit the screen' : 'drag to pan, wheel/pinch to zoom'}`;
 }
 
 // ---- modal sheets: stint brief, debrief, codex
@@ -443,7 +443,7 @@ function checkNow(): boolean {
 
 function snapshot(): void {
   const sim = game.sim;
-  prev = new Map(sim.traffic.vehicles.map((v) => [v.id, sim.traffic.pose(v, 6)]));
+  prev = new Map(sim.traffic.vehicles.map((v) => [v.id, { ...sim.traffic.pose(v, 6), s: v.s, r0: v.route[0] }]));
   prevRs = new Map(sim.rs.map((r) => [r.id, r.x]));
   prevCrane = { x: sim.crane.x, y: sim.crane.trolleyY, z: sim.crane.hoistZ };
 }

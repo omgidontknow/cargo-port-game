@@ -3,7 +3,8 @@ import type { Container } from '../sim/types';
 import { rowY, VESSEL_CLASS } from '../sim/vessel';
 import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
-import { drawSchematic, schematicWarp, SCHEM, type Warp } from './schematic';
+import { drawSchematic, SCHEM } from './schematic';
+import { Diagram } from './diagram';
 
 /** Colour-blind-safe status colours (Okabe-Ito). */
 export const COLORS = {
@@ -20,7 +21,7 @@ export function boxColor(c: Container | undefined): string {
 
 export interface Camera { x: number; y: number; scale: number } // world point at canvas top-left, px per metre
 
-export interface VehPose { front: Vec; heading: number; spine: Vec[] }
+export interface VehPose { front: Vec; heading: number; spine: Vec[]; s?: number; r0?: number }
 
 /** Things the UI wants emphasised (selected truck, target stack...). View-only. */
 export interface Highlights { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null }
@@ -43,24 +44,34 @@ export class WorldRenderer {
   hl: Highlights = { vehicles: new Set(), stacks: [], zone: null };
   /** World rectangle to fit on screen: [x0, y0, x1, y1]. */
   focus: [number, number, number, number] = [-30, -48, 470, 137];
-  /** Site plan (to scale) or schematic (not to scale). The camera works in display units of the current mode. */
+  /** Site plan (to scale) or schematic (true road lengths, rearranged). The camera works in display units of the current mode. */
   mode: MapMode = 'plan';
-  warp: Warp | null = null;
+  diagram: Diagram | null = null;
+  /** Schematic turned a quarter (water on the left) to fill a wide map area, e.g. a phone. */
+  rot = false;
   private pats: { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } | null = null;
   constructor(public canvas: HTMLCanvasElement) {}
 
   /** The whole terminal: zooming out stops here and panning keeps it on screen. */
   bounds: [number, number, number, number] = [-30, -48, 470, 137];
 
-  setLayout(L: Layout): void { this.warp = schematicWarp(L); }
-  /** A world rectangle in display units (the schematic squeezes it). */
+  setLayout(L: Layout): void { this.diagram = new Diagram(L); }
+  /** A world rectangle in display units (the schematic rearranges it: take the box around its mapped points). */
   private disp(r: [number, number, number, number]): [number, number, number, number] {
-    if (this.mode === 'plan' || !this.warp) return r;
-    const a = this.warp.p({ x: r[0], y: r[1] }), b = this.warp.p({ x: r[2], y: r[3] });
-    return [a.x, a.y, b.x, b.y];
+    const D = this.diagram;
+    if (this.mode === 'plan' || !D) return r;
+    const pts: Vec[] = [];
+    if (r === this.bounds) { const [a, b, c, d] = D.bounds; pts.push({ x: a, y: b }, { x: c, y: d }); }
+    else { const [a, b, c, d] = D.rect(r); pts.push({ x: a, y: b }, { x: c, y: d }); }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) { const q = this.toDisp(p); x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    return [x0, y0, x1, y1];
   }
-  /** Tap tolerance in metres for tap-for-info. */
-  tapTol(): number { return Math.max(3, 16 / this.cam.scale) / (this.mode === 'schematic' ? 0.45 : 1); }
+  /** Diagram point -> display point (turned a quarter when `rot`), and back. */
+  private toDisp(p: Vec): Vec { return this.mode === 'schematic' && this.rot ? { x: p.y, y: -p.x } : p; }
+  private fromDisp(p: Vec): Vec { return this.mode === 'schematic' && this.rot ? { x: -p.y, y: p.x } : p; }
+  /** Tap tolerance in metres for tap-for-info (both views are in metres). */
+  tapTol(): number { return Math.max(3, 16 / this.cam.scale); }
 
   /** Font for a label of `size` metres, never smaller than `minPx` screen pixels (readable when zoomed out). */
   f(size: number, bold = false, minPx = 10): string {
@@ -98,9 +109,13 @@ export class WorldRenderer {
   setMode(m: MapMode): void {
     if (m === this.mode) return;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const p0 = this.screenToWorld(0, 0), p1 = this.screenToWorld(w, h);
+    // Both views are in metres: keep the zoom and centre on the same place.
+    const c = this.screenToWorld(w / 2, h / 2);
+    const ok = Math.abs(c.x) < 1e5;
     this.mode = m;
-    if (w && h) this.fit([p0.x, p0.y, p1.x, p1.y]);
+    if (!w || !h) return;
+    const d = !ok ? null : m === 'plan' ? c : this.toDisp(this.diagram?.p(c) ?? c);
+    if (d) { this.cam.x = d.x - w / 2 / this.cam.scale; this.cam.y = d.y - h / 2 / this.cam.scale; this.clamp(); } else this.fitAll();
   }
 
   private patterns(g: CanvasRenderingContext2D): { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } {
@@ -142,10 +157,14 @@ export class WorldRenderer {
     g.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
     const s = this.cam.scale;
     g.setTransform(dpr * s, 0, 0, dpr * s, -this.cam.x * s * dpr, -this.cam.y * s * dpr);
-    if (this.mode === 'schematic' && this.warp) {
-      const view: [number, number, number, number] = [this.cam.x, this.cam.y, this.cam.x + cv.clientWidth / s, this.cam.y + cv.clientHeight / s];
-      drawSchematic(g, sim, this.warp, {
-        scale: s, f: (a, b, c) => this.f(a, b, c), prev, alpha, prevRs, prevCrane, hl: this.hl, paths: this.overlays.has('paths'),
+    if (this.mode === 'schematic' && this.diagram) {
+      const wantRot = cv.clientWidth > cv.clientHeight * 1.15;
+      if (wantRot !== this.rot) { this.rot = wantRot; this.fitAll(); this.draw(sim, prev, alpha, prevRs, prevCrane); return; }
+      const a = this.fromDisp({ x: this.cam.x, y: this.cam.y }), b = this.fromDisp({ x: this.cam.x + cv.clientWidth / s, y: this.cam.y + cv.clientHeight / s });
+      const view: [number, number, number, number] = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
+      if (this.rot) g.transform(0, -1, 1, 0, 0, 0);
+      drawSchematic(g, sim, this.diagram, {
+        scale: s, rot: this.rot, f: (a, b, c) => this.f(a, b, c), prev, alpha, prevRs, prevCrane, hl: this.hl, paths: this.overlays.has('paths'),
         boxColor, colors: { tractor: COLORS.tractor, rs: COLORS.rs, hatch: COLORS.hatch, lane: COLORS.lane, crane: COLORS.crane, craneDark: COLORS.craneDark }, cab: (h) => HAULIER_CAB[h] ?? '#ddd',
       }, view);
     } else this.drawPlan(g, sim, prev, alpha, prevRs, prevCrane);
@@ -545,10 +564,10 @@ export class WorldRenderer {
 
   /** Display units under a screen point (zoom anchoring). */
   private screenToDisp(px: number, py: number): Vec { return { x: this.cam.x + px / this.cam.scale, y: this.cam.y + py / this.cam.scale }; }
-  /** World metres under a screen point (in the schematic, undo the squeeze). */
+  /** World metres under a screen point (in the schematic, the matching place on the site plan). */
   screenToWorld(px: number, py: number): Vec {
     const d = this.screenToDisp(px, py);
-    return this.mode === 'schematic' && this.warp ? this.warp.inv(d) : d;
+    return this.mode === 'schematic' && this.diagram ? this.diagram.inv(this.fromDisp(d)) : d;
   }
 }
 

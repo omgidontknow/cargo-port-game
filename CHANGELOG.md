@@ -4,7 +4,8 @@
 
 ### Two map views: site plan and schematic
 - **Site plan · to scale**: the map the simulation runs on, now drawn as an aerial plan: concrete paving with slab joints, tarmac roads with painted edge lines and direction arrows, painted bays, quay edge with fenders and bollards, crane rails, the fence, grass outside, and shadows under containers, vehicles, the crane and the ship. Scale bar and north arrow in the corner.
-- **Schematic · not to scale** (new): the same roads squeezed into a compact diagram, in the original map's flat look (owner preferred it to a mimic-panel style). Roughly 45% more zoom on the whole map. Positions and order are real; distances are not.
+- **Schematic · true lengths** (new): the same roads rearranged to fit the screen, in the original map's flat look (owner preferred it to a mimic-panel style). Every road is drawn at its real length (checked by a test; the worst is one 18 m junction drawn about 11 m long). The tractor loop is bent into an L: quay along the top, Block A running north–south beside the yard road, tractor pool under the quay, and the gate, trouble window and holding area along the bottom with the public road down the west edge. About 1.4× more zoom on the whole map on a desktop. On a wide map area (a phone) the diagram turns on its side, water on the left, about 1.2× more zoom.
+- **Berth moved 50 m west** (bow at 100 m instead of 150 m along the quay) so every crane position sits on the straight part of the schematic's quay. Tractors drive the same loop, so cycle distances are unchanged; only where they wait under the crane moves.
 - Switch with the chip at the top right of the map (bottom left on a phone) or the V key. The choice is remembered; the schematic is the default. Tap-for-info works in both.
 
 ### Camera photos and OCR misreads that make sense

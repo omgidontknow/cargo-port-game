@@ -273,7 +273,7 @@ export class Sim {
     const line = LINES[id % LINES.length];
     const call: VesselCall = {
       id, name: nameBase, voyage: `${String(101 + id).padStart(3, '0')}W`, line, status: 'approaching',
-      x: 150 + 520, berthX: 150, bays: emptyBays(), holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
+      x: 100 + 520, berthX: 100, bays: emptyBays(), holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
       holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
       tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt,
     };
