@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Yard console layout (owner request)
+- The instruction box ("Pick a job below, or tap a stack…") now sits right under the reach stacker heading, so the Now/Queued card is next to the jobs list.
+- It keeps a fixed height (2 lines of text, 3 on a phone) with its buttons on their own row, so the cards below no longer jump when the message changes. Only switching the Tip on makes it taller.
+
 ### Fix: "RS1 stuck" was the game sitting paused
 - Replaying the reported save shows RS1 doing every order; the game was paused, so each order advanced time by one tick only. Paused is now obvious: a "Paused · tap to play" pill on the map (pinned at the bottom of the screen on a phone).
 - Opening the Codex from a mid-shift debrief and closing it now goes back to work, like "Back to work" (it used to leave the game paused).

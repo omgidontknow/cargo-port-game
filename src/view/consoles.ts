@@ -472,7 +472,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   tagged.sort((a, b) => Number(!!a.cov && !a.cov.startsWith('◐')) - Number(!!b.cov && !b.cov.startsWith('◐')));
   const jobRows = jobs.length ? tagged.map(({ j, cov }) => `<button class="job ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
       <b>${j.name}</b> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
-      <span class="dim">${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</button>`).join('')
+      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</button>`).join('')
     : '<div class="dim">No vehicles at your transfer points.</div>';
 
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
@@ -517,10 +517,10 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   return `
     <h3>${term('RS', 'Reach stacker')} ${r.name} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
+    <div class="hint yhint"><div class="ht">${hint}</div>
+      <div class="hb">${ui.job !== null || ui.src ? '<button data-action="yard.clear">Cancel</button>' : ''}<button data-action="yard.hint">${ui.hint ? 'Hide tip' : 'Tip'}</button></div>${sug ? `<div class="dim">Tip: the automatic driver would do <b>${orderText(sim, sug)}</b>.</div>` : ''}</div>
     <div class="card"><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
       <div>${queue ? `<b>Queued:</b> ${queue} <button data-action="yard.undo">Undo last</button>` : '<span class="dim">No orders queued.</span>'}</div></div>
-    <div class="hint">${hint} ${ui.job !== null || ui.src ? '<button data-action="yard.clear">Cancel</button>' : ''}
-      <button data-action="yard.hint">${ui.hint ? 'Hide tip' : 'Tip'}</button>${sug ? `<div class="dim">Tip: the automatic driver would do <b>${orderText(sim, sug)}</b>.</div>` : ''}</div>
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
