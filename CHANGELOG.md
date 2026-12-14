@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Vessel panel no longer jumps
+- The Vessel/STS1 status box has fixed rows: long crane activity or wait-reason text is cut off with … (full text on hover) instead of wrapping, so the KPIs and buttons below stay put. The wait reason has its own row.
+
 ### Yard: jobs show what you've already ordered
 - A job you've given orders for is dimmed with a green tag: "✓ ordered (→ A-01-1)" or "▶ doing it now", and moves to the bottom of the list.
 - A collection you're digging out shows an amber tag: "digging ordered: 1 more to move", or "on top once dug out: tap its stack to hand it over" when only the hand-over is left.

@@ -56,6 +56,9 @@ tr.done td { color: #5d6b76; }
 .log .k-coarri { color: #9fc9e6; } .log .k-vessel { color: #f0e442; } .log .k-yard { color: #e6b35c; } .log .k-edi { color: #cc79a7; } .log .k-ops { color: #7fd1b0; }
 .term { border-bottom: 1px dotted var(--dim); cursor: help; }
 .status { padding: 6px 8px; background: #1b242b; border-radius: 4px; line-height: 1.5; }
+/* Fixed rows: live text changes (crane activity, wait reasons) must never reflow the panel. */
+.status.fixed .ln { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 1.5em; }
+.status.fixed button { margin-top: 4px; }
 .warn { color: var(--warn); }
 #tip { position: fixed; max-width: 320px; background: #222c34; border: 1px solid #3a4853; padding: 8px 10px; border-radius: 4px; z-index: 10; font-size: 12px; line-height: 1.45; pointer-events: none; }
 #tip b { color: var(--accent); }

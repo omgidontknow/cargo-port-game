@@ -610,6 +610,9 @@ function logHtml(kinds?: string[]): string {
   return `<h3>Event log (${term('COARRI')}, ${term('CODECO')}…)</h3><div class="log">${rows}</div>`;
 }
 
+/** One fixed-height status row: never wraps, cuts off with … and shows the full text on hover. */
+const line = (html: string) => `<div class="ln" title="${html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, '').replace(/"/g, '&quot;')}">${html}</div>`;
+
 function vesselInfo(full: boolean): string {
   const sim = game.sim;
   const call = sim.calls[sim.activeCall];
@@ -624,9 +627,12 @@ function vesselInfo(full: boolean): string {
   const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
   const head = `
     <h3>Vessel</h3>
-    <div class="status">${call ? `<b>${call.name}</b> ${call.voyage} · ${call.line}<br>Status: <b>${call.status}</b> · moves ${call.moves}/${total || '–'}` : 'No vessel'}<br>
-    ${term('STS')} STS1: ${cr.held ? '<span class="warn">ON HOLD</span> · ' : ''}${curWi ? `${curWi.kind} #${curWi.seq + 1} · ` : ''}${act}${cr.waitReason ? ` · <span class="warn">${cr.waitReason}</span>` : ''}
-    ${full ? `<br><button data-action="crane.toggleHold" title="key H">${cr.held ? 'Release crane' : 'Hold crane'}</button>` : ''}</div>
+    <div class="status fixed">
+      ${line(call ? `<b>${call.name}</b> ${call.voyage} · ${call.line}` : 'No vessel')}
+      ${line(call ? `Status: <b>${call.status}</b> · moves ${call.moves}/${total || '–'}` : '&nbsp;')}
+      ${line(`${term('STS')} STS1: ${cr.held ? '<span class="warn">ON HOLD</span> · ' : ''}${curWi ? `${curWi.kind} #${curWi.seq + 1} · ` : ''}${act}`)}
+      ${line(cr.waitReason ? `<span class="warn">${cr.waitReason}</span>` : '&nbsp;')}
+      ${full ? `<button data-action="crane.toggleHold" title="key H">${cr.held ? 'Release crane' : 'Hold crane'}</button>` : ''}</div>
     <h3>KPIs</h3>
     <div class="kpis">
       <div class="kpi"><div class="v">${gcr.toFixed(1)}</div><div class="l">${term('GCR')} moves/h</div></div>
