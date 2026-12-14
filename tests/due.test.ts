@@ -52,3 +52,20 @@ describe('due out', () => {
     }
   });
 });
+
+describe('reach stacker orders', () => {
+  test('RS_CANCEL with an index drops that queued order; without, the last one', () => {
+    const s = createSim(scenarioById('yard-stint'), 1);
+    s.run(s.scenario.stint!.start + 1);
+    const r = s.rs[0];
+    const o = (b: number) => ({ k: 'shift' as const, from: { bay: b, row: 0 }, to: { bay: b, row: 1 } });
+    r.orders = [o(1), o(2), o(3), o(4)];
+    s.dispatch({ type: 'RS_CANCEL', rs: 0, index: 1 }); s.step();
+    expect(r.orders.some((x) => (x as { from: { bay: number } }).from.bay === 2)).toBe(false);
+    const n = r.orders.length;
+    s.dispatch({ type: 'RS_CANCEL', rs: 0, index: 99 }); s.step();
+    expect(r.orders.length).toBeLessThanOrEqual(n);
+    s.dispatch({ type: 'RS_CANCEL', rs: 0 }); s.step();
+    expect(r.orders.some((x) => (x as { from: { bay: number } }).from.bay === 4)).toBe(false);
+  });
+});

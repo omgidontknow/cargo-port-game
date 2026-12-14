@@ -50,7 +50,7 @@ export function dueOut(sim: Sim, c: Container, loads: WeightClass[] = nextLoads(
     }
     return { k: 'unknown', label: 'no truck booked yet' };
   }
-  if (c.boundWi >= 0) return { k: 'now', label: 'being loaded now' };
+  if (c.boundWi >= 0) return { k: 'now', label: 'the crane needs it now' };
   const call = sim.calls[sim.activeCall];
   const thisShip = call && call.status !== 'gone' && call.status !== 'departing' && c.outCall === call.id;
   if (!thisShip) return { k: 'later', label: 'next ship' };

@@ -122,7 +122,9 @@ table.tx td { white-space: normal; }
 .jobs { display: grid; gap: 4px; }
 .jobs .job { text-align: left; line-height: 1.4; }
 .jobs .job.arriving { opacity: .7; }
-.q { display: inline-block; background: #222c34; border-radius: 3px; padding: 0 5px; margin: 2px 2px 2px 0; font-size: 11px; }
+.q { display: inline-flex; align-items: center; gap: 4px; background: #222c34; border-radius: 3px; padding: 0 0 0 6px; margin: 2px 2px 2px 0; font-size: 12px; }
+.q .qx { min-width: 28px; min-height: 28px; padding: 0 6px; border: 0; border-left: 1px solid #33414c; border-radius: 0 3px 3px 0; background: transparent; color: #ef9a94; font-size: 13px; }
+.q .qx:hover { background: rgba(239,91,82,.18); color: #fff; }
 .plan { --bays: 8; }
 .plan .bayhead, .plan .grid { display: grid; grid-template-columns: repeat(var(--bays), 1fr); gap: 3px; }
 .plan .bayhead span { text-align: center; color: var(--dim); font-size: 11px; }

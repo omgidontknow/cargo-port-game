@@ -266,6 +266,7 @@ actions.on('yard.dig', (a) => {
 });
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
+actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
 actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {

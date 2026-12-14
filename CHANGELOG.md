@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Yard console: cancel any queued order (owner request)
+- Each queued order has its own ✕ to cancel it; "Undo last" is gone. The order RS1 is doing now can't be cancelled (it may be holding the box).
+- Clearer wording: a box the crane has already asked for now says "the crane needs it now" (was "being loaded now").
+
 ### Fix: "RS1 stuck" (second report)
 - Cause: the autosave was started on an older version and resumed on a newer one whose simulation differs, so earlier orders no longer fitted ("SA98 UFV at TP3 is not collecting a box") and RS1 sat idle. Saves now record a hash of the simulation code; an autosave from different simulation code starts its scenario fresh with a message, instead of replaying into a different game.
 - The Now card says when RS1 is idle with vehicles waiting ("idle · 2 vehicles waiting for your orders") and when the game is paused.

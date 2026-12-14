@@ -231,3 +231,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-14 · Bug report "RS1 stuck again" (seed 2, yard-stint, tick 9184, build f9e9428)
 - Replayed on its build: no stall in the sim. The autosave's first orders came from the 1084165 session; resumed on f9e9428 (new truck bookings, different yard), they were rejected, leaving RS1 idle with vehicles waiting. The last two orders were again one tick apart (paused).
 - Decision: saves carry `sim`, a hash of `src/sim` + `src/data` baked in at build time. An autosave with a different (or no) hash starts the same scenario and seed fresh, with a toast. Imported files and fixtures still load as before. This replaces the known issue "replay saves diverge after sim code changes" for autosaves.
+
+## 2026-12-14 · Cancel any queued reach stacker order
+- Owner asked for a ✕ on each queued order instead of "Undo last". `RS_CANCEL` takes an optional `index` into the queue; without it, it still drops the last order (older saves replay unchanged). An out-of-range index does nothing. The order in progress stays uncancellable, since the machine may be holding a box.

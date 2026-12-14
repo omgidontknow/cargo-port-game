@@ -16,6 +16,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
 - Two map views: site plan (to scale, aerial style) and schematic (every road at its true length, bent into an L to fit the screen; turned on its side on a phone). Berth moved 50 m west for it.
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
+- Yard console: ✕ to cancel any queued order (owner request).
 - Yard due-out cues and housekeeping (owner request): truck collections booked 20–90 min ahead, slot hours on boxes, due soon/now marks, crane's next loads, "due out soon" list with tap-to-dig.
 - Impact proposal v2, part 2: radio calls with go-there, map wait signals (both views), terminal health strip, truck wave in the yard stint (`docs/plans/IMPACT_PART2.md`).
 - Impact proposal v2, part 1 (yard): causal traces ("what cost you time"), slot hints (first shift on), this-ship/next-ship and "yours" cues in the block plan, debrief with overall total + per-area grades + personal bests + biggest time losses.

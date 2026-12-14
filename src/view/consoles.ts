@@ -511,7 +511,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const waitingN = jobs.filter((j) => j.ready).length;
   const doing = (r.program ? `${r.current ? orderText(sim, r.current) : ''} · ${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle')
     + (ui.paused ? ' <span class="pausedTag">⏸ game paused</span>' : '');
-  const queue = r.orders.map((o, i) => `<span class="q">${i + 1}. ${orderText(sim, o)}</span>`).join(' ');
+  const queue = r.orders.map((o, i) => `<span class="q">${i + 1}. ${orderText(sim, o)}<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>`).join(' ');
   const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
   const traceRows = traces.length
@@ -523,7 +523,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     <div class="hint yhint"><div class="ht">${hint}</div>
       <div class="hb">${ui.job !== null || ui.src ? '<button data-action="yard.clear">Cancel</button>' : ''}<button data-action="yard.hint">${ui.hint ? 'Hide tip' : 'Tip'}</button></div>${sug ? `<div class="dim">Tip: the automatic driver would do <b>${orderText(sim, sug)}</b>.</div>` : ''}</div>
     <div class="card"><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
-      <div>${queue ? `<b>Queued:</b> ${queue} <button data-action="yard.undo">Undo last</button>` : '<span class="dim">No orders queued.</span>'}</div></div>
+      <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div></div>
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
