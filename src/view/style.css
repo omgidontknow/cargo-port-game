@@ -129,10 +129,11 @@ table.tx td { white-space: normal; }
 .q .qm { min-width: 26px; min-height: 28px; padding: 0 4px; border: 0; border-left: 1px solid #33414c; border-radius: 0; background: transparent; color: #9fc3dc; font-size: 10px; }
 .q .qm:hover:not([disabled]) { background: rgba(86,180,233,.16); color: #fff; }
 .q .qm[disabled] { color: #3d4a54; cursor: default; }
-.jobs .job { background: #1f2830; color: var(--text); border: 1px solid #33414c; border-radius: 4px; padding: 4px 8px; min-height: 30px; cursor: pointer; user-select: text; -webkit-user-select: text; }
-.jobs .job:hover { border-color: var(--accent); }
-.jobs .job.on { background: #24445a; border-color: var(--accent); }
-.jobs .job:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Rows that act like buttons but keep their text selectable (role="button" divs). */
+.selrow { display: block; background: #1f2830; color: var(--text); border: 1px solid #33414c; border-radius: 4px; padding: 4px 8px; min-height: 30px; cursor: pointer; user-select: text; -webkit-user-select: text; }
+.selrow:hover { border-color: var(--accent); }
+.selrow.on { background: #24445a; border-color: var(--accent); }
+.selrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .plan { --bays: 8; }
 .plan .bayhead, .plan .grid { display: grid; grid-template-columns: repeat(var(--bays), 1fr); gap: 3px; }
 .plan .bayhead span { text-align: center; color: var(--dim); font-size: 11px; }
@@ -144,8 +145,8 @@ i.b.imp { background: #56b4e9; } i.b.exp { background: #e69f00; }
 i.b.want { outline: 2px solid #fff; outline-offset: -1px; }
 i.b.exp.nx { background: repeating-linear-gradient(135deg, #f6d48a 0 3px, #b9852a 3px 5px); }
 i.b { position: relative; }
-/* "You put it here": a corner tag, like a spreadsheet cell note (dark, so it reads on blue and orange alike). */
-i.b.mine::before { content: ''; position: absolute; top: 0; left: 0; border-top: 7px solid #111; border-right: 7px solid transparent; border-top-left-radius: 2px; }
+/* "You put it here": a corner tag, like a spreadsheet cell note. Bright lime with a dark edge reads on blue and orange alike. */
+i.b.mine::before { content: ''; position: absolute; top: -1px; left: -1px; border-top: 9px solid #b6ff3b; border-right: 9px solid transparent; border-top-left-radius: 2px; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.55)); }
 /* Planned: a queued move will land this box here. Leaving: a queued move will lift it away. */
 i.b.plan { background: transparent; border: 1px dashed #8d9aa5; color: var(--text); line-height: 10px; }
 i.b.plan.imp { background: rgba(86,180,233,.16); border-color: #56b4e9; }
@@ -308,6 +309,7 @@ body.bigMap #barR { display: none; }
 .jobs .job.done { opacity: .55; border-style: dashed; }
 .jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #1f3a2b; color: #8fdcae; }
 .jobst.part { background: #3a321f; color: #f0c96a; }
+.jobst.warn2 { background: #3a1f24; color: #ff9aa4; }
 
 /* ---- impact part 2: radio, ticker, health strip */
 :root { --lv-good: #5cc98a; --lv-info: #6cb6ff; --lv-warn: #f2b134; --lv-bad: #ef5b52; }

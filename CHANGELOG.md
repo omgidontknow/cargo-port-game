@@ -7,6 +7,10 @@
 - Block plan shows the queue's effect: boxes a queued move will land are drawn as dashed "planned" boxes; boxes a queued move will lift away are faded ("leaving"). Hover for which order.
 - "You put it here" is now a dark corner tag (like a spreadsheet cell note) instead of a white underline that looked like "box wanted".
 - Full stacks are no longer dimmed (it looked like the boxes differed, and a full stack is plain to see).
+- Jobs at your transfer points now sit above the Now/Queued card.
+- The "you put it here" tag is bright lime.
+- Housekeeping rows say when digging is under way or queued ("▶ digging now", "◐ 1 move queued, 1 more needed", "✓ all 2 moves ordered: on top once done"), and warn when a queued move lands a box on top.
+- Text in housekeeping rows and "what cost you time" rows can be selected too.
 - Text in a job row can be selected (e.g. to copy a box number). A tap still picks the job; a drag or double-click selects text, and the row stops refreshing while text is selected.
 - Clearer wording: a box the crane has already asked for now says "the crane needs it now" (was "being loaded now").
 

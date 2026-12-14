@@ -498,9 +498,20 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     }
     return null;
   };
+  /** Housekeeping row: are the moves that dig this box out underway or queued (and is anything queued to land on it)? */
+  const digState = (b: { bay: number; row: number; tier: number; above: number }): string => {
+    const at = { bay: b.bay, row: b.row };
+    const digs = orders.filter(({ o }) => (o.k === 'shift' || o.k === 'give') && spotKey(o.from) === spotKey(at));
+    const left = heightAfterQueue(sim, rsId, at) - 1 - b.tier;
+    const now = digs.some((d) => d.now) ? '▶ digging now · ' : '';
+    if (digs.length && left <= 0) return ` <span class="jobst">${now}✓ ${digs.length > 1 ? `all ${digs.length} moves` : 'the move'} ordered: on top once done</span>`;
+    if (digs.length) return ` <span class="jobst part">${now}◐ ${digs.length} move${digs.length > 1 ? 's' : ''} queued, ${left} more needed</span>`;
+    if (left > b.above) return ` <span class="jobst warn2">⚠ a queued move lands a box on top</span>`;
+    return '';
+  };
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
   tagged.sort((a, b) => Number(!!a.cov && !a.cov.startsWith('◐')) - Number(!!b.cov && !b.cov.startsWith('◐')));
-  const jobRows = jobs.length ? tagged.map(({ j, cov }) => `<div role="button" tabindex="0" class="job ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
+  const jobRows = jobs.length ? tagged.map(({ j, cov }) => `<div role="button" tabindex="0" class="job selrow ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && !cov.startsWith('◐') ? 'done' : ''}" data-action="yard.job:${j.stand}">
       <b>${j.name}</b> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
       <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : ''}">${cov}</span>` : ''}</div>`).join('')
     : '<div class="dim">No vehicles at your transfer points.</div>';
@@ -564,22 +575,22 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
   const traceRows = traces.length
-    ? traces.map(({ tr, i }) => `<button class="trace ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</button>`).join('')
+    ? traces.map(({ tr, i }) => `<div role="button" tabindex="0" class="trace selrow ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</div>`).join('')
     : '<div class="dim">Nothing yet. When a vehicle waits because its box was buried, the cause shows here.</div>';
   return `
     <h3>${term('RS', 'Reach stacker')} ${r.name} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
     <div class="hint yhint"><div class="ht">${hint}</div>
       <div class="hb">${ui.job !== null || ui.src ? '<button data-action="yard.clear">Cancel</button>' : ''}<button data-action="yard.hint">${ui.hint ? 'Hide tip' : 'Tip'}</button></div>${sug ? `<div class="dim">Tip: the automatic driver would do <b>${orderText(sim, sug)}</b>.</div>` : ''}</div>
-    <div class="card"><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
-      <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div></div>
     <h3>Jobs at your ${term('TP', 'transfer points')}</h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
+    <div class="card"><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
+      <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div></div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
     ${loads.length ? `<div class="loads"><span class="dim">Crane's next loads:</span> ${loads.slice(0, 10).map((w, i) => `<i class="lw ${i < SOON_LOADS ? 'soon' : ''}">${w}</i>`).join('')}</div>` : ''}
-    <div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<button class="due ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span></button>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>
+    <div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<div role="button" tabindex="0" class="due selrow ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span>${digState(b)}</div>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
     <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i> planned (a queued move lands it here) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
