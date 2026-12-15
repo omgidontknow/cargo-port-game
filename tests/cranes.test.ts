@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSim, CRANE_GAP, PORTAL_HALF } from '../src/sim/sim';
+import { createSim, CRANE_GAP, PORTAL_HALF, RAIL_MAX, YARD_QUEUE_CAP } from '../src/sim/sim';
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
 import { dueOut, nextLoads } from '../src/sim/due';
@@ -105,15 +105,12 @@ describe('cranes on one rail', () => {
     for (const h of sim.radio.health) expect(h.craneWait).toBeLessThanOrEqual(100);
   });
 
-  it('keeps every crane clear of the yard queue, parked or moving (owner bug report)', () => {
+  it('keeps the yard queue off the crane rail: its buffer stands lie past the rail end (owner report)', () => {
     for (const sc of SCENARIOS) {
-      const sim = createSim(sc, 1);
-      expect(sim.railMax + PORTAL_HALF, sc.id).toBeLessThan(sim.yardQueueRear());
-      if (!sc.cranes) continue;
-      for (let m = 0; m < 4 * 60; m++) {
-        sim.run(60);
-        for (const c of sim.cranes) expect(Math.max(c.x, c.target) + PORTAL_HALF, `${sc.id} ${c.name} at ${m} min`).toBeLessThan(sim.yardQueueRear());
-      }
+      const sim = createSim(sc, 1), net = sim.layout.net;
+      expect(sim.layout.bufferStands.length, sc.id).toBe(YARD_QUEUE_CAP);
+      for (const id of sim.layout.bufferStands) for (const p of net.links[net.stands[id].link].line.pts) expect(p.x, `${sc.id} ${net.stands[id].name}`).toBeGreaterThan(RAIL_MAX + PORTAL_HALF);
+      for (const lane of sim.layout.craneLanes) expect(net.stands.some((st) => st.link === lane), sc.id).toBe(false);
     }
   });
 });

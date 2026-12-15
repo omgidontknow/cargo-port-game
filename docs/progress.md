@@ -20,7 +20,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
 - Two map views: site plan (to scale, aerial style) and schematic (every road at its true length; ship, yard, gate in order: top to bottom on wide screens, turned a quarter on a phone). Berth moved 50 m west for it.
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
-- Yard queue between the ship crane and the yard (A-033).
+- Yard queue between the ship crane and the yard (A-033), in its own buffer of four bays off the quay (moved off the crane lanes after cranes parked over it).
 - Yard console: ✕ and ▲▼ on queued orders; planned/leaving boxes in the block plan; corner tag for "you put it here"; selectable job text (owner requests).
 - Yard due-out cues and housekeeping (owner request): truck collections booked 20–90 min ahead, slot hours on boxes, due soon/now marks, crane's next loads, "due out soon" list with tap-to-dig.
 - Impact proposal v2, part 2: radio calls with go-there, map wait signals (both views), terminal health strip, truck wave in the yard stint (`docs/plans/IMPACT_PART2.md`).

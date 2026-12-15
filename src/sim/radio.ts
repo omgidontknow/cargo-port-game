@@ -178,7 +178,7 @@ export class Radio {
     const head = nq ? sim.tractors[sim.yardQueue[0]] : null;
     this.episode('yardq', nq >= 2, 240, () => {
       const at = head ? sim.traffic.pose(head.veh, 2).front : null;
-      this.say(head!.name, `${nq} of us queuing behind the crane${sim.cranes.length > 1 ? 's' : ''} for a transfer point. Can the yard clear one?`, nq >= YARD_QUEUE_CAP ? 'bad' : 'warn', at);
+      this.say(head!.name, `${nq} of us in the yard queue waiting for a transfer point. Can the yard clear one?`, nq >= YARD_QUEUE_CAP ? 'bad' : 'warn', at);
     });
     for (const st of sim.layout.net.stands) {
       if (st.kind !== 'yard') continue;

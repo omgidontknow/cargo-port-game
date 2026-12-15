@@ -34,8 +34,7 @@ export const CRANE_GAP = 20;
 export const RAIL_MIN = 20, RAIL_MAX = 395;
 /** Half a crane's portal along the quay, m (A-035: 19 m wide, so cranes 20 m apart can work every other 40 ft position). */
 export const PORTAL_HALF = 9.5;
-/** Clearance between a crane's portal and the yard queue at the east end of the lanes, m (INVENTED, A-035). */
-export const QUEUE_CLEAR = 2;
+
 /** Pooled dispatch: share weight of the favoured crane (INVENTED, A-035). */
 export const FAVOUR_WEIGHT = 1.6;
 
@@ -168,8 +167,6 @@ export class Sim {
   get craneSeq(): number[] { return this.cranes[0].seq; }
   get seqIdx(): number { return this.cranes[0].seqIdx; }
   /** Tractor dispatch (A4): pooled with a favoured crane (-1: the long crane), or gangs. */
-  /** East end of the crane rail for this layout: short of the yard queue (see constructor). */
-  readonly railMax: number;
   tractorMode: 'pooled' | 'gangs';
   favour = -1;
   /** Gangs: tractors wanted per crane (null: even among the cranes with work). */
@@ -211,11 +208,9 @@ export class Sim {
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
     this.tractorMode = scenario.tractorMode ?? 'pooled';
-    // The rail ends short of the yard queue: a crane never parks or travels over tractors queuing for the yard.
-    this.railMax = Math.min(RAIL_MAX, this.yardQueueRear() - PORTAL_HALF - QUEUE_CLEAR);
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
     for (let k = 0; k < nCranes; k++) {
-      const x = k === 0 ? 125 : this.railMax - (nCranes - 1 - k) * 35;
+      const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
@@ -812,7 +807,7 @@ export class Sim {
       const idle = !b.program && b.downUntil < 0 && b.breakPending === 0 && !b.held && (!b.active || b.seqIdx >= b.seq.length);
       if (!idle) continue;
       const east = b.x > w.x;
-      const dest = Math.max(RAIL_MIN, Math.min(this.railMax, east ? Math.max(b.x, w.railWait.hi + CRANE_GAP + 0.5) : Math.min(b.x, w.railWait.lo - CRANE_GAP - 0.5)));
+      const dest = Math.max(RAIL_MIN, Math.min(RAIL_MAX, east ? Math.max(b.x, w.railWait.hi + CRANE_GAP + 0.5) : Math.min(b.x, w.railWait.lo - CRANE_GAP - 0.5)));
       if (Math.abs(dest - b.x) < 0.01) continue;
       const acts: Action[] = [];
       this.gantryActs(b, acts, b.x, dest, `move aside for ${w.name}`, () => `moving aside for ${w.name}`);
@@ -1040,8 +1035,6 @@ export class Sim {
     this.serveYardQueue();
     const multi = this.cranes.length > 1;
     if (multi && this.tractorMode === 'gangs') this.updateGangs();
-    // Lanes with laden tractors queued for the yard at their east end (A-033).
-    const queueLanes = new Set(this.yardQueue.map((id) => this.traffic.currentLink(this.tractors[id].veh)));
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
@@ -1049,10 +1042,7 @@ export class Sim {
       const wi = cr ? this.nextUnassigned(cr) : null;
       if (!cr || !wi) break;
       const giveUp = () => { if (!multi) return true; skip.add(cr.id); return false; };
-      // A tractor stuck behind the yard queue on a crane lane must not book a transfer point: the queue's head
-      // could then wait for a point held by a tractor that can't get past it.
-      const behindQueue = (t: Tractor) => wi.kind === 'LOAD' && queueLanes.has(this.traffic.currentLink(t.veh));
-      const free = this.tractors.filter((t) => this.isFree(t) && !behindQueue(t) && (!multi || this.tractorMode !== 'gangs' || t.gang === cr.id));
+      const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'gangs' || t.gang === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
       if (wi.kind === 'LOAD') {
         const pick = this.chooseLoadBox(wi);
@@ -1223,27 +1213,20 @@ export class Sim {
     if (this.yardQueue.includes(t.id)) return true;
     if (!this.yardQueue.length && this.bookDropStand(t)) return true;
     if (this.yardQueue.length >= YARD_QUEUE_CAP) return false;
+    const q = this.layout.bufferStands.find((id) => this.standFree(id));
+    if (q === undefined) return false;
     this.leaveStand(t);
+    this.bookStand(t, q);
     this.yardQueue.push(t.id);
     return true;
-  }
-
-  /** Places in the yard queue on the crane lane, head first: distance along the lane of each place's centre. */
-  /** World x of the west (rear) end of the yard queue's last place, on the crane lanes. */
-  yardQueueRear(): number {
-    const sp = this.yardQueueSpots(), lane = this.layout.net.links[this.layout.serviceLink].line;
-    return lane.at(sp[sp.length - 1] - V(EQ.tractor.length) / 2).p.x;
-  }
-  yardQueueSpots(): number[] {
-    const len = V(EQ.tractor.length), gap = V(EQ.tractor.gap);
-    const end = this.layout.net.links[this.layout.serviceLink].line.length - 0.5;
-    return Array.from({ length: YARD_QUEUE_CAP }, (_, i) => end - len / 2 - i * (len + gap));
   }
 
   /** The head of the yard queue takes the first transfer point that frees (the queue is served before new pickups). */
   private serveYardQueue(): void {
     while (this.yardQueue.length) {
       const t = this.tractors[this.yardQueue[0]];
+      // On its way into a buffer bay with space already held ahead: it parks first, then goes on.
+      if (t.leg === 'toQueue' && !this.traffic.canReroute(t.veh)) return;
       if (!this.bookDropStand(t)) return;
       this.yardQueue.shift();
       if (t.leg === 'toQueue' || t.leg === 'inQueue') {
@@ -1281,11 +1264,11 @@ export class Sim {
   }
 
   private tractorLeavesCraneLaden(t: Tractor, wi: WI): void {
-    if (t.stand < 0) {
-      // No transfer point yet: drive up to the queue's head at the east end of the crane lane and wait there.
+    const booked = t.stand >= 0 ? this.layout.net.stands[t.stand] : null;
+    if (!booked || booked.kind === 'buffer') {
+      // No transfer point yet: wait in the yard queue buffer, off the quay, for one (A-033).
       wi.to = 'yard queue';
-      const lane = this.cranes[wi.crane].lane;
-      this.routeTo(t, lane, this.layout.net.links[lane].line.length - 0.5);
+      if (booked) this.routeTo(t, booked.link, booked.stopS);
       this.setLeg(t, 'toQueue');
       return;
     }

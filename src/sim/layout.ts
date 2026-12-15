@@ -20,6 +20,8 @@ export interface Layout {
   serviceLink: number;
   /** One working lane per crane (STS1's is `serviceLink`), REAL in principle, one-per-crane SIMPLIFIED (A-035). */
   craneLanes: number[];
+  /** Yard queue buffer stands (A-033), head of the queue served first; off the quay past the rail end. */
+  bufferStands: number[];
   serviceStartX: number;
   firstPoolBox: number; // decision point: crane-bound tractors either continue or wait here
   releaseBox: number; // passing this box = released to the crane in order
@@ -65,6 +67,8 @@ const XE = 440; // east connector
 const BOX_SPEED = 3.0;
 const LANE_SPEED = 7.0;
 const STAND_LEN = 24;
+/** Diverge/merge box length of the yard queue buffer, m: it must fit between the quay and the yard road (INVENTED). */
+const BUF_BOX = 8;
 const TRUCK_X = 430; // northbound truck road east of the block
 const EXIT_X = 176; // southbound truck exit west of the block
 
@@ -96,18 +100,21 @@ export function buildLayout(opts: LayoutOptions): Layout {
   const eastOut = (from: number, y: number) => ({ from, to: nEastTop, pts: corner({ x: 410, y }, { x: XE, y }, { x: XE, y: 45 }, 16) });
   net.box('QE', [eastOut(svcEnd[0], laneYs[0]), eastOut(nThrEnd, throughY), ...laneYs.slice(1).map((y, k) => eastOut(svcEnd[k + 1], y))], BOX_SPEED);
 
-  // --- East connector down to the yard road (turning west).
+  // --- East connector: past the east end of the crane rail it runs through the yard queue buffer (A-033): four
+  // parallel stands where laden tractors with no transfer point yet wait their turn, off the crane lanes, and a
+  // through lane for tractors that have one. Then down to the yard road (turning west).
+  const S = { x: 0, y: 1 }, E = { x: 1, y: 0 };
+  const buf = axisStation(net, nEastTop, { x: XE, y: 45 }, S, E, [-6.5, 6.5, -13, 13], BUF_BOX, 'buffer', 'buffer', ['Q1', 'Q2', 'Q3', 'Q4']);
+  const yBuf = buf.exitPt.y;
   const nRoadE = net.node({ x: 407, y: ROAD_Y });
   let nTruckIn = -1;
   if (!opts.landside) {
-    net.lane(nEastTop, nRoadE, [{ x: XE, y: 45 }, ...corner({ x: XE, y: 72 }, { x: XE, y: ROAD_Y }, { x: 422, y: ROAD_Y }, 10), { x: 407, y: ROAD_Y }], 10, 'lane', 'eastConn', LANE_SPEED);
+    net.lane(buf.exit, nRoadE, [{ x: XE, y: yBuf }, ...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: 422, y: ROAD_Y }, ROAD_Y - yBuf), { x: 407, y: ROAD_Y }], 10, 'lane', 'eastConn', LANE_SPEED);
   } else {
     // Yard entry box: tractors from the quay and trucks from the gate merge onto the yard road.
-    const nConnEnd = net.node({ x: XE, y: 78 });
-    net.lane(nEastTop, nConnEnd, [{ x: XE, y: 45 }, { x: XE, y: 78 }], 11, 'lane', 'eastConn', LANE_SPEED);
     nTruckIn = net.node({ x: TRUCK_X, y: 112 });
     net.box('YE', [
-      { from: nConnEnd, to: nRoadE, pts: [...corner({ x: XE, y: 78 }, { x: XE, y: ROAD_Y }, { x: 425, y: ROAD_Y }, 10), { x: 407, y: ROAD_Y }] },
+      { from: buf.exit, to: nRoadE, pts: [...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: 425, y: ROAD_Y }, ROAD_Y - yBuf), { x: 407, y: ROAD_Y }] },
       { from: nTruckIn, to: nRoadE, pts: [{ x: TRUCK_X, y: 112 }, ...corner({ x: TRUCK_X, y: 100 }, { x: TRUCK_X, y: ROAD_Y }, { x: 420, y: ROAD_Y }, 10), { x: 407, y: ROAD_Y }] },
     ], BOX_SPEED);
   }
@@ -184,6 +191,7 @@ export function buildLayout(opts: LayoutOptions): Layout {
   return {
     land,
     bounds: land ? [-20, -40, 462, 340] : [-20, -40, 456, 137],
+    bufferStands: buf.ids,
     net, serviceLink: service.id, craneLanes: lanes.map((l) => l.id), serviceStartX: 20,
     firstPoolBox: poolBoxes[0].div, releaseBox: poolBoxes[poolBoxes.length - 1].mer, quayBox: qw.cell,
     poolStandLinks: new Set(net.stands.filter((s) => s.kind === 'pool').map((s) => s.link)),

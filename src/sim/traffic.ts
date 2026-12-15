@@ -97,6 +97,13 @@ export class Traffic {
 
   currentLink(v: Vehicle): number { return v.route[this.linkIndexAt(v, v.s)]; }
 
+  /** Whether `reroute` may be called now: nothing reserved beyond the end of the current link. */
+  canReroute(v: Vehicle): boolean {
+    const fi = this.linkIndexAt(v, v.s);
+    const curEnd = v.linkStart[fi] + this.net.links[v.route[fi]].line.length;
+    return !(v.nextIdx > 0 && v.cells[v.nextIdx - 1].s1 > curEnd + 1e-6);
+  }
+
   /**
    * Replace everything after the link the front is on. Only valid when nothing is reserved
    * beyond the end of the current link. `stopOnLast` = front stop on the last link (default: its end).
