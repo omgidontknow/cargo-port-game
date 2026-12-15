@@ -277,6 +277,10 @@ actions.on('yard.dig', (a) => {
   } else if (info?.kind === 'truck') { info = null; renderInfo(); }
   renderPanel(true);
 });
+actions.on('ui.deselect', () => {
+  if (yardUi.job === null && !yardUi.src && !yardUi.qsel && !yardUi.focus) return;
+  yardUi.job = null; yardUi.src = null; yardUi.qsel = null; yardUi.focus = null; renderPanel(true);
+});
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
 actions.on('yard.qsel', (a) => {

@@ -15,6 +15,10 @@
 - Block plan: row numbers down the left (Row 1–3, row 1 next to the aisle) and a Bay label over the bay numbers.
 - Schematic, wide map areas (owner request): the yard now sits between the ship and the gate. Ship and quay along the top, the yard road and Block A across the middle, the trouble window, holding and in-gate down the right and along the bottom, the public roads coming in from below. Every road still at its true length. Tall or narrow map areas (phones, half-width windows) keep the L shape; the old quarter-turned L is gone.
 
+### Click away to deselect; order chips line up
+- Tapping empty space (panel background, headings, gaps) drops a selected job, stack, order or trace, like Esc.
+- The Now order chip is the same height as the queued chips, and both start at the same left edge.
+
 ### Terminal bar over the map (BACKLOG #23, owner request)
 - The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.
 - The Ship tile is labelled "Vessel" before the ship's name (owner: players won't recognise the name alone).
