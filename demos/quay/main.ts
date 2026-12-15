@@ -256,7 +256,7 @@ lanesEl.addEventListener('pointermove', (e) => {
     document.body.appendChild(g); drag.ghost = g; drag.el.style.opacity = '.3';
   }
   drag.ghost!.style.left = `${e.clientX - 32}px`; drag.ghost!.style.top = `${e.clientY - 19}px`;
-  const t = dropTarget(e.clientX, e.clientY);
+  const t = dropTarget(e.clientX, e.clientY, drag.bay);
   lanesEl.querySelectorAll('.track.drop').forEach((x) => x.classList.remove('drop'));
   lanesEl.querySelectorAll('.caret').forEach((x) => x.remove());
   if (t) {
@@ -264,12 +264,12 @@ lanesEl.addEventListener('pointermove', (e) => {
     const car = document.createElement('div'); car.className = 'caret'; car.style.left = `${t.caretX}px`; t.track.appendChild(car);
   }
 });
-function dropTarget(x: number, y: number): { track: HTMLElement; crane: number; index: number; caretX: number } | null {
+function dropTarget(x: number, y: number, bay: number): { track: HTMLElement; crane: number; index: number; caretX: number } | null {
   const tracks = [...lanesEl.querySelectorAll<HTMLElement>('.track[data-crane]')];
   const track = tracks.find((t) => { const r = t.getBoundingClientRect(); return y >= r.top - 6 && y <= r.bottom + 6; });
   if (!track) return null;
   const crane = Number(track.dataset.crane), tr = track.getBoundingClientRect();
-  const chips = [...track.querySelectorAll<HTMLElement>('.chip')].filter((c) => Number(c.dataset.bay) !== drag!.bay);
+  const chips = [...track.querySelectorAll<HTMLElement>('.chip')].filter((c) => Number(c.dataset.bay) !== bay);
   let index = 0, caretX = 2;
   for (const c of chips) { const r = c.getBoundingClientRect(); if (x > r.left + r.width / 2) { index++; caretX = r.right - tr.left + 1; } }
   return { track, crane, index, caretX };
@@ -279,7 +279,7 @@ lanesEl.addEventListener('pointerup', (e) => {
   const d = drag; drag = null;
   d.ghost?.remove();
   if (!d.on) { select(d.bay); return; }
-  const t = dropTarget(e.clientX, e.clientY);
+  const t = dropTarget(e.clientX, e.clientY, d.bay);
   if (t) {
     const c = sim.cranes[t.crane];
     if (c.state === 'away') toast(`${c.name} isn't here yet.`, true);
