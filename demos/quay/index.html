@@ -9,8 +9,9 @@
     --c0: #56b4e9; --c1: #e69f00; --c2: #cc79a7; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
-  #radio, #sheet { user-select: text; -webkit-user-select: text; }
+  body { display: flex; flex-direction: column; }
+  /* Text is selectable everywhere except what you tap or drag: buttons, the ship strip and the bay chips. */
+  button, canvas, .chip, .track, .mk { user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); background: #11181d; }
   header h1 { font-size: 15px; margin: 0 6px 0 0; white-space: nowrap; }
   header h1 .dim { color: var(--dim); font-weight: 400; }

@@ -20,6 +20,11 @@ let started = false;
 let callPause = false;
 let slowAck = -1; // the slow-yard call the player has answered (by its start time)
 
+/** Text selected inside this element (the player is copying): leave it alone until they're done. */
+function held(el: HTMLElement): boolean { const sel = getSelection(); return !!sel && !sel.isCollapsed && !!sel.anchorNode && el.contains(sel.anchorNode); }
+/** Replace an element's HTML only when it changed and isn't holding a text selection. */
+function put(el: HTMLElement, html: string): void { if (el.innerHTML !== html && !held(el) && (el as HTMLElement & { _h?: string })._h !== html) { el.innerHTML = html; (el as HTMLElement & { _h?: string })._h = html; } }
+
 // ------------------------------------------------------------------ commands
 function send(cmd: Cmd): void {
   const err = sim.command(cmd);
@@ -229,7 +234,7 @@ function lanes(): void {
     h += '</div></div>';
   }
   h += `<div class="lanehint">Drag a bay to another crane or place in line · tap a bay for options${innerWidth >= 820 ? ' · keys 1 2 3 send the selected bay next to that crane' : ''}</div>`;
-  lanesEl.innerHTML = h;
+  put(lanesEl, h);
 }
 lanesEl.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
@@ -355,7 +360,7 @@ function bayCard(): string {
 }
 let radioN = -1;
 function radio(): void {
-  if (sim.radio.length === radioN) return;
+  if (sim.radio.length === radioN || held($('radio'))) return;
   const fresh = sim.radio.length - Math.max(0, radioN);
   radioN = sim.radio.length;
   $('radio').innerHTML = sim.radio.slice(-40).reverse().map((r, k) => `<div class="${k < fresh && radioN > 3 ? 'fresh' : ''}"><span class="t">${clock(r.t)}</span><b>${r.who}</b><span class="${r.tone === 'info' ? '' : r.tone}">${r.text}</span></div>`).join('');
@@ -376,7 +381,7 @@ function refresh(all = false): void {
   const now = performance.now();
   if (all || now - lastSlow > 300) {
     lastSlow = now; lanes();
-    $('needs').innerHTML = needs(); $('bayCard').innerHTML = bayCard(); radio();
+    put($('needs'), needs()); put($('bayCard'), bayCard()); radio();
   }
 }
 let last = performance.now();
