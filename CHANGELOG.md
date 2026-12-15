@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Demo delay bands: hover tips stay open (owner: the ⓘ tip only flickered)
+- The lanes redraw several times a second, which closed the browser's tooltip at once. Delay bands (away, crossing, breakdown, clash waits) now show the page's own tip, which stays while the mouse rests on the band, in both the quay and shift manager demos. Tap still shows it as a toast on a phone.
+
 ### Shift manager: one deadline, the last box aboard (owner: confused by "ship off", "window" and "tide")
 - Every deadline and forecast in the shift manager demo is now the **last box aboard**: header, KPIs, berth headings, the lane lines and labels, call cards, answer previews, the quay view, brief and debrief. The sailing (the Star's 06:00 window) or off-berth time (Kestrel's tide) is shown next to it as the reason, 20 min later (lashing checks, pilot aboard, lines off).
 - So the bay chips now end on the forecast line, and the red dashed line is the time they must end by.

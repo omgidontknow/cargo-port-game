@@ -227,6 +227,21 @@ function select(i: number): void { selBay = i === selBay ? -1 : i; refresh(true)
 let T0 = START, T1 = START + 9 * 3600;
 const NOW_AT = 0.04; // where 'now' sits on the crane strips, as a fraction of their width
 const lanesEl = $('lanes');
+
+// Hover tips for delay bands: a tip of our own that stays put while the mouse rests on the band. The lanes redraw
+// several times a second, which kept closing the browser's title tooltip before it could be read. Touch uses tap-to-toast.
+const hovTip = document.createElement('div'); hovTip.className = 'hovtip'; hovTip.hidden = true; document.body.append(hovTip);
+lanesEl.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+  if (!t) { hovTip.hidden = true; return; }
+  if (hovTip.textContent !== t.dataset.tip) hovTip.textContent = t.dataset.tip!;
+  hovTip.hidden = false;
+  const w = hovTip.offsetWidth, h = hovTip.offsetHeight;
+  hovTip.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, e.clientX + 12))}px`;
+  hovTip.style.top = `${e.clientY + 18 + h > innerHeight - 6 ? e.clientY - h - 10 : e.clientY + 18}px`;
+});
+lanesEl.addEventListener('pointerleave', () => { hovTip.hidden = true; });
 let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; el: HTMLElement } | null = null;
 /** The longest label that fits a band this wide: full, short, or a dot (tap it to read). ~6.2 px a character at 10–11 px. */
 function fitLabel(w: number, ...opts: string[]): string {
@@ -302,7 +317,7 @@ function lanes(): void {
       const lab = c.state === 'down' ? 'being fixed · eng. 20–40 min' : sim.sts3Called ? (sim.t < START + 90 * 60 ? `on berth 2 till 23:30 · here ${clock(c.arriveAt)}` : `on its way · here ${clock(c.arriveAt)}`) : sim.t < START + 90 * 60 ? 'on berth 2 till 23:30 · then 30 min here' : 'on berth 2 · 30 min once called';
       const full = `${c.name}: ${c.state === 'down' ? `being fixed, engineer says 20–40 min (free ~${clock(sim.freeAt(c))})` : lab}. Bays dropped here start after it.`;
       const short = c.state === 'down' ? 'fixing' : `here ${clock(sim.freeAt(c))}`;
-      h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${full}" data-tip="${full}"><span>${fitLabel(to - from, lab, short, c.state === 'down' ? '' : clock(sim.freeAt(c)))}</span></div>`;
+      h += `<div class="band" style="left:${from}px;width:${to - from}px" data-tip="${full}"><span>${fitLabel(to - from, lab, short, c.state === 'down' ? '' : clock(sim.freeAt(c)))}</span></div>`;
       right = to;
     }
     plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
@@ -312,7 +327,7 @@ function lanes(): void {
         waitsTxt.push(`<span style="color:${CRANE_COL[c.id]}">${c.name}</span> ~${mins(p.wait)} min before ${BAY_LABEL(p.bay)} (${sim.cranes[p.clash.crane].name} on ${BAY_LABEL(p.clash.bay)})`);
         const wl = Math.max(right, (pct(p.start - p.wait) / 100) * trackW), wr = (pct(p.start) / 100) * trackW;
         if (wr - wl > 6) { const o = sim.cranes[p.clash.crane]; const tip = `${c.name} waits ~${mins(p.wait)} min before bay ${BAY_LABEL(p.bay)}: it's too close to ${o.name} on bay ${BAY_LABEL(p.clash.bay)}. Cranes keep one empty bay apart. Move a bay to avoid it.`;
-          h += `<div class="cw" style="left:${wl}px;width:${wr - wl}px" title="${tip}" data-tip="${tip}"><span>${fitLabel(wr - wl - 2, `waits ${mins(p.wait)}m · ${o.name}`, `waits ${mins(p.wait)}m`, `${mins(p.wait)}m`)}</span></div>`; right = wr; }
+          h += `<div class="cw" style="left:${wl}px;width:${wr - wl}px" data-tip="${tip}"><span>${fitLabel(wr - wl - 2, `waits ${mins(p.wait)}m · ${o.name}`, `waits ${mins(p.wait)}m`, `${mins(p.wait)}m`)}</span></div>`; right = wr; }
       }
       const l = Math.max((pct(p.start) / 100) * trackW, right), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
       right = r;

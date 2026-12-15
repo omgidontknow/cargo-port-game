@@ -223,6 +223,21 @@ cv.addEventListener('click', (e) => {
 const NOW_AT = 0.04;
 let T0 = START, T1 = START + 9 * 3600;
 const lanesEl = $('lanes');
+
+// Hover tips for delay bands: a tip of our own that stays put while the mouse rests on the band. The lanes redraw
+// several times a second, which kept closing the browser's title tooltip before it could be read. Touch uses tap-to-toast.
+const hovTip = document.createElement('div'); hovTip.className = 'hovtip'; hovTip.hidden = true; document.body.append(hovTip);
+lanesEl.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+  if (!t) { hovTip.hidden = true; return; }
+  if (hovTip.textContent !== t.dataset.tip) hovTip.textContent = t.dataset.tip!;
+  hovTip.hidden = false;
+  const w = hovTip.offsetWidth, h = hovTip.offsetHeight;
+  hovTip.style.left = `${Math.max(6, Math.min(innerWidth - w - 6, e.clientX + 12))}px`;
+  hovTip.style.top = `${e.clientY + 18 + h > innerHeight - 6 ? e.clientY - h - 10 : e.clientY + 18}px`;
+});
+lanesEl.addEventListener('pointerleave', () => { hovTip.hidden = true; });
 function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
 function fitLabel(w: number, ...opts: string[]): string { for (const o of opts) if (w - 10 >= o.length * 6.2) return o; return w >= 12 ? 'ⓘ' : ''; }
 function kpis(): string {
@@ -270,7 +285,7 @@ function lanes(): void {
       if (c.state === 'down' || c.state === 'manning' || c.state === 'boom' || c.crossing) {
         const to = Math.max(from + 30, (pct(free) / 100) * trackW);
         const lab = c.state === 'down' ? `being fixed · eng. says ~${clock(c.downGuess)}` : c.state === 'manning' ? `gang on its way · ${clock(c.manAt)}` : `crossing · ~${clock(free)}`;
-        h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${c.name}: ${lab}" data-tip="${c.name}: ${lab}"><span>${fitLabel(to - from, lab, clock(free))}</span></div>`;
+        h += `<div class="band" style="left:${from}px;width:${to - from}px" data-tip="${c.name}: ${lab}"><span>${fitLabel(to - from, lab, clock(free))}</span></div>`;
         right = to;
       }
       plan.forEach((p, k) => {

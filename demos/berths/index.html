@@ -35,6 +35,8 @@
   .mk.info { background: #13293a; border-color: var(--accent); color: #cfe9fb; }
   #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 12px; font-size: 13px; pointer-events: none; max-width: calc(100% - 16px); z-index: 3; }
   #toast:empty { display: none; }
+  .hovtip { position: fixed; z-index: 30; max-width: 320px; background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 9px; font-size: 13px; line-height: 1.35; pointer-events: none; box-shadow: 0 4px 14px #000a; }
+  .hovtip[hidden] { display: none; }
   #toast.err { background: #3a1c12; border-color: var(--bad); }
   /* Crane lanes: a Gantt per crane, against the clock and the berth window. */
   #lanes { flex: none; max-height: 52%; overflow: auto; padding: 6px 8px 10px; position: relative; }
