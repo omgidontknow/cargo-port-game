@@ -18,13 +18,15 @@ import { Network, Stand } from './network';
 export interface Layout {
   net: Network;
   serviceLink: number;
+  /** One working lane per crane (STS1's is `serviceLink`), REAL in principle, one-per-crane SIMPLIFIED (A-035). */
+  craneLanes: number[];
   serviceStartX: number;
   firstPoolBox: number; // decision point: crane-bound tractors either continue or wait here
   releaseBox: number; // passing this box = released to the crane in order
   quayBox: number;
   poolStandLinks: Set<number>;
   block: BlockGeom;
-  laneY: { service: number; through: number; hatch: number; railSea: number; railLand: number; road: number };
+  laneY: { service: number; through: number; hatch: number; railSea: number; railLand: number; road: number; cranes: number[] };
   /** Truck (landside) network, when the scenario has external trucks. */
   land: LandsideGeom | null;
   /** World extent to show: [x0, y0, x1, y1] (camera fit and clamp). */
@@ -51,12 +53,13 @@ export interface BlockGeom {
   aisleY: number; zones: { x0: number; x1: number }[];
 }
 
-export interface LayoutOptions { zones: number; tractors: number; landside?: boolean }
+export interface LayoutOptions { zones: number; tractors: number; landside?: boolean; cranes?: number }
 
 const ROAD_Y = 90;
 const STAND_Y = 97;
 const SERVICE_Y = 17;
 const THROUGH_Y = 25;
+const CRANE_LANE_PITCH = 4; // m between working lanes under the crane (INVENTED, ~3.5–4 m lanes)
 const XW = 0; // west connector
 const XE = 440; // east connector
 const BOX_SPEED = 3.0;
@@ -69,27 +72,29 @@ export function buildLayout(opts: LayoutOptions): Layout {
   const net = new Network();
   const block: BlockGeom = {
     x0: 190, bays: 16, bayPitch: 12.5, rows: 3, rowY0: 114.5, rowPitch: 2.6, aisleY: 106,
-    zones: opts.zones === 2 ? [{ x0: 190, x1: 290 }, { x0: 290, x1: 390 }] : [{ x0: 190, x1: 390 }],
+    // 1, 2 or 4 reach-stacker zones (four for the multi-crane scenarios: one transfer point each).
+    zones: opts.zones >= 4 ? [190, 240, 290, 340].map((x0) => ({ x0, x1: x0 + 50 })) : opts.zones === 2 ? [{ x0: 190, x1: 290 }, { x0: 290, x1: 390 }] : [{ x0: 190, x1: 390 }],
   };
   const zoneOf = (x: number) => block.zones.findIndex((z) => x >= z.x0 && x < z.x1);
 
-  // --- Quay: west box splits connector into service + through lanes.
+  // --- Quay: the west box splits the connector into the crane lanes and the through lane. STS1's lane is at
+  // y 17 (as with one crane); more cranes get lanes landward of it, and the through lane moves landward to suit.
+  const nCranes = Math.max(1, opts.cranes ?? 1);
+  const laneYs = Array.from({ length: nCranes }, (_, k) => SERVICE_Y + k * CRANE_LANE_PITCH);
+  const throughY = nCranes <= 2 ? THROUGH_Y : SERVICE_Y + nCranes * CRANE_LANE_PITCH + 0.5;
   const nWestTop = net.node({ x: XW, y: 45 });
-  const nSvcStart = net.node({ x: 20, y: SERVICE_Y });
-  const nThrStart = net.node({ x: 20, y: THROUGH_Y });
-  const qw = net.box('QW', [
-    { from: nWestTop, to: nSvcStart, pts: corner({ x: XW, y: 45 }, { x: XW, y: SERVICE_Y }, { x: 20, y: SERVICE_Y }, 16) },
-    { from: nWestTop, to: nThrStart, pts: corner({ x: XW, y: 45 }, { x: XW, y: THROUGH_Y }, { x: 20, y: THROUGH_Y }, 16) },
-  ], BOX_SPEED);
-  const nSvcEnd = net.node({ x: 410, y: SERVICE_Y });
-  const nThrEnd = net.node({ x: 410, y: THROUGH_Y });
-  const service = net.lane(nSvcStart, nSvcEnd, [{ x: 20, y: SERVICE_Y }, { x: 410, y: SERVICE_Y }], 10, 'service', 'service', LANE_SPEED, 5000);
-  net.lane(nThrStart, nThrEnd, [{ x: 20, y: THROUGH_Y }, { x: 410, y: THROUGH_Y }], 20, 'through', 'through', LANE_SPEED);
+  const svcStart = laneYs.map((y) => net.node({ x: 20, y }));
+  const nThrStart = net.node({ x: 20, y: throughY });
+  const westIn = (y: number, to: number) => ({ from: nWestTop, to, pts: corner({ x: XW, y: 45 }, { x: XW, y }, { x: 20, y }, 16) });
+  const qw = net.box('QW', [westIn(laneYs[0], svcStart[0]), westIn(throughY, nThrStart), ...laneYs.slice(1).map((y, k) => westIn(y, svcStart[k + 1]))], BOX_SPEED);
+  const svcEnd = laneYs.map((y) => net.node({ x: 410, y }));
+  const nThrEnd = net.node({ x: 410, y: throughY });
+  const lanes = laneYs.map((y, k) => net.lane(svcStart[k], svcEnd[k], [{ x: 20, y }, { x: 410, y }], 10, 'service', k === 0 ? 'service' : `service${k}`, LANE_SPEED, 5000));
+  const service = lanes[0];
+  net.lane(nThrStart, nThrEnd, [{ x: 20, y: throughY }, { x: 410, y: throughY }], 20, 'through', 'through', LANE_SPEED);
   const nEastTop = net.node({ x: XE, y: 45 });
-  net.box('QE', [
-    { from: nSvcEnd, to: nEastTop, pts: corner({ x: 410, y: SERVICE_Y }, { x: XE, y: SERVICE_Y }, { x: XE, y: 45 }, 16) },
-    { from: nThrEnd, to: nEastTop, pts: corner({ x: 410, y: THROUGH_Y }, { x: XE, y: THROUGH_Y }, { x: XE, y: 45 }, 16) },
-  ], BOX_SPEED);
+  const eastOut = (from: number, y: number) => ({ from, to: nEastTop, pts: corner({ x: 410, y }, { x: XE, y }, { x: XE, y: 45 }, 16) });
+  net.box('QE', [eastOut(svcEnd[0], laneYs[0]), eastOut(nThrEnd, throughY), ...laneYs.slice(1).map((y, k) => eastOut(svcEnd[k + 1], y))], BOX_SPEED);
 
   // --- East connector down to the yard road (turning west).
   const nRoadE = net.node({ x: 407, y: ROAD_Y });
@@ -160,11 +165,13 @@ export function buildLayout(opts: LayoutOptions): Layout {
   }
 
   // Pool / holding area: stands on both sides of the road (always >= tractor count).
-  const poolStations = Math.max(2, Math.ceil(opts.tractors / 4));
+  // Up to 8 tractors: two stations of four; more (multi-crane scenarios): a third row each side.
+  const perStation = opts.tractors > 8 ? 6 : 4;
+  const poolStations = Math.max(2, Math.ceil(opts.tractors / perStation));
   const poolBoxes: { div: number; mer: number }[] = [];
   let pcx = opts.landside ? 130 : 140;
   for (let i = 0; i < poolStations; i++) {
-    poolBoxes.push(station(pcx, [-7, 7, -14, 14], 'pool', 20));
+    poolBoxes.push(station(pcx, perStation === 6 ? [-7, 7, -14, 14, -21, 21] : [-7, 7, -14, 14], 'pool', 20));
     pcx -= 64;
   }
   if (x < 25) throw new Error('pool does not fit');
@@ -177,11 +184,11 @@ export function buildLayout(opts: LayoutOptions): Layout {
   return {
     land,
     bounds: land ? [-20, -40, 462, 340] : [-20, -40, 456, 137],
-    net, serviceLink: service.id, serviceStartX: 20,
+    net, serviceLink: service.id, craneLanes: lanes.map((l) => l.id), serviceStartX: 20,
     firstPoolBox: poolBoxes[0].div, releaseBox: poolBoxes[poolBoxes.length - 1].mer, quayBox: qw.cell,
     poolStandLinks: new Set(net.stands.filter((s) => s.kind === 'pool').map((s) => s.link)),
     block,
-    laneY: { service: SERVICE_Y, through: THROUGH_Y, hatch: 9, railSea: 4, railLand: 34, road: ROAD_Y },
+    laneY: { service: SERVICE_Y, through: throughY, hatch: 9, railSea: 4, railLand: 34, road: ROAD_Y, cranes: laneYs },
   };
 }
 

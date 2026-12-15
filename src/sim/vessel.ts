@@ -127,14 +127,14 @@ export interface LoadSlot { bay: number; row: number; tier: number; deck: boolea
  * phase under their shared hatch cover (REAL: the hatch spans the 40' position). For a 40' position this is exactly
  * `bayWorkSequence`.
  */
-export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call'>[] {
+export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
   const bays = baysAt(call, pos);
   if (bays.length === 1) return bayWorkSequence(call, bays[0], loads);
   const parts = bays.map((b) => bayWorkSequence(call, b, loads));
   // Phases in order: deck discharge, hatch off, hold discharge, hold load, hatch on, deck load.
-  const phase = (w: Omit<WI, 'id' | 'seq' | 'order' | 'call'>): number =>
+  const phase = (w: Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>): number =>
     w.kind === 'DSCH' ? (w.deck ? 0 : 2) : w.kind === 'HATCH_OFF' ? 1 : w.kind === 'HATCH_ON' ? 4 : w.kind === 'LOAD' ? (w.deck ? 5 : 3) : 6;
-  const out: Omit<WI, 'id' | 'seq' | 'order' | 'call'>[] = [];
+  const out: Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] = [];
   const hatchWork = parts.some((p) => p.some((w) => w.kind === 'HATCH_OFF'));
   for (let ph = 0; ph < 6; ph++) {
     if (ph === 1 || ph === 4) {
@@ -147,9 +147,9 @@ export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadS
   return out;
 }
 
-export function bayWorkSequence(call: VesselCall, bay: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call'>[] {
+export function bayWorkSequence(call: VesselCall, bay: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
   const b = call.bays[bay];
-  const out: Omit<WI, 'id' | 'seq' | 'order' | 'call'>[] = [];
+  const out: Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] = [];
   const base = { status: 'PLANNED' as const, tractor: -1, rs: -1, from: '', to: '', tDone: -1, category: null };
   const dsch = (section: string[][], deck: boolean) => {
     const maxH = Math.max(0, ...section.map((s) => s.length));
