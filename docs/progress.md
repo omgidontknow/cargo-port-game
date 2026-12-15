@@ -6,7 +6,7 @@ _Updated before every merge to `main`._
 **Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
 
 ## Done
-- Yard console: "RS1 orders" heading (codex: Orders), tap the Now line to show it on the block plan, TP "doing it now" fix, terminal-bar tooltips no longer overlap term tooltips; Now order chip, yard queue on the TP heading, roomier sections.
+- Yard console: "RS1 orders" heading (codex: Orders), tap the Now line to show it on the block plan, TP "doing it now" fix, terminal-bar tooltips no longer overlap term tooltips; Now order chip, yard queue on the TP heading, roomier sections; stronger order chips; schematic flow shape on wide screens (yard between ship and gate).
 - Terminal bar over the map (BACKLOG #23): health strip, KPIs and Vessel merged into one row of tiles; folds to chips (starts folded on a phone).
 - Pillars doc reviewed with the owner: P10–P12, phone tap-then-tap, attention, learnable people (real firms' names, legal risk flagged), rules as a toy, four more decisions, time compression, seeded challenges accepted; two extra checklist questions cut.
 - Fun demo "Feed the crane" (three versions) tried and shelved: not fun yet; BACKLOG #19 to revisit.
@@ -29,7 +29,7 @@ _Updated before every merge to `main`._
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
-- On a phone the whole-map view is small; the schematic turns on its side to help, or use My area or pinch.
+- On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
 - Per-area grades judge only what happened: a yard player who does nothing still gets A for rehandles (the overall total and productivity grade catch it).

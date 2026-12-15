@@ -8,13 +8,12 @@ import type { Container } from '../sim/types';
 import type { Vec } from '../sim/geometry';
 import type { Vehicle } from '../sim/traffic';
 import { rowY, VESSEL_CLASS } from '../sim/vessel';
-import type { Diagram } from './diagram';
+import { FLOW_FENCE, type Diagram } from './diagram';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
 
 export interface SchemCtx {
   scale: number; // px per metre
-  rot: boolean; // drawn turned a quarter: keep text upright
   f: (size: number, bold?: boolean, minPx?: number) => string;
   prev: Map<number, { s?: number; r0?: number }>;
   alpha: number;
@@ -38,7 +37,8 @@ function rectVia(m: (p: Vec) => Vec, x0: number, y0: number, x1: number, y1: num
 export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram, c: SchemCtx, view: [number, number, number, number]): void {
   const L = sim.layout, net = L.net, s = c.scale, F = L.land;
   const [vx0, vy0, vx1, vy1] = view;
-  const tx = (t: string, x: number, y: number) => { if (!c.rot) { g.fillText(t, x, y); return; } g.save(); g.translate(x, y); g.rotate(Math.PI / 2); g.fillText(t, 0, 0); g.restore(); };
+  const tx = (t: string, x: number, y: number) => g.fillText(t, x, y);
+  const flow = D.flow, qe = D.quayEnd;
   const Bk = (p: Vec) => D.block(p), Qy = (p: Vec) => D.quay(p), Ld = (p: Vec) => D.land(p);
 
   // Ground, water, quay apron (the quay runs along the top of the diagram).
@@ -47,9 +47,15 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   g.fillStyle = SCHEM.quay; g.fillRect(vx0, 0, vx1 - vx0, 34);
   g.strokeStyle = '#cfd6db'; g.lineWidth = 0.4; line(g, vx0, 0, vx1, 0);
   g.strokeStyle = '#9aa5ad'; g.lineWidth = 0.3;
-  for (const ry of [L.laneY.railSea, L.laneY.railLand]) line(g, -10, ry, 214, ry);
-  g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(-10, 5.5, 224, 7);
-  if (F) {
+  for (const ry of [L.laneY.railSea, L.laneY.railLand]) line(g, -10, ry, qe, ry);
+  g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(-10, 5.5, qe + 10, 7);
+  if (F && flow) {
+    // Outside the terminal fence: the public roads come in from below.
+    g.fillStyle = SCHEM.outside; g.fillRect(vx0, FLOW_FENCE, vx1 - vx0, Math.max(0, vy1 - FLOW_FENCE));
+    g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
+    line(g, -20, FLOW_FENCE, 4, FLOW_FENCE); line(g, 16, FLOW_FENCE, 321, FLOW_FENCE); line(g, 333, FLOW_FENCE, 430, FLOW_FENCE);
+    g.setLineDash([]);
+  } else if (F) {
     // Outside the terminal fence: the public road down the west edge.
     g.fillStyle = SCHEM.outside; g.fillRect(vx0, 60, -24 - vx0, Math.max(0, vy1 - 60));
     g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
@@ -75,7 +81,9 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
     else g.strokeRect(a.x - 1.6, Math.min(a.y, b.y), 3.2, Math.abs(b.y - a.y));
     g.fillStyle = SCHEM.label;
-    if (st.kind === 'yard') tx(st.name, 208, (a.y + b.y) / 2 + 1);
+    if (st.kind === 'yard') {
+      if (flow) { g.textAlign = 'center'; tx(st.name, (a.x + b.x) / 2, 127.5); g.textAlign = 'left'; } else tx(st.name, 208, (a.y + b.y) / 2 + 1);
+    }
     else if (s >= 3.5 && st.kind !== 'gate' && horiz) tx(st.name, Math.min(a.x, b.x) + 0.6, a.y - 2.2);
   }
   // Yard queue (A-033): places at the east end of the crane lane.
@@ -103,7 +111,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, pg.x, pg.y - 4.5, pg.x, pg.y + 4.5);
   }
 
-  // Yard block (runs north-south, west of the yard road).
+  // Yard block (L shape: runs north-south, west of the yard road; flow shape: as on the site plan).
   const y = sim.yard;
   for (let bb = 0; bb < y.g.bays; bb++) for (let r = 0; r < y.g.rows; r++) {
     const st = y.stacks[bb][r];
@@ -220,13 +228,19 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   // Labels.
   const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left') => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly); g.textAlign = 'left'; };
   g.fillStyle = SCHEM.label;
-  lab('Tractor pool', 60, 80, 3.4);
+  lab('Tractor pool', flow ? 30 : 60, flow ? 115 : 80, 3.4);
   { const sp = sim.yardQueueSpots(); const tail = sp[sp.length - 1] - 8.75 - 2, a = D.onLink(sim.layout.serviceLink, tail).p, b = D.onLink(sim.layout.serviceLink, tail - 1).p; g.fillStyle = '#f2b134';
     // Above (or before) the tail of the queue, centred on the lane, whichever way the lane runs here.
     lab(`Yard queue ${sim.yardQueue.length}/${sp.length}`, a.x, Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? a.y - 1 : a.y - 2.4, 2.6, 'center'); g.fillStyle = SCHEM.label; }
   if (s >= 2) { lab('Crane lane', 0, 15.3); lab('Through lane', 0, 23.3); }
-  lab('Block A', 150, 180, 3.4, 'right');
-  if (F) {
+  if (flow) lab('Block A', 162, 114, 3.4, 'right'); else lab('Block A', 150, 180, 3.4, 'right');
+  if (F && flow) {
+    g.fillStyle = '#b7c2ca';
+    const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
+    lab('In-gate', 362, 240, 3.4, 'right'); lab('Trouble window', 366, 222, 3.4, 'right'); lab('Truck holding', 385, 165, 3.4, 'right');
+    lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
+    lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331, 286, 3);
+  } else if (F) {
     g.fillStyle = '#b7c2ca';
     const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
     lab('In-gate', -24, 302.5, 3.4); lab('Trouble window', 65, 289, 3.4); lab('Truck holding', 92, 299, 3.4);
