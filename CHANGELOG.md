@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Phase 2 demo: crane and tractors (branch preview only)
+- `demos/crane/`: play the Phase 2 questions. "Work bay 10" (the crane seat: restow, hatch cover, late box) and "Feed the ship" (tap a tractor, then a crane; 7 or 10 bays, 2 or 3 cranes, 9/12/15 tractors, gangs / by hand / computer). Debriefs compare settings on the same ship.
+
 ### Terminal bar over the map (BACKLOG #23, owner request)
 - The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.
 - The Ship tile is labelled "Vessel" before the ship's name (owner: players won't recognise the name alone).

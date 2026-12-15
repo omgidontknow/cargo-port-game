@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 /** Hash of the simulation code and data: saves replay identically only on the same sim (decisions.md). */
 function simHash(): string {
@@ -21,4 +22,9 @@ function gitInfo(): string {
 }
 const build = process.env.BUILD_LABEL || gitInfo();
 
-export default defineConfig({ base: './', define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) } });
+export default defineConfig({
+  base: './',
+  define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) },
+  // Phase 2 demo page (branch preview only until the owner says "merge it" or "bin it").
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), crane: resolve(__dirname, 'demos/crane/index.html') } } },
+});
