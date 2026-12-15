@@ -1,4 +1,4 @@
-import { YARD_QUEUE_CAP, YARD_WAIT, type Sim } from './sim';
+import { YARD_QUEUE_CAP, YARD_WAIT, type Crane, type Sim } from './sim';
 import type { Vec } from './geometry';
 import type { Truck } from './types';
 
@@ -51,8 +51,9 @@ export class Radio {
   private live = new Map<string, number>();
   private cool = new Map<string, number>();
   private last = { tp: 0 };
-  private streakMoves = 0;
-  private lastMoves = 0;
+  /** Per crane: moves at the last real wait, and moves at the last check (rhythm calls). */
+  private streakMoves: number[] = [];
+  private lastMoves: number[] = [];
   private lastWaitSum = 0;
 
   constructor(private sim: Sim) {}
@@ -62,7 +63,7 @@ export class Radio {
     if (sim.t >= this.nextSample) { this.nextSample += SAMPLE; this.sample(); }
     if (sim.t < this.nextEval) return;
     this.nextEval = sim.t + EVAL;
-    this.crane();
+    for (const cr of sim.cranes) this.crane(cr);
     this.yard();
     this.landside();
   }
@@ -70,8 +71,10 @@ export class Radio {
   /** Signals for the map: current waits worth seeing, worst first. */
   signals(): Signal[] {
     const sim = this.sim, out: Signal[] = [];
-    const cw = this.craneWaiting();
-    if (cw >= 20) out.push({ p: this.cranePos(), text: `waiting ${this.clock(cw)}`, level: cw >= 180 ? 'bad' : 'warn', kind: 'crane' });
+    for (const cr of sim.cranes) {
+      const cw = this.craneWaiting(cr);
+      if (cw >= 20) out.push({ p: this.cranePos(cr), text: `${sim.cranes.length > 1 ? cr.name + ' ' : ''}waiting ${this.clock(cw)}`, level: cw >= 180 ? 'bad' : 'warn', kind: 'crane' });
+    }
     for (const st of sim.layout.net.stands) {
       if (st.kind !== 'yard' || st.bookedBy < 0) continue;
       const c = sim.clientAt(st.id);
@@ -126,15 +129,20 @@ export class Radio {
     return this.sim.t - t0;
   }
 
-  private craneWaiting(): number {
-    const r = this.sim.crane.waitReason;
-    return this.held('crane', !!r && r !== 'held by controller' && this.craneWorking());
+  /** Keys for a crane's episodes: STS1 keeps the one-crane keys. */
+  private ck(cr: Crane, key: string): string { return cr.id === 0 ? key : `${key}:${cr.id}`; }
+  /** Seconds this crane has stood waiting on tractors or the yard. With several cranes, only those waits count:
+   *  a crane waiting for a neighbour on the rail or broken down has its own status, not a radio call. */
+  private craneWaiting(cr: Crane): number {
+    const r = cr.waitReason;
+    const counts = !!r && r !== 'held by controller' && (this.sim.cranes.length === 1 || r === YARD_WAIT || r.startsWith('waiting for tractor'));
+    return this.held(this.ck(cr, 'crane'), counts && this.craneWorking());
   }
   private craneWorking(): boolean {
     const c = this.sim.calls[this.sim.activeCall];
     return !!c && c.status === 'working';
   }
-  private cranePos(): Vec { return { x: this.sim.crane.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
+  private cranePos(cr: Crane): Vec { return { x: cr.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
   private tpSince(stand: number): number { const t0 = this.waitSince.get(`tp${stand}`); return t0 === undefined ? 0 : this.sim.t - t0; }
   private roadPos(): Vec {
     const sim = this.sim, land = sim.layout.land!;
@@ -143,23 +151,24 @@ export class Radio {
   }
   private clock(s: number): string { const m = Math.floor(s / 60), x = Math.floor(s % 60); return `${m}:${String(x).padStart(2, '0')}`; }
 
-  private crane(): void {
-    const sim = this.sim, cr = sim.crane;
-    const w = this.craneWaiting();
+  private crane(cr: Crane): void {
+    const sim = this.sim, i = cr.id;
+    const w = this.craneWaiting(cr);
     const why = cr.waitReason === YARD_WAIT ? 'the yard queue is full' : 'waiting on a tractor';
-    this.episode('crane45', w >= 45, 150, () => this.say(cr.name, `Stood here ${mins(w)}: ${why}.`, 'warn', this.cranePos()));
-    this.episode('crane180', w >= 180, 120, () => this.say(cr.name, `Still waiting, ${mins(w)} now. The ship's going nowhere.`, 'bad', this.cranePos()));
+    this.episode(this.ck(cr, 'crane45'), w >= 45, 150, () => this.say(cr.name, `Stood here ${mins(w)}: ${why}.`, 'warn', this.cranePos(cr)));
+    this.episode(this.ck(cr, 'crane180'), w >= 180, 120, () => this.say(cr.name, `Still waiting, ${mins(w)} now. The ship's going nowhere.`, 'bad', this.cranePos(cr)));
     // Rhythm (P11): moves in a row without a real wait.
-    const moves = sim.kpi.craneMovesTotal;
-    if (w >= 20) this.streakMoves = moves;
-    else if (moves > this.lastMoves) {
-      const streak = moves - this.streakMoves;
+    const moves = sim.cranes.length === 1 ? sim.kpi.craneMovesTotal : cr.stats.moves;
+    this.streakMoves[i] ??= 0; this.lastMoves[i] ??= 0;
+    if (w >= 20) this.streakMoves[i] = moves;
+    else if (moves > this.lastMoves[i]) {
+      const streak = moves - this.streakMoves[i];
       for (const n of [10, 20, 30, 50]) {
-        if (streak >= n && this.lastMoves - this.streakMoves < n) this.say(cr.name, `${n} moves straight, no waiting. Lovely rhythm, keep it coming.`, 'good', this.cranePos());
+        if (streak >= n && this.lastMoves[i] - this.streakMoves[i] < n) this.say(cr.name, `${n} moves straight, no waiting. Lovely rhythm, keep it coming.`, 'good', this.cranePos(cr));
       }
     }
-    this.lastMoves = moves;
-    if (!this.craneWorking()) this.streakMoves = moves;
+    this.lastMoves[i] = moves;
+    if (!this.craneWorking()) this.streakMoves[i] = moves;
   }
 
   private yard(): void {
@@ -169,7 +178,7 @@ export class Radio {
     const head = nq ? sim.tractors[sim.yardQueue[0]] : null;
     this.episode('yardq', nq >= 2, 240, () => {
       const at = head ? sim.traffic.pose(head.veh, 2).front : null;
-      this.say(head!.name, `${nq} of us queuing behind the crane for a transfer point. Can the yard clear one?`, nq >= YARD_QUEUE_CAP ? 'bad' : 'warn', at);
+      this.say(head!.name, `${nq} of us queuing behind the crane${sim.cranes.length > 1 ? 's' : ''} for a transfer point. Can the yard clear one?`, nq >= YARD_QUEUE_CAP ? 'bad' : 'warn', at);
     });
     for (const st of sim.layout.net.stands) {
       if (st.kind !== 'yard') continue;
@@ -187,9 +196,11 @@ export class Radio {
       const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
       const at = v ? sim.traffic.pose(v, 2).front : null;
       if (c.kind === 'tractor') {
-        // Only when it's true: the crane is standing waiting while this tractor waits.
-        if (this.craneWaiting() < 20) continue;
-        if (lv.n === 0 && w >= 90) { lv.n = w >= 240 ? 2 : 1; this.say(c.t.name, `${rs.name}${you}, I've been at ${st.name} ${mins(w)}. Crane's waiting on me.`, lv.n === 2 ? 'bad' : 'warn', at); }
+        // Only when it's true: its own crane is standing waiting while this tractor waits.
+        const cr = sim.cranes[c.t.wi >= 0 ? sim.wis[c.t.wi].crane : 0] ?? sim.cranes[0];
+        if (this.craneWaiting(cr) < 20) continue;
+        const whose = sim.cranes.length > 1 ? `${cr.name}'s` : "Crane's";
+        if (lv.n === 0 && w >= 90) { lv.n = w >= 240 ? 2 : 1; this.say(c.t.name, `${rs.name}${you}, I've been at ${st.name} ${mins(w)}. ${whose} waiting on me.`, lv.n === 2 ? 'bad' : 'warn', at); }
         else if (lv.n === 1 && w >= 240) { lv.n = 2; this.say(c.t.name, `Still sat at ${st.name}, ${mins(w)}. ${rs.name}?`, 'bad', at); }
       } else {
         const k = c.k;
@@ -242,7 +253,9 @@ export class Radio {
     const recent = ls ? ls.done.filter((k) => k.tOut >= 0 && k.tGate >= 0 && !k.refused && sim.t - k.tOut <= 1800) : [];
     const turn = recent.length ? recent.reduce((a, k) => a + (k.tOut - k.tGate), 0) / recent.length / 60 : -1;
     const waitSum = sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard;
-    const craneWait = Math.min(100, (100 * (waitSum - this.lastWaitSum)) / SAMPLE);
+    // With several cranes: the average share across the cranes working.
+    const working = Math.max(1, sim.cranes.filter((c) => c.active && c.seq.length > 0).length);
+    const craneWait = Math.min(100, (100 * (waitSum - this.lastWaitSum)) / SAMPLE / working);
     this.lastWaitSum = waitSum;
     const tpSum = sim.kpi.tpWait.reduce((a, b) => a + b, 0);
     const tpWait = (tpSum - this.last.tp) / SAMPLE;

@@ -11,6 +11,11 @@
 - One-crane scenarios play exactly as before.
 - Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
 
+### Several cranes: work list, radio and due-out cues cover every crane
+- Work list (debug panel): every crane's work instructions, under a heading per crane with how many are left.
+- Radio: each crane calls its own waits ("Stood here a minute") and rhythm ("10 moves straight"). A tractor at a TP names the crane it's holding up ("STS2's waiting on me") and only says so while that crane is waiting. A crane waiting for a neighbour on the rail or broken down doesn't call: the map tag shows that. One-crane games read exactly as before.
+- Due-out cues: the next loads come from every working crane, and a cue names the crane ("next H load on STS2 in 3 of its moves"). The yard console shows one next-loads strip per crane. Yard time-loss traces name the crane the tractor was loading.
+
 ### Schematic: the L is retired (owner request)
 - One-crane scenarios on a phone now use the turned shape too, so every schematic reads ship, yard, gate. The L put the gate beside the yard; it showed a phone ~25% bigger, which the owner traded for consistency.
 
