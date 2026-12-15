@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Yard console: orders and tooltips (owner requests)
+- New "RS1 orders · now and queued" heading over the Now and Queued box. Codex: Orders (the moves you give your machine; TP jobs are what vehicles ask for).
+- Tap the Now line to show the move in progress on the block plan, like a queued order.
+- Fixed: a TP job said "doing it now" when the reach stacker was still finishing the move for the vehicle that had just left that TP.
+- Terminal bar: the explanation tooltip now sits on the number and sparkline only, so it no longer overlaps term tooltips such as GCR.
+
 ### Terminal bar over the map (BACKLOG #23, owner request)
 - The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.
 - The Ship tile is labelled "Vessel" before the ship's name (owner: players won't recognise the name alone).

@@ -280,7 +280,8 @@ actions.on('yard.dig', (a) => {
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
 actions.on('yard.qsel', (a) => {
-  const o = a.n !== undefined ? game.sim.rs[myRs()].orders[a.n] : undefined;
+  const r = game.sim.rs[myRs()];
+  const o = a.n === -1 ? (r.program ? r.current ?? undefined : undefined) : a.n !== undefined ? r.orders[a.n] : undefined;
   yardUi.qsel = !o || yardUi.qsel === o ? null : o;
   renderPanel(true);
 });

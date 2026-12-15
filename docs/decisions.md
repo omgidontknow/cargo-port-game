@@ -254,3 +254,8 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **De-duplication**: crane waiting appeared as a KPI (total min) and a gauge (% last minute): one tile line shows both. "Crane moves" duplicated the Vessel line: now "moves/plan" with a progress bar. BMPH equals roughly GCR with one crane: dropped until Phase 2. GCR shown as a rolling 15-minute rate (needs `moves` in the health sample, an observer-only field) instead of the shift average, so it moves with what the player does now; the shift average stays in the debrief.
 - **Phone**: folded to chips by default (5 chips, one row, scrolls sideways if needed); tap opens the tiles. Fold state is per session (`ui.pulse` action), not saved.
 - **Crane status and Hold**: to the crane's tap-for-info card; the radio already calls out crane waits.
+
+## 2026-12-15 · "Orders" for the reach stacker's moves
+- The owner asked for a word to tell the moves you give the machine apart from TP jobs. Chose **Orders**: plain, already used in the UI ("order 2", "Cancel this order"). The real term is a work instruction sent to the driver's in-cab terminal (VMT); the codex entry says so (tag SIMPLIFIED). "Work instruction" was rejected as a heading: long, and WI already names the crane's planned moves.
+- A TP job is credited with the move in progress only until the box leaves or reaches that vehicle (RS phase), so a new vehicle at the same TP isn't shown as "doing it now".
+- Pulse tile explanations moved from the whole tile to the number and sparkline, so native titles never stack on term tooltips.

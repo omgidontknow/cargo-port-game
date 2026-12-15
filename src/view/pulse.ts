@@ -118,8 +118,10 @@ export function pulseHtml(sim: Sim, open: boolean): string {
     const chips = ts.map((t) => `<span class="pc lv-${t.level}${mine(t)}"><i></i>${t.chip} <b>${t.value}${t.unit === '%' ? '%' : ''}</b></span>`).join('');
     return `<button class="pchips" data-action="ui.pulse" title="Show the terminal bar">${chips}<span class="pmore">▾</span></button>`;
   }
-  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"${t.title ? ` title="${t.title}"` : ''}><div class="pl">${t.label}</div>
-    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
+  // The explanation sits on the number and the sparkline only, never on text that holds a term (its own tooltip).
+  const tip = (t: Tile) => (t.title ? ` title="${t.title}"` : '');
+  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"><div class="pl">${t.label}</div>
+    <div class="pr"><div class="pv"><span${tip(t)}>${t.value}</span><small> ${t.unit}</small></div>${t.spark ? `<span class="psw"${tip(t)}>${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
   const cols = ts.map((t) => (t.key === 'ship' ? 'minmax(0,1.9fr)' : 'minmax(0,1fr)')).join(' ');
   return `<div class="ptiles" style="--cols:${cols}">${body}</div><button class="pfold" data-action="ui.pulse" title="Fold the terminal bar" aria-label="Fold the terminal bar">▴</button>`;
 }
