@@ -28,7 +28,7 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Step A (several cranes on the real map): built, watch-only; next the owner playtest, then step B (player in the quay seat).
+- Step A (several cranes on the real map): built, watch-only; next the owner playtest, then step B (the crane split and honest forecasts, NPC-run: `docs/plans/STEP_B_PLAN.md`, draft awaiting answers). You take the quay controls in step C.
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues

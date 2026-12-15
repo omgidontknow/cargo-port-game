@@ -12,14 +12,14 @@
       <strong class="title">Stack Overflow <span class="dim">Coldharbour</span></strong>
       <span id="build" class="buildTag" title="Build (git commit). Tell Claude this to confirm you have the latest version."></span>
       <span id="preview" class="previewTag" hidden></span>
-      <button id="play" data-action="time.togglePause" title="Space">⏸ Pause</button>
-      <span id="speeds"></span>
+      <select id="scenario" title="Scenario: picking one starts it"></select>
       <span class="clock" id="clock">00:00:00</span>
       <button id="mapBtn" data-action="ui.map" title="Show or hide the map">Map: on</button>
     </div>
     <div id="barR">
       <span id="hud"></span>
-      <select id="scenario" title="Scenario: picking one starts it"></select>
+      <button id="play" data-action="time.togglePause" title="Space">⏸ Pause</button>
+      <span id="speeds"></span>
       <span class="grow"></span>
       <button data-action="codex.open" title="All the terms, explained">Codex</button>
       <button id="plainBtn" data-action="dev.plain" title="Everyday explanations under every line, and a 'What should I do?' button at the gate">Plain English: off</button>

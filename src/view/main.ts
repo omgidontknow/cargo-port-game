@@ -9,7 +9,6 @@ import { snapshotElement } from './snapshot';
 import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi, traceText, hhmm } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
-import { RUNGS } from '../data/rungs';
 import { GameLoop } from '../game/loop';
 import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, sameSim, Save, SaveError } from '../game/save';
 import { Actions } from '../input/actions';
@@ -152,7 +151,6 @@ $<HTMLInputElement>('importFile').addEventListener('change', async (e) => {
 actions.on('overlay.toggle', (a) => { const o = a.s!; if (renderer.overlays.has(o)) renderer.overlays.delete(o); else renderer.overlays.add(o); renderDev(); });
 actions.on('dev.toggleMenu', () => { if (!DEV_MENU) return; $('dev').hidden = !$('dev').hidden; renderDev(); });
 actions.on('dev.loadFixture', (a) => { const f = FIXTURES.find((x) => x.id === a.s); if (f) { startFromSave(f.save); toast(`Fixture: ${f.name}`); } });
-actions.on('dev.rung', (a) => { const r = RUNGS.find((x) => x.id === a.s); if (r?.built && r.scenario) newGame(r.scenario, 1); else toast(`${r?.name ?? a.s}: not built yet (Phase ${r?.phase})`); });
 actions.on('dev.grant', () => toast('No economy yet: cash and reputation arrive with Phases 6–7.'));
 actions.on('dev.plain', () => {
   gateUi.plain = yardUi.plain = !gateUi.plain;
@@ -471,9 +469,7 @@ function renderDev(): void {
   const ov = (k: string, label: string) => `<button data-action="overlay.toggle:${k}" class="${renderer.overlays.has(k) ? 'on' : ''}">${label}</button>`;
   d.innerHTML = `
     <div class="devhead"><b>Dev menu</b> <span class="dim">build ${BUILD}</span><button data-action="dev.toggleMenu">✕</button></div>
-    <h4>Jump to rung</h4>
-    <div class="grid">${RUNGS.map((r) => `<button data-action="dev.rung:${r.id}" ${r.built ? '' : 'class="stub"'} title="${r.act} · Phase ${r.phase}">${r.name}${r.built ? '' : ' (stub)'}</button>`).join('')}</div>
-    <h4>Preset scenarios</h4>
+    <h4>Saved states <span class="dim">(scenarios: the picker in the top bar)</span></h4>
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
     <h4>Time</h4>
     <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button><button data-action="time.minute">+1 min</button></div>

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Top bar and menus (owner requests)
+- Speed buttons (with Pause) now sit on the right, the scenario picker on the left.
+- Menu works on desktop: it opens as a drop-down under the bar (its items used to appear off the right edge).
+- Dev menu: the "Jump to rung" list is gone (it repeated the scenario picker). Saved states stay.
+
 ### Step A: several ship cranes on the real map (watch-only)
 - Up to three ship cranes share the quay rail, each in its own colour with its own lane underneath. They keep their gap, work west to east, and wait (and say so) when a neighbour is in the way. Idle cranes move aside.
 - The ship's bays are split into even runs by moves; a late crane takes bays from both neighbours when it joins. The long crane is marked.
