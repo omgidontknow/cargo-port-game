@@ -27,7 +27,7 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Step A plan (several cranes on the real map, mixed 20/40 ft bays): `docs/plans/STEP_A_PLAN.md`, waiting for the owner's answers (Q1–Q3).
+- Step A plan (several cranes on the real map, mixed 20/40 ft bays): `docs/plans/STEP_A_PLAN.md`, agreed; building.
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
