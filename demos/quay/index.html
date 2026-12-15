@@ -57,7 +57,7 @@
   .chip.ev::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
   .chip.ghost { opacity: .85; pointer-events: none; position: fixed; z-index: 10; height: 38px; top: auto; bottom: auto; }
   /* Time a crane can't work (away, on its way, being fixed): hatched, so it reads as "not available" at a glance. */
-  .band { position: absolute; top: 7px; bottom: 7px; border-radius: 5px; border: 1px dashed color-mix(in srgb, var(--c) 60%, #000); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent) 0 6px, transparent 6px 12px); color: #b9c6d0; font-size: 11px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; pointer-events: none; }
+  .band { position: absolute; top: 0; bottom: 0; border-radius: 0; border: 0; border-left: 1px dashed color-mix(in srgb, var(--c) 70%, #000); border-right: 1px dashed color-mix(in srgb, var(--c) 70%, #000); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent) 0 6px, transparent 6px 12px); color: #b9c6d0; font-size: 11px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; pointer-events: none; }
   .band span { overflow: hidden; text-overflow: ellipsis; }
   .caret { position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--sel); border-radius: 2px; z-index: 3; }
   .vline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--bad); pointer-events: none; z-index: 1; }
@@ -86,7 +86,8 @@
   #dev { position: fixed; top: 46px; right: 8px; z-index: 15; background: var(--panel); border: 1px solid #3a4853; border-radius: 8px; padding: 8px; width: 270px; box-shadow: 0 6px 20px #000a; display: flex; flex-direction: column; gap: 5px; }
   #dev[hidden] { display: none; } #dev button { text-align: left; } #dev button small { display: block; color: var(--dim); font-size: 11px; }
   .due { color: var(--warn); }
-  .cw { position: absolute; top: 12px; bottom: 12px; border-radius: 4px; border: 1px dashed var(--bad); background: repeating-linear-gradient(135deg, #e8643c33 0 5px, transparent 5px 10px); color: #ffb79f; font-size: 10px; display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; pointer-events: auto; }
+  .cw { position: absolute; top: 0; bottom: 0; border-radius: 0; border: 0; border-left: 1px dashed var(--bad); border-right: 1px dashed var(--bad); background: repeating-linear-gradient(135deg, #e8643c33 0 5px, transparent 5px 10px); color: #ffb79f; font-size: 10px; display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; pointer-events: auto; }
+  .band, .cw { z-index: 0; } .chip { z-index: 1; }
   .chip.clash { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
   .lanehint { font-size: 12px; color: var(--dim); margin: 2px 0 0 var(--head); }
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
