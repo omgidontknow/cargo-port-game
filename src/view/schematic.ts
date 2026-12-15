@@ -9,6 +9,7 @@ import type { Vec } from '../sim/geometry';
 import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import { FLOW_FENCE, type Diagram } from './diagram';
+import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
 
@@ -18,7 +19,7 @@ export interface SchemCtx {
   prev: Map<number, { s?: number; r0?: number }>;
   alpha: number;
   prevRs: Map<number, number>;
-  prevCrane: { x: number; y: number; z: number } | null;
+  prevCrane: { x: number; y: number; z: number }[];
   hl: { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null };
   paths: boolean;
   boxColor: (c: Container | undefined) => string;
@@ -90,8 +91,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   {
     const len = 17.5;
     g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.8)'; g.lineWidth = 0.3;
-    for (const cc of sim.yardQueueSpots()) {
-      const pts = [0, 1, 2, 3, 4].map((k) => D.onLink(sim.layout.serviceLink, cc - len / 2 + (len * k) / 4).p);
+    for (const lane of sim.layout.craneLanes) for (const cc of sim.yardQueueSpots()) {
+      const pts = [0, 1, 2, 3, 4].map((k) => D.onLink(lane, cc - len / 2 + (len * k) / 4).p);
       const a = pts[0], b = pts[4];
       const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
       if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
@@ -208,24 +209,35 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.fillStyle = '#fff'; g.font = c.f(2.2); g.textAlign = 'center'; tx(r.name, q.x + 2, q.y - 3.2); g.textAlign = 'left';
   }
 
-  // STS crane on top.
-  const cr = sim.crane;
-  const cxw = c.prevCrane ? c.prevCrane.x + (cr.x - c.prevCrane.x) * c.alpha : cr.x;
-  const x = Qy({ x: cxw, y: 0 }).x, hw = 13;
-  const ty = c.prevCrane ? c.prevCrane.y + (cr.trolleyY - c.prevCrane.y) * c.alpha : cr.trolleyY;
-  const hz = c.prevCrane ? c.prevCrane.z + (cr.hoistZ - c.prevCrane.z) * c.alpha : cr.hoistZ;
-  const rsY = L.laneY.railSea, rlY = L.laneY.railLand;
-  g.globalAlpha = 0.92;
-  g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, hw * 2, 2); g.fillRect(x - hw, rlY - 1, hw * 2, 2);
-  g.fillStyle = c.colors.crane; g.fillRect(x - 2, -38, 4, 76);
-  g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, 2, rlY - rsY + 2); g.fillRect(x + hw - 2, rsY - 1, 2, rlY - rsY + 2);
-  g.globalAlpha = 1;
-  const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
-  g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
-  if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }
-  else if (cr.load) { const lb = boxHalf(sim.containers.get(cr.load)) * k; g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); }
-  else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
-  g.fillStyle = '#fff'; g.font = c.f(2.6, true); tx(cr.name, x + 3, 41.5);
+  // STS cranes on top.
+  for (const cr of sim.cranes) {
+    const pc = c.prevCrane[cr.id];
+    const cxw = pc ? pc.x + (cr.x - pc.x) * c.alpha : cr.x;
+    const x = Qy({ x: cxw, y: 0 }).x, hw = PORTAL_HALF;
+    const ty = pc ? pc.y + (cr.trolleyY - pc.y) * c.alpha : cr.trolleyY;
+    const hz = pc ? pc.z + (cr.hoistZ - pc.z) * c.alpha : cr.hoistZ;
+    const rsY = L.laneY.railSea, rlY = L.laneY.railLand;
+    g.globalAlpha = 0.92;
+    g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, hw * 2, 2); g.fillRect(x - hw, rlY - 1, hw * 2, 2);
+    g.fillStyle = c.colors.crane; g.fillRect(x - 2, -38, 4, 76);
+    g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, 2, rlY - rsY + 2); g.fillRect(x + hw - 2, rsY - 1, 2, rlY - rsY + 2);
+    g.globalAlpha = 1;
+    const multi = sim.cranes.length > 1;
+    if (multi) { g.fillStyle = CRANE_TINT[cr.id % CRANE_TINT.length]; g.fillRect(x - 2, -38, 4, 2.2); g.fillRect(x - 2, 35.8, 4, 2.2); }
+    const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
+    g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
+    if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }
+    else if (cr.load) { const lb = boxHalf(sim.containers.get(cr.load)) * k; g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); }
+    else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
+    g.fillStyle = '#fff'; g.font = c.f(2.6, true); tx(cr.name, x + 3, 41.5);
+    if (multi && c.scale >= 2.6) {
+      const st = craneTag(sim, cr), ty0 = cr.id % 2 ? -50.4 : -45.2;
+      g.font = c.f(2.2, true); const w = g.measureText(st.text).width + 2.4;
+      g.fillStyle = 'rgba(20,24,28,0.82)'; g.fillRect(x - w / 2, ty0, w, 4.2);
+      g.fillStyle = st.color; g.fillRect(x - w / 2 + 0.6, ty0 + 0.8, 0.8, 2.6);
+      g.fillStyle = '#e8eae4'; tx(st.text, x - w / 2 + 1.8, ty0 + 3.1);
+    }
+  }
 
   // Labels.
   const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left') => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly); g.textAlign = 'left'; };
@@ -234,7 +246,12 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   { const sp = sim.yardQueueSpots(); const tail = sp[sp.length - 1] - 8.75 - 2, a = D.onLink(sim.layout.serviceLink, tail).p, b = D.onLink(sim.layout.serviceLink, tail - 1).p; g.fillStyle = '#f2b134';
     // Above (or before) the tail of the queue, centred on the lane, whichever way the lane runs here.
     lab(`Yard queue ${sim.yardQueue.length}/${sp.length}`, a.x, Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? a.y - 1 : a.y - 2.4, 2.6, 'center'); g.fillStyle = SCHEM.label; }
-  if (s >= 2) { lab('Crane lane', 0, 15.3); lab('Through lane', 0, 23.3); }
+  if (s >= 2) {
+    const ly = L.laneY;
+    if (sim.cranes.length > 1 && s >= 3.5) ly.cranes.forEach((yy, i) => lab(`${sim.cranes[i].name} lane`, 0, yy - 1.7));
+    else lab(sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 0, 15.3);
+    if (sim.cranes.length === 1 || s >= 3.5) lab('Through lane', 0, ly.through - 1.7);
+  }
   if (flow) lab('Block A', 162, 114, 3.4, 'right'); else lab('Block A', 150, 180, 3.4, 'right');
   if (F && flow) {
     g.fillStyle = '#b7c2ca';

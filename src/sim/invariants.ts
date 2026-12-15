@@ -133,7 +133,10 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     }
   }
   const call = sim.calls[sim.activeCall];
-  if (call && call.status === 'working' && !sim.cranes.every((c) => c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length) && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
+  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too.
+  const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
+    c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+  if (call && call.status === 'working' && !sim.cranes.every((c) => stopped(c)) && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
 
   // 5. Stands: a booked stand is booked by a tractor that is there or going there.
   for (const st of net.stands) {

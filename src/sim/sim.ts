@@ -328,6 +328,8 @@ export class Sim {
       if (err) return this.reject(err);
     }
     if (c.type === 'TRACTOR_MODE') {
+      // Into gangs: a tractor busy for a crane joins that crane's gang (changes come only between trips).
+      if (c.mode === 'gangs' && this.tractorMode !== 'gangs') for (const t of this.tractors) t.gang = t.wi >= 0 ? this.wis[t.wi].crane : -1;
       this.tractorMode = c.mode;
       if (c.favour !== undefined) this.favour = c.favour;
       if (c.gangs !== undefined) this.gangPlan = c.gangs.length ? c.gangs.slice(0, this.cranes.length) : null;
@@ -590,6 +592,9 @@ export class Sim {
     const ps = this.cranePositions(src, src.seqIdx);
     if (pos !== (dst.id > src.id ? ps[ps.length - 1] : ps[0])) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started`;
+    // Cranes work west to east. A bay handed east would send that crane back west, against its neighbour: only
+    // before it has started.
+    if (dst.id > src.id && dst.seq.some((id) => !this.untouched(this.wis[id]))) return `${dst.name} has started; it can't go back west`;
     this.shiftPosition(src, dst, pos);
     this.log('ops', `Dev: bay ${posLabel(call, pos)} moved from ${src.name} to ${dst.name}`);
     return null;
@@ -741,11 +746,14 @@ export class Sim {
    * Can the crane gantry to x? Its sweep must stay a portal's width clear of every other crane and of where that crane
    * is going (so cranes never meet or pass). When clear, the move is reserved.
    */
-  private railClear(cr: Crane, x: number): boolean {
-    const lo = Math.min(cr.x, x), hi = Math.max(cr.x, x);
+  private railClear(cr: Crane, x: number, wi?: WI): boolean {
+    // What the move needs: the sweep, plus the whole bay position it is going to work (two 20' bays share one).
+    const ext = wi ? this.posExtent(wi) : null;
+    const lo = Math.min(cr.x, x, ext?.lo ?? x), hi = Math.max(cr.x, x, ext?.hi ?? x);
     for (const o of this.cranes) {
       if (o === cr) continue;
-      const olo = Math.min(o.x, o.target), ohi = Math.max(o.x, o.target);
+      const os = this.railSpan(o);
+      const olo = os.lo, ohi = os.hi;
       if (olo < hi + CRANE_GAP && ohi > lo - CRANE_GAP) {
         if (!cr.railWait || cr.railWait.by !== o.id) cr.railWait = { by: o.id, lo, hi, since: this.t };
         return false;
@@ -756,10 +764,33 @@ export class Sim {
     return true;
   }
 
+  /** Along-quay extent of the bay position a work instruction is in (both bays of a 20' pair). */
+  private posExtent(wi: WI): { lo: number; hi: number } {
+    const call = this.calls[wi.call];
+    const xs = baysAt(call, call.bays[wi.bay].pos).map((b) => call.berthX + call.bays[b].dx);
+    return { lo: Math.min(...xs), hi: Math.max(...xs) };
+  }
+
+  /**
+   * The stretch of rail a crane holds: where it is and where it has reserved to go, plus the whole bay position it
+   * is working (so a neighbour can't start the adjacent position while it shuttles between two 20' bays).
+   */
+  private railSpan(o: Crane): { lo: number; hi: number } {
+    let lo = Math.min(o.x, o.target), hi = Math.max(o.x, o.target);
+    let wi: WI | null = null;
+    if (o.wi >= 0 && !o.railWait && !o.yielding) wi = this.wis[o.wi];
+    else if (!o.program && o.active && o.seqIdx < o.seq.length) wi = this.wis[o.seq[o.seqIdx]];
+    if (wi && wi.call === this.activeCall) {
+      const e = this.posExtent(wi);
+      if (o.x >= e.lo - 0.1 && o.x <= e.hi + 0.1 || o.target >= e.lo - 0.1 && o.target <= e.hi + 0.1) { lo = Math.min(lo, e.lo); hi = Math.max(hi, e.hi); }
+    }
+    return { lo, hi };
+  }
+
   /** The gantry move to x (with the rail check first when there are other cranes). */
-  private gantryActs(cr: Crane, acts: Action[], from: number, to: number, label: string, why: () => string): void {
+  private gantryActs(cr: Crane, acts: Action[], from: number, to: number, label: string, why: () => string, wi?: WI): void {
     if (this.cranes.length > 1) {
-      acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return why(); }, until: () => this.railClear(cr, to) });
+      acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return why(); }, until: () => this.railClear(cr, to, wi) });
     }
     const d = to - from, v = V(EQ.sts.gantrySpeed);
     acts.push({ label, dur: trapTime(d, v, 0.2), update: (f) => { cr.x = from + d * trapFrac(f, d, v, 0.2); } });
@@ -803,7 +834,7 @@ export class Sim {
     if (z < Z_CLEAR - 0.01) hoist(Z_CLEAR, cr.load !== null, 'hoist to clearance');
     if (Math.abs(x - bx) > 0.01) {
       const bayNo = String(bay.bayNo).padStart(2, '0');
-      this.gantryActs(cr, acts, x, bx, `gantry to bay ${bayNo}`, () => `waiting for ${this.cranes[cr.railWait?.by ?? 0].name} to clear bay ${bayNo}`);
+      this.gantryActs(cr, acts, x, bx, `gantry to bay ${bayNo}`, () => `waiting for ${this.cranes[cr.railWait?.by ?? 0].name} to clear bay ${bayNo}`, wi);
       x = bx;
     }
     const instant = this.scenario.instantLandside;
@@ -1053,8 +1084,22 @@ export class Sim {
     for (const t of this.tractors) if (t.wi === -1 && t.leg === 'idle') this.goToPool(t);
   }
 
-  /** Can this crane take tractors now? (Working the ship, not broken down.) */
-  private craneTakesTractors(cr: Crane): boolean { return cr.active && cr.downUntil < 0 && cr.breakPending === 0; }
+  /**
+   * Can this crane take tractors now? Working the ship, not broken down (a breakdown still to come needs its current
+   * move finished), and not stopped on the rail behind another crane: tractors sent there would only queue, and the
+   * crane it waits for may be the one that needs them.
+   */
+  private craneTakesTractors(cr: Crane): boolean { return cr.active && cr.downUntil < 0 && !(cr.railWait && !cr.yielding); }
+
+  /**
+   * Most tractors one crane may hold (several cranes): its need plus two, and never so many that the other working
+   * cranes together could hold every tractor (keeps one free for whichever crane the rest are waiting on).
+   */
+  tractorCap(cr: Crane): number {
+    const working = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0).length;
+    if (working < 2) return Infinity;
+    return Math.max(1, Math.min(Math.ceil(this.tractorsNeeded(cr)) + 2, Math.floor((this.tractors.length - 1) / (working - 1))));
+  }
 
   /** Tractors working for a crane right now (on their way, at it, or taking its box to the yard). */
   holding(cr: Crane): number { let n = 0; for (const t of this.tractors) if (t.wi >= 0 && this.wis[t.wi].crane === cr.id) n++; return n; }
@@ -1072,7 +1117,7 @@ export class Sim {
 
   /** Pooled: the working crane furthest below its share (the favoured or long crane weighs 1.6x), capped at need + 1. */
   private pickCrane(skip: Set<number>): Crane | null {
-    const cands = this.cranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c));
+    const cands = this.cranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c) && this.holding(c) < this.tractorCap(c));
     if (!cands.length) return null;
     if (this.tractorMode === 'gangs') return cands[0];
     const fav = this.favour >= 0 ? this.favour : this.longCrane()?.id ?? -1;

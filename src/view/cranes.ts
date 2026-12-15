@@ -1,0 +1,46 @@
+/** Shared crane drawing bits for both maps (view-only). */
+import type { Crane, Sim } from '../sim/sim';
+import { posLabel } from '../sim/vessel';
+
+/** Half the portal width along the quay (A-035: drawn 19 m so cranes can work every other 40 ft position). */
+export const PORTAL_HALF = 9.5;
+/** Each crane's own colour band when there are several (never a status colour). */
+export const CRANE_TINT = ['#b9a3e3', '#d8c38a', '#8fc1b9', '#e3a3c8'];
+
+const GOOD = '#5cc98a', WARN = '#f2b134', BAD = '#ef5b52', INFO = '#6cb6ff', DIM = '#8a959c';
+
+/** Short form for the map tag (a few characters, so neighbouring cranes' tags don't collide). */
+export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
+  const st = craneStatus(sim, c);
+  const t = st.text
+    .replace(/^waiting: (STS\d) in the way$/, '⇆ $1').replace(/^waiting: (STS\d)$/, '⇆ $1')
+    .replace(/^waiting: /, '⏳ ').replace(/^working bay /, '▶ ').replace(/^gantry to bay /, '→ ')
+    .replace('broken down', '✖ down').replace('moving aside', '→ aside').replace('joins later', 'later');
+  return { text: t, color: st.color };
+}
+
+/** What a crane is doing, in a few words, with a status colour. */
+export function craneStatus(sim: Sim, c: Crane): { text: string; color: string } {
+  if (c.downUntil >= 0) return { text: 'broken down', color: BAD };
+  if (c.held) return { text: 'held', color: WARN };
+  const call = sim.calls[sim.activeCall];
+  if (c.yielding) return { text: c.railWait ? `waiting: ${sim.cranes[c.railWait.by].name}` : 'moving aside', color: c.railWait ? WARN : INFO };
+  if (!c.active) return { text: c.joinAt >= 0 ? 'joins later' : 'parked', color: DIM };
+  if (!c.program) return { text: c.seqIdx >= c.seq.length && c.seq.length ? 'finished' : 'idle', color: DIM };
+  if (c.railWait) return { text: `waiting: ${sim.cranes[c.railWait.by].name} in the way`, color: WARN };
+  const w = c.waitReason ?? '';
+  if (w.startsWith('waiting for tractor')) return { text: 'waiting: tractor', color: WARN };
+  if (w.startsWith('waiting for yard')) return { text: 'waiting: yard', color: WARN };
+  const act = c.program.current?.label ?? '';
+  if (act.startsWith('gantry')) return { text: act, color: INFO };
+  const wi = c.wi >= 0 ? sim.wis[c.wi] : null;
+  const where = wi && call ? ` bay ${String(call.bays[wi.bay].bayNo).padStart(2, '0')}` : '';
+  return { text: `working${where}`, color: GOOD };
+}
+
+/** A crane's bay positions still to do, as labels ("01·03 06 …"). */
+export function craneQueue(sim: Sim, c: Crane): string {
+  const call = sim.calls[sim.activeCall];
+  if (!call) return '';
+  return sim.cranePositions(c, c.seqIdx).map((p) => posLabel(call, p)).join(' ');
+}

@@ -1,4 +1,4 @@
-import type { Sim } from '../sim/sim';
+import type { Crane, Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
 import type { Signal } from '../sim/radio';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
@@ -6,6 +6,7 @@ import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { drawSchematic, SCHEM } from './schematic';
 import { Diagram } from './diagram';
+import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
 /** Colour-blind-safe status colours (Okabe-Ito). */
 export const COLORS = {
@@ -49,7 +50,7 @@ export class WorldRenderer {
   mode: MapMode = 'plan';
   diagram: Diagram | null = null;
   /** Both schematic shapes: the tall L and the wide "flow" (ship, yard, gate top to bottom); the one that shows bigger is used. */
-  private shapes: { L: Diagram; flow: Diagram } | null = null;
+  private shapes: { L: Diagram | null; flow: Diagram } | null = null;
   private pats: { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } | null = null;
   constructor(public canvas: HTMLCanvasElement) {}
 
@@ -57,8 +58,9 @@ export class WorldRenderer {
   bounds: [number, number, number, number] = [-30, -48, 470, 137];
 
   setLayout(L: Layout): void {
-    this.shapes = { L: new Diagram(L, false), flow: new Diagram(L, true) };
-    this.diagram = this.diagram?.flow ? this.shapes.flow : this.shapes.L;
+    // Several crane lanes (step A, a long ship) don't fit the L's quay arm yet: the flow shape only (A-035, owner to decide).
+    this.shapes = { L: L.craneLanes.length > 1 ? null : new Diagram(L, false), flow: new Diagram(L, true) };
+    this.diagram = this.diagram?.flow || !this.shapes.L ? this.shapes.flow : this.shapes.L;
   }
   /** A world rectangle in display units (the schematic rearranges it: take the box around its mapped points). */
   private disp(r: [number, number, number, number]): [number, number, number, number] {
@@ -148,7 +150,7 @@ export class WorldRenderer {
     return this.pats;
   }
 
-  draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
+  draw(sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number }[]): void {
     const cv = this.canvas;
     const dpr = window.devicePixelRatio || 1;
     if (cv.width !== cv.clientWidth * dpr || cv.height !== cv.clientHeight * dpr) { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
@@ -177,6 +179,7 @@ export class WorldRenderer {
    *  smaller than the L (a tall or narrow map area, e.g. a phone). A small dead band stops it flipping on resize. */
   private shapeFor(w: number, h: number): Diagram | null {
     if (!this.shapes) return this.diagram;
+    if (!this.shapes.L) return this.shapes.flow;
     const fit = (D: Diagram) => { const [x0, y0, x1, y1] = D.bounds; return Math.min(w / (x1 - x0), h / (y1 - y0)); };
     const r = fit(this.shapes.flow) / fit(this.shapes.L);
     const isFlow = this.diagram === this.shapes.flow;
@@ -272,7 +275,7 @@ export class WorldRenderer {
     g.fillStyle = fill; g.fillText(t, x, y);
   }
 
-  private drawPlan(g: CanvasRenderingContext2D, sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number } | null): void {
+  private drawPlan(g: CanvasRenderingContext2D, sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number }[]): void {
     const s = this.cam.scale;
     const L = sim.layout;
     const P = this.patterns(g);
@@ -359,10 +362,10 @@ export class WorldRenderer {
     }
     // Yard queue (A-033): marked places at the east end of the crane lane where laden tractors wait for a TP.
     {
-      const L = net.links[sim.layout.serviceLink].line, len = 17.5;
+      const len = 17.5;
       g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.75)'; g.lineWidth = 0.22;
-      for (const c of sim.yardQueueSpots()) {
-        const a = L.at(c - len / 2).p, b = L.at(c + len / 2).p;
+      for (const lane of sim.layout.craneLanes) for (const c of sim.yardQueueSpots()) {
+        const L = net.links[lane].line, a = L.at(c - len / 2).p, b = L.at(c + len / 2).p;
         g.strokeRect(Math.min(a.x, b.x), a.y - 1.8, Math.abs(b.x - a.x), 3.6);
       }
       g.setLineDash([]);
@@ -481,12 +484,18 @@ export class WorldRenderer {
       this.label(g, r.name, px - 2.2, ay + 7.4, this.f(2.2, true));
     }
 
-    this.drawCrane(g, sim, prevCrane, alpha);
+    sim.cranes.forEach((c, i) => this.drawCrane(g, sim, c, prevCrane[i], alpha));
 
     // Area labels last, so nothing covers them.
     const lf = this.f(3, true);
     this.label(g, 'Tractor pool', 42, 72, lf);
-    if (s >= 2) { this.label(g, 'Crane lane', 22, 15.6, this.f(2.4)); this.label(g, 'Through lane', 22, 23.6, this.f(2.4)); }
+    if (s >= 2) {
+      const ly = sim.layout.laneY;
+      // Several crane lanes are only 4 m apart: name each when close enough to read, else one label.
+      if (sim.cranes.length > 1 && s >= 3.5) ly.cranes.forEach((y, i) => this.label(g, `${sim.cranes[i].name} lane`, 22, y - 1.4, this.f(2.4)));
+      else this.label(g, sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 22, 15.6, this.f(2.4));
+      if (sim.cranes.length === 1 || s >= 3.5) this.label(g, 'Through lane', 22, ly.through - 1.4, this.f(2.4));
+    }
     { const sp = sim.yardQueueSpots(), L = sim.layout.net.links[sim.layout.serviceLink].line; const p = L.at(sp[sp.length - 1] - 8.75).p; this.label(g, `Yard queue ${sim.yardQueue.length}/${sp.length}`, p.x, p.y - 2.4, this.f(2.4, true), '#f2b134'); }
     this.label(g, 'Block A', 192, 129, lf);
     this.label(g, 'Quay · berth 1', 4, 46, lf);
@@ -610,28 +619,30 @@ export class WorldRenderer {
     if (scale > 3) this.label(g, name, back.x - 1, back.y - 2, this.f(2.2));
   }
 
-  private drawCrane(g: CanvasRenderingContext2D, sim: Sim, prevC: { x: number; y: number; z: number } | null, alpha: number): void {
-    const c = sim.crane;
+  private drawCrane(g: CanvasRenderingContext2D, sim: Sim, c: Crane, prevC: { x: number; y: number; z: number } | undefined, alpha: number): void {
     const L = sim.layout;
     const x = prevC ? prevC.x + (c.x - prevC.x) * alpha : c.x;
     const ty = prevC ? prevC.y + (c.trolleyY - prevC.y) * alpha : c.trolleyY;
     const hz = prevC ? prevC.z + (c.hoistZ - prevC.z) * alpha : c.hoistZ;
-    const rs = L.laneY.railSea, rl = L.laneY.railLand;
+    const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF;
+    const multi = sim.cranes.length > 1;
     // Long shadow (the crane is ~50 m tall): boom and portal thrown to the south-east.
     g.fillStyle = 'rgba(0,0,0,0.22)';
-    g.fillRect(x - 2.2 + 7, -38 + 7, 4.4, 88); g.fillRect(x - 13 + 4, rs - 1 + 4, 26, rl - rs + 2);
+    g.fillRect(x - 2.2 + 7, -38 + 7, 4.4, 88); g.fillRect(x - P + 4, rs - 1 + 4, P * 2, rl - rs + 2);
     // Portal: sill beams on the rails, four legs, cross girders.
     g.fillStyle = COLORS.craneDark;
-    g.fillRect(x - 13, rs - 1, 26, 2); g.fillRect(x - 13, rl - 1, 26, 2);
-    g.fillRect(x - 13, rs - 1, 2, rl - rs + 2); g.fillRect(x + 11, rs - 1, 2, rl - rs + 2);
-    g.fillStyle = '#4f5b64'; for (const [lx, ly] of [[x - 13, rs - 1.5], [x + 10, rs - 1.5], [x - 13, rl - 1.5], [x + 10, rl - 1.5]]) g.fillRect(lx, ly, 3, 3);
+    g.fillRect(x - P, rs - 1, P * 2, 2); g.fillRect(x - P, rl - 1, P * 2, 2);
+    g.fillRect(x - P, rs - 1, 2, rl - rs + 2); g.fillRect(x + P - 2, rs - 1, 2, rl - rs + 2);
+    g.fillStyle = '#4f5b64'; for (const [lx, ly] of [[x - P, rs - 1.5], [x + P - 3, rs - 1.5], [x - P, rl - 1.5], [x + P - 3, rl - 1.5]]) g.fillRect(lx, ly, 3, 3);
     // Boom (over the water) and girder (backreach), lattice edges.
     g.globalAlpha = 0.94;
     g.fillStyle = COLORS.crane; g.fillRect(x - 2.2, -38, 4.4, 88);
     g.strokeStyle = '#8c98a1'; g.lineWidth = 0.18;
     g.beginPath(); for (let yy = -38; yy < 50; yy += 3) { g.moveTo(x - 2.2, yy); g.lineTo(x + 2.2, yy + 3); } g.stroke();
     g.globalAlpha = 1;
-    g.fillStyle = '#9aa6ae'; g.fillRect(x - 3.2, 42, 6.4, 7); // machinery house
+    // Machinery house; with several cranes each has its own colour band (never a status colour).
+    g.fillStyle = '#9aa6ae'; g.fillRect(x - 3.2, 42, 6.4, 7);
+    if (multi) { g.fillStyle = CRANE_TINT[c.id % CRANE_TINT.length]; g.fillRect(x - 3.2, 42, 6.4, 2.2); g.fillRect(x - 2.2, -38, 4.4, 2.2); }
     // Trolley + spreader (size hints at hoist height).
     const k = 1 + Math.max(0, hz) / 60;
     g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2.2, 6, 4.4);
@@ -639,6 +650,14 @@ export class WorldRenderer {
     else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, this.cam.scale, 1); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     this.label(g, c.name, x - 3, 53, this.f(2.6, true));
+    // Status tag over the boom tip (several cranes): what it is doing, in words.
+    if (multi && this.cam.scale >= 2.6) {
+      const st = craneTag(sim, c), ty0 = c.id % 2 ? -50.4 : -45.2;
+      g.font = this.f(2.2, true); const w = g.measureText(st.text).width / 1 + 2.4;
+      g.fillStyle = 'rgba(20,24,28,0.82)'; roundRect(g, x - w / 2, ty0, w, 4.2, 1.2); g.fill();
+      g.fillStyle = st.color; g.fillRect(x - w / 2 + 0.6, ty0 + 0.8, 0.8, 2.6);
+      this.label(g, st.text, x - w / 2 + 1.8, ty0 + 3.1, this.f(2.2, true), '#e8eae4');
+    }
   }
 
   panPx(dx: number, dy: number): void { this.cam.x += dx / this.cam.scale; this.cam.y += dy / this.cam.scale; this.clamp(); }

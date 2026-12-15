@@ -19,6 +19,8 @@ import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { buriedDue } from '../sim/due';
+import { craneStatus } from './cranes';
+import { posLabel } from '../sim/vessel';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -34,7 +36,7 @@ const CHECK_INVARIANTS = params.get('dev') === '1' || import.meta.env.DEV;
 let game = undefined as unknown as GameLoop;
 let prev = new Map<number, VehPose>();
 let prevRs = new Map<number, number>();
-let prevCrane: { x: number; y: number; z: number } | null = null;
+let prevCrane: { x: number; y: number; z: number }[] = [];
 let violation: string | null = null;
 // View-only UI state (selections). Never part of the simulation.
 const PLAIN_KEY = 'stack-overflow/plain';
@@ -167,6 +169,16 @@ actions.on('dev.trucks', (a) => {
   const c = misread ? a.s!.slice(2) : a.s;
   send({ type: 'DEV_TRUCKS', n: a.n ?? 1, gcase: c === 'any' ? undefined : (c as GateCase), misread: misread || undefined });
   toast(`Sent ${a.n ?? 1} truck${(a.n ?? 1) > 1 ? 's' : ''}${c === 'any' ? '' : `: ${misread ? 'OCR misread + ' : ''}${DEV_CASES.find((x) => x[0] === c)?.[1]}`}`);
+});
+// Step A (watch and poke): crane and tractor-dispatch commands. Sim commands, so saves replay them.
+actions.on('dev.crane', (a) => {
+  const [k, x, y] = (a.s ?? '').split('/');
+  if (k === 'break') send({ type: 'DEV_BREAK', crane: Number(x), minutes: Number(y) });
+  if (k === 'call') send({ type: 'DEV_CALL_CRANE', crane: Number(x) });
+  if (k === 'move') send({ type: 'DEV_MOVE_POS', pos: Number(x), crane: Number(y) });
+  if (k === 'pooled') send({ type: 'TRACTOR_MODE', mode: 'pooled', favour: Number(x) });
+  if (k === 'gangs') send({ type: 'TRACTOR_MODE', mode: 'gangs', gangs: [] });
+  setTimeout(renderDev, 50);
 });
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
@@ -428,6 +440,31 @@ function showCodex(key?: string): void {
 }
 
 // ---- dev menu (?dev=1)
+/** Dev menu section for several cranes (step A): break, call, move a bay, tractor dispatch. */
+function devCranes(): string {
+  const sim = game.sim;
+  if (sim.cranes.length < 2) return '';
+  const call = sim.calls[sim.activeCall];
+  const working = call?.status === 'working';
+  const cr = sim.cranes.map((c) => `<div class="row"><b>${c.name}</b> <span class="dim">${craneStatus(sim, c).text}</span>
+    ${c.downUntil < 0 ? `<button data-action="dev.crane:break/${c.id}/30">Break 30 min</button><button data-action="dev.crane:break/${c.id}/90">Break 90 min</button>` : ''}
+    ${!c.active && working ? `<button data-action="dev.crane:call/${c.id}">Call now</button>` : ''}</div>`).join('');
+  // Moving a bay: the end position of a crane's run to its neighbour (whole, untouched bays only; the sim checks).
+  const moves: string[] = [];
+  if (working) for (let i = 0; i + 1 < sim.cranes.length; i++) {
+    const a = sim.cranes[i], b = sim.cranes[i + 1];
+    if (!a.active || !b.active) continue;
+    const pa = sim.cranePositions(a, a.seqIdx), pb = sim.cranePositions(b, b.seqIdx);
+    if (pa.length > 1) moves.push(`<button data-action="dev.crane:move/${pa[pa.length - 1]}/${b.id}">${posLabel(call, pa[pa.length - 1])} ${a.name} → ${b.name}</button>`);
+    if (pb.length > 1) moves.push(`<button data-action="dev.crane:move/${pb[0]}/${a.id}">${posLabel(call, pb[0])} ${b.name} → ${a.name}</button>`);
+  }
+  const m = sim.tractorMode;
+  return `<h4>Cranes and tractors (step A)</h4>${cr}
+    ${moves.length ? `<div class="row">${moves.join('')}</div>` : ''}
+    <div class="row"><button data-action="dev.crane:pooled/-1" class="${m === 'pooled' && sim.favour < 0 ? 'on' : ''}">Pooled (favour the long crane)</button>${sim.cranes.map((c) => `<button data-action="dev.crane:pooled/${c.id}" class="${m === 'pooled' && sim.favour === c.id ? 'on' : ''}">Favour ${c.name}</button>`).join('')}<button data-action="dev.crane:gangs" class="${m === 'gangs' ? 'on' : ''}">Gangs (even)</button></div>
+    <div class="dim small">A breakdown starts after the crane's current move. A bay can move only if nobody has started it.</div>`;
+}
+
 function renderDev(): void {
   const d = $('dev');
   if (!DEV_MENU || d.hidden || !game) return;
@@ -445,6 +482,7 @@ function renderDev(): void {
     <div class="row">${DEV_CASES.map(([c, l]) => `<button data-action="dev.trucks:${c}:1">${l}</button>`).join('')}</div>
     <div class="row">${['SEAL_MISMATCH', 'NO_BOOKING', 'NO_VGM', 'NO_APPOINTMENT'].map((c) => `<button data-action="dev.trucks:M_${c}:1">misread + ${DEV_CASES.find((x) => x[0] === c)![1]}</button>`).join('')}</div>
     <div class="dim small">Trucks queue outside the gate. Logged as commands, so saves replay them.</div>` : ''}
+    ${devCranes()}
     <h4>Plain-English helper</h4>
     <div class="row"><button data-action="dev.plain" class="${gateUi.plain ? 'on' : ''}">Explain everything in plain words (${gateUi.plain ? 'on' : 'off'})</button></div>
     <div class="dim small">Adds everyday explanations under each line and a "What should I do?" button at the gate. Also: <code>?plain=1</code>.</div>
@@ -475,7 +513,7 @@ function startFromSave(s: Save): void {
 
 function attach(g: GameLoop): void {
   game = g;
-  prev = new Map(); prevRs = new Map(); prevCrane = null; violation = null;
+  prev = new Map(); prevRs = new Map(); prevCrane = []; violation = null;
   gateUi.sel = null; gateUi.seen.clear(); pbRecorded = false; yardUi.job = null; yardUi.src = null; yardUi.focus = null; yardUi.slots = yardShiftsDone() === 0; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
   autoplay = null;
   closeModal();
@@ -527,7 +565,7 @@ function snapshot(): void {
   const sim = game.sim;
   prev = new Map(sim.traffic.vehicles.map((v) => [v.id, { ...sim.traffic.pose(v, 6), s: v.s, r0: v.route[0] }]));
   prevRs = new Map(sim.rs.map((r) => [r.id, r.x]));
-  prevCrane = { x: sim.crane.x, y: sim.crane.trolleyY, z: sim.crane.hoistZ };
+  prevCrane = sim.cranes.map((c) => ({ x: c.x, y: c.trolleyY, z: c.hoistZ }));
 }
 
 function fail(msg: string): void {
