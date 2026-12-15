@@ -2,13 +2,14 @@
  * Quay supervisor demo: page, drawing and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { QuaySim, BAY_LABEL, N_BAYS, YARD_X, WINDOW_END, START, REALISM, CAUSE_TEXT, clock, type Crane, type Cmd, type Task } from './sim';
+import { QuaySim, BAY_LABEL, N_BAYS, YARD_X, WINDOW_END, START, GAP, REALISM, CAUSE_TEXT, clock, type Crane, type Cmd, type Task, type DevCall } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
-const CRANE_COL = ['#56b4e9', '#e69f00', '#cc79a7'];
+// Crane colours stay clear of the status colours (green ok, amber warning, red problem, yellow selected).
+const CRANE_COL = ['#56b4e9', '#a78bfa', '#e48bd6'];
 const params = new URLSearchParams(location.search);
 let seed = Number(params.get('seed')) || 1 + Math.floor(Math.random() * 9999);
 let sim = new QuaySim(seed);
@@ -38,6 +39,7 @@ function put(el: HTMLElement, html: string): void { if (el.innerHTML !== html &&
 // ------------------------------------------------------------------ commands
 function send(cmd: Cmd): void {
   const err = sim.command(cmd);
+  seenRadio = sim.radio.length; // replies to your own answer never pause the game
   if (err) toast(err, true);
   refresh(true);
 }
@@ -117,7 +119,14 @@ function draw(): void {
       if (n <= 0) return; const h = Math.max(2, (Math.min(n, max) / max) * room);
       ctx.fillStyle = col; rr(x, base - h, w * 0.4 - 2, h, 2); ctx.fill();
     };
-    bar(hx + 2, Y.deck - 4, deckH, dOff + rs, maxDeck, rs ? '#d07fe0' : '#4f9fd6');
+    bar(hx + 2, Y.deck - 4, deckH, dOff + rs, maxDeck, '#4f9fd6');
+    if (rs > 0) { // restows: the top of the deck 'off' bar, striped so it never reads as a crane colour
+      const tot = Math.max(2, (Math.min(dOff + rs, maxDeck) / maxDeck) * deckH), hr = Math.min(tot, (rs / maxDeck) * deckH), bw = w * 0.4 - 2, y0 = Y.deck - 4 - tot;
+      ctx.save(); rr(hx + 2, y0, bw, hr, 2); ctx.clip(); ctx.fillStyle = '#dfe6ea'; ctx.fillRect(hx + 2, y0, bw, hr);
+      ctx.strokeStyle = '#4f9fd6'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let k = -hr; k < bw; k += 5) { ctx.moveTo(hx + 2 + k, y0 + hr); ctx.lineTo(hx + 2 + k + hr, y0); }
+      ctx.stroke(); ctx.restore();
+    }
     bar(hx + w * 0.5 + 1, Y.deck - 4, deckH, dOn, maxDeck, '#e0a73c');
     bar(hx + 2, Y.hullBot - 6, holdH, hOff, maxHold, '#3c7eaa');
     bar(hx + w * 0.5 + 1, Y.hullBot - 6, holdH, hOn, maxHold, '#b9862e');
@@ -171,7 +180,17 @@ function draw(): void {
   if (s3.state === 'away' && sim.sts3Called) {
     ctx.fillStyle = CRANE_COL[2]; ctx.font = '600 11px system-ui'; ctx.textAlign = 'right';
     ctx.fillText(`STS3 → here ${clock(s3.arriveAt)}`, W - 6, H - 8);
-  }
+  }  // Key for the bay bars: bottom left, beside the yard (the bottom right is STS3's arrow).
+  { const items = [['#4f9fd6', 'to come off'], ['#e0a73c', 'to go on'], ['#dfe6ea', 'restow']] as const;
+    ctx.font = '10px system-ui'; ctx.textAlign = 'left';
+    const tw = items.reduce((a, [, t]) => a + 11 + ctx.measureText(t).width + 10, 0) + 4;
+    let kx = P * 1.85 + 8; const ky = H - 8;
+    ctx.fillStyle = '#1b2125cc'; rr(kx - 4, ky - 11, tw + 4, 15, 3); ctx.fill();
+    for (const [col, txt] of items) {
+      ctx.fillStyle = col; ctx.fillRect(kx, ky - 8, 8, 8);
+      if (txt === 'restow') { ctx.strokeStyle = '#4f9fd6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 8, ky - 8); ctx.stroke(); }
+      ctx.fillStyle = '#9fb0bc'; ctx.fillText(txt, kx + 11, ky); kx += 11 + ctx.measureText(txt).width + 10;
+    } }
 }
 
 // Markers over the strip: things that need a decision, pinned to their bay.
@@ -209,13 +228,30 @@ let T0 = START, T1 = START + 9 * 3600;
 const lanesEl = $('lanes');
 let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; el: HTMLElement } | null = null;
 function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
+/** Berth moves per hour over the 30 min before `at`. */
+function rateAt(at: number): number { const from = Math.max(START, at - 1800), span = Math.max(600, at - from); return Math.round((sim.moveLog.filter((m) => m.t > from && m.t <= at).length * 3600) / span); }
+/** A thin sparkline, as on the main game's terminal bar; `need` draws the dashed target line. */
+function spark(vals: number[], top: number, need: number): string {
+  const W = 84, H = 20, n = 30, max = Math.max(top, ...vals) * 1.1;
+  const pts = vals.map((v, i) => (v < 0 ? '' : `${((W * i) / (n - 1)).toFixed(1)},${(H - 1 - ((H - 2) * v) / max).toFixed(1)}`)).filter(Boolean);
+  const ny = (H - 1 - ((H - 2) * need) / max).toFixed(1);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${ny}" y2="${ny}" class="sw"/>${pts.length > 1 ? `<polyline points="${pts.join(' ')}"/>` : ''}</svg>`;
+}
 /** The berth at a glance: when the ship is done, which crane sets that, and how the berth is working. */
 function kpis(long: Crane): string {
   const ex = pv ?? undefined, f = sim.shipForecast(ex), late = mins(f - WINDOW_END), d = pv ? mins(f - sim.shipForecast()) : 0;
   const ci = sim.intensity(), here = sim.cranes.filter((c) => c.state !== 'away');
-  const gcr = here.map((c) => `<span style="color:${CRANE_COL[c.id]}">${c.name}</span> ${sim.rate(c.id)}`).join(' · ');
+  // Rates against what's needed to make the window: green at or above it, amber within 15 %, red below.
+  const toWin = Math.max(600, WINDOW_END - sim.t) / 3600;
+  const lv = (rate: number, need: number) => (need <= 0 || rate >= need ? 'ok' : rate >= need * 0.85 ? 'warn' : 'bad');
+  const needB = Math.ceil(sim.movesLeft() / toWin), rB = sim.rate(), lvB = sim.t - START < 1200 ? '' : lv(rB, needB);
+  const craneLeft = (c: Crane) => c.queue.reduce((a, b) => a + sim.bays[b].tasks.filter((x) => x.k === 'dis' || x.k === 'load').reduce((q, x) => q + x.n, 0), 0);
+  const gcr = here.map((c) => { const need = Math.ceil(craneLeft(c) / Math.max(600, WINDOW_END - Math.max(sim.t, sim.freeAt(c))) * 3600), r = sim.rate(c.id); return `<span style="color:${CRANE_COL[c.id]}">${c.name}</span> <span class="${sim.t - START < 1200 || !c.queue.length ? '' : lv(r, need)}" title="${c.name}: ${r}/h now, needs ${need}/h for the window">${r}/h</span>`; }).join(' · ');
+  // Sparkline: the berth rate every 5 min over the last 2½ h, the rate needed now as the dashed line.
+  const hist: number[] = [];
+  for (let i = 29; i >= 0; i--) { const at = sim.t - i * 300; hist.push(at - START < 900 ? -1 : rateAt(at)); }
   const k = (lab: string, val: string, tip: string, cls = '') => `<div class="kpi ${cls}" title="${tip}"><small>${lab}</small><b>${val}</b></div>`;
-  return `<div class="kpis">${k('Ship done', `~${clock(f)}${d ? ` <span class="dl">${sign(d)}</span>` : ''}`, 'Forecast: when the last crane finishes', late > 0 ? 'bad' : 'ok')}${k(late > 0 ? 'Past window' : 'Spare', `${Math.abs(late)} min`, `Window closes ${clock(WINDOW_END)}`, late > 0 ? 'bad' : 'ok')}${k('Long crane', sim.done ? '–' : `<span style="color:${CRANE_COL[long.id]}">${long.name}</span>`, 'The crane that finishes last sets when the ship sails. Take work off it to bring the ship forward.')}${k('Moves left', String(sim.movesLeft()), 'Discharges and loads still to do')}${k('Berth rate', `${sim.rate()}/h`, 'Moves per hour, all cranes, last 30 min (BMPH)')}<div class="kpi wide" title="Gross crane rate: moves per hour per crane, last 30 min (GCR)"><small>Crane rates</small><b>${gcr}</b></div>${k('Crane intensity', ci ? ci.toFixed(1) : '–', 'Crane-hours of work left ÷ the long crane\'s hours left. Near the number of cranes = a well balanced split.')}</div>`;
+  return `<div class="kpis">${k('Ship done', `~${clock(f)}${d ? ` <span class="dl">${sign(d)} min</span>` : ''}`, 'Forecast: when the last crane finishes', late > 0 ? 'bad' : 'ok')}${k(late > 0 ? 'Past window' : 'Spare', `${Math.abs(late)} min`, `Window closes ${clock(WINDOW_END)}`, late > 0 ? 'bad' : 'ok')}${k('Long crane', sim.done ? '–' : `<span style="color:${CRANE_COL[long.id]}">${long.name}</span>`, 'The crane that finishes last sets when the ship sails. Take work off it to bring the ship forward.')}${k('Moves left', String(sim.movesLeft()), 'Discharges and loads still to do')}<div class="kpi rate ${lvB}" title="Berth rate: moves per hour, all cranes, last 30 min (BMPH). Needed to make ${clock(WINDOW_END)}: ${needB}/h (dashed line)."><small>Berth rate · need ${needB}/h</small><span class="rv"><b>${rB}/h</b>${spark(hist, Math.max(needB, 40), needB)}</span></div><div class="kpi wide" title="Gross crane rate: moves per hour per crane, last 30 min (GCR)"><small>Crane rates</small><b>${gcr}</b></div>${k('Crane intensity', ci ? ci.toFixed(1) : '–', 'Crane-hours of work left ÷ the long crane\'s hours left. Near the number of cranes = a well balanced split.')}</div>`;
 }
 function lanes(): void {
   if (drag?.on) return;
@@ -239,7 +275,7 @@ function lanes(): void {
       c.state === 'down' ? 'broken down' : c.state === 'wait' ? SHORT_CAUSE[c.cause!] : c.state === 'gantry' ? 'moving' : c.state === 'work' ? `working ${BAY_LABEL(c.work!.bay)}` : c.queue.length ? 'lining up' : 'idle';
     const cls = c.state === 'down' ? 'b' : c.state === 'wait' ? 'w' : '';
     // Always three lines (name, status, forecast), each one line: the lanes never change height.
-    const fcTxt = plan.length ? `${isLong ? '<b class="lc">LONG</b> ' : ''}~${clock(fc)}${d ? ` <b class="dl">${sign(d)}</b>` : ''}` : away && !sim.sts3Called ? (sim.t < START + 90 * 60 ? 'free 23:30' : 'on call') : 'no bays';
+    const fcTxt = plan.length ? `${isLong ? '<b class="lc">LONG</b> ' : ''}~${clock(fc)}${d ? ` <b class="dl">${sign(d)} min</b>` : ''}` : away && !sim.sts3Called ? (sim.t < START + 90 * 60 ? 'free 23:30' : 'on call') : 'no bays';
     const btn = away && !sim.sts3Called ? `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>` :
       sim.gangs ? `<span class="gang" title="Tractors in ${c.name}'s gang"><button data-act="gang:${c.id}:-1" aria-label="One tractor less">−</button><b>${sim.gangs[c.id]}</b><button data-act="gang:${c.id}:1" aria-label="One tractor more">+</button></span>` :
       away ? '' : `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
@@ -257,10 +293,15 @@ function lanes(): void {
     }
     plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
       const b = sim.bays[p.bay], ev = (b.restow?.state === 'asked') || (b.late && !b.late.arrived && !b.late.dropped) || sim.slowYard?.bays.includes(p.bay);
+      // A bay that would bring two cranes too close waits for the other: shown as a red band before it.
+      if (p.wait && p.clash && p.wait > 60) {
+        const wl = Math.max(right + 2, (pct(p.start - p.wait) / 100) * trackW), wr = (pct(p.start) / 100) * trackW;
+        if (wr - wl > 6) { const o = sim.cranes[p.clash.crane]; h += `<div class="cw" style="left:${wl}px;width:${wr - wl - 2}px" title="${c.name} waits ~${mins(p.wait)} min: bay ${BAY_LABEL(p.bay)} is too close to ${o.name} on bay ${BAY_LABEL(p.clash.bay)}"><span>waits ${mins(p.wait)}m · ${o.name}</span></div>`; right = wr; }
+      }
       const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
       right = r;
       const add = pv?.[p.bay] ?? 0, aw = add ? Math.min(r - l - 4, (add / (T1 - T0)) * trackW) : 0;
-      h += `<div class="chip${add ? ' pv' : ''}${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small>${aw > 0 ? `<i class="add" style="width:${aw}px" title="+${mins(add)} min"></i>` : ''}</div>`;
+      h += `<div class="chip${p.clash ? ' clash' : ''}${add ? ' pv' : ''}${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small>${aw > 0 ? `<i class="add" style="width:${aw}px" title="+${mins(add)} min"></i>` : ''}</div>`;
     });
     h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;
     h += '</div></div>';
@@ -380,7 +421,8 @@ document.querySelector('aside')!.addEventListener('click', (e) => {
 function opt(act: string, label: string, cost: Record<number, number>, note: string): string {
   const per = sim.cranes.map((c) => ({ c, d: mins(sim.forecast(c, cost) - sim.forecast(c)) })).filter((x) => x.d !== 0);
   const ship = mins(sim.shipForecast(cost) - sim.shipForecast());
-  const eff = `${per.map((x) => `${x.c.name} ${sign(x.d)}`).join(' · ') || 'no crane slower or faster'} · <b class="${ship > 0 ? 'bad' : 'ok'}">ship ${sign(ship)}</b>`;
+  const by = (m: number) => `${Math.abs(m)} min ${m > 0 ? 'later' : 'sooner'}`;
+  const eff = `${per.map((x) => `${x.c.name} finishes ${by(x.d)}`).join(' · ') || 'no crane\'s finish changes'}<br><b class="${ship > 0 ? 'bad' : 'ok'}">${ship ? `Ship done ${by(ship)}` : 'Ship done time: no change'}</b>`;
   return `<button class="opt" data-act="${act}" data-pv='${JSON.stringify(cost)}'><span>${label}</span><small>${eff}</small><small class="nt">${note}</small></button>`;
 }
 function needs(): string {
@@ -401,7 +443,7 @@ function needs(): string {
   if (cc) {
     const c = sim.cranes[cc.crane], ab = sim.apronBusy;
     ask(`<div class="card ask"><span class="t">${c.name} asks · hatch cover, bay ${BAY_LABEL(cc.bay)}</span><p>The lashing gang's cages fill ${c.name}'s apron, so the cover from bay ${BAY_LABEL(cc.bay)} has nowhere to land. Gang's guess: clear by ${clock(ab?.said ?? sim.t)}. A finished bay's hatch costs only the gantry trips; a bay still to be worked must lift it off and back first.</p>
-      <div class="row">${sim.coverOptions().map((o) => opt(`cov:${o.to}`, o.label, o.cost, o.to < 0 ? 'crane stands till the cages go' : o.cost[o.to] ? `bay ${BAY_LABEL(o.to)} lifts it off and back` : 'gantry there and back')).join('')}<button data-act="sel:${cc.bay}">Show bay</button></div><p class="sb">Hover or tap-and-hold an answer to see it on the lanes. Only the long crane's minutes move the ship.</p></div>`);
+      <div class="row">${sim.coverOptions().map((o) => o.blocked ? `<button class="opt" disabled title="Cranes keep ${GAP} bays apart"><span>${o.label}</span><small>Blocked: ${o.blocked}</small></button>` : opt(`cov:${o.to}`, o.label, o.cost, o.to < 0 ? 'crane stands till the cages go' : o.cost[o.to] ? `bay ${BAY_LABEL(o.to)} lifts it off and back` : 'gantry there and back')).join('')}<button data-act="sel:${cc.bay}">Show bay</button></div><p class="sb">Under each answer: how much later (or sooner) each crane and the ship finish. Hover or hold an answer to see it on the crane lanes. Only the long crane's minutes move the ship.</p></div>`);
   }
   // A crane blocked by its neighbour for 3 min+.
   for (const c of sim.cranes) if (c.blockedBy >= 0 && sim.t - c.blockedSince >= 180 && c.queue.length && !acked.has(`block:${c.id}:${c.queue[0]}`)) {
@@ -409,11 +451,12 @@ function needs(): string {
     ask(`<div class="card ask"><span class="t">${c.name} blocked · bay ${BAY_LABEL(bay)}</span><p>${c.name} can't reach bay ${BAY_LABEL(bay)}: ${by.name} is in the way${by.work ? ` working ${BAY_LABEL(by.work.bay)}` : ''}. Cranes can't pass and keep a bay apart.</p><div class="row"><button class="primary" data-act="give:${bay}/${by.id}">Give ${BAY_LABEL(bay)} to ${by.name}</button><button data-act="ack:block:${c.id}:${bay}">Let it wait</button><button data-act="sel:${bay}">Show bay</button></div></div>`);
   }
   for (const b of sim.bays) {
-    if (b.restow?.state === 'asked') ask(`<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. Answer by ${clock(b.restow.until)}.</p><div class="row">${sim.restowOptions(b.i).map((o) => opt(`rs${o.route === 'board' ? 'B' : 'Q'}:${b.i}`, o.route === 'board' ? 'Accept · shift on board' : 'Accept · via the quay', o.cost, o.route === 'board' ? `${b.restow!.n > 1 ? `${b.restow!.n} exports roll` : 'an export rolls'} to the next call` : 'lands them on the apron and back')).join('')}<button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div><p class="sb">Hover or tap-and-hold an answer to see it on the lanes.</p></div>`);
+    // Answer-by calls keep the game running, so they don't hold a paused game either.
+    if (b.restow?.state === 'asked') h += (`<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. <b class="due">Answer by ${clock(b.restow.until)} · ${Math.max(0, Math.ceil((b.restow.until - sim.t) / 60))} min left</b> (the game keeps running; no answer counts as a no).</p><div class="row">${sim.restowOptions(b.i).map((o) => opt(`rs${o.route === 'board' ? 'B' : 'Q'}:${b.i}`, o.route === 'board' ? 'Accept · shift on board' : 'Accept · via the quay', o.cost, o.route === 'board' ? `${b.restow!.n > 1 ? `${b.restow!.n} exports roll` : 'an export rolls'} to the next call` : 'lands them on the apron and back')).join('')}<button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div><p class="sb">Under each answer: how much later (or sooner) each crane and the ship finish. Hover or hold an answer to see it on the crane lanes.</p></div>`);
     if (b.late && !b.late.arrived && !b.late.dropped && !acked.has(`late:${b.i}`)) ask(`<div class="card ask"><span class="t">Late box · bay ${BAY_LABEL(b.i)}</span><p>Fenmoor's reefer is the last deck load in bay ${BAY_LABEL(b.i)}. ETA ${clock(b.late.eta)} (they usually run late). Wait for it, work other bays meanwhile, or sail without it.</p><div class="row"><button data-act="ack:late:${b.i}">Wait for it</button><button data-act="short:${b.i}">Sail without it</button><button data-act="sel:${b.i}">Show bay</button></div></div>`);
   }
-  const s2 = sim.cranes[1], s3 = sim.cranes[2];
-  if (s2.state === 'down' && !sim.sts3Called && !acked.has('down')) ask(`<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button><button data-act="ack:down">Do without it</button></div></div>`);
+  const s3 = sim.cranes[2];
+  for (const cd of sim.cranes) if (cd.state === 'down' && !sim.sts3Called && cd.id !== 2 && !acked.has('down')) ask(`<div class="card ask"><span class="t">${cd.name} broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button><button data-act="ack:down">Do without it</button></div></div>`);
   const g = sim.gangs;
   if (g && s3.state !== 'away' && !g[2] && s3.queue.length && !acked.has('s3gang')) {
     const from = sim.cranes.filter((c) => c.id !== 2 && g[c.id] > 0);
@@ -471,7 +514,7 @@ function frame(now: number): void {
     let n = Math.floor(acc); acc -= n;
     while (n-- > 0 && !sim.done) {
       sim.step();
-      if (autoPause && sim.radio.length > seenRadio && sim.radio.slice(seenRadio).some((r) => r.tone === 'warn' || r.tone === 'bad')) {
+      if (autoPause && sim.radio.length > seenRadio && sim.radio.slice(seenRadio).some((r) => (r.tone === 'warn' || r.tone === 'bad') && !r.by && !r.fyi)) {
         seenRadio = sim.radio.length; paused = true; callPause = true; acc = 0;
         toast(innerWidth < 820 ? 'Paused: a call needs you (see below the ship)' : 'Paused: a call needs you (see Needs you, right)');
         refresh(true); // the call's card shows with the pause, not a redraw later
@@ -494,6 +537,26 @@ document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) => b.on
 });
 $('autoP').onclick = () => { autoPause = !autoPause; $('autoP').classList.toggle('on', autoPause); };
 $('help').onclick = () => { paused = true; brief(); };
+// Dev menu: summon any of the night's calls now (it goes through the command log, so a replay matches).
+const DEV: [DevCall, string, string][] = [
+  ['cover', 'Hatch cover call', 'Cages on a crane\'s apron; it asks when it next lifts a cover (now, if it\'s at one)'],
+  ['restow', 'Restow request', 'A line asks for 3 restows in a bay with deck loads to come'],
+  ['late', 'Late box', 'The last reefer for a bay is stuck on the bypass'],
+  ['slow', 'Slow yard', 'Loads for two front bays come slowly'],
+  ['down', 'Crane breakdown', 'The long crane\'s spreader fails'],
+];
+let devUsed = 0;
+$('devB').onclick = () => {
+  const d = $('dev');
+  d.innerHTML = `<b>Summon a call now</b>${DEV.map(([k, n, h]) => `<button data-dev="${k}">${n}<small>${h}</small></button>`).join('')}<span class="sb">Blocked cranes come from the split: put two cranes' bays close together.</span>`;
+  d.hidden = !d.hidden;
+};
+$('dev').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-dev]'); if (!b) return;
+  const err = sim.command({ c: 'dev', ev: b.dataset.dev as DevCall });
+  if (err) toast(err, true); else { devUsed++; toast(`Dev: ${b.firstChild?.textContent} summoned`); $('dev').hidden = true; if (!started) return; if (paused && !callPause) { paused = false; } }
+  refresh(true);
+});
 addEventListener('keydown', (e) => {
   if (!$('sheet').hidden) return;
   if (e.key === ' ') { e.preventDefault(); paused = !paused; callPause = false; refresh(true); }
@@ -515,7 +578,7 @@ $('sheet').addEventListener('click', (e) => {
   if (a.dataset.go === 'close') $('sheet').hidden = true;
 });
 function restart(s: number): void {
-  seed = s; sim = new QuaySim(seed); selBay = -1; radioN = -1; seenRadio = 0; callPause = false; slowAck = -1; acked.clear(); marksKey = ''; started = false; paused = true;
+  seed = s; sim = new QuaySim(seed); devUsed = 0; selBay = -1; radioN = -1; seenRadio = 0; callPause = false; slowAck = -1; acked.clear(); marksKey = ''; started = false; paused = true;
   history.replaceState(null, '', `?seed=${seed}`);
   brief();
 }
@@ -560,6 +623,7 @@ function debrief(): void {
   </table>
   <h4>Where the time went</h4>
   <ul>${loss || '<li>No crane waited more than 2 minutes in one place. Tidy.</li>'}</ul>
+  ${devUsed ? `<p class="small">Dev menu used ${devUsed} time${devUsed === 1 ? '' : 's'} this night.</p>` : ''}
   <p class="small">Tractors: ${sim.gangs ? `gangs (you moved tractors ${sim.gangMoves} time${sim.gangMoves === 1 ? '' : 's'})` : 'pooled by the computer'}. Tractors stood in the yard while a crane waited for one: ${Math.round(sim.idleStarved / 60)} tractor-min.</p>
   <p class="small">Cranes waited ${s.waitMin} min in all (breakdowns not counted). ${calls} decision${calls === 1 ? '' : 's'} made. Same night, same events: replay to try a different split.</p>
   <h4>Questions this demo should answer</h4>${QUESTIONS}
@@ -572,3 +636,5 @@ history.replaceState(null, '', `?seed=${seed}`);
 brief();
 refresh(true);
 requestAnimationFrame(frame);
+// Test hook for the smoke scripts (read-only).
+(window as unknown as { __quay: unknown }).__quay = { sim: () => sim };

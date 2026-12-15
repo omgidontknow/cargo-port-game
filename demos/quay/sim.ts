@@ -90,7 +90,7 @@ export interface Tractor {
   gang: number;
 }
 export const YARD_X = -1.6;
-export interface Radio { t: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'good'; bay?: number; crane?: number }
+export interface Radio { t: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'good'; bay?: number; crane?: number; /** answer by this time: the game doesn't pause for it */ by?: number; /** news only, nothing to answer: no pause */ fyi?: boolean }
 /** Wait time per crane, bay and cause: the debrief's causal trace. */
 export interface WaitRec { crane: number; bay: number; cause: Cause; s: number }
 
@@ -102,6 +102,7 @@ class Rng {
   int(a: number, b: number): number { return Math.floor(this.range(a, b + 1)); }
 }
 
+export type DevCall = 'slow' | 'late' | 'restow' | 'cover' | 'down';
 export type Cmd =
   | { c: 'go'; crane: number; bay: number } // send a crane to a bay now (the bay moves to the front of its queue)
   | { c: 'place'; crane: number; bay: number; index: number } // put a bay at a place in a crane's queue
@@ -110,6 +111,7 @@ export type Cmd =
   | { c: 'cover'; to: number } // the open hatch-cover call: -1 wait for the apron, else the bay whose hatch takes it
   | { c: 'shortShip'; bay: number }
   | { c: 'callSTS3' }
+  | { c: 'dev'; ev: DevCall } // dev menu: summon a call now
   | { c: 'gangs'; on: boolean } // tractors in fixed gangs per crane (on) or pooled by the computer (off)
   | { c: 'gang'; crane: number; d: 1 | -1 }; // one tractor more or less in a crane's gang
 
@@ -188,41 +190,83 @@ export class QuaySim {
       say('STS2', 'Dev on STS2 tonight. Steady hands, not quick ones.', 'info', undefined, 1);
     });
     const slowFrom = r.int(18, 28), slowFor = r.int(60, 85);
-    at(slowFrom, () => {
-      this.slowYard = { bays: [5, 6], until: this.t + slowFor * 60, said: this.t + 60 * 60 }; // the yard's guess, not the truth
-      say('Yard', `Digging out in block C for the next hour or so. Loads for bays ${BAY_LABEL(5)} and ${BAY_LABEL(6)} will be slow till about ${clock(this.slowYard.said)}.`, 'warn', 5);
-    });
+    at(slowFrom, () => this.evSlow([5, 6], slowFor * 60));
     const lateFrom = r.int(35, 45), eta = 40, actual = eta + r.int(-5, 40);
-    at(lateFrom, () => {
-      const b = this.bays[1];
-      b.late = { eta: this.t + eta * 60, arrive: this.t + actual * 60, arrived: false, dropped: false };
-      say('Gate', `Fenmoor's truck with the last reefer for bay ${BAY_LABEL(1)} is stuck on the bypass. ETA ${clock(this.t + eta * 60)}, they reckon. Fenmoor usually run late.`, 'warn', 1);
-    });
+    at(lateFrom, () => this.evLate(1, eta * 60, actual * 60));
     at(r.int(70, 85), () => {
       // A line asks for restows in a bay whose deck loads haven't started yet, preferring one of STS1's (the less loaded crane).
       const cand = [3, 4, 2].find((i) => this.deckLoadsLeft(i)) ?? [5, 6, 7].find((i) => this.deckLoadsLeft(i));
-      if (cand === undefined) return;
-      const b = this.bays[cand];
-      b.restow = { n: 3, state: 'asked', until: this.t + 30 * 60 };
-      say('Line', `Northline asks for 3 restows in bay ${BAY_LABEL(cand)} before you load its deck. They pay per move. Answer by ${clock(this.t + 30 * 60)}.`, 'warn', cand);
+      if (cand !== undefined) this.evRestow(cand);
     });
     const apronFor = r.int(12, 28);
-    at(60, () => {
-      this.apronBusy = { crane: 0, from: this.t, until: 0, said: 15 * 60, call: apronFor * 60 };
-      say('Lashing', 'Lashing gang: our cages are on STS1\'s apron while we work the deck. Shout if you need the space.', 'info', undefined, 0);
-    });
+    at(60, () => this.evCover(0, apronFor * 60));
     const downAt = r.int(105, 125), downFor = r.int(15, 55);
-    at(downAt, () => {
-      const c = this.cranes[1];
-      c.state = 'down'; c.downUntil = this.t + downFor * 60; c.downGuess = this.t + 30 * 60; c.work = null;
-      say('STS2', 'Spreader fault. Engineer says 20 to 40 minutes.', 'bad', undefined, 1);
-      if (this.gangs?.[1]) say('Planner', `STS2's gang (${this.gangs[1]} tractors) is standing in the yard until it's fixed.`, 'info', undefined, 1);
-      say('Planner', 'STS3 is free on berth 2. It can come over: about 30 minutes to get here, and it needs a gang (overtime).', 'info', undefined, 2);
-    });
+    at(downAt, () => this.evDown(1, downFor * 60));
+  }
+
+  // ---------------------------------------------------------------- the calls (scheduled, or summoned from the dev menu)
+  private evSlow(bays: number[], forS: number): void {
+    this.slowYard = { bays, until: this.t + forS, said: this.t + 60 * 60 }; // the yard's guess, not the truth
+    this.say('Yard', `Digging out in block C for the next hour or so. Loads for bays ${bays.map(BAY_LABEL).join(' and ')} will be slow till about ${clock(this.slowYard.said)}.`, 'warn', bays[0]);
+  }
+  private evLate(bay: number, etaS: number, actualS: number): void {
+    this.bays[bay].late = { eta: this.t + etaS, arrive: this.t + actualS, arrived: false, dropped: false };
+    this.say('Gate', `Fenmoor's truck with the last reefer for bay ${BAY_LABEL(bay)} is stuck on the bypass. ETA ${clock(this.t + etaS)}, they reckon. Fenmoor usually run late.`, 'warn', bay);
+  }
+  private evRestow(bay: number): void {
+    this.bays[bay].restow = { n: 3, state: 'asked', until: this.t + 30 * 60 };
+    this.say('Line', `Northline asks for 3 restows in bay ${BAY_LABEL(bay)} before you load its deck. They pay per move. Answer by ${clock(this.t + 30 * 60)}.`, 'warn', bay, undefined, this.t + 30 * 60);
+  }
+  private evCover(crane: number, callS: number): void {
+    const c = this.cranes[crane];
+    this.apronBusy = { crane, from: this.t, until: 0, said: 15 * 60, call: callS };
+    this.say('Lashing', `Lashing gang: our cages are on ${c.name}'s apron while we work the deck. Shout if you need the space.`, 'info', undefined, crane);
+  }
+  private evDown(crane: number, forS: number): void {
+    const c = this.cranes[crane];
+    c.state = 'down'; c.downUntil = this.t + forS; c.downGuess = this.t + 30 * 60; c.work = null;
+    this.say(c.name, 'Spreader fault. Engineer says 20 to 40 minutes.', 'bad', undefined, crane);
+    if (this.gangs?.[crane]) this.say('Planner', `${c.name}'s gang (${this.gangs[crane]} tractors) is standing in the yard until it's fixed.`, 'info', undefined, crane);
+    if (!this.sts3Called && crane !== 2) this.say('Planner', 'STS3 is free on berth 2. It can come over: about 30 minutes to get here, and it needs a gang (overtime).', 'info', undefined, 2);
+  }
+  /** Dev menu: summon a call now, on the bays and cranes where it bites (the long crane's current bay first). */
+  private devCall(ev: DevCall): string | null {
+    const working = this.cranes.filter((c) => c.state !== 'away' && c.state !== 'down' && c.queue.length).sort((a, b) => this.forecast(b) - this.forecast(a));
+    const front = [...working.flatMap((c) => c.queue.slice(0, 2)), ...this.bays.map((b) => b.i)];
+    const loadsLeft = (i: number) => this.bays[i].tasks.some((x) => x.k === 'load' && x.n > 0);
+    switch (ev) {
+      case 'slow': {
+        if (this.slowYard) return 'The yard is already digging.';
+        const bays = [...new Set(front)].filter(loadsLeft).slice(0, 2);
+        if (!bays.length) return 'No bays with loads left.';
+        this.evSlow(bays, this.rng.int(40, 75) * 60); return null;
+      }
+      case 'late': {
+        const bay = front.find((i) => this.deckLoadsLeft(i) && !this.bays[i].late);
+        if (bay === undefined) return 'No bay with deck loads left to be late for.';
+        this.evLate(bay, 25 * 60, this.rng.int(15, 50) * 60); return null;
+      }
+      case 'restow': {
+        const bay = front.find((i) => this.deckLoadsLeft(i) && !this.bays[i].restow);
+        if (bay === undefined) return 'No bay with deck loads still to come.';
+        this.evRestow(bay); return null;
+      }
+      case 'cover': {
+        if (this.apronBusy || this.coverCall) return 'A hatch cover call is already open.';
+        const c = working.find((x) => this.bays[x.queue[0]].tasks.some((t) => t.k === 'hatchOff' && t.n > 0)) ?? working.find((x) => x.queue.some((b) => this.bays[b].tasks.some((t) => t.k === 'hatchOff' && t.n > 0)));
+        if (!c) return 'No crane has a hatch cover still to lift.';
+        this.evCover(c.id, this.rng.int(12, 28) * 60); return null;
+      }
+      case 'down': {
+        const c = working.find((x) => x.state !== 'down');
+        if (!c) return 'No working crane to break.';
+        this.evDown(c.id, this.rng.int(15, 55) * 60); return null;
+      }
+    }
   }
   private deckLoadsLeft(i: number): boolean { const t = this.bays[i].tasks; const last = t[t.length - 1]; return last.k === 'load' && last.deck && last.n > 0 && this.remaining(i) > last.n; }
 
-  say(who: string, text: string, tone: Radio['tone'] = 'info', bay?: number, crane?: number): void { this.radio.push({ t: this.t, who, text, tone, bay, crane }); }
+  say(who: string, text: string, tone: Radio['tone'] = 'info', bay?: number, crane?: number, by?: number): void { this.radio.push({ t: this.t, who, text, tone, bay, crane, by }); }
 
   // ---------------------------------------------------------------- commands
   command(cmd: Cmd): string | null {
@@ -269,14 +313,16 @@ export class QuaySim {
         } else this.say('Line', `Northline: noted. We'll fix it at the next port and remember this.`, 'warn', cmd.bay);
         return null;
       }
+      case 'dev': return this.devCall(cmd.ev);
       case 'cover': {
         const k = this.coverCall;
         if (!k) return 'No hatch cover call open.';
         const opt = this.coverOptions().find((o) => o.to === cmd.to);
         if (!opt) return 'Not an option now.';
+        if (opt.blocked) return `Can't: ${opt.blocked}.`;
         const b = this.bays[k.bay];
         this.coverCall = null;
-        if (cmd.to < 0) { this.coverAns = 'waited for the apron'; this.say('STS1', `${this.cranes[k.crane].name} waiting for the lashing gang to clear the apron.`, 'info', k.bay, k.crane); return null; }
+        if (cmd.to < 0) { this.coverAns = 'waited for the apron'; this.say(this.cranes[k.crane].name, `${this.cranes[k.crane].name} waiting for the lashing gang to clear the apron.`, 'info', k.bay, k.crane); return null; }
         // Gantry there and back now, and again to fetch it for hatch on: added to this bay.
         const i = b.tasks.findIndex((x) => x.k === 'hatchOff');
         b.tasks.splice(i + 1, 0, { k: 'extra', n: 1, n0: 1, deck: true, s: COVER_GANTRY_S, what: `cover to ${BAY_LABEL(cmd.to)} and back` });
@@ -376,7 +422,7 @@ export class QuaySim {
       }
       if (b.restow?.state === 'asked') {
         const started = this.task(b.i) === b.tasks[b.tasks.length - 1] && b.tasks[b.tasks.length - 1].k === 'load' && this.cranes.some((c) => c.work?.bay === b.i);
-        if (this.t >= b.restow.until || started) { b.restow.state = 'expired'; this.say('Line', `Northline: no answer on bay ${BAY_LABEL(b.i)}'s restows. We'll fix it at the next port and remember this.`, 'warn', b.i); }
+        if (this.t >= b.restow.until || started) { b.restow.state = 'expired'; this.say('Line', `Northline: no answer on bay ${BAY_LABEL(b.i)}'s restows. We'll fix it at the next port and remember this.`, 'warn', b.i); this.radio[this.radio.length - 1].fyi = true; }
       }
     }
     if (this.slowYard && this.t >= this.slowYard.until) { this.slowYard = null; this.say('Yard', 'Block C dug out. Loads are back to normal speed.', 'good'); }
@@ -466,7 +512,7 @@ export class QuaySim {
     const b = this.bays[bay];
     // STS1's apron is full of lashing cages: its next hatch cover has nowhere to go. The crane asks.
     const ab = this.apronBusy;
-    if (ab && ab.crane === c.id && ab.until && this.t >= ab.until) { this.apronBusy = null; this.coverCall = null; this.say('Lashing', 'Cages off STS1\'s apron.', 'good', undefined, 0); }
+    if (ab && ab.crane === c.id && ab.until && this.t >= ab.until) { this.apronBusy = null; this.coverCall = null; this.say('Lashing', `Cages off ${c.name}'s apron.`, 'good', undefined, c.id); }
     else if (ab && ab.crane === c.id && tk.k === 'hatchOff' && !b.tasks.some((x) => x.k === 'extra' && x.what?.startsWith('cover'))) {
       if (!ab.until) {
         ab.until = this.t + ab.call; ab.said = this.t + 15 * 60;
@@ -625,13 +671,42 @@ export class QuaySim {
   }
 
   /** Forecast per crane at the current pace: when each queued bay starts and ends (gantry moves included). */
-  plan(c: Crane, extra?: Record<number, number>): { bay: number; start: number; end: number }[] {
+  /**
+   * Forecast for every crane together: a bay that would bring two cranes closer than GAP bays (or make them pass)
+   * while the other is still working its bay waits for it. The wait and the crane it waits for are on the chip.
+   */
+  plans(extra?: Record<number, number>): PlanItem[][] {
+    const P: PlanItem[][] = this.cranes.map((c) => this.planAlone(c, extra));
+    for (let pass = 0; pass < 8; pass++) {
+      let moved = false;
+      for (const a of this.cranes) for (const b of this.cranes) {
+        if (a.id >= b.id) continue; // a is west of b on the rail
+        for (const x of P[a.id]) for (const y of P[b.id]) {
+          if (y.bay - x.bay >= GAP) continue;
+          if (x.start >= y.end - 1 || y.start >= x.end - 1) continue; // not at the same time
+          // The one that would start later waits until the other's bay is done.
+          const [late, early, lc] = y.start >= x.start ? [y, x, b] : [x, y, a];
+          const d = early.end - late.start;
+          if (d <= 1) continue;
+          const list = P[lc.id], i = list.indexOf(late);
+          for (let k = i; k < list.length; k++) { list[k].start += d; list[k].end += d; }
+          late.wait = (late.wait ?? 0) + d; late.clash = { crane: (lc === a ? b : a).id, bay: early.bay };
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return P;
+  }
+  plan(c: Crane, extra?: Record<number, number>): PlanItem[] { return this.plans(extra)[c.id]; }
+  /** One crane's forecast, ignoring the others. */
+  private planAlone(c: Crane, extra?: Record<number, number>): PlanItem[] {
     const away = c.state === 'away';
     if (away && !this.sts3Called) return [];
     // From when the crane is free: now, when it arrives, or when the engineer said it would be fixed.
     let t = away ? Math.max(this.t, c.arriveAt) : c.state === 'down' ? Math.max(this.t + 60, c.downGuess) : this.t + (c.work ? Math.max(0, c.timer) : 0);
     let pos = away ? N_BAYS + 1.5 : c.pos;
-    const out: { bay: number; start: number; end: number }[] = [];
+    const out: PlanItem[] = [];
     for (const [k, bay] of c.queue.entries()) {
       // The bay the crane is at now starts now (its forecast end moves, its start doesn't).
       const start = k === 0 && !away && c.state !== 'down' && Math.abs(c.pos - bay) < 0.01 ? this.t : t;
@@ -647,15 +722,18 @@ export class QuaySim {
   forecast(c: Crane, extra?: Record<number, number>): number { const p = this.plan(c, extra); return p.length ? p[p.length - 1].end : this.t; }
 
   /** The hatch-cover call's options, each with the seconds it adds to which bays (for the lane preview). */
-  coverOptions(): { to: number; label: string; cost: Record<number, number> }[] {
+  coverOptions(): { to: number; label: string; cost: Record<number, number>; blocked?: string }[] {
     const k = this.coverCall; if (!k) return [];
     const wait = Math.max(60, (this.apronBusy?.said ?? this.t) - this.t);
-    const out: { to: number; label: string; cost: Record<number, number> }[] = [{ to: -1, label: 'Wait for the apron', cost: { [k.bay]: wait } }];
+    const out: { to: number; label: string; cost: Record<number, number>; blocked?: string }[] = [{ to: -1, label: 'Wait for the apron', cost: { [k.bay]: wait } }];
     for (const j of [k.bay - 1, k.bay + 1]) {
       const b = this.bays[j];
       if (!b || b.hatch !== 'on') continue; // nothing to land on: no hold, or its hatch is open
+      // The crane must gantry over bay j (twice). A neighbour crane closer than GAP bays to j blocks the trip.
+      const near = this.cranes.find((o) => o.id !== k.crane && o.state !== 'away' && Math.abs(o.pos - j) < GAP);
       const busy = this.remaining(j) > 0 && b.tasks.some((x) => x.k === 'hatchOff' && x.n > 0);
-      out.push({ to: j, label: `On bay ${BAY_LABEL(j)}'s hatch`, cost: { [k.bay]: COVER_GANTRY_S, ...(busy ? { [j]: 2 * HATCH_S } : {}) } });
+      out.push({ to: j, label: `On bay ${BAY_LABEL(j)}'s hatch`, cost: { [k.bay]: COVER_GANTRY_S, ...(busy ? { [j]: 2 * HATCH_S } : {}) },
+        ...(near ? { blocked: `${near.name} is ${near.work ? `working ${BAY_LABEL(near.work.bay)}` : `at ${BAY_LABEL(Math.round(near.pos))}`}, too close` } : {}) });
     }
     return out;
   }
@@ -730,6 +808,7 @@ export class QuaySim {
     return { late, waitMin, gangH, shortShipped: this.shortShipped, restow: restowAns?.state ?? null, grades: g, total, losses };
   }
 }
+export interface PlanItem { bay: number; start: number; end: number; /** seconds it waits for another crane, and which */ wait?: number; clash?: { crane: number; bay: number } }
 export interface Score {
   late: number; waitMin: number; gangH: number; shortShipped: number; restow: string | null;
   grades: { schedule: string; cost: string; customers: string }; total: number; losses: WaitRec[];

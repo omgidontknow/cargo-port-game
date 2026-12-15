@@ -296,3 +296,13 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - KPI bar (REAL terms): ship done (forecast), spare or past window, long crane (the crane that finishes last), moves left, berth rate (moves/h over 30 min, BMPH), gross crane rates (GCR), crane intensity (crane-hours left ÷ long crane hours left; near the number of cranes means a balanced split). On a phone the GCR tile is hidden.
 - Tags: REAL for covers on the apron or another hatch, restows on board or via the quay, rolled exports, the long crane and the KPIs. SIMPLIFIED: a cover on a bay still to be worked costs it two cover moves. INVENTED: lashing cages and all times.
 
+## 2026-12-15 · Quay demo: dev calls, no pause for answer-by calls, clash-aware lanes, rate targets (owner requests)
+- **Dev button** summons a call on the bays where it bites (the long crane's current and next bays first). It's a logged command, so replays match; the debrief says dev calls were used. Blocked cranes can't be summoned: they come from the split.
+- **Answer-by calls don't pause** (owner): a call with a deadline (the restow request) keeps the game running and its card counts down; no answer counts as a no. It also doesn't hold a game paused for another call.
+- **Clash-aware lanes**: forecasts are now made for all cranes together. When a bay would bring two cranes closer than GAP bays (or make them pass) while the other is working, the later one waits until the other's bay is done (a red band on the lane, the crane it waits for named). Iterated up to 8 passes. Only a forecast: the cranes themselves still stop when blocked, and the radio still calls it.
+- **Rate targets**: needed berth rate = moves left ÷ hours to the window; green at or above, amber within 15 %, red below (not shown in the first 20 min). Each crane's needed rate uses its own queue and when it's free. Sparkline: berth rate every 5 min over 30 min windows, needed rate dashed, as on the main game's terminal bar.
+- **Crane colours** avoid the status colours: blue, violet, orchid (green, amber, red and yellow mean ok, warning, problem and selected).
+- **Restow marking**: restows are striped white on the discharge bar, not a hue, so they never read as a crane. A key sits beside the yard.
+- **Cover on a neighbour's hatch** needs the crane to gantry over that bay: blocked (button disabled, reason shown) if another working crane is within GAP bays of it. The neighbour's later lift-off/on goes into the joint plan, so its clash waits show in the preview. SIMPLIFIED: real separation rules vary by terminal (in metres, not bays).
+- **Pauses**: only calls with a card pause. Replies to your own answers and news (an unanswered restow expiring) don't.
+

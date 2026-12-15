@@ -11,7 +11,7 @@ function smart(s: QuaySim, check?: () => void): void {
     for (const c of s.cranes) if (c.state === 'wait' && c.cause === 'late' && c.queue.length > 1) s.command({ c: 'place', crane: c.id, bay: c.queue[0], index: 1 });
     if (s.cranes[1].state === 'down' && !s.sts3Called) s.command({ c: 'callSTS3' });
     // The hatch-cover call: the option that finishes the ship soonest.
-    if (s.coverCall) { const o = s.coverOptions().sort((x, y) => s.shipForecast(x.cost) - s.shipForecast(y.cost))[0]; s.command({ c: 'cover', to: o.to }); }
+    if (s.coverCall) { const o = s.coverOptions().filter((x) => !x.blocked).sort((x, y) => s.shipForecast(x.cost) - s.shipForecast(y.cost))[0]; s.command({ c: 'cover', to: o.to }); }
     // Blocked for a while: give the bay to the crane in the way (what the driver's radio call suggests).
     for (const c of s.cranes) if (c.blockedBy >= 0 && s.t - c.blockedSince > 200 && c.queue.length) {
       const by = s.cranes[c.blockedBy]; s.command({ c: 'place', crane: by.id, bay: c.queue[0], index: by.queue.length });
@@ -122,5 +122,46 @@ describe('quay supervisor demo', () => {
       while (!b.done) b.step();
       expect(b.sailed).toBe(a.sailed);
     });
+  });
+  it('dev menu summons each call on demand, and replays from the log', () => {
+    const s = new QuaySim(2);
+    s.run(15 * 60); // before any scheduled call
+    for (const ev of ['restow', 'late', 'slow', 'down', 'cover'] as const) expect(s.command({ c: 'dev', ev })).toBeNull();
+    expect(s.bays.some((b) => b.restow?.state === 'asked')).toBe(true);
+    expect(s.bays.some((b) => b.late)).toBe(true);
+    expect(s.slowYard).not.toBeNull();
+    expect(s.cranes.some((c) => c.state === 'down')).toBe(true);
+    expect(s.command({ c: 'dev', ev: 'slow' })).toMatch(/already/);
+    let asked = false;
+    while (!s.done) { s.step(); if (s.coverCall) { asked = true; s.command({ c: 'cover', to: -1 }); } }
+    expect(asked).toBe(true);
+    for (let i = 0; i < N_BAYS; i++) expect(s.remaining(i)).toBe(0);
+    const b = new QuaySim(2);
+    for (const e of s.log) { while (b.t < e.t) b.step(); expect(b.command(e.cmd)).toBeNull(); }
+    while (!b.done) b.step();
+    expect(b.sailed).toBe(s.sailed);
+  });
+});
+
+describe('quay demo: hatch cover clashes', () => {
+  it('blocks landing the cover on a hatch next to another crane', () => {
+    let blockedSeen = 0, cleanSeen = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = new QuaySim(seed);
+      while (!s.done && s.t < START + 8 * 3600) {
+        s.step();
+        if (s.coverCall) {
+          for (const o of s.coverOptions()) {
+            if (o.to < 0) continue;
+            const near = s.cranes.some((c) => c.id !== s.coverCall!.crane && c.state !== 'away' && Math.abs(c.pos - o.to) < GAP);
+            expect(!!o.blocked).toBe(near);
+            if (o.blocked) { blockedSeen++; expect(s.command({ c: 'cover', to: o.to })).toMatch(/Can't/); } else cleanSeen++;
+          }
+          s.command({ c: 'cover', to: -1 });
+        }
+        if (s.radio.length && s.bays.some((b) => b.restow?.state === 'asked')) for (const b of s.bays) if (b.restow?.state === 'asked') s.command({ c: 'restow', bay: b.i, accept: false });
+      }
+    }
+    expect(cleanSeen + blockedSeen).toBeGreaterThan(0);
   });
 });

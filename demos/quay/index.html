@@ -6,7 +6,7 @@
 <title>Quay supervisor · Stack Overflow demo</title>
 <style>
   :root { --bg: #0f1418; --panel: #161e24; --line: #2a353e; --text: #d9e2ea; --dim: #8796a3; --accent: #56b4e9; --warn: #f0b84a; --bad: #e8643c; --ok: #6fd39a; --sel: #f0e442;
-    --c0: #56b4e9; --c1: #e69f00; --c2: #cc79a7; }
+    --c0: #56b4e9; --c1: #a78bfa; --c2: #e48bd6; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
   body { display: flex; flex-direction: column; }
@@ -71,12 +71,22 @@
   .kpi small { color: var(--dim); font-size: 11px; } .kpi b { font-size: 14px; white-space: nowrap; }
   .kpi.ok { border-color: #2f7a55; } .kpi.ok b { color: var(--ok); } .kpi.bad { border-color: var(--bad); } .kpi.bad b { color: #ffb79f; }
   .dl { color: var(--warn); font-weight: 800; }
+  .kpi.rate { --lv: #8fb3c9; } .kpi.rate.ok { --lv: var(--ok); border-color: #2f7a55; } .kpi.rate.warn { --lv: var(--warn); border-color: #8a6a26; } .kpi.rate.bad { --lv: var(--bad); border-color: var(--bad); }
+  .kpi.rate b { color: var(--lv); } .rv { display: flex; align-items: center; gap: 6px; }
+  .spark { width: 70px; height: 18px; } .spark polyline { fill: none; stroke: var(--lv); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .spark .sw { stroke: rgba(242,177,52,.55); stroke-dasharray: 2 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .kpi span.ok { color: var(--ok); } .kpi span.warn { color: var(--warn); } .kpi span.bad { color: #ffb79f; }
   .lane.long .lhead { box-shadow: inset 0 0 0 1px var(--c); } .lane.long .track { border-color: var(--c); border-width: 2px; }
   .lc { background: var(--c); color: #0f1418; border-radius: 3px; padding: 0 4px; font-size: 10px; letter-spacing: .04em; }
   .chip i.add { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #f0b84a99 0 4px, transparent 4px 8px); border-left: 2px solid var(--warn); }
   .chip.pv { border-color: var(--warn); }
   button.opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; } button.opt small { font-size: 11px; color: #b9c6d0; } button.opt small.nt { color: var(--dim); }
   button.opt .bad { color: #ffb79f; } button.opt .ok { color: var(--ok); }
+  #dev { position: fixed; top: 46px; right: 8px; z-index: 15; background: var(--panel); border: 1px solid #3a4853; border-radius: 8px; padding: 8px; width: 270px; box-shadow: 0 6px 20px #000a; display: flex; flex-direction: column; gap: 5px; }
+  #dev[hidden] { display: none; } #dev button { text-align: left; } #dev button small { display: block; color: var(--dim); font-size: 11px; }
+  .due { color: var(--warn); }
+  .cw { position: absolute; top: 12px; bottom: 12px; border-radius: 4px; border: 1px dashed var(--bad); background: repeating-linear-gradient(135deg, #e8643c33 0 5px, transparent 5px 10px); color: #ffb79f; font-size: 10px; display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; pointer-events: auto; }
+  .chip.clash { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
   .lanehint { font-size: 12px; color: var(--dim); margin: 2px 0 0 var(--head); }
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
@@ -140,6 +150,7 @@
   <button data-speed="90" class="on" title="Normal">2×</button>
   <button data-speed="300" title="Fast">3×</button>
   <button id="autoP" class="on" title="Pause when a call needs you"><span>Pause on calls</span></button>
+  <button id="devB" title="Dev: summon a call now">Dev</button>
   <button id="help" title="Brief">?</button>
 </header>
 <main>
@@ -154,6 +165,7 @@
     <div id="radio"></div>
   </aside>
 </main>
+<div id="dev" hidden></div>
 <div id="sheet" hidden><div class="box" id="sheetBox"></div></div>
 <script type="module" src="./main.ts"></script>
 </body>
