@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Shift manager: clearer crane options (owner request)
+- Every crane option names the crane and where it goes: "Move STS2 across to berth 2 (Kestrel)", "Park STS2 (off the Star)", "Man STS4 on berth 2 (Kestrel)", "Call the overtime gang to man STS4 on berth 2 (Kestrel)".
+- Lane heads read "on S02 · done by ~03:10"; slightly wider on desktop so it fits.
+
 ### Demos: text is always selectable (owner rule)
 - Quay, crane seat and shift manager: all panel text can be selected (buttons' text too). Panels don't redraw while you press on them or while a selection sits in them, the clock and header no longer rewrite every frame, and a click that ends a text selection doesn't also act. Only the canvas, map marks and the quay demo's draggable bay chips opt out. Added to the polish bar in CLAUDE.md.
 

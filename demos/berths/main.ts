@@ -71,20 +71,21 @@ const other = (b: number) => (b === 1 ? 2 : 1);
 /** Everything the manager could do with this crane now (blocked ones carry the reason). */
 function craneOpts(c: Crane): Opt[] {
   const out: Opt[] = [];
+  const shipName = (b: number) => (b === 1 ? 'the Star' : 'Kestrel');
   const mk = (act: string, label: string, note: string, cmds: Cmd[], change: Parameters<BerthSim['whatIf']>[0], why = ''): Opt => {
     const w = why ? { star: 0, kes: 0, kesLeft: undefined } : sim.whatIf(change);
     return { act, label, note, cmds, star: w.star, kes: w.kes, kesLeft: w.kesLeft, why };
   };
   if (c.berth) {
     const to = other(c.berth);
-    out.push(mk(`move:${c.id}`, `Cross to berth ${to}`, `${to === 2 && !sim.ships[1].doneAt && !sim.ships[0].doneAt ? 'forecast assumes it comes back when Kestrel is done · ' : ''}boom up, gantry, boom down: ~${Math.round((480 + Math.abs(c.pos - (to === 2 ? 11 : 7)) * 25) / 60)} min without moves`, [{ c: 'move', crane: c.id }], [{ crane: c.id, berth: to, back: to === 2 }], sim.canMove(c)));
-    out.push(mk(`park:${c.id}`, 'Park it', 'frees its gang (to man another crane, or to send the overtime gang home)', [{ c: 'standDown', crane: c.id }], [{ crane: c.id, berth: 0 }], sim.canStandDown(c)));
+    out.push(mk(`move:${c.id}`, `Move ${c.name} across to berth ${to} (${shipName(to)})`, `${to === 2 && !sim.ships[1].doneAt && !sim.ships[0].doneAt ? 'forecast assumes it comes back when Kestrel is done · ' : ''}boom up, gantry, boom down: ~${Math.round((480 + Math.abs(c.pos - (to === 2 ? 11 : 7)) * 25) / 60)} min without moves`, [{ c: 'move', crane: c.id }], [{ crane: c.id, berth: to, back: to === 2 }], sim.canMove(c)));
+    out.push(mk(`park:${c.id}`, `Park ${c.name} (off ${shipName(c.berth)})`, 'frees its gang (to man another crane, or to send the overtime gang home)', [{ c: 'standDown', crane: c.id }], [{ crane: c.id, berth: 0 }], sim.canStandDown(c)));
   } else {
     const to = c.parkWest ? 1 : 2;
     const why = sim.canMan(c);
-    if (!why) out.push(mk(`man:${c.id}`, `Man it (berth ${to})`, `a free gang walks over: ~${GANG_WALK_S / 60} min`, [{ c: 'man', crane: c.id }], [{ crane: c.id, berth: to, avail: sim.t + GANG_WALK_S }]));
-    else if (sim.freeGangs() <= 0 && !sim.ot.called) out.push(mk(`ot:${c.id}`, `Call the overtime gang for it (berth ${to})`, `in ~${OT_ARRIVE_S / 60} min; at least ${OT_MIN_H} h paid`, [{ c: 'callOT' }, { c: 'man', crane: c.id }], [{ crane: c.id, berth: to, avail: sim.t + OT_ARRIVE_S }], to === 2 && sim.ships[1].doneAt ? 'Kestrel is finished: nothing to work on berth 2.' : ''));
-    else out.push(mk(`man:${c.id}`, `Man it (berth ${to})`, '', [], [], why));
+    if (!why) out.push(mk(`man:${c.id}`, `Man ${c.name} on berth ${to} (${shipName(to)})`, `a free gang walks over: ~${GANG_WALK_S / 60} min`, [{ c: 'man', crane: c.id }], [{ crane: c.id, berth: to, avail: sim.t + GANG_WALK_S }]));
+    else if (sim.freeGangs() <= 0 && !sim.ot.called) out.push(mk(`ot:${c.id}`, `Call the overtime gang to man ${c.name} on berth ${to} (${shipName(to)})`, `in ~${OT_ARRIVE_S / 60} min; at least ${OT_MIN_H} h paid`, [{ c: 'callOT' }, { c: 'man', crane: c.id }], [{ crane: c.id, berth: to, avail: sim.t + OT_ARRIVE_S }], to === 2 && sim.ships[1].doneAt ? 'Kestrel is finished: nothing to work on berth 2.' : ''));
+    else out.push(mk(`man:${c.id}`, `Man ${c.name} on berth ${to} (${shipName(to)})`, '', [], [], why));
   }
   return out;
 }
@@ -270,7 +271,7 @@ function kpis(): string {
   return `<div class="kpis">${k('Star last box', `${sv(star, fS)} <span class="sb">${star.sailed ? '' : sS >= 0 ? `${dur(sS)} spare` : `${dur(-sS)} late`}</span>`, `The Star's last box must be aboard by ${clock(lastBy(star))}: she ${sailWhy(star)}, and needs ${prepM} min after the last box for lashing checks, pilot and lines off. Forecast: when her last crane finishes.`, star.sailed ? '' : sS >= 0 ? 'ok' : 'bad')}${k('Kestrel last box', `${sv(kes, fK)} <span class="sb">${kes.sailed ? (kes.shortShipped ? `short ${kes.shortShipped}` : '') : sK >= 0 ? `${dur(sK)} spare` : kesFate(fK, pv?.kesLeft).short}</span>`, `Kestrel's last box must be aboard by ${clock(lastBy(kes))}: she must be ${sailWhy(kes)} (${prepM} min after the last box for lashing checks, pilot and lines off). If she isn't finished, Skerry sail short when every import is off and ${SHORT_MAX} exports or fewer are left; otherwise she waits ~12½ h for the next tide.`, kes.sailed ? (kes.missedTide ? 'bad' : kes.shortShipped ? 'warn' : '') : sK >= 0 ? 'ok' : kesFate(fK, pv?.kesLeft).cls)}${sim.arno.told ? k('Arno', arno ? `anchors ~${dur(arno)}` : `berths ${clock(Math.max(sim.arno.eta, sim.offBerth(fK, pv?.kesLeft) + 1800))}`, `MV Arno, ETA ${clock(sim.arno.eta)} (the agent's word). She can berth 30 min after Kestrel is off.`, arno ? 'arno warn' : 'ok') : ''}${k('Gangs', `${gangsUsed}/${sim.gangs()}${sim.ot.called && !sim.ot.released ? ' <span class="sb">incl. overtime</span>' : ''}`, 'Gangs on cranes / gangs on shift. A crane needs a gang to work.')}${sim.ot.called ? k('Overtime', `${sim.otHours().toFixed(1)} h`, `Overtime gang hours paid (at least ${OT_MIN_H})`) : ''}${pvTag ? `<div class="kpi" style="border-color:var(--warn)"><small>Preview</small><b class="dl" style="font-size:12px">${pv!.label}</b></div>` : ''}</div>`;
 }
 function lanes(): void {
-  const head = innerWidth < 820 ? 104 : 168;
+  const head = innerWidth < 820 ? 104 : 188;
   lanesEl.style.setProperty('--head', `${head}px`);
   const latest = Math.max(...sim.ships.map((s) => (s.sailed ? s.sailed : isFinite(sim.sailAt(s.id)) ? sim.sailAt(s.id) : s.deadline)), sim.ships[0].deadline);
   const ahead = Math.max(latest + 30 * 60, sim.t + 4 * 3600) - sim.t, span = ahead / (1 - NOW_AT);
@@ -294,9 +295,9 @@ function lanes(): void {
       const plan = sim.plan(c), fc = plan.length ? plan[plan.length - 1].end : 0;
       const st = c.state === 'parked' ? 'no gang' : c.state === 'manning' ? `gang at ${clock(c.manAt)}` : c.state === 'parking' ? 'parking' : c.state === 'down' ? 'broken down' : c.state === 'boom' || c.crossing ? 'crossing' : c.state === 'wait' ? SHORT[c.cause!] : c.state === 'gantry' ? 'moving' : c.state === 'work' && c.work ? `on ${bayLabel(sim.bays[c.work.bay], sim.ships)}` : c.queue.length ? 'lining up' : 'no work';
       const cls = c.state === 'down' ? 'b' : c.state === 'wait' || st === 'no work' ? 'w' : '';
-      const mv = c.berth ? (sim.canMove(c) ? '' : `<button data-act="sel:${c.id}" title="Cross to berth ${other(c.berth)}">→ B${other(c.berth)}</button>`) : '';
+      const mv = c.berth ? (sim.canMove(c) ? '' : `<button data-act="sel:${c.id}" title="Move ${c.name} across to berth ${other(c.berth)}">→ B${other(c.berth)}</button>`) : '';
       const btn = mv || `<button data-act="sel:${c.id}" title="What ${c.name} could do">⋯</button>`;
-      h += `<div class="lane${c.berth ? '' : ' parked'}${c.id === selCrane ? ' sel' : ''}" style="--c:${CRANE_COL[c.id]}"><div class="lhead" data-act="sel:${c.id}"><span class="nm">${c.name} ${btn}</span><span class="st"><span class="${cls}" title="${c.state === 'wait' ? CAUSE_TEXT[c.cause!] : st}">${st}</span>${plan.length ? ` · done ~${clock(fc)}` : c.berth ? '' : ' · tap to man it'}</span></div><div class="track" data-crane="${c.id}">`;
+      h += `<div class="lane${c.berth ? '' : ' parked'}${c.id === selCrane ? ' sel' : ''}" style="--c:${CRANE_COL[c.id]}"><div class="lhead" data-act="sel:${c.id}"><span class="nm">${c.name} ${btn}</span><span class="st"><span class="${cls}" title="${c.state === 'wait' ? CAUSE_TEXT[c.cause!] : st}">${st}</span>${plan.length ? ` · done by ~${clock(fc)}` : c.berth ? '' : ' · tap to man it'}</span></div><div class="track" data-crane="${c.id}">`;
       let right = 0;
       const from = (pct(sim.t) / 100) * trackW, free = sim.freeAt(c);
       if (c.state === 'down' || c.state === 'manning' || c.state === 'boom' || c.crossing) {
@@ -362,7 +363,7 @@ function act(a: string): void {
   if (k === 'move' || k === 'park' || k === 'man' || k === 'ot') {
     const c = sim.cranes[n], o = craneOpts(c).find((x) => x.act === a);
     if (!o || o.why) { toast(o?.why || 'Not possible now', true); return; }
-    if (send(...o.cmds)) toast(`${c.name}: ${o.label.toLowerCase()}`);
+    if (send(...o.cmds)) toast(o.label);
     afterAnswer();
   }
 }
@@ -415,7 +416,7 @@ function craneCard(): string {
   if (selCrane < 0) return `<div class="card sb">Tap a crane on the quay or its lane to see what it could do: cross to the other berth, park it, or man it. Each answer shows when each ship's last box would be aboard.</div>`;
   const c = sim.cranes[selCrane];
   const plan = sim.plan(c);
-  const info = c.berth ? `berth ${c.berth} · ${plan.length ? `${plan.map((p) => bayLabel(sim.bays[p.bay], sim.ships)).join(', ')} · done ~${clock(plan[plan.length - 1].end)}` : 'no work'}` : 'parked, no gang';
+  const info = c.berth ? `berth ${c.berth} · ${plan.length ? `${plan.map((p) => bayLabel(sim.bays[p.bay], sim.ships)).join(', ')} · done by ~${clock(plan[plan.length - 1].end)}` : 'no work'}` : 'parked, no gang';
   return `<div class="card"><b style="color:${CRANE_COL[c.id]}">${c.name}</b> · ${info}<div class="acts">${craneOpts(c).map((o) => optBtn(o)).join('')}</div><p class="sb">Cranes can't pass: only the crane at the end of a berth's line, next to the other berth, can cross. Only the crane at either end of the line can park.</p></div>`;
 }
 let radioN = -1;
