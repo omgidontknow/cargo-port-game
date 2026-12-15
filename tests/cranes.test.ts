@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSim, CRANE_GAP } from '../src/sim/sim';
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
+import { dueOut, nextLoads } from '../src/sim/due';
 
 /** Step A: several STS cranes on one rail (docs/plans/STEP_A_PLAN.md). */
 describe('cranes on one rail', () => {
@@ -87,5 +88,20 @@ describe('cranes on one rail', () => {
       sim.step();
       for (const t of sim.tractors) if (t.wi >= 0 && sim.wis[t.wi].call === sim.activeCall) expect(sim.wis[t.wi].crane, t.name).toBe(t.gang);
     }
+  });
+
+  it('radio, due-out cues and next loads speak for every crane', () => {
+    const sim = createSim(scenarioById('three-crane'), 1);
+    sim.run(2 * 3600);
+    const who = new Set(sim.radio.calls.map((c) => c.who));
+    expect(who.has('STS1') && who.has('STS2')).toBe(true);
+    // A tractor names the crane it is holding up, and only says so while that crane is waiting.
+    expect(sim.radio.calls.some((c) => /STS\d's waiting on me/.test(c.msg))).toBe(true);
+    expect(sim.radio.calls.some((c) => /Crane's waiting on me/.test(c.msg))).toBe(false);
+    const loads = nextLoads(sim);
+    expect(loads.by?.map((b) => b.crane)).toEqual(sim.cranes.filter((c) => c.active && c.downUntil < 0).map((c) => c.name));
+    const exp = [...sim.containers.values()].find((c) => c.flow !== 'IMP' && c.loc.k === 'yard' && c.boundWi < 0 && loads.includes(c.wclass));
+    if (exp) expect(dueOut(sim, exp, loads).label).toMatch(/ on STS\d in /);
+    for (const h of sim.radio.health) expect(h.craneWait).toBeLessThanOrEqual(100);
   });
 });

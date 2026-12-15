@@ -1659,7 +1659,7 @@ export class Sim {
     if (!digs) return;
     this.digs.delete(box);
     const since = cl.kind === 'tractor' ? cl.t.legSince : cl.k.tTP >= 0 ? cl.k.tTP : this.t;
-    const tr: YardTrace = { t: this.t, rs: r.id, box, client: this.clientName(cl), tp: this.layout.net.stands[cl.stand].name, forCrane: cl.kind === 'tractor', wait: Math.max(0, this.t - since), bay: from.bay, row: from.row, digs };
+    const tr: YardTrace = { t: this.t, rs: r.id, box, client: this.clientName(cl), tp: this.layout.net.stands[cl.stand].name, forCrane: cl.kind === 'tractor', crane: cl.kind === 'tractor' && cl.t.wi >= 0 ? this.cranes[this.wis[cl.t.wi].crane]?.name : undefined, wait: Math.max(0, this.t - since), bay: from.bay, row: from.row, digs };
     this.traces.push(tr);
     if (this.traces.length > 200) this.traces.splice(0, this.traces.length - 200);
   }

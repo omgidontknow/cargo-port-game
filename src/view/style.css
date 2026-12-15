@@ -51,6 +51,7 @@ th { color: var(--dim); font-weight: normal; }
 tr.active td { background: #22394a; }
 tr.done td { color: #5d6b76; }
 .wis { max-height: 260px; overflow-y: auto; }
+.wis tr.crh th { text-align: left; padding-top: 6px; color: #c9d2d8; position: sticky; top: 0; background: #161b20; }
 .log { max-height: 220px; overflow-y: auto; font-size: 12px; }
 .log div { padding: 2px 0; border-bottom: 1px solid #1c252c; }
 .log .t { color: var(--dim); margin-right: 6px; font-variant-numeric: tabular-nums; }

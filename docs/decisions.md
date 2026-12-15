@@ -373,3 +373,9 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Schematic: the L retired, the turned flow shape everywhere on tall screens (owner: "use the turned shape for one crane too")
 - Every schematic keeps ship, yard, gate in order (owner rule). The L folded the loop so the gate sat beside the yard; it was ~25% bigger on a phone than the turned shape, and couldn't hold the multi-crane quay at true lengths. Owner chose consistency. The L geometry and its tests were removed (it's in git history if wanted).
+
+## 2026-12-15 · Several cranes: radio, due-out cues and work list per crane
+- Radio: per-crane episodes and rhythm streaks. With several cranes, only tractor and yard waits are called: a rail wait or a breakdown isn't the yard's or a driver's to fix, and the crane's map tag already says it. STS1 keeps the one-crane keys and wording, so one-crane games read the same. Crane-wait health is the average share across the cranes working (it used to sum, which could pass 100%).
+- Due-out: interleave the working cranes' next loads one move each for "soon" (the yard sees demand from all of them), but label a box by the crane that wants its class first, counted in that crane's own moves: a number the player can check on the map.
+- Work list: grouped by crane, each in its own work order. Alternative: one list in time order; rejected, no single order exists before the moves happen.
+- Fingerprints unchanged for every scenario (radio and due are read-only).

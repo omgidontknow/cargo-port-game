@@ -727,17 +727,23 @@ function logHtml(kinds?: string[]): string {
 /** Debug tables for the non-stint scenarios; the ship and KPIs live in the terminal bar over the map. */
 function vesselInfo(): string {
   const sim = game.sim;
-  const cr = sim.crane;
   const tractorRows = sim.tractors.map((t) => {
     const wi = t.wi >= 0 ? sim.wis[t.wi] : null;
     return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn">${t.waitReason ?? ''}</td></tr>`;
   }).join('');
   const rsRows = sim.rs.map((r) => `<tr><td>${r.name}</td><td>${r.job ? r.job.label.replace(/[A-Z]{4}\d{7}/, (m) => formatContainerNumber(m)) : 'idle'}</td><td>${r.program?.current?.label ?? ''}</td></tr>`).join('');
-  const wiRows = sim.craneSeq.map((id) => {
-    const w = sim.wis[id];
-    const che = w.tractor >= 0 ? sim.tractors[w.tractor].name : '';
-    const cls = w.status === 'DONE' ? 'done' : id === cr.wi ? 'active' : '';
-    return `<tr class="${cls}"><td>${w.seq + 1}</td><td>${w.kind}</td><td>${w.container ? formatContainerNumber(w.container) : w.kind.startsWith('HATCH') ? '(hatch cover)' : w.category ? `class ${w.category}` : ''}</td><td>${w.from}</td><td>${w.to}</td><td>STS1${che ? ' · ' + che : ''}</td><td>${w.status}</td></tr>`;
+  // Every crane's list, in its own work order; with several cranes, a heading row per crane.
+  const multi = sim.cranes.length > 1;
+  const wiRows = sim.cranes.map((cr) => {
+    const rows = cr.seq.map((id) => {
+      const w = sim.wis[id];
+      const che = w.tractor >= 0 ? sim.tractors[w.tractor].name : '';
+      const cls = w.status === 'DONE' ? 'done' : id === cr.wi ? 'active' : '';
+      return `<tr class="${cls}"><td>${w.seq + 1}</td><td>${w.kind}</td><td>${w.container ? formatContainerNumber(w.container) : w.kind.startsWith('HATCH') ? '(hatch cover)' : w.category ? `class ${w.category}` : ''}</td><td>${w.from}</td><td>${w.to}</td><td>${cr.name}${che ? ' · ' + che : ''}</td><td>${w.status}</td></tr>`;
+    }).join('');
+    if (!multi || !rows) return rows;
+    const left = cr.seq.length - Math.min(cr.seqIdx, cr.seq.length);
+    return `<tr class="crh"><th colspan="7">${cr.name} · ${left} of ${cr.seq.length} to do</th></tr>${rows}`;
   }).join('');
   return `
     ${sim.tractors.length ? `<h3>Tractors</h3><table><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>` : ''}

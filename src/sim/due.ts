@@ -16,15 +16,30 @@ export const SOON_LOADS = 6;
 /** A booked collection whose window starts within this many seconds is "soon" (INVENTED, A-032). */
 export const SOON_TRUCK = 30 * 60;
 
-/** Weight classes of the crane's next unbound load moves, in order (the active call only). */
-export function nextLoads(sim: Sim, n = 12): WeightClass[] {
-  const call = sim.calls[sim.activeCall];
-  if (!call || call.status === 'gone' || call.status === 'departing') return [];
+/** The next unbound load moves the yard will be asked for: weight classes in order, and per crane. */
+export type Loads = WeightClass[] & { by?: { crane: string; k: WeightClass[] }[] };
+
+/** One crane's next unbound load moves, in its order (the active call only). */
+function craneLoads(sim: Sim, cr: { seq: number[]; seqIdx: number }, n: number): WeightClass[] {
   const out: WeightClass[] = [];
-  for (let i = sim.seqIdx; i < sim.craneSeq.length && out.length < n; i++) {
-    const wi = sim.wis[sim.craneSeq[i]];
+  for (let i = cr.seqIdx; i < cr.seq.length && out.length < n; i++) {
+    const wi = sim.wis[cr.seq[i]];
     if (wi.kind === 'LOAD' && wi.status !== 'DONE' && wi.category && wi.container === null) out.push(wi.category);
   }
+  return out;
+}
+
+/** Weight classes of the next unbound load moves (the active call only). With several cranes working at once, their
+ *  lists are interleaved one move each in turn (SIMPLIFIED, A-035: cranes taken as working at the same pace), and
+ *  `by` keeps each crane's own list so a cue can say which crane wants the box. */
+export function nextLoads(sim: Sim, n = 12): Loads {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status === 'gone' || call.status === 'departing') return [];
+  if (sim.cranes.length === 1) return craneLoads(sim, sim.cranes[0], n);
+  const by = sim.cranes.filter((c) => c.active && c.downUntil < 0).map((c) => ({ crane: c.name, k: craneLoads(sim, c, n) }));
+  const out: Loads = [];
+  for (let i = 0; out.length < n && by.some((b) => i < b.k.length); i++) for (const b of by) if (i < b.k.length && out.length < n) out.push(b.k[i]);
+  out.by = by;
   return out;
 }
 
@@ -34,7 +49,7 @@ const win = (t: number) => {
 };
 
 /** `loads` = nextLoads(sim) (pass it in when asking about many boxes). */
-export function dueOut(sim: Sim, c: Container, loads: WeightClass[] = nextLoads(sim)): Due {
+export function dueOut(sim: Sim, c: Container, loads: Loads = nextLoads(sim)): Due {
   if (c.flow === 'IMP') {
     const ref = c.truckRef ?? -1;
     const k = ref >= 0 ? sim.landside?.truck(ref) : undefined;
@@ -56,7 +71,12 @@ export function dueOut(sim: Sim, c: Container, loads: WeightClass[] = nextLoads(
   if (!thisShip) return { k: 'later', label: 'next ship' };
   const i = loads.indexOf(c.wclass);
   if (i < 0) return { k: 'later', label: `this ship (no ${c.wclass} slot left in the next ${loads.length} loads)` };
-  return { k: i < SOON_LOADS ? 'soon' : 'later', label: `this ship: next ${c.wclass} load in ${i === 0 ? 'the next move' : `${i + 1} moves`}` };
+  const k: DueKind = i < SOON_LOADS ? 'soon' : 'later';
+  if (!loads.by) return { k, label: `this ship: next ${c.wclass} load in ${i === 0 ? 'the next move' : `${i + 1} moves`}` };
+  // Several cranes: name the one that wants this class first (fewest of its own moves away).
+  let best = { crane: '', j: Infinity };
+  for (const b of loads.by) { const j = b.k.indexOf(c.wclass); if (j >= 0 && j < best.j) best = { crane: b.crane, j }; }
+  return { k, label: `this ship: next ${c.wclass} load on ${best.crane} in ${best.j === 0 ? 'its next move' : `${best.j + 1} of its moves`}` };
 }
 
 /** Boxes in a zone that are due now or soon but have boxes on top: housekeeping candidates, most urgent first. */
