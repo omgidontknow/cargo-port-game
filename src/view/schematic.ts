@@ -7,7 +7,7 @@ import type { Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
 import type { Vec } from '../sim/geometry';
 import type { Vehicle } from '../sim/traffic';
-import { rowY, VESSEL_CLASS } from '../sim/vessel';
+import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import { FLOW_FENCE, type Diagram } from './diagram';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
@@ -118,9 +118,10 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const [x0, y0, w, h] = rectVia(Bk, y.bayX(bb) - 6.1, y.rowY(r) - 1.22, y.bayX(bb) + 6.1, y.rowY(r) + 1.22);
     g.strokeStyle = '#3d464d'; g.lineWidth = 0.15; g.strokeRect(x0, y0, w, h);
     if (!st.length) continue;
-    g.fillStyle = c.boxColor(sim.containers.get(st[st.length - 1]));
+    const top = sim.containers.get(st[st.length - 1]), hb = boxHalf(top);
+    g.fillStyle = c.boxColor(top);
     g.globalAlpha = 0.55 + 0.45 * (st.length / y.maxTiers[r]);
-    g.fillRect(x0, y0, w, h); g.globalAlpha = 1;
+    g.fillRect(...rectVia(Bk, y.bayX(bb) - hb, y.rowY(r) - 1.22, y.bayX(bb) + hb, y.rowY(r) + 1.22)); g.globalAlpha = 1;
     if (s > 5) { g.fillStyle = '#10151a'; g.font = c.f(1.9, false, 0); tx(String(st.length), x0 + w / 2 - 0.5, y0 + h / 2 + 0.7); }
   }
   for (const z of y.g.zones) { const a = Bk({ x: z.x1, y: 100 }), b = Bk({ x: z.x1, y: 124 }); g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, a.x, a.y, b.x, b.y); g.setLineDash([]); }
@@ -139,11 +140,12 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     fill('#e8e2d6', x1 - 15, cy - 7, x1 - 6, cy + 7);
     for (const bay of call.bays) {
       const bx = call.x + bay.dx;
-      fill(bay.hatch === 'closed' ? c.colors.hatch : '#1c2125', bx - 6.3, rowY(3) - 1.5, bx + 6.3, rowY(4) + 1.5);
+      const hw = bay.size === 20 ? 3.25 : 6.3;
+      fill(bay.hatch === 'closed' ? c.colors.hatch : '#1c2125', bx - hw, rowY(3) - 1.5, bx + hw, rowY(4) + 1.5);
       const rows = new Map<number, string | null>();
       bay.deck.forEach((st, i) => rows.set(call.deckRows[i], st.length ? st[st.length - 1] : null));
       if (bay.hatch !== 'closed') bay.hold.forEach((st, i) => { if (!rows.get(call.holdRows[i])) rows.set(call.holdRows[i], st.length ? st[st.length - 1] : null); });
-      for (const [rowNo, id] of rows) if (id) fill(c.boxColor(sim.containers.get(id)), bx - 6.1, rowY(rowNo) - 1.15, bx + 6.1, rowY(rowNo) + 1.15);
+      for (const [rowNo, id] of rows) if (id) { const bc = sim.containers.get(id), hb = boxHalf(bc); fill(c.boxColor(bc), bx - hb, rowY(rowNo) - 1.15, bx + hb, rowY(rowNo) + 1.15); }
       if (s >= 3) { g.fillStyle = '#c9d2d8'; g.font = c.f(2.2); tx(String(bay.bayNo).padStart(2, '0'), Qy({ x: bx, y: 0 }).x - 1.3, cy - hb - 1); }
     }
     g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, cy - hb - 4);
@@ -172,8 +174,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.fillStyle = '#333'; g.fillRect(0.1, -0.95, 0.7, 1.9);
     if (v.refused) { g.fillStyle = '#d55e00'; g.fillRect(-3, -1.15, 0.9, 2.3); }
     g.restore();
-    const boxPts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
     const box = v.load ? sim.containers.get(v.load) : undefined;
+    const boxPts = spine.slice(0, Math.max(2, Math.round(n * (box && boxHalf(box) < 5 ? 0.42 : 0.78))));
     if (box) { g.strokeStyle = c.boxColor(box); g.lineWidth = 2.0; poly(g, boxPts); g.stroke(); }
     else if (v.awaiting) { g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 2.0; g.setLineDash([1.2, 0.9]); poly(g, boxPts); g.stroke(); g.setLineDash([]); }
     if (s > 3) { g.fillStyle = '#fff'; g.font = c.f(2.2); tx(v.name, back.x - 1, back.y - 2); }
@@ -201,7 +203,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const ay = y.g.aisleY;
     g.fillStyle = c.colors.rs; g.fillRect(...rectVia(Bk, rx - 2, ay - 4.5, rx + 2, ay + 3.5));
     g.fillStyle = '#2a2f33'; g.fillRect(...rectVia(Bk, rx - 1.4, ay + 1.3, rx + 1.4, ay + 3.3));
-    if (r.load) { const R = rectVia(Bk, rx - 6.1, ay - 6.2, rx + 6.1, ay - 3.9); g.fillStyle = c.boxColor(sim.containers.get(r.load)); g.fillRect(...R); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(...R); }
+    if (r.load) { const hb = boxHalf(sim.containers.get(r.load)); const R = rectVia(Bk, rx - hb, ay - 6.2, rx + hb, ay - 3.9); g.fillStyle = c.boxColor(sim.containers.get(r.load)); g.fillRect(...R); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(...R); }
     const q = Bk({ x: rx, y: ay });
     g.fillStyle = '#fff'; g.font = c.f(2.2); g.textAlign = 'center'; tx(r.name, q.x + 2, q.y - 3.2); g.textAlign = 'left';
   }
@@ -221,7 +223,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
   g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
   if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }
-  else if (cr.load) { g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
+  else if (cr.load) { const lb = boxHalf(sim.containers.get(cr.load)) * k; g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); }
   else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
   g.fillStyle = '#fff'; g.font = c.f(2.6, true); tx(cr.name, x + 3, 41.5);
 

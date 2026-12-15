@@ -53,24 +53,21 @@ The quay supervisor's controls, calls and lanes are steps B and C. Step A is **w
 - **Hatch covers:** each crane lands its cover on the apron strip between its own legs. A cover that wouldn't fit there (a neighbour's cover already lies in that stretch) is a wait with a reason, never an overlap.
 - **Breakdown** (dev for now): the crane stops where it is, its tractors are released, and it holds its position on the rail, so neighbours can't pass it. This is the reach rule found in your STS4 screenshot. Repairs come from the seeded RNG, with the engineer's guess separate from the truth.
 
-### A3. Lanes under the cranes (the risky part)
+### A3. Lanes under the cranes (the risky part) — revised 2026-12-15 while building
 Today there is one service lane where crane-bound tractors queue in strict crane order. With several cranes, a tractor bound for STS3 must not sit stuck behind one being served by STS1.
-- **Lanes (REAL in principle):** the apron between the crane legs has several lanes (a cover/hatch lane, working lanes and a through lane). How many varies by terminal (unverified for Coldharbour).
-  - Plan: keep the **through lane** (y=25) as the bypass.
-  - Add **short pull-in bays under each crane** off it: each crane gets a stop on the service lane, with a merge in and out of the through lane before and after it.
-  - A tractor drives the through lane to its crane, pulls in, is served, and pulls back out ahead.
-- **Order per crane, not overall:** the strict order rule (which keeps the crane queue deadlock-free) becomes per crane.
-  - Each crane releases its own tractors in its own WI order from the holding area.
-  - Tractors for different cranes may overtake each other on the through lane, never inside a pull-in.
-- **Yard queue (A-033):** the queue on the crane lane serves all cranes. A tractor with a discharged box and no transfer point waits there in arrival order, not crane order.
-- **The geometry moves with the crane:**
-  - A crane's pull-in is wherever the crane stands, so it moves as the crane gantries.
-  - Today's lane graph is fixed. So each bay position gets **its own pull-in stand** under it, used only while a crane works that bay.
-  - The network stays static, which the reservation traffic needs; a crane "opens" the stand under it.
-- **Deadlock guard:**
-  - A tractor only enters a pull-in when its crane is at that bay, or is gantrying to it with nothing in the way.
-  - A tractor never waits in the through lane. If its crane isn't ready, it waits in the holding area or on its crane's queue stands.
-  - The soak hunts for the cases this misses (§4).
+- **Why the first idea was dropped.** The first draft had a pull-in stand under each bay. It can't fit: a tractor with its chassis is 17.5 m long, and bays are only 13.6 m apart.
+- **One working lane per crane, plus the through lane.** The apron between the crane legs has several lanes (REAL in principle; how many varies by terminal, unverified for Coldharbour). Each crane works its own lane, which runs the length of the quay:
+  - STS1 keeps today's lane (y=17), so one-crane scenarios don't change;
+  - STS2 and STS3 get lanes beside it;
+  - the through lane stays the bypass.
+  - A crane's trolley can reach any lane under it, so a tractor on STS2's lane drives under STS1 without stopping.
+  - SIMPLIFIED: real cranes pick a lane per move; here each crane has one lane.
+- **Order per crane, not overall:**
+  - The holding area releases each crane's tractors in that crane's work-instruction order.
+  - Tractors for different cranes may pass each other on the road; they split into their own lanes at the quay.
+  - Because each crane's lane is first-in-first-out, the strict order that keeps today's crane queue deadlock-free still holds per crane.
+- **Yard queue (A-033):** one logical first-come-first-served queue. Its places sit at the east end of each crane lane, the cap is shared, and a tractor queues at the end of its own lane.
+- **The soak** hunts for any remaining deadlock (§4).
 
 ### A4. Tractor dispatch with your choice (owner: "allow a choice")
 - **Pooled:**
@@ -160,7 +157,7 @@ Step A is mostly machinery, so some answers are "not yet: step B/C" by design.
 | 20 ft odd / 40 ft even bay numbers | REAL (domain §6.2). |
 | A position all-20 or all-40, hold and deck alike | SIMPLIFIED. |
 | Deck/hatch/hold order within a bay | REAL (domain §6.2). |
-| Lanes under the crane; pull-in per bay | REAL in principle; the number and layout of lanes are unverified, so the pull-in design is SIMPLIFIED. |
+| Lanes under the crane; one working lane per crane | REAL in principle; the number of lanes is unverified, and one lane per crane is SIMPLIFIED. |
 | Pooled vs gangs | REAL. 1.6× favour and capped share: INVENTED rule. |
 | Gantry speed, gap in metres, repair times | INVENTED, to source. |
 | One box per tractor trip | SIMPLIFIED (twin carry is real). |

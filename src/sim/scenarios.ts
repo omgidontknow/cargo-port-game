@@ -51,6 +51,8 @@ export interface Scenario {
   backgroundImports: number;
   landside?: LandsideConfig;
   stint?: StintConfig;
+  /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
+  vessel?: 'feeder500' | 'feeder700';
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -77,6 +79,12 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
     tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: true, backgroundImports: 0,
+  },
+  {
+    id: 'feeder700', name: 'Test: Feeder 700, mixed 20/40 ft bays (one crane)',
+    blurb: 'Test harness: a 170 m feeder with 20 ft and 40 ft bays (01, 03, 06 …), worked by STS1 alone.',
+    tractors: 6, reachStackers: 2, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20, vessel: 'feeder700',
   },
   {
     id: 'gate-first', name: 'Act I: Gate clerk, first shift (guided)',

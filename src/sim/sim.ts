@@ -5,7 +5,7 @@ import { buildLayout, Layout } from './layout';
 import { Traffic, Vehicle } from './traffic';
 import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
-import { bayPos, bayWorkSequence, emptyBays, fillOrder, LoadSlot, rowY, slotBaseZ, VESSEL_CLASS } from './vessel';
+import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
@@ -268,12 +268,13 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- containers
-  newContainer(flow: Container['flow'], outCall: number, line: string, pod: string): Container {
+  newContainer(flow: Container['flow'], outCall: number, line: string, pod: string, feet: 20 | 40 = 40): Container {
     const owner = line === 'Northwind Lines' ? 'NWL' : line === 'Tidewater Feeders' ? 'TDW' : 'KST';
     const id = makeContainerNumber(owner, this.serial++);
     const grossKg = Math.round((4000 + this.rngGen.next() * 26000) / 10) * 10;
     const wclass: WeightClass = grossKg < 10000 ? 'L' : grossKg < 20000 ? 'M' : 'H';
-    const iso = this.rngGen.next() < 0.6 ? '45G1' : '42G1';
+    const hc = this.rngGen.next() < 0.6;
+    const iso = feet === 20 ? '22G1' : hc ? '45G1' : '42G1';
     const c: Container = { id, iso, line, flow, grossKg, wclass, pod, outCall, loc: { k: 'gone' }, boundWi: -1 };
     this.containers.set(id, c);
     this.kpi.createdBoxes++;
@@ -299,15 +300,25 @@ export class Sim {
     const sc = this.scenario;
     const nameBase = VESSEL_NAMES[id % VESSEL_NAMES.length];
     const line = LINES[id % LINES.length];
+    const big = sc.vessel === 'feeder700';
+    // Feeder 700: each position stowed 20' or 40' (seeded; about 40% 20' positions, INVENTED share).
+    let bays = emptyBays();
+    if (big) {
+      const twenty = Array.from({ length: FEEDER_700.positions }, () => this.rngGen.next() < 0.4);
+      // Always a real mix: at least two positions of each size.
+      while (twenty.filter(Boolean).length < 2) twenty[this.rngGen.int(0, twenty.length - 1)] = true;
+      while (twenty.filter(Boolean).length > twenty.length - 2) twenty[this.rngGen.int(0, twenty.length - 1)] = false;
+      bays = mixedBays(twenty);
+    }
     const call: VesselCall = {
       id, name: nameBase, voyage: `${String(101 + id).padStart(3, '0')}W`, line, status: 'approaching',
-      x: 100 + 520, berthX: 100, bays: emptyBays(), holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
-      holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
+      x: 100 + 520, berthX: 100, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
+      holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: big ? FEEDER_700.loa : VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
       tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt,
     };
     this.calls.push(call);
     this.activeCall = this.calls.length - 1;
-    const worked = [0, 1, 2, 3];
+    const worked = this.workedBays(call);
     // Inbound cargo for Coldharbour in the worked bays.
     const perBay = distribute(sc.discharge, worked.length);
     worked.forEach((b, i) => {
@@ -318,22 +329,27 @@ export class Sim {
       for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
     });
     // Remain-on-board cargo for later ports (never touched here).
-    for (const b of [4, 5, 6]) {
+    for (const b of big ? [] : [4, 5, 6]) {
       for (const p of fillOrder(call.holdRows.length, call.holdTiers, 10)) this.putOnShip(call, b, p.row, p.tier, false, 'TS', -2, 'BRENNMARK');
       for (const p of fillOrder(call.deckRows.length, call.deckTiers, 7)) this.putOnShip(call, b, p.row, p.tier, true, 'TS', -2, 'BRENNMARK');
     }
     // Outbound boxes: exports pre-stacked in the yard (they arrived by truck over the previous days), or
     // transhipment boxes left by the previous call.
     if (!sc.transhipLoop || id === 0) {
-      if (!sc.instantLandside) for (let i = 0; i < sc.load; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM'));
+      // Outbound 20' boxes in proportion to the 20' bays they'll fill.
+      const n20 = big ? Math.round(sc.load * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
+      if (!sc.instantLandside) for (let i = 0; i < sc.load; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
     }
     this.pending = null;
     call.statusSince = arriveAt;
     this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
   }
 
+  /** Bays with cargo to work this call (Feeder 500: the first four; Feeder 700: all of them). */
+  private workedBays(call: VesselCall): number[] { return this.scenario.vessel === 'feeder700' ? call.bays.map((_, i) => i) : [0, 1, 2, 3]; }
+
   private putOnShip(call: VesselCall, bay: number, row: number, tier: number, deck: boolean, flow: Container['flow'], outCall: number, pod = 'COLDHARBOUR'): void {
-    const c = this.newContainer(flow, outCall, call.line, pod);
+    const c = this.newContainer(flow, outCall, call.line, pod, call.bays[bay].size);
     const st = deck ? call.bays[bay].deck[row] : call.bays[bay].hold[row];
     if (st.length !== tier) throw new Error('ship fill out of order');
     st.push(c.id);
@@ -345,13 +361,22 @@ export class Sim {
     const outbound = this.scenario.instantLandside
       ? Array.from({ length: this.scenario.load }, (_, i) => ({ wclass: (['H', 'M', 'L'] as WeightClass[])[i % 3], grossKg: 25000 - (i % 3) * 9000 }))
       : [...this.containers.values()].filter((c) => c.outCall === call.id);
-    const worked = [0, 1, 2, 3];
-    const perBay = distribute(outbound.length, worked.length);
-    const sorted = [...outbound].sort((a, b) => b.grossKg - a.grossKg);
-    // Deal heaviest boxes round-robin so every bay gets heavy ones low.
-    const byBay: { wclass: WeightClass; grossKg: number }[][] = worked.map(() => []);
-    let bi = 0;
-    for (const c of sorted) { while (byBay[bi].length >= perBay[bi]) bi = (bi + 1) % worked.length; byBay[bi].push(c); bi = (bi + 1) % worked.length; }
+    const all = this.workedBays(call);
+    const byBay: { wclass: WeightClass; grossKg: number }[][] = all.map(() => []);
+    // 20' boxes only go into 20' bays and 40' into 40' bays; each size is dealt separately.
+    for (const feet of [40, 20] as const) {
+      const worked = all.map((b, i) => ({ b, i })).filter((x) => call.bays[x.b].size === feet);
+      const mine = outbound.filter((c) => ('iso' in c ? boxFeet((c as Container).iso) : 40) === feet);
+      if (!worked.length || !mine.length) continue;
+      const perBay = distribute(mine.length, worked.length);
+      const sorted = [...mine].sort((a, b) => b.grossKg - a.grossKg);
+      // Deal heaviest boxes round-robin so every bay gets heavy ones low.
+      const lists = worked.map(() => [] as { wclass: WeightClass; grossKg: number }[]);
+      let bi = 0;
+      for (const c of sorted) { while (lists[bi].length >= perBay[bi]) bi = (bi + 1) % worked.length; lists[bi].push(c); bi = (bi + 1) % worked.length; }
+      worked.forEach((x, k) => { byBay[x.i] = lists[k]; });
+    }
+    const worked = all;
     const slots: LoadSlot[] = [];
     worked.forEach((b, i) => {
       const boxes = byBay[i];
@@ -368,12 +393,13 @@ export class Sim {
   private startWork(call: VesselCall): void {
     const loads = this.loadPlan(call);
     const seq: WI[] = [];
-    for (let b = 0; b < 4; b++) {
-      for (const w of bayWorkSequence(call, b, loads)) {
+    const workedPos = new Set(this.workedBays(call).map((b) => call.bays[b].pos));
+    for (const p of positions(call).filter((q) => workedPos.has(q))) {
+      for (const w of positionWorkSequence(call, p, loads)) {
         const wi: WI = { ...w, id: this.wis.length, call: call.id, seq: seq.length, order: -1 };
         if (wi.kind === 'DSCH' || wi.kind === 'LOAD') wi.order = this.nextOrder++;
-        wi.from = wi.kind === 'DSCH' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'LOAD' ? '(yard)' : wi.kind === 'HATCH_OFF' ? `hatch ${call.bays[wi.bay].bayNo}` : 'apron';
-        wi.to = wi.kind === 'LOAD' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'DSCH' ? '(yard)' : wi.kind === 'HATCH_OFF' ? 'apron' : `hatch ${call.bays[wi.bay].bayNo}`;
+        wi.from = wi.kind === 'DSCH' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'LOAD' ? '(yard)' : wi.kind === 'HATCH_OFF' ? `hatch ${posLabel(call, call.bays[wi.bay].pos)}` : 'apron';
+        wi.to = wi.kind === 'LOAD' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'DSCH' ? '(yard)' : wi.kind === 'HATCH_OFF' ? 'apron' : `hatch ${posLabel(call, call.bays[wi.bay].pos)}`;
         this.wis.push(wi);
         seq.push(wi);
       }
@@ -564,15 +590,15 @@ export class Sim {
       trolley(off ? VESSEL_CLASS.centreY : hy, off ? 'trolley to hatch' : 'trolley to apron');
       hoist(off ? Z_HATCH_SHIP : 0, false, 'lower to hatch cover');
       acts.push({ label: 'lock hatch cover', dur: V(E.spotShipSeconds) * this.spread() + V(E.lockSeconds) + V(E.hatchCoverExtraSeconds), onEnd: () => {
-        if (off && bay.deck.some((s) => s.length > 0)) throw new Error('hatch cover off with boxes on it');
-        bay.hatch = 'crane'; cr.load = 'HATCH'; cr.hatchBay = wi.bay;
+        if (off && baysAt(call, bay.pos).some((i) => call.bays[i].deck.some((s) => s.length > 0))) throw new Error('hatch cover off with boxes on it');
+        setHatch(call, bay.pos, 'crane'); cr.load = 'HATCH'; cr.hatchBay = wi.bay;
       } });
       hoist(Z_CLEAR, true, 'hoist hatch cover');
       trolley(off ? hy : VESSEL_CLASS.centreY, 'trolley');
       hoist(off ? 0 : Z_HATCH_SHIP, true, 'lower hatch cover');
       acts.push({ label: 'unlock hatch cover', dur: V(E.spotShipSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
-        bay.hatch = off ? 'apron' : 'closed'; cr.load = null; cr.hatchBay = -1; this.kpi.hatchMoves++;
-        this.log('crane', `STS1: hatch cover ${String(bay.bayNo).padStart(2, '0')} ${off ? 'off, landed on apron' : 'back on'}`);
+        setHatch(call, bay.pos, off ? 'apron' : 'closed'); cr.load = null; cr.hatchBay = -1; this.kpi.hatchMoves++;
+        this.log('crane', `STS1: hatch cover ${posLabel(call, bay.pos)} ${off ? 'off, landed on apron' : 'back on'}`);
       } });
       hoist(Z_CLEAR, false, 'hoist empty');
     }
@@ -748,6 +774,7 @@ export class Sim {
     let best: { box: string; stand: number; score: number } | null = null;
     for (const c of this.containers.values()) {
       if (c.outCall !== wi.call || c.boundWi !== -1 || c.wclass !== wi.category || c.loc.k !== 'yard') continue;
+      if (boxFeet(c.iso) !== this.calls[wi.call].bays[wi.bay].size) continue;
       const zone = this.yard.zoneOfBay(c.loc.bay);
       const stands = this.layout.net.stands.filter((s) => s.kind === 'yard' && s.zone === zone && this.standFree(s.id));
       if (!stands.length) continue;

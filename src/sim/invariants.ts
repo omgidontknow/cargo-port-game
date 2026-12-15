@@ -1,3 +1,4 @@
+import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
 
@@ -63,6 +64,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
       bay.deck.forEach((st, r) => st.forEach((id, t) => { mark(id, `ship${call.id}`); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'ship' || l.bay !== b || l.row !== r || l.tier !== t || !l.deck) errs.push(`loc mismatch ${id}`); }));
       // Physical: deck boxes only when the hatch cover is on; hold not reachable otherwise (checked in crane).
       if (bay.hatch !== 'closed' && bay.deck.some((s) => s.length > 0)) errs.push(`deck boxes without hatch cover bay ${bay.bayNo}`);
+      // Both 20' bays of a position share one hatch cover; every box is the size of its bay.
+      if (call.bays.some((o) => o.pos === bay.pos && o.hatch !== bay.hatch)) errs.push(`hatch out of step in position of bay ${bay.bayNo}`);
+      for (const sec of [bay.hold, bay.deck]) for (const st of sec) for (const id of st) { const c = sim.containers.get(id); if (c && boxFeet(c.iso) !== bay.size) errs.push(`${c.iso} box in ${bay.size}' bay ${bay.bayNo}`); }
       for (const st of bay.hold) if (st.length > call.holdTiers) errs.push('hold stack too high');
       for (const st of bay.deck) if (st.length > call.deckTiers) errs.push('deck stack too high');
     });

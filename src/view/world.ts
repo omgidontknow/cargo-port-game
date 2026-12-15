@@ -1,7 +1,7 @@
 import type { Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
 import type { Signal } from '../sim/radio';
-import { rowY, VESSEL_CLASS } from '../sim/vessel';
+import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { drawSchematic, SCHEM } from './schematic';
@@ -378,15 +378,17 @@ export class WorldRenderer {
     for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
       const st = y.stacks[b][r];
       if (!st.length) continue;
-      const x0 = y.bayX(b) - 6.1, y0 = y.rowY(r) - 1.22, sh = 0.3 + st.length * 0.35;
-      g.fillStyle = PLAN.shadow; g.fillRect(x0 + sh, y0 + sh, 12.2, 2.44);
+      const hb = boxHalf(sim.containers.get(st[st.length - 1]));
+      const x0 = y.bayX(b) - hb, y0 = y.rowY(r) - 1.22, sh = 0.3 + st.length * 0.35;
+      g.fillStyle = PLAN.shadow; g.fillRect(x0 + sh, y0 + sh, hb * 2, 2.44);
     }
     for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
       const st = y.stacks[b][r];
       if (!st.length) continue;
-      const x0 = y.bayX(b) - 6.1, y0 = y.rowY(r) - 1.22;
-      this.roof(g, boxColor(sim.containers.get(st[st.length - 1])), x0, y0, 12.2, 2.44, s, 0.72 + 0.28 * (st.length / y.maxTiers[r]));
-      if (s > 4) { g.fillStyle = '#10151a'; g.font = this.f(1.9, false, 0); g.fillText(String(st.length), x0 + 5.6, y0 + 1.9); }
+      const top = sim.containers.get(st[st.length - 1]), hb = boxHalf(top);
+      const x0 = y.bayX(b) - hb, y0 = y.rowY(r) - 1.22;
+      this.roof(g, boxColor(top), x0, y0, hb * 2, 2.44, s, 0.72 + 0.28 * (st.length / y.maxTiers[r]));
+      if (s > 4) { g.fillStyle = '#10151a'; g.font = this.f(1.9, false, 0); g.fillText(String(st.length), x0 + hb - 0.5, y0 + 1.9); }
     }
     for (const z of y.g.zones.slice(0, -1)) { g.strokeStyle = PLAN.yellow; g.lineWidth = 0.22; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
     for (const h of this.hl.stacks) {
@@ -398,9 +400,10 @@ export class WorldRenderer {
     const call = sim.calls[sim.activeCall];
     if (call && call.status !== 'gone') this.drawShip(g, sim);
     if (call && call.status !== 'gone') for (const bay of call.bays) if (bay.hatch === 'apron') {
-      const hx = call.berthX + bay.dx - 6.3;
-      g.fillStyle = PLAN.shadow; g.fillRect(hx + 0.4, 6.4, 12.6, 6);
-      this.roof(g, COLORS.hatch, hx, 6, 12.6, 6, s, 1);
+      // A 20' bay's half of its position's cover (the two halves read as one cover with a seam).
+      const hw = bay.size === 20 ? 3.25 : 6.3, hx = call.berthX + bay.dx - hw;
+      g.fillStyle = PLAN.shadow; g.fillRect(hx + 0.4, 6.4, hw * 2, 6);
+      this.roof(g, COLORS.hatch, hx, 6, hw * 2, 6, s, 1);
     }
 
     // Tractors and trucks (interpolated), with shadows.
@@ -474,7 +477,7 @@ export class WorldRenderer {
       g.fillStyle = COLORS.rs; g.fillRect(px - 2.2, ay - 3, 4.4, 7);
       g.fillStyle = '#7a3a10'; g.fillRect(px - 0.7, ay - 5.2, 1.4, 5); // boom
       g.fillStyle = '#20262b'; g.fillRect(px - 1.6, ay + 1.2, 3.2, 2.2); // cab roof
-      if (r.load) this.roof(g, boxColor(sim.containers.get(r.load)), px - 6.1, ay - 6.6, 12.2, 2.44, s, 1);
+      if (r.load) { const lc = sim.containers.get(r.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), px - hb, ay - 6.6, hb * 2, 2.44, s, 1); }
       this.label(g, r.name, px - 2.2, ay + 7.4, this.f(2.2, true));
     }
 
@@ -557,18 +560,19 @@ export class WorldRenderer {
     g.strokeStyle = '#2b1210'; g.lineWidth = 0.3; g.stroke();
     g.fillStyle = '#4d5459'; g.fillRect(x0 + 10, cy - hb + 1.2, call.loa - 14, call.beam - 2.4); // main deck
     call.bays.forEach((bay) => {
-      const bx = call.x + bay.dx;
-      if (bay.hatch === 'closed') this.roof(g, COLORS.hatch, bx - 6.3, rowY(3) - 1.5, 12.6, rowY(4) - rowY(3) + 3, this.cam.scale, 1);
-      else { g.fillStyle = '#15191c'; g.fillRect(bx - 6.3, rowY(3) - 1.5, 12.6, rowY(4) - rowY(3) + 3); }
+      const bx = call.x + bay.dx, hw = bay.size === 20 ? 3.25 : 6.3;
+      if (bay.hatch === 'closed') this.roof(g, COLORS.hatch, bx - hw, rowY(3) - 1.5, hw * 2, rowY(4) - rowY(3) + 3, this.cam.scale, 1);
+      else { g.fillStyle = '#15191c'; g.fillRect(bx - hw, rowY(3) - 1.5, hw * 2, rowY(4) - rowY(3) + 3); }
       const rows = new Map<number, string | null>();
       bay.deck.forEach((st, i) => rows.set(call.deckRows[i], st.length ? st[st.length - 1] : null));
       if (bay.hatch !== 'closed') bay.hold.forEach((st, i) => { if (!rows.get(call.holdRows[i])) rows.set(call.holdRows[i], st.length ? st[st.length - 1] : null); });
       for (const [rowNo, id] of rows) {
         if (!id) continue;
-        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(bx - 6.1 + 0.6, rowY(rowNo) - 1.15 + 0.6, 12.2, 2.3);
-        this.roof(g, boxColor(sim.containers.get(id)), bx - 6.1, rowY(rowNo) - 1.15, 12.2, 2.3, this.cam.scale, 1);
+        const bc = sim.containers.get(id), hb = boxHalf(bc);
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(bx - hb + 0.6, rowY(rowNo) - 1.15 + 0.6, hb * 2, 2.3);
+        this.roof(g, boxColor(bc), bx - hb, rowY(rowNo) - 1.15, hb * 2, 2.3, this.cam.scale, 1);
       }
-      if (this.cam.scale >= 3) this.label(g, String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1, this.f(2.2));
+      if (this.cam.scale >= 3) this.label(g, String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1, this.f(bay.size === 20 ? 1.8 : 2.2));
     });
     // Accommodation aft (white superstructure, shadow) and funnel.
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x1 - 15 + 2.5, cy - 7 + 2.5, 9, 14);
@@ -582,7 +586,8 @@ export class WorldRenderer {
     const n = spine.length - 1;
     const front = spine[n], back = spine[0];
     const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
-    const boxPts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
+    // A 20' box rides at the rear of the 40' chassis (about half the box section).
+    const boxPts = spine.slice(0, Math.max(2, Math.round(n * (box && boxHalf(box) < 5 ? 0.42 : 0.78))));
     // Shadow, chassis, then the box roof.
     g.lineCap = 'butt';
     g.save(); g.translate(0.55, 0.55); g.strokeStyle = PLAN.shadow; g.lineWidth = 2.5; poly(g, spine); g.stroke(); g.restore();
@@ -631,7 +636,7 @@ export class WorldRenderer {
     const k = 1 + Math.max(0, hz) / 60;
     g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2.2, 6, 4.4);
     if (c.load === 'HATCH') this.roof(g, COLORS.hatch, x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k, this.cam.scale, 1);
-    else if (c.load) this.roof(g, boxColor(sim.containers.get(c.load)), x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k, this.cam.scale, 1);
+    else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, this.cam.scale, 1); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     this.label(g, c.name, x - 3, 53, this.f(2.6, true));
   }

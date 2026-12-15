@@ -72,7 +72,10 @@ export interface WI {
 }
 
 export interface VesselBay {
-  bayNo: number; // even = 40' bay, e.g. 2 -> "02"
+  bayNo: number; // even = 40' bay ("02"), odd = 20' bay ("01", "03")
+  /** Position (40'-long hatch section) index, bow to stern; two 20' bays share a position and its hatch cover. */
+  pos: number;
+  size: 20 | 40;
   dx: number; // centre x relative to ship origin
   hold: string[][]; // [rowIdx] bottom->top
   deck: string[][];
