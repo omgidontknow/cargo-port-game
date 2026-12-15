@@ -20,6 +20,10 @@ let started = false;
 const SHORT_CAUSE: Record<string, string> = { tractor: 'no tractors', yard: 'slow yard', late: 'late box', blocked: 'blocked', down: 'broken down' };
 /** Paused by a call (not by the player): the Needs-you list says so and offers Carry on. */
 let callPause = false;
+/** Calls answered without changing anything ("leave it"), so their cards close. */
+const acked = new Set<string>();
+/** Open calls still waiting for an answer (counted while Needs you is drawn). */
+let openAsks = 0;
 let slowAck = -1; // the slow-yard call the player has answered (by its start time)
 
 /** Text selected inside this element (the player is copying): leave it alone until they're done. */
@@ -303,8 +307,20 @@ lanesEl.addEventListener('pointerup', (e) => {
 lanesEl.addEventListener('pointercancel', () => { drag?.ghost?.remove(); drag = null; refresh(true); });
 
 // ------------------------------------------------------------------ side panel: needs-you, selected bay, radio
+/** Answers to a call: once every open call has one, a game paused for calls carries on by itself. */
+const ANSWERS = new Set(['call3', 'rsY', 'rsN', 'short', 'slowOk', 'slowLater', 'give', 'ack']);
 function act(a: string): void {
+  actInner(a);
+  const k = a.split(':')[0];
+  if (ANSWERS.has(k) && callPause && paused) {
+    needs(); // recount open calls now, not at the next redraw
+    if (openAsks === 0) { paused = false; callPause = false; toast('Carrying on'); }
+    refresh(true);
+  }
+}
+function actInner(a: string): void {
   const [k, v] = a.split(':');
+  if (k === 'ack') { acked.add(a.slice(4)); refresh(true); return; }
   if (k === 'feed') send({ c: 'feed', crane: Number(v) });
   else if (k === 'call3') send({ c: 'callSTS3' });
   else if (k === 'rsY') send({ c: 'restow', bay: Number(v), accept: true });
@@ -335,28 +351,30 @@ document.querySelector('aside')!.addEventListener('click', (e) => {
 
 function needs(): string {
   let h = '';
+  openAsks = 0;
+  const ask = (html: string) => { openAsks++; h += html; };
   // A slow yard: loads for two bays come slowly, so the crane on them will wait for tractors.
   const sy = sim.slowYard;
   if (sy && slowAck !== sy.until) {
     const bays = sy.bays.map(BAY_LABEL).join(' and '), owners = [...new Set(sy.bays.map((b) => ownerOf(b)?.name).filter(Boolean))].join('/');
     const onNow = sy.bays.find((b) => sim.cranes.some((c) => c.work?.bay === b || (c.queue[0] === b && Math.abs(c.pos - b) < 0.01)));
-    h += `<div class="card ask"><span class="t">Slow yard · bays ${bays}</span><p>The yard is digging boxes out of block C. Until about ${clock(sy.said)} (the yard's guess), every load for bays ${bays} takes ~3 min longer to reach the quay, so ${owners || 'their crane'} will stand waiting there once it gets to their loads (discharges aren't affected).</p>
+    ask(`<div class="card ask"><span class="t">Slow yard · bays ${bays}</span><p>The yard is digging boxes out of block C. Until about ${clock(sy.said)} (the yard's guess), every load for bays ${bays} takes ~3 min longer to reach the quay, so ${owners || 'their crane'} will stand waiting there once it gets to their loads (discharges aren't affected).</p>
       <p class="sb">Your call: move those bays to the back of their crane's line, so it works others while the yard digs${onNow !== undefined ? ` (it's on ${BAY_LABEL(onNow)} now: leaving costs a gantry move and leaves the bay half done)` : ''}. Or carry on: they may only reach the loads after the digging is over.</p>
-      <div class="row"><button class="primary" data-act="slowLater">Work them later</button><button data-act="slowOk">Leave the plan</button><button data-act="sel:${sy.bays[0]}">Show bay</button></div></div>`;
+      <div class="row"><button class="primary" data-act="slowLater">Work them later</button><button data-act="slowOk">Leave the plan</button><button data-act="sel:${sy.bays[0]}">Show bay</button></div></div>`);
   }
   // A crane blocked by its neighbour for 3 min+.
-  for (const c of sim.cranes) if (c.blockedBy >= 0 && sim.t - c.blockedSince >= 180 && c.queue.length) {
+  for (const c of sim.cranes) if (c.blockedBy >= 0 && sim.t - c.blockedSince >= 180 && c.queue.length && !acked.has(`block:${c.id}:${c.queue[0]}`)) {
     const by = sim.cranes[c.blockedBy], bay = c.queue[0];
-    h += `<div class="card ask"><span class="t">${c.name} blocked · bay ${BAY_LABEL(bay)}</span><p>${c.name} can't reach bay ${BAY_LABEL(bay)}: ${by.name} is in the way${by.work ? ` working ${BAY_LABEL(by.work.bay)}` : ''}. Cranes can't pass and keep a bay apart.</p><div class="row"><button class="primary" data-act="give:${bay}/${by.id}">Give ${BAY_LABEL(bay)} to ${by.name}</button><button data-act="sel:${bay}">Show bay</button></div></div>`;
+    ask(`<div class="card ask"><span class="t">${c.name} blocked · bay ${BAY_LABEL(bay)}</span><p>${c.name} can't reach bay ${BAY_LABEL(bay)}: ${by.name} is in the way${by.work ? ` working ${BAY_LABEL(by.work.bay)}` : ''}. Cranes can't pass and keep a bay apart.</p><div class="row"><button class="primary" data-act="give:${bay}/${by.id}">Give ${BAY_LABEL(bay)} to ${by.name}</button><button data-act="ack:block:${c.id}:${bay}">Let it wait</button><button data-act="sel:${bay}">Show bay</button></div></div>`);
   }
   for (const b of sim.bays) {
-    if (b.restow?.state === 'asked') h += `<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. Answer by ${clock(b.restow.until)}.</p><div class="row"><button class="primary" data-act="rsY:${b.i}">Accept</button><button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div></div>`;
-    if (b.late && !b.late.arrived && !b.late.dropped) h += `<div class="card ask"><span class="t">Late box · bay ${BAY_LABEL(b.i)}</span><p>Fenmoor's reefer is the last deck load in bay ${BAY_LABEL(b.i)}. ETA ${clock(b.late.eta)} (they usually run late). Wait for it, work other bays meanwhile, or sail without it.</p><div class="row"><button data-act="go">Wait for it</button><button data-act="short:${b.i}">Sail without it</button><button data-act="sel:${b.i}">Show bay</button></div></div>`;
+    if (b.restow?.state === 'asked') ask(`<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. Answer by ${clock(b.restow.until)}.</p><div class="row"><button class="primary" data-act="rsY:${b.i}">Accept</button><button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div></div>`);
+    if (b.late && !b.late.arrived && !b.late.dropped && !acked.has(`late:${b.i}`)) ask(`<div class="card ask"><span class="t">Late box · bay ${BAY_LABEL(b.i)}</span><p>Fenmoor's reefer is the last deck load in bay ${BAY_LABEL(b.i)}. ETA ${clock(b.late.eta)} (they usually run late). Wait for it, work other bays meanwhile, or sail without it.</p><div class="row"><button data-act="ack:late:${b.i}">Wait for it</button><button data-act="short:${b.i}">Sail without it</button><button data-act="sel:${b.i}">Show bay</button></div></div>`);
   }
   const s2 = sim.cranes[1], s3 = sim.cranes[2];
-  if (s2.state === 'down' && !sim.sts3Called) h += `<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button></div></div>`;
+  if (s2.state === 'down' && !sim.sts3Called && !acked.has('down')) ask(`<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button><button data-act="ack:down">Do without it</button></div></div>`);
   if (s3.state === 'idle' && !s3.queue.length && !sim.done) h += `<div class="card ask"><span class="t">STS3 has no bays</span><p>It's on the berth with a paid gang. Drag a bay onto its lane, or pick a bay and send it.</p></div>`;
-  if (paused && callPause && started && !sim.done) h = `<div class="card paused"><b>Paused for a call.</b> Decide below, or let it run. <div class="row"><button class="primary" data-act="go">▶ Carry on</button></div></div>` + h;
+  if (paused && callPause && started && !sim.done) h = `<div class="card paused"><b>Paused for a call.</b> Answer below and it carries on, or let it run as it is. <div class="row"><button class="primary" data-act="go">▶ Carry on</button></div></div>` + h;
   return `<h3>Needs you</h3>${h || '<div class="card sb">Nothing right now. Calls that need a decision appear here, and the game pauses for them.</div>'}`;
 }
 function bayCard(): string {
@@ -410,6 +428,7 @@ function frame(now: number): void {
       if (autoPause && sim.radio.length > seenRadio && sim.radio.slice(seenRadio).some((r) => r.tone === 'warn' || r.tone === 'bad')) {
         seenRadio = sim.radio.length; paused = true; callPause = true; acc = 0;
         toast(innerWidth < 820 ? 'Paused: a call needs you (see below the ship)' : 'Paused: a call needs you (see Needs you, right)');
+        refresh(true); // the call's card shows with the pause, not a redraw later
         if (innerWidth < 820) $('needs').scrollIntoView({ behavior: 'smooth', block: 'start' });
         break;
       }
@@ -450,7 +469,7 @@ $('sheet').addEventListener('click', (e) => {
   if (a.dataset.go === 'close') $('sheet').hidden = true;
 });
 function restart(s: number): void {
-  seed = s; sim = new QuaySim(seed); selBay = -1; radioN = -1; seenRadio = 0; callPause = false; slowAck = -1; marksKey = ''; started = false; paused = true;
+  seed = s; sim = new QuaySim(seed); selBay = -1; radioN = -1; seenRadio = 0; callPause = false; slowAck = -1; acked.clear(); marksKey = ''; started = false; paused = true;
   history.replaceState(null, '', `?seed=${seed}`);
   brief();
 }
