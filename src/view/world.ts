@@ -649,7 +649,10 @@ export class WorldRenderer {
     if (c.load === 'HATCH') this.roof(g, COLORS.hatch, x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k, this.cam.scale, 1);
     else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, this.cam.scale, 1); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
-    this.label(g, c.name, x - 3, 53, this.f(2.6, true));
+    // Names: zoomed out they outgrow the gap between cranes, so odd cranes drop a line when a neighbour is close.
+    const nf = this.f(2.6, true); g.font = nf;
+    const nw = g.measureText(c.name).width, near = multi && sim.cranes.some((o) => o !== c && Math.abs(o.x - c.x) < nw + 1);
+    this.label(g, c.name, x - 3, near && c.id % 2 ? 53 + Math.max(2.6, 10 / this.cam.scale) * 1.15 : 53, nf);
     // Status tag over the boom tip (several cranes): what it is doing, in words.
     if (multi && this.cam.scale >= 2.6) {
       const st = craneTag(sim, c), ty0 = c.id % 2 ? -50.4 : -45.2;
