@@ -46,7 +46,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     if (!T || along) { g.fillText(t, x, y); return; }
     g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillText(t, 0, 0); g.restore();
   };
-  const flow = D.flow, qe = D.quayEnd;
+  const qe = D.quayEnd;
   const Bk = (p: Vec) => D.block(p), Qy = (p: Vec) => D.quay(p), Ld = (p: Vec) => D.land(p);
 
   // Ground, water, quay apron (the quay runs along the top of the diagram).
@@ -57,17 +57,11 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   g.strokeStyle = '#9aa5ad'; g.lineWidth = 0.3;
   for (const ry of [L.laneY.railSea, L.laneY.railLand]) line(g, -10, ry, qe, ry);
   g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(-10, 5.5, qe + 10, 7);
-  if (F && flow) {
+  if (F) {
     // Outside the terminal fence: the public roads come in from below.
     g.fillStyle = SCHEM.outside; g.fillRect(vx0, FLOW_FENCE, vx1 - vx0, Math.max(0, vy1 - FLOW_FENCE));
     g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
     line(g, -20, FLOW_FENCE, 4, FLOW_FENCE); line(g, 16, FLOW_FENCE, 321, FLOW_FENCE); line(g, 333, FLOW_FENCE, 430, FLOW_FENCE);
-    g.setLineDash([]);
-  } else if (F) {
-    // Outside the terminal fence: the public road down the west edge.
-    g.fillStyle = SCHEM.outside; g.fillRect(vx0, 60, -24 - vx0, Math.max(0, vy1 - 60));
-    g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
-    line(g, -24, 60, -24, 66); line(g, -24, 86, -24, 302); line(g, -24, 334, -24, 372);
     g.setLineDash([]);
   }
   if (c.hl.zone !== null) { const z = sim.yard.g.zones[c.hl.zone]; g.fillStyle = 'rgba(86,180,233,0.07)'; g.fillRect(...rectVia(Bk, z.x0, 100, z.x1, 126)); }
@@ -90,7 +84,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     else g.strokeRect(a.x - 1.6, Math.min(a.y, b.y), 3.2, Math.abs(b.y - a.y));
     g.fillStyle = SCHEM.label;
     if (st.kind === 'yard') {
-      if (flow) { g.textAlign = 'center'; tx(st.name, (a.x + b.x) / 2, 127.5); g.textAlign = 'left'; } else tx(st.name, 208, (a.y + b.y) / 2 + 1);
+      g.textAlign = 'center'; tx(st.name, (a.x + b.x) / 2, 127.5); g.textAlign = 'left';
     }
     else if (s >= 3.5 && st.kind !== 'gate' && horiz) tx(st.name, Math.min(a.x, b.x) + 0.6, a.y - 2.2);
   }
@@ -119,7 +113,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.strokeStyle = '#c9b458'; g.lineWidth = 0.6; line(g, pg.x, pg.y - 4.5, pg.x, pg.y + 4.5);
   }
 
-  // Yard block (L shape: runs north-south, west of the yard road; flow shape: as on the site plan).
+  // Yard block (as on the site plan, shifted with the quay).
   const y = sim.yard;
   for (let bb = 0; bb < y.g.bays; bb++) for (let r = 0; r < y.g.rows; r++) {
     const st = y.stacks[bb][r];
@@ -249,7 +243,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   // Labels.
   const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left', along = false) => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly, along); g.textAlign = 'left'; };
   g.fillStyle = SCHEM.label;
-  lab('Tractor pool', flow ? 30 : 60, flow ? 115 : 80, 3.4);
+  lab('Tractor pool', 30, 115, 3.4);
   { const sp = sim.yardQueueSpots(); const tail = sp[sp.length - 1] - 8.75 - 2, a = D.onLink(sim.layout.serviceLink, tail).p, b = D.onLink(sim.layout.serviceLink, tail - 1).p; g.fillStyle = '#f2b134';
     // Above (or before) the tail of the queue, centred on the lane, whichever way the lane runs here.
     lab(`Yard queue ${sim.yardQueue.length}/${sp.length}`, a.x, Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? a.y - 1 : a.y - 2.4, 2.6, 'center'); g.fillStyle = SCHEM.label; }
@@ -259,19 +253,21 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     else lab(sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 0, 15.3, 3, 'left', true);
     if (sim.cranes.length === 1 || s >= 3.5) lab('Through lane', 0, ly.through - 1.7, 3, 'left', true);
   }
-  if (flow) lab('Block A', 162, 114, 3.4, 'right'); else lab('Block A', 150, 180, 3.4, 'right');
-  if (F && flow) {
+  lab('Block A', 162, 114, 3.4, 'right');
+  if (F) {
     g.fillStyle = '#b7c2ca';
     const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
-    lab('In-gate', 362, 240, 3.4, 'right'); lab('Trouble window', 366, 222, 3.4, 'right'); lab('Truck holding', 385, 165, 3.4, 'right');
-    lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-    lab(T ? '← to the motorway' : '↓ to the motorway', 14, 276, 3); lab(T ? '→ from the motorway' : '↑ from the motorway', 331, 286, 3);
-  } else if (F) {
-    g.fillStyle = '#b7c2ca';
-    const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
-    lab('In-gate', -24, 302.5, 3.4); lab('Trouble window', 65, 289, 3.4); lab('Truck holding', 92, 299, 3.4);
-    lab('Out road', 97, 200, 3); lab('Yard exit', 100, 68, 3); lab('Out-gate (OCR)', pg.x, 66, 3, 'center');
-    lab('↓ to the motorway', -46, 196, 3); lab('↑ from the motorway', -46, 374, 3);
+    if (T) {
+      // Turned: the in-gate runs down the left edge, the trouble window across the bottom. Anchors are flow units
+      // (x is screen down, -y is screen right), text upright.
+      lab('In-gate', 349, 236, 3.4); lab('Trouble window', 440, 215, 3.4, 'center'); lab('Truck holding', 371, 150, 3.4, 'center');
+      lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
+      lab('← to the motorway', 14, 276, 3); lab('→ from the motorway', 336, 288, 3);
+    } else {
+      lab('In-gate', 362, 240, 3.4, 'right'); lab('Trouble window', 366, 222, 3.4, 'right'); lab('Truck holding', 385, 165, 3.4, 'right');
+      lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
+      lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331, 286, 3);
+    }
   }
   if (T) g.restore();
 }

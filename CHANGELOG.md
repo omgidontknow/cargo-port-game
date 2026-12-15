@@ -11,6 +11,9 @@
 - One-crane scenarios play exactly as before.
 - Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
 
+### Schematic: the L is retired (owner request)
+- One-crane scenarios on a phone now use the turned shape too, so every schematic reads ship, yard, gate. The L put the gate beside the yard; it showed a phone ~25% bigger, which the owner traded for consistency.
+
 ### Text is always selectable (owner rule)
 - The clock, terminal bar, pulse, ticker, inspector and radio/log panel no longer redraw while you press in them or while text is selected in them, and the clock only rewrites when it changes. Console parts already skipped redraws under a selection; they now also hold while the pointer is down and when the selection ends inside them. Added to the polish bar in CLAUDE.md.
 

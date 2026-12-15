@@ -3,19 +3,16 @@ import { buildLayout } from '../src/sim/layout';
 import { Diagram } from '../src/view/diagram';
 import { polyDist } from '../src/sim/geometry';
 
-/** Known, documented exceptions (metres drawn minus true): short connectors where the L bends. */
-const ALLOW: Record<string, number> = { 'YX.0': 12, road190: 12, through: 6.5, 'QE.1': 4.5, 'YE.0': 2, 'YX.1': 3, eastConn: 4 };
-
 describe('schematic diagram', () => {
-  for (const flow of [false, true]) for (const landside of [false, true]) for (const tractors of [5, 6]) {
+  for (const landside of [false, true]) for (const tractors of [5, 6]) {
     const L = buildLayout({ zones: 2, tractors, landside });
-    const D = new Diagram(L, flow);
-    const tag = `${flow ? 'flow' : 'L'}, ${landside ? 'landside' : 'quay only'}, ${tractors} tractors`;
+    const D = new Diagram(L);
+    const tag = `${landside ? 'landside' : 'quay only'}, ${tractors} tractors`;
     it(`draws every road at its true length (${tag})`, () => {
       let tTrue = 0, tDrawn = 0;
       for (const l of L.net.links) {
         const diff = Math.abs(D.lines[l.id].length - l.line.length);
-        const allow = (flow ? undefined : ALLOW[l.name]) ?? Math.max(0.6, l.line.length * 0.02);
+        const allow = Math.max(0.6, l.line.length * 0.02);
         expect(diff, `${l.name}: true ${l.line.length.toFixed(1)}, drawn ${D.lines[l.id].length.toFixed(1)}`).toBeLessThanOrEqual(allow);
         tTrue += l.line.length; tDrawn += D.lines[l.id].length;
       }
@@ -37,12 +34,7 @@ describe('schematic diagram', () => {
         expect(hit(D.lines[a.id].pts, D.lines[b.id].pts), `${a.name} x ${b.name}`).toBe(false);
       }
     });
-    if (!flow) it(`is more compact than the site plan on a tall screen (${tag})`, () => {
-      const [x0, y0, x1, y1] = L.bounds, [a0, b0, a1, b1] = D.bounds;
-      const fit = (w: number, h: number) => Math.min(700 / w, 850 / h);
-      expect(fit(a1 - a0, b1 - b0) / fit(x1 - x0, y1 - y0)).toBeGreaterThan(1.3);
-    });
-    if (flow) it(`puts the yard between the ship and the gate (${tag})`, () => {
+    it(`puts the yard between the ship and the gate (${tag})`, () => {
       const yard = L.net.links.filter((l) => /^yard\d+\.road$/.test(l.name)).map((l) => D.lines[l.id].pts[0].y);
       const gate = L.net.links.filter((l) => /^ingate\./.test(l.name)).map((l) => D.lines[l.id].pts[0].y);
       for (const y of yard) { expect(y).toBeGreaterThan(40); if (gate.length) expect(y).toBeLessThan(Math.min(...gate)); }
@@ -63,7 +55,7 @@ describe('schematic diagram', () => {
 describe('schematic diagram, flow turned for tall screens', () => {
   for (const landside of [false, true]) for (const cranes of [1, 3]) {
     const L = buildLayout({ zones: cranes > 1 ? 4 : 2, tractors: cranes > 1 ? 12 : 6, landside, cranes });
-    const D = new Diagram(L, true, true), W = new Diagram(L, true);
+    const D = new Diagram(L, true), W = new Diagram(L);
     const tag = `${landside ? 'landside' : 'quay only'}, ${cranes} crane${cranes > 1 ? 's' : ''}`;
     it(`is the wide shape a quarter turn clockwise: ship on the right, gate on the left (${tag})`, () => {
       const [a0, b0, a1, b1] = D.bounds, [x0, y0, x1, y1] = W.bounds;
@@ -71,6 +63,11 @@ describe('schematic diagram, flow turned for tall screens', () => {
       const ship = D.p({ x: 150, y: -10 }), yard = D.p({ x: 250, y: 110 });
       expect(ship.x).toBeGreaterThan(yard.x);
       if (landside) { const gate = L.net.links.filter((l) => /^ingate\./.test(l.name)).map((l) => D.out(D.lines[l.id].pts[0]).x); for (const g of gate) expect(g).toBeLessThan(yard.x); }
+    });
+    it(`shows bigger than the site plan on a tall screen (${tag})`, () => {
+      const [x0, y0, x1, y1] = L.bounds, [a0, b0, a1, b1] = D.bounds;
+      const fit = (w: number, h: number) => Math.min(390 / w, 480 / h);
+      expect(fit(a1 - a0, b1 - b0) / fit(x1 - x0, y1 - y0)).toBeGreaterThan(1.15);
     });
     it(`maps taps back onto the same road (${tag})`, () => {
       for (const l of L.net.links) {
