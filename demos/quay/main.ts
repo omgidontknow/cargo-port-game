@@ -627,7 +627,7 @@ function brief(): void {
   <h4>Questions this demo should answer</h4>${QUESTIONS}
   <h4>How real is this?</h4>
   <ul class="small">${REALISM.map(([t, s]) => `<li><span class="tag ${t}">${t}</span>${s}</li>`).join('')}</ul>
-  <p class="small">The other Phase 2 demo: <a href="../bay/" style="color:var(--accent)">crane seat</a> (one bay, from STS1's cab).</p>
+  <p class="small">The other Phase 2 demos: <a href="../bay/" style="color:var(--accent)">crane seat</a> (one bay, from STS1's cab) and <a href="../berths/" style="color:var(--accent)">shift manager</a> (two ships, one rail of cranes).</p>
   <div class="btns">${first ? '<button class="primary" data-go="start">Start the night</button>' : '<button class="primary" data-go="close">Back to the night</button>'}<button data-go="new">Different night</button></div>`);
 }
 /** The customers grade, explained: what happened and, short of an A, what would have earned it. */

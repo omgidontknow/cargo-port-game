@@ -245,3 +245,10 @@ Real world: the quay crane does not wait for a specific yard slot; the terminal 
 Game: when the crane is about to land a box and no transfer point is free (or others are already queued), the tractor takes a place in the yard queue, leaves the crane and waits at the east end of the crane lane. The head takes the next free TP in any zone (the queue is served before new export pickups). Up to 4 queue; then the crane waits ("yard queue full"). Export pickups don't book a TP with a tractor stuck behind the queue on the crane lane (deadlock guard). With 5–6 tractors in today's scenarios the queue rarely passes 2: the crane then waits for tractors instead.
 Confidence: medium
 Status: open
+
+## A-034 Shift manager demo (two berths, one rail)
+Tag: REAL (cranes on one rail can't pass; tide-bound sailings; anchoring for a berth; the shift manager moves cranes and gangs), SIMPLIFIED (interchangeable gangs; contiguous bay blocks per crane; one yard block per ship; pooled tractors with a 1.6× share for a favoured berth), INVENTED (every time and size: 110 s a move, 4 min boom up/down, 25 s per bay of gantry, 15 min gang walk, 45 min overtime call-out with a 4 h minimum, 20 min last box to lines off, 30 min to berth the next ship, the 7% forecast allowance for tractors bunching, the night's events and their ranges)
+Real world: cranes share the quay rail and must keep apart; moving one between berths is routine and costs some minutes with the boom raised. Overtime call-outs with minimum paid hours are common in port labour agreements, but the terms vary by port: unverified for Coldharbour. Semi-diurnal tides come about every 12 h 25 min.
+Game: branch preview only (`demos/berths/`), to test the shift-manager seat before it's planned into the game.
+Confidence: medium for the shape, low for every number
+Status: open

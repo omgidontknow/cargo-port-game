@@ -307,7 +307,7 @@ function brief(): void {
   <h4>Questions this demo should answer</h4>${QUESTIONS}
   <h4>How real is this?</h4>
   <ul class="small">${REALISM.map(([t, s]) => `<li><span class="tag ${t}">${t}</span>${s}</li>`).join('')}</ul>
-  <p class="small">The other Phase 2 demo: <a href="../quay/" style="color:var(--accent)">quay supervisor</a> (now with tractor gangs).</p>
+  <p class="small">The other Phase 2 demos: <a href="../quay/" style="color:var(--accent)">quay supervisor</a> (now with tractor gangs) and <a href="../berths/" style="color:var(--accent)">shift manager</a> (two ships, one rail of cranes).</p>
   <div class="btns">${first ? '<button class="primary" data-go="start">Start</button>' : '<button class="primary" data-go="close">Back to the bay</button>'}<button data-go="new">Different night</button></div>`);
 }
 function debrief(): void {

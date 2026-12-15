@@ -42,4 +42,5 @@ _Updated before every merge to `main`._
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
 4. Owner explores two new demos on the branch preview, each with its questions: `demos/bay/` (crane seat) and the quay demo's tractor gangs. Then answers plan Q3 (fold 2a into 2b?) and Q4 (keep, fold in or drop the crane and dispatcher stints).
-5. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, Q1 (ships vary) and Q2 (yes) answered; Q3 and Q4 wait for the demos. Demo stays on the branch preview (`demos/quay/`). Gate part 3 parked by the owner ("it has its charms").
+5. Owner tries the shift manager demo (`demos/berths/`, branch preview): two ships, one rail of cranes, three gangs; its brief lists 5 questions.
+6. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, Q1 (ships vary) and Q2 (yes) answered; Q3 and Q4 wait for the demos. Demo stays on the branch preview (`demos/quay/`). Gate part 3 parked by the owner ("it has its charms").

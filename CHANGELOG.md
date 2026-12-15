@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Shift manager demo: two ships, one rail (branch preview only; owner: "build the two-ship demo")
+- New demo `demos/berths/`: you're the shift manager. MV Coldharbour Star (berth 1, 8 bays, sail by 06:00) and MV Kestrel (berth 2, 6 bays, off by 03:00 for the tide) share four cranes on one rail, three gangs and ten pooled tractors. STS4 is parked with no gang; STS3 on Kestrel has a trainee.
+- Your levers: cross an end crane to the other berth (boom up, gantry, boom down), park an end crane to free its gang, man a parked crane, call the overtime gang (45 min, 4 h minimum) and send it home, favour a berth with tractors. Each berth's supervisor re-splits the bays when cranes come or go.
+- Calls that pause: the pilot moves the tide, Arno's agent gives an ETA (firmed up later), a crane breaks down (the engineer's guess, not the truth), cranes run out of work. Every answer shows when each ship would sail, against its deadline; hover or hold to see it in the KPI bar.
+- Crane lanes grouped by berth with each ship's deadline and forecast lines, a fixed now line, and a quay view with both hulls, the cranes on one rail, tractors and the two yard blocks.
+- Debrief: grades for the Star's window, Kestrel's tide, Arno's wait at anchor and overtime paid, with "For an A", where the time went, and a best per night.
+- The quay and crane-seat briefs link to it.
+
 ### Yard console: orders and tooltips (owner requests)
 - New "RS1 orders · now and queued" heading over the Now and Queued box. Codex: Orders (the moves you give your machine; TP jobs are what vehicles ask for).
 - Tap the Now line to show the move in progress on the block plan, like a queued order.

@@ -309,3 +309,20 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Customers grade explained** (owner): the debrief lists the cause of anything short of an A (short-shipped box, restows declined or missed, exports rolled by an on-board restow) and the fix. Rolled exports are other shippers' boxes left behind, so they cost the grade (B). All restow requests count; none asked no longer caps it at B.
 - **Pauses**: only calls with a card pause. Replies to your own answers and news (an unanswered restow expiring) don't.
 
+## 2026-12-15 · Shift manager demo: two ships competing for cranes, gangs and tractors (owner: "the quay role really works when there are multiple berthed ships competing…"; "build the two-ship demo")
+- Built as a separate demo (`demos/berths/`) one seat above the quay supervisor, rather than adding a second ship to the quay demo: the levers are different (which ship gets which crane, gangs, overtime) and the berth supervisors split the bays for you. If the owner wants both, the two seats can meet later (Q2 in the brief).
+- Forecasts are honest about what the manager knows: the engineer's guess for a breakdown, the agent's ETA for Arno (not the true arrival), and a 7% allowance for tractors bunching. Measured over 4 seeds: crossing STS2 to Kestrel and back forecast within ~10 min of what happened, apart from breakdowns nobody saw coming. A crossing to Kestrel is forecast assuming it comes back when she's done (what a manager would do next), and says so on the button.
+- Tuned so no plan is free: doing nothing misses Kestrel's tide on 5–6 of 6 nights; crossing STS2 makes the tide but makes the Star tighter or late; the overtime gang usually makes both but costs at least 4 h (a late breakdown on Kestrel can still beat it). Tests check this, plus the rail rules (order, gap, never more cranes than gangs) on every plan.
+- Taps are never lost: panels don't re-render while a pointer is down on them.
+- §7 checklist:
+  1. Pillars: meaningful decisions with trade-offs, soft information, see it going wrong, trace it back.
+  2. Decisions: which ship gets which crane and when; overtime or not; when to send it home; tractor priority. Several good answers (cross early, cross late, overtime).
+  3. On the map: tap a crane on the quay or its lane; the answers sit on the crane card and the call cards. The lanes are the main view, as in the quay demo.
+  4. Soft information: tide moves, Arno's ETA firms up, the engineer's guess. Conflicting goals: the Star's window vs Kestrel's tide vs overtime cost vs Arno.
+  5. Seeing it go wrong: header and KPI bar go red, forecast and deadline lines on each berth, a card pauses the game.
+  6. Tracing back: each answer shows both ships' sail times before you choose; the debrief lists the waits by crane and cause and says what would have earned an A.
+  7. Automation: the berth supervisors' split is rule-based (balanced contiguous blocks) and re-done on every change; not configurable here (a question for the owner).
+  8. Decision density: a call every 30–60 min of game time plus the opening choice; 1×–3× speed for the rest.
+  9. Calm to pressure: the opening is calm (Kestrel's problem is visible from the start, not urgent); the tide call, breakdown and Arno's ETA come later.
+  10. Realism: A-034. Every number is INVENTED; the overtime terms vary by port.
+  11. Polish: cranes keep the gap and never pass (tested); labels fit on a phone; no page errors in the smoke.
