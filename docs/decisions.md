@@ -329,3 +329,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Crane lanes: chips abut; a gap means real lost time (owner request)
 - The move to a bay is part of that bay's chip (as a crane plan counts it), so consecutive bays touch. Visible gaps are reserved for time the crane can't work: clash waits, away, crossing, breakdown. Alternative: draw the gantry move as its own sliver; rejected, it's ~1 min and would read as a gap.
+
+## 2026-12-15 · Shift manager: deadlines shown as last box aboard (owner request)
+- The cranes work to the last box; the ship's sailing (window) or off-berth time (tide) comes ~20 min later. Showing sailing times made the lanes read wrong (chips ending 20 min before the forecast line). Now everything the cranes control is shown as last box, with the sailing reason beside it. Grades still judge the sailing, which is the same test shifted by 20 min. REAL: ships sail after cargo completion plus lashing checks and pilotage; the 20 min is INVENTED (A-034).

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Shift manager: one deadline, the last box aboard (owner: confused by "ship off", "window" and "tide")
+- Every deadline and forecast in the shift manager demo is now the **last box aboard**: header, KPIs, berth headings, the lane lines and labels, call cards, answer previews, the quay view, brief and debrief. The sailing (the Star's 06:00 window) or off-berth time (Kestrel's tide) is shown next to it as the reason, 20 min later (lashing checks, pilot aboard, lines off).
+- So the bay chips now end on the forecast line, and the red dashed line is the time they must end by.
+
 ### Demo crane lanes: no gaps between bays (owner request)
 - Bay chips on the STS strips (quay and shift manager demos) now touch: the gantry move to a bay is counted in that bay's chip, and the 2 px spacers are gone. A gap now only means real time with no bay: a clash wait (red band), or the crane away, crossing or broken down.
 - Shift manager on a phone: chips show bay numbers only (the berth heading names the ship).

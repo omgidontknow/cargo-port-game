@@ -2,7 +2,7 @@
  * Shift manager demo: page, drawing and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { BerthSim, START, RAIL_W, RAIL_E, OT_ARRIVE_S, GANG_WALK_S, OT_MIN_H, REALISM, CAUSE_TEXT, bayLabel, clock, dur, type Crane, type Cmd, type DevCall, type Ship } from './sim';
+import { BerthSim, START, SAIL_PREP_S, RAIL_W, RAIL_E, OT_ARRIVE_S, GANG_WALK_S, OT_MIN_H, REALISM, CAUSE_TEXT, bayLabel, clock, dur, type Crane, type Cmd, type DevCall, type Ship } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -24,6 +24,12 @@ let openAsks = 0;
 /** An option under the pointer: its forecast for both ships, shown in the KPI bar. */
 let pv: { star: number; kes: number; label: string } | null = null;
 const mins = (s: number) => Math.round(s / 60);
+// The deadline the cranes work to is the LAST BOX aboard: after it, ~20 min of lashing checks, pilot aboard and lines off
+// before she sails (the Star, Northline's window) or is off the berth (Kestrel, the tide). Forecasts arrive as sailing times.
+const lastBy = (s: Ship) => s.deadline - SAIL_PREP_S;
+const lb = (sail: number) => sail - SAIL_PREP_S;
+const prepM = SAIL_PREP_S / 60;
+const sailWhy = (s: Ship) => (s.kind === 'tide' ? `off the berth ${clock(s.deadline)} for the tide` : `sails ${clock(s.deadline)}, ${s.line}'s window`);
 const SHORT: Record<string, string> = { tractor: 'no tractors', blocked: 'blocked', down: 'broken down' };
 
 function held(el: HTMLElement): boolean { const sel = getSelection(); return !!sel && !sel.isCollapsed && !!sel.anchorNode && el.contains(sel.anchorNode); }
@@ -74,7 +80,7 @@ function craneOpts(c: Crane): Opt[] {
 function effect(o: Opt): string {
   const [star, kes] = sim.ships, now = { star: sim.sailAt(0), kes: sim.sailAt(1) };
   const d = (a: number, b: number) => { if (!isFinite(a) || !isFinite(b)) return ''; const m = mins(a - b); return m ? ` <span class="${m > 0 ? 'bad' : 'ok'}">${m > 0 ? '+' : '−'}${Math.abs(m)}</span>` : ''; };
-  const s = (sh: Ship, v: number, base: number) => sh.sailed ? `${sh.short === 'S' ? 'Star' : 'Kestrel'} gone` : !isFinite(v) ? `<span class="bad">${sh.short === 'S' ? 'Star' : 'Kestrel'}: no crane</span>` : `<span class="${v > sh.deadline ? 'bad' : 'ok'}">${sh.short === 'S' ? 'Star' : 'Kestrel'} ~${clock(v)}</span>${d(v, base)}`;
+  const s = (sh: Ship, v: number, base: number) => sh.sailed ? `${sh.short === 'S' ? 'Star' : 'Kestrel'} gone` : !isFinite(v) ? `<span class="bad">${sh.short === 'S' ? 'Star' : 'Kestrel'}: no crane</span>` : `<span class="${v > sh.deadline ? 'bad' : 'ok'}">${sh.short === 'S' ? 'Star' : 'Kestrel'} ~${clock(lb(v))}</span>${d(v, base)}`;
   return `${s(star, o.star, now.star)} · ${s(kes, o.kes, now.kes)}`;
 }
 function optBtn(o: Opt, primary = false): string {
@@ -148,7 +154,7 @@ function draw(): void {
     const nm = P < 22 ? s.name.replace('MV ', '').replace('Coldharbour ', '') : s.name;
     ctx.fillText(nm, x0, Y.hullTop - 4);
     ctx.textAlign = 'right'; ctx.fillStyle = late ? '#ffb79f' : '#8fd3ae';
-    ctx.fillText(`${s.kind === 'tide' ? 'tide' : 'sail by'} ${clock(s.deadline)}`, x1 + P * 0.6, Y.hullTop - 4);
+    ctx.fillText(`last box by ${clock(lastBy(s))} · ${s.kind === 'tide' ? 'tide' : 'sails'} ${clock(s.deadline)}`, x1 + P * 0.6, Y.hullTop - 4);
     for (const i of s.bays) {
       const b = sim.bays[i], cx = bx(b.pos), w = P * 0.8, hx = cx - w / 2;
       ctx.fillStyle = '#22323c'; rr(hx, Y.hullTop + 4, w, Y.hullBot - Y.hullTop - 8, 2); ctx.fill();
@@ -222,14 +228,14 @@ function fitLabel(w: number, ...opts: string[]): string { for (const o of opts) 
 function kpis(): string {
   const [star, kes] = sim.ships;
   const k = (lab: string, val: string, tip: string, cls = '') => `<div class="kpi ${cls}" title="${tip}"><small>${lab}</small><b>${val}</b></div>`;
-  const sv = (s: Ship, v: number) => s.sailed ? `${s.missedTide ? 'missed tide' : 'sailed'} ${clock(s.sailed)}` : isFinite(v) ? `~${clock(v)}` : 'no crane';
+  const sv = (s: Ship, v: number) => s.sailed ? `${s.missedTide ? 'missed tide' : 'sailed'} ${clock(s.sailed)}` : isFinite(v) ? `~${clock(lb(v))}` : 'no crane';
   const fS = pv ? pv.star : sim.sailAt(0), fK = pv ? pv.kes : sim.sailAt(1);
   const spare = (s: Ship, v: number) => (isFinite(v) ? mins(s.deadline - v) : -999);
   const sS = spare(star, fS), sK = spare(kes, fK);
   const arno = sim.arno.told ? Math.max(0, mins(sim.offBerth(fK) + 1800 - sim.arno.eta)) : 0; // from the agent's ETA, not the true arrival
   const gangsUsed = sim.cranes.filter((c) => c.berth).length;
   const pvTag = pv ? ` <span class="dl">if: ${pv.label}</span>` : '';
-  return `<div class="kpis">${k('Star sails', `${sv(star, fS)} <span class="sb">${star.sailed ? '' : sS >= 0 ? `${dur(sS)} spare` : `${dur(-sS)} late`}</span>`, `Must sail by ${clock(star.deadline)} (Northline's window). Forecast: the last crane on the Star, plus ${20} min to lines off.`, star.sailed ? '' : sS >= 0 ? 'ok' : 'bad')}${k('Kestrel off', `${sv(kes, fK)} <span class="sb">${kes.sailed ? '' : sK >= 0 ? `${dur(sK)} to the tide` : 'misses the tide'}</span>`, `Must be off the berth by ${clock(kes.deadline)} for the tide; miss it and she waits ~12½ h for the next one.`, kes.sailed ? (kes.missedTide ? 'bad' : '') : sK >= 0 ? 'ok' : 'bad')}${sim.arno.told ? k('Arno', arno ? `anchors ~${dur(arno)}` : `berths ${clock(Math.max(sim.arno.eta, sim.offBerth(fK) + 1800))}`, `MV Arno, ETA ${clock(sim.arno.eta)} (the agent's word). She can berth 30 min after Kestrel is off.`, arno ? 'arno warn' : 'ok') : ''}${k('Gangs', `${gangsUsed}/${sim.gangs()}${sim.ot.called && !sim.ot.released ? ' <span class="sb">incl. overtime</span>' : ''}`, 'Gangs on cranes / gangs on shift. A crane needs a gang to work.')}${sim.ot.called ? k('Overtime', `${sim.otHours().toFixed(1)} h`, `Overtime gang hours paid (at least ${OT_MIN_H})`) : ''}${pvTag ? `<div class="kpi" style="border-color:var(--warn)"><small>Preview</small><b class="dl" style="font-size:12px">${pv!.label}</b></div>` : ''}</div>`;
+  return `<div class="kpis">${k('Star last box', `${sv(star, fS)} <span class="sb">${star.sailed ? '' : sS >= 0 ? `${dur(sS)} spare` : `${dur(-sS)} late`}</span>`, `The Star's last box must be aboard by ${clock(lastBy(star))}: she ${sailWhy(star)}, and needs ${prepM} min after the last box for lashing checks, pilot and lines off. Forecast: when her last crane finishes.`, star.sailed ? '' : sS >= 0 ? 'ok' : 'bad')}${k('Kestrel last box', `${sv(kes, fK)} <span class="sb">${kes.sailed ? '' : sK >= 0 ? `${dur(sK)} spare` : 'misses the tide'}</span>`, `Kestrel's last box must be aboard by ${clock(lastBy(kes))}: she must be ${sailWhy(kes)} (${prepM} min after the last box for lashing checks, pilot and lines off). Miss the tide and she waits ~12½ h for the next one.`, kes.sailed ? (kes.missedTide ? 'bad' : '') : sK >= 0 ? 'ok' : 'bad')}${sim.arno.told ? k('Arno', arno ? `anchors ~${dur(arno)}` : `berths ${clock(Math.max(sim.arno.eta, sim.offBerth(fK) + 1800))}`, `MV Arno, ETA ${clock(sim.arno.eta)} (the agent's word). She can berth 30 min after Kestrel is off.`, arno ? 'arno warn' : 'ok') : ''}${k('Gangs', `${gangsUsed}/${sim.gangs()}${sim.ot.called && !sim.ot.released ? ' <span class="sb">incl. overtime</span>' : ''}`, 'Gangs on cranes / gangs on shift. A crane needs a gang to work.')}${sim.ot.called ? k('Overtime', `${sim.otHours().toFixed(1)} h`, `Overtime gang hours paid (at least ${OT_MIN_H})`) : ''}${pvTag ? `<div class="kpi" style="border-color:var(--warn)"><small>Preview</small><b class="dl" style="font-size:12px">${pv!.label}</b></div>` : ''}</div>`;
 }
 function lanes(): void {
   const head = innerWidth < 820 ? 104 : 168;
@@ -249,8 +255,8 @@ function lanes(): void {
     if (!berth && !cs.length) continue;
     if (ship) {
       const fc = sim.sailAt(ship.id), sp = isFinite(fc) ? mins(ship.deadline - fc) : -999;
-      const state = ship.sailed ? `<span class="${ship.missedTide ? 'bad' : 'ok'}">${ship.missedTide ? `missed the tide · sails ${clock(ship.sailed)}` : `sailed ${clock(ship.sailed)}`}</span>` : ship.doneAt ? `<span class="ok">finished · lines off ~${clock(fc)}</span>` : !cs.length ? '<span class="bad">no crane</span>' : `sails ~${clock(fc)} <span class="${sp >= 0 ? 'ok' : 'bad'}">${sp >= 0 ? `${dur(sp)} spare` : `${dur(-sp)} late`}</span>`;
-      h += `<div class="bh"><b style="color:${SHIP_COL[ship.id]}">Berth ${berth} · ${ship.name}</b><span class="tag2">${ship.line}</span><span class="sb">${ship.kind === 'tide' ? 'off by' : 'sail by'} ${clock(ship.deadline)}${ship.kind === 'tide' ? ' (tide)' : ''}</span>${state}<span class="sb">${sim.movesLeft(ship.id)} moves left</span></div>`;
+      const state = ship.sailed ? `<span class="${ship.missedTide ? 'bad' : 'ok'}">${ship.missedTide ? `missed the tide · sails ${clock(ship.sailed)}` : `sailed ${clock(ship.sailed)}`}</span>` : ship.doneAt ? `<span class="ok">last box aboard ${clock(ship.doneAt)} · ${ship.kind === 'tide' ? 'off' : 'sails'} ~${clock(fc)}</span>` : !cs.length ? '<span class="bad">no crane</span>' : `forecast ~${clock(lb(fc))} <span class="${sp >= 0 ? 'ok' : 'bad'}">${sp >= 0 ? `${dur(sp)} spare` : `${dur(-sp)} late`}</span>`;
+      h += `<div class="bh"><b style="color:${SHIP_COL[ship.id]}">Berth ${berth} · ${ship.name}</b><span class="tag2">${ship.line}</span><span class="dlx">last box by <b>${clock(lastBy(ship))}</b></span><span class="sb" title="${prepM} min after the last box: lashing checks, pilot aboard, lines off">${sailWhy(ship)}</span>${state}<span class="sb">${sim.movesLeft(ship.id)} moves left</span></div>`;
     } else h += `<div class="bh"><b>Parked</b><span class="sb">no gang</span></div>`;
     for (const c of cs) {
       const plan = sim.plan(c), fc = plan.length ? plan[plan.length - 1].end : 0;
@@ -275,20 +281,21 @@ function lanes(): void {
       });
       if (ship && !ship.sailed) {
         const f = sim.sailAt(ship.id);
-        if (isFinite(f)) h += `<div class="vline done ${f > ship.deadline ? 'bad' : 'ok'}" style="left:${pct(f)}%" title="${ship.name} lines off ~${clock(f)}"></div>`;
-        h += `<div class="vline" style="left:${pct(ship.deadline)}%" title="${ship.kind === 'tide' ? 'Tide' : 'Window'}: ${clock(ship.deadline)}"></div>`;
+        if (isFinite(f)) h += `<div class="vline done ${f > ship.deadline ? 'bad' : 'ok'}" style="left:${pct(lb(f))}%" title="${ship.name}: last box forecast ~${clock(lb(f))}"></div>`;
+        h += `<div class="vline" style="left:${pct(lastBy(ship))}%" title="${ship.name}: last box by ${clock(lastBy(ship))} (${sailWhy(ship)})"></div>`;
       }
       h += `<div class="vline now" style="left:${pct(sim.t)}%"></div></div></div>`;
     }
     if (ship && !ship.sailed && !ship.doneAt) {
       const f = sim.sailAt(ship.id);
       if (isFinite(f)) {
-        const nm = ship.short === 'S' ? 'Star' : 'Kestrel', dl = `${ship.kind === 'tide' ? 'tide' : 'window'} ${clock(ship.deadline)}`, cls = f > ship.deadline ? 'bad' : 'ok';
-        const edge = (p: number) => `left:${p}%;transform:translateX(${p > 80 ? '-95%' : p < 12 ? '-5%' : '-50%'})`;
-        const gapPx = (Math.abs(pct(ship.deadline) - pct(f)) / 100) * trackW, need = (`${nm} off ~00:00`.length + dl.length) * 3.6 + 16;
+        const nm = ship.short === 'S' ? 'Star' : 'Kestrel', dl = `last box by ${clock(lastBy(ship))}`, cls = f > ship.deadline ? 'bad' : 'ok';
+        const edge = (p: number) => `left:${p}%;transform:translateX(-${p}%)`; // anchored so it never runs off either end
+        const pf = pct(lb(f)), pd = pct(lastBy(ship));
+        const gapPx = (Math.abs(pd - pf) / 100) * trackW, need = (`${nm} last box ~00:00`.length + dl.length) * 3.6 + 16;
         h += gapPx < need
-          ? `<div class="axis foot"><span class="done ${cls}" style="${edge(pct(f))}">${nm} off ~${clock(f)} <em style="color:#ffb79f;font-weight:400;font-style:normal">· ${dl}</em></span></div>`
-          : `<div class="axis foot"><span class="done ${cls}" style="${edge(pct(f))}">${nm} off ~${clock(f)}</span><span class="win" style="color:#ffb79f;${edge(pct(ship.deadline))}">${dl}</span></div>`;
+          ? `<div class="axis foot"><span class="done ${cls}" style="${edge(pf)}">${nm} last box ~${clock(lb(f))} <em style="color:#ffb79f;font-weight:400;font-style:normal">· by ${clock(lastBy(ship))}</em></span></div>`
+          : `<div class="axis foot"><span class="done ${cls}" style="${edge(pf)}">${nm} last box ~${clock(lb(f))}</span><span class="win" style="color:#ffb79f;${edge(pd)}">${dl}</span></div>`;
       }
     }
   }
@@ -340,12 +347,12 @@ function needs(): string {
   // Kestrel heading past her tide.
   if (!kes.doneAt && fK > kes.deadline && sim.t > START + 60) {
     const opts = bestOpts((o) => o.kes < fK - 60).sort((a, b) => (a.kes <= kes.deadline ? 0 : 1) - (b.kes <= kes.deadline ? 0 : 1) || a.star - b.star).slice(0, 3);
-    ask(`kes:${kes.deadline}`, `<div class="card ask"><span class="t">Kestrel will miss the tide</span><p>On the forecast she's off ~${isFinite(fK) ? clock(fK) : 'never'}; the pilot needs her off by <b>${clock(kes.deadline)}</b>. Miss it and she sits on berth 2 for the next tide (~12½ h), and Arno anchors behind her.</p><div class="acts">${opts.map((o, i) => optBtn(o, i === 0)).join('') || '<span class="sb">No crane move helps on its own now.</span>'}${prioOpts().filter((o) => o.act === 'prio:2').map((o) => optBtn(o)).join('')}<button data-act="ack:kes:${kes.deadline}">Leave it</button></div><p class="sb">Under each answer: when each ship would sail. Hover or hold one to see it in the bar above the lanes.</p></div>`);
+    ask(`kes:${kes.deadline}`, `<div class="card ask"><span class="t">Kestrel will miss the tide</span><p>Her last box is forecast aboard ~${isFinite(fK) ? clock(lb(fK)) : 'never'}. It must be aboard by <b>${clock(lastBy(kes))}</b> for her to be off the berth by ${clock(kes.deadline)}, when the pilot takes her out on the tide. Miss it and she sits on berth 2 for the next tide (~12½ h), and Arno anchors behind her.</p><div class="acts">${opts.map((o, i) => optBtn(o, i === 0)).join('') || '<span class="sb">No crane move helps on its own now.</span>'}${prioOpts().filter((o) => o.act === 'prio:2').map((o) => optBtn(o)).join('')}<button data-act="ack:kes:${kes.deadline}">Leave it</button></div><p class="sb">Under each answer: when each ship's last box would be aboard. Hover or hold one to see it in the bar above the lanes.</p></div>`);
   }
   // The Star heading past her window.
   if (!star.doneAt && fS > star.deadline && sim.t > START + 60) {
     const opts = bestOpts((o) => o.star < fS - 60).sort((a, b) => a.star - b.star).slice(0, 3);
-    ask(`star:${Math.floor(fS / 900)}`, `<div class="card ask"><span class="t">The Star will be late</span><p>Forecast: she sails ~${isFinite(fS) ? clock(fS) : 'never'}, past Northline's <b>${clock(star.deadline)}</b> window.</p><div class="acts">${opts.map((o, i) => optBtn(o, i === 0)).join('') || '<span class="sb">No crane move helps on its own now.</span>'}${prioOpts().filter((o) => o.act === 'prio:1').map((o) => optBtn(o)).join('')}<button data-act="ack:star:${Math.floor(fS / 900)}">Leave it</button></div></div>`);
+    ask(`star:${Math.floor(fS / 900)}`, `<div class="card ask"><span class="t">The Star will be late</span><p>Her last box is forecast aboard ~${isFinite(fS) ? clock(lb(fS)) : 'never'}, past <b>${clock(lastBy(star))}</b>: she'd miss her ${clock(star.deadline)} sailing (Northline's window).</p><div class="acts">${opts.map((o, i) => optBtn(o, i === 0)).join('') || '<span class="sb">No crane move helps on its own now.</span>'}${prioOpts().filter((o) => o.act === 'prio:1').map((o) => optBtn(o)).join('')}<button data-act="ack:star:${Math.floor(fS / 900)}">Leave it</button></div></div>`);
   }
   // A breakdown.
   for (const c of sim.cranes) if (c.state === 'down') {
@@ -363,7 +370,7 @@ function needs(): string {
   return `<h3>Needs you</h3>${h || '<div class="card sb">Nothing right now. Calls that need a decision appear here, and the game pauses for them.</div>'}`;
 }
 function craneCard(): string {
-  if (selCrane < 0) return `<div class="card sb">Tap a crane on the quay or its lane to see what it could do: cross to the other berth, park it, or man it. Each answer shows when each ship would sail.</div>`;
+  if (selCrane < 0) return `<div class="card sb">Tap a crane on the quay or its lane to see what it could do: cross to the other berth, park it, or man it. Each answer shows when each ship's last box would be aboard.</div>`;
   const c = sim.cranes[selCrane];
   const plan = sim.plan(c);
   const info = c.berth ? `berth ${c.berth} · ${plan.length ? `${plan.map((p) => bayLabel(sim.bays[p.bay], sim.ships)).join(', ')} · done ~${clock(plan[plan.length - 1].end)}` : 'no work'}` : 'parked, no gang';
@@ -385,7 +392,7 @@ function header(): void {
     const el = $(s.id ? 'fcK' : 'fcS'), f = sim.sailAt(s.id), late = !isFinite(f) || f > s.deadline;
     el.className = `stat ${s.sailed ? (s.missedTide ? 'late' : '') : late ? 'late' : 'ok'}`;
     const nm = s.id ? 'Kestrel' : 'Star';
-    el.innerHTML = s.sailed ? `${nm} ${s.missedTide ? 'missed tide' : `sailed ${clock(s.sailed)}`}` : `${nm} ~${isFinite(f) ? clock(f) : '--:--'}${ph ? '' : ` <small>${s.kind === 'tide' ? 'tide' : 'by'} ${clock(s.deadline)}</small>`}`;
+    el.innerHTML = s.sailed ? `${nm} ${s.missedTide ? 'missed tide' : `sailed ${clock(s.sailed)}`}` : `${nm} last box ~${isFinite(f) ? clock(lb(f)) : '--:--'}${ph ? '' : ` <small>by ${clock(lastBy(s))}</small>`}`;
   }
   $('pause').textContent = paused ? '▶' : '⏸';
 }
@@ -472,12 +479,13 @@ function brief(): void {
   sheet(`<div class="kick">Phase 2 demo · night ${seed}</div><h2>Shift manager, two berths</h2>
   <p>Two ships alongside tonight, one rail of four cranes, three gangs, ${sim.nTractors} tractors. You don't split the bays (each berth's supervisor does that): you decide <b>which ship gets which crane</b>.</p>
   <ul>
-    <li><b>Berth 1: ${star.name}</b> (${star.line}), ${sim.movesLeft(0)} moves, must sail by <b>${clock(star.deadline)}</b>. STS1 and STS2 on her.</li>
-    <li><b>Berth 2: ${kes.name}</b> (${kes.line}), ${sim.movesLeft(1)} moves, must be off by <b>${clock(kes.deadline)}</b> for the tide. Only STS3 on her, with a trainee. Miss the tide and she waits ~12½ h, and the next ship (Arno) anchors behind her.</li>
+    <li><b>Deadlines are for the last box aboard.</b> After it, a ship needs ~${prepM} min (lashing checks, pilot aboard, lines off) before she sails. The lanes show each crane's bays against that last-box line.</li>
+    <li><b>Berth 1: ${star.name}</b> (${star.line}), ${sim.movesLeft(0)} moves, last box aboard by <b>${clock(lastBy(star))}</b> (she ${sailWhy(star)}). STS1 and STS2 on her.</li>
+    <li><b>Berth 2: ${kes.name}</b> (${kes.line}), ${sim.movesLeft(1)} moves, last box aboard by <b>${clock(lastBy(kes))}</b> (she must be ${sailWhy(kes)}). Only STS3 on her, with a trainee. Miss the tide and she waits ~12½ h, and the next ship (Arno) anchors behind her.</li>
     <li><b>Cross a crane</b> between berths: only the end crane next to the other berth can (cranes can't pass). Boom up, gantry, boom down: ~10 min with no moves.</li>
     <li><b>Gangs:</b> STS4 is parked with no gang. Park a crane to free its gang, or call the <b>overtime gang</b> (~45 min to get in, ${OT_MIN_H} h minimum).</li>
     <li><b>Tractors</b> are pooled: favour one berth to give its cranes a bigger share.</li>
-    <li><b>Calls come in</b>: the pilot's tide call, Arno's ETA, a breakdown. The game pauses; each answer shows when each ship would sail.</li>
+    <li><b>Calls come in</b>: the pilot's tide call, Arno's ETA, a breakdown. The game pauses; each answer shows when each ship's last box would be aboard.</li>
   </ul>
   <p class="small">Graded on: the Star's window, Kestrel's tide, Arno's wait at anchor, and overtime paid.</p>
   <h4>Questions this demo should answer</h4>${QUESTIONS}
@@ -498,8 +506,8 @@ function debrief(): void {
   <h2>Star ${s.starLate <= 0 ? `sailed ${clock(star.sailed)}, on time` : `sailed ${clock(star.sailed)}, ${s.starLate} min late`} · Kestrel ${s.missedTide ? 'missed the tide' : `off ${clock(kes.sailed)}`}</h2>
   <div class="big">${s.total}<span class="small"> / 1000 ${s.total > best ? (best ? '· new best for this night' : '') : `· best ${best}`}</span></div>
   <table class="res">
-    <tr><th>Star</th><td>${g(s.grades.star)}</td><td>${why(s.grades.star, s.starLate <= 0 ? `On time, ${-s.starLate} min to spare.` : `${s.starLate} min past ${clock(star.deadline)}.`, 'give the Star her cranes back sooner, or add one (the overtime gang)')}</td></tr>
-    <tr><th>Kestrel</th><td>${g(s.grades.kestrel)}</td><td>${why(s.grades.kestrel, s.missedTide ? `Missed the ${clock(kes.deadline)} tide: she sat on berth 2 for the next one.` : `Off ${s.kesSpare} min before the tide.`, 'get a second crane on her early enough (cross STS2, or man STS4)')}</td></tr>
+    <tr><th>Star</th><td>${g(s.grades.star)}</td><td>${why(s.grades.star, `Last box aboard ${clock(star.doneAt)} (by ${clock(lastBy(star))}), sailed ${clock(star.sailed)}: ${s.starLate <= 0 ? `on time, ${-s.starLate} min to spare` : `${s.starLate} min past her ${clock(star.deadline)} window`}.`, 'give the Star her cranes back sooner, or add one (the overtime gang)')}</td></tr>
+    <tr><th>Kestrel</th><td>${g(s.grades.kestrel)}</td><td>${why(s.grades.kestrel, s.missedTide ? `Last box aboard ${kes.doneAt ? clock(kes.doneAt) : 'never'}, after ${clock(lastBy(kes))}: she missed the ${clock(kes.deadline)} tide and sat on berth 2 for the next one.` : `Last box aboard ${clock(kes.doneAt)} (by ${clock(lastBy(kes))}), off the berth ${s.kesSpare} min before the tide.`, 'get a second crane on her early enough (cross STS2, or man STS4)')}</td></tr>
     <tr><th>Arno</th><td>${g(s.grades.arno)}</td><td>${why(s.grades.arno, s.arnoWait ? `Anchored ${dur(s.arnoWait)} waiting for berth 2.` : 'Berthed without waiting.', 'have Kestrel off at least 30 min before Arno arrives')}</td></tr>
     <tr><th>Overtime</th><td>${g(s.grades.cost)}</td><td>${why(s.grades.cost, s.otH ? `${s.otH.toFixed(1)} h of overtime gang paid (${OT_MIN_H} h minimum).` : 'No overtime.', s.otH > OT_MIN_H ? 'send the overtime gang home as soon as a gang is free' : 'manage with the three shift gangs')}</td></tr>
   </table>
