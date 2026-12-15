@@ -1,0 +1,446 @@
+/**
+ * Quay supervisor demo: page, drawing and input. The sim (sim.ts) is headless; this file only reads it and sends
+ * commands. Branch preview only.
+ */
+import { QuaySim, BAY_LABEL, N_BAYS, YARD_X, WINDOW_END, START, REALISM, CAUSE_TEXT, clock, type Crane, type Cmd, type Task } from './sim';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
+const CRANE_COL = ['#56b4e9', '#e69f00', '#cc79a7'];
+const params = new URLSearchParams(location.search);
+let seed = Number(params.get('seed')) || 1 + Math.floor(Math.random() * 9999);
+let sim = new QuaySim(seed);
+let speed = 90, paused = true, autoPause = true, acc = 0;
+let selBay = -1;
+let seenRadio = 0;
+let started = false;
+
+// ------------------------------------------------------------------ commands
+function send(cmd: Cmd): void {
+  const err = sim.command(cmd);
+  if (err) toast(err, true);
+  refresh(true);
+}
+let toastT = 0;
+function toast(text: string, err = false): void {
+  const el = $('toast'); el.textContent = text; el.className = err ? 'err' : ''; toastT = performance.now() + 2600;
+}
+
+/** "Next" for a crane: after the bay it's on now, or first if it isn't working one. */
+function nextIndex(c: Crane): number { return c.queue.length && (c.work || Math.abs(c.pos - c.queue[0]) < 0.01) ? 1 : 0; }
+const present = (c: Crane) => c.state !== 'away';
+const ownerOf = (bay: number) => sim.cranes.find((c) => c.queue.includes(bay));
+
+// ------------------------------------------------------------------ ship strip (canvas)
+let W = 0, H = 0, P = 0;
+const bx = (i: number) => (i + 2.7) * P; // bay index → x (yard at YARD_X sits at the left)
+const Y = { hullTop: 0, hullBot: 0, rail: 0, lane0: 0, laneGap: 0, deck: 0 };
+function resize(): void {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0);
+  P = W / (N_BAYS + 4.6);
+  Y.hullTop = H * 0.1; Y.hullBot = H * 0.56; Y.deck = Y.hullTop + (Y.hullBot - Y.hullTop) * 0.42;
+  Y.rail = H * 0.62; Y.lane0 = H * 0.7; Y.laneGap = Math.max(7, H * 0.055);
+}
+addEventListener('resize', () => { resize(); refresh(true); });
+$('marks').addEventListener('click', (e) => { const m = (e.target as HTMLElement).closest<HTMLElement>('.mk'); if (m) select(Number(m.dataset.bay)); });
+
+function rr(x: number, y: number, w: number, h: number, r: number): void { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+const left = (tk: Task[], pred: (t: Task) => boolean) => tk.filter(pred).reduce((a, t) => a + t.n, 0);
+
+function draw(): void {
+  ctx.clearRect(0, 0, W, H);
+  // Water and quay.
+  const g = ctx.createLinearGradient(0, 0, 0, Y.rail);
+  g.addColorStop(0, '#0d2333'); g.addColorStop(1, '#123247');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, Y.rail - 6);
+  ctx.fillStyle = '#2a3136'; ctx.fillRect(0, Y.rail - 6, W, H - Y.rail + 6);
+  ctx.fillStyle = '#353d43'; ctx.fillRect(0, Y.rail - 6, W, 3);
+  ctx.strokeStyle = '#4b555c'; ctx.lineWidth = 1;
+  for (const y of [Y.rail - 1, Y.rail + 9]) { ctx.beginPath(); ctx.moveTo(P * 1.9, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // Yard at the west end.
+  const yx = bx(YARD_X);
+  ctx.fillStyle = '#1e2529'; ctx.fillRect(0, Y.rail - 6, P * 1.85, H);
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) {
+    ctx.fillStyle = ['#7f5a3a', '#3f6b8a', '#6b7a3a', '#8a4a4a'][(r + k) % 4];
+    ctx.fillRect(yx - P * 0.62 + k * P * 0.42, Y.lane0 - 4 + r * Y.laneGap * 0.9, P * 0.36, Y.laneGap * 0.7);
+  }
+  ctx.fillStyle = '#9aa8b3'; ctx.font = '600 11px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('YARD', yx, H - 6);
+  if (sim.slowYard) { ctx.fillStyle = '#f0b84a'; ctx.fillText('digging', yx, Y.rail + 4); }
+  // Hull.
+  const x0 = bx(-0.75), x1 = bx(N_BAYS - 0.25);
+  ctx.fillStyle = '#1c2a33'; ctx.strokeStyle = '#4f6270'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x0 - P * 0.5, Y.hullTop + 10); ctx.quadraticCurveTo(x0 - P * 0.6, Y.hullTop, x0, Y.hullTop);
+  ctx.lineTo(x1 + P * 0.2, Y.hullTop); ctx.quadraticCurveTo(x1 + P * 1.3, (Y.hullTop + Y.hullBot) / 2, x1 + P * 0.2, Y.hullBot);
+  ctx.lineTo(x0, Y.hullBot); ctx.quadraticCurveTo(x0 - P * 0.6, Y.hullBot, x0 - P * 0.5, Y.hullBot - 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c9d4dc'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'right';
+  ctx.fillText('MV COLDHARBOUR STAR', x1 + P * 0.2, Y.hullTop - 4);
+  // Bays: what's left to come off (blue) and to go on (amber), deck above the hatch line, hold below.
+  const maxDeck = 12, maxHold = 14;
+  for (const b of sim.bays) {
+    const cx = bx(b.i), w = P * 0.8, hx = cx - w / 2;
+    const sel = b.i === selBay, own = ownerOf(b.i);
+    ctx.fillStyle = sel ? '#2c3d2c' : '#22323c'; rr(hx, Y.hullTop + 4, w, Y.hullBot - Y.hullTop - 8, 3); ctx.fill();
+    if (sel) { ctx.strokeStyle = '#f0e442'; ctx.lineWidth = 2; ctx.stroke(); }
+    const deckH = Y.deck - Y.hullTop - 10, holdH = Y.hullBot - Y.deck - 10;
+    const dOff = left(b.tasks, (t) => t.k === 'dis' && t.deck), dOn = left(b.tasks, (t) => t.k === 'load' && t.deck);
+    const hOff = left(b.tasks, (t) => t.k === 'dis' && !t.deck), hOn = left(b.tasks, (t) => t.k === 'load' && !t.deck);
+    const rs = left(b.tasks, (t) => t.k === 'restow');
+    const bar = (x: number, base: number, room: number, n: number, max: number, col: string) => {
+      if (n <= 0) return; const h = Math.max(2, (Math.min(n, max) / max) * room);
+      ctx.fillStyle = col; rr(x, base - h, w * 0.4 - 2, h, 2); ctx.fill();
+    };
+    bar(hx + 2, Y.deck - 4, deckH, dOff + rs, maxDeck, rs ? '#d07fe0' : '#4f9fd6');
+    bar(hx + w * 0.5 + 1, Y.deck - 4, deckH, dOn, maxDeck, '#e0a73c');
+    bar(hx + 2, Y.hullBot - 6, holdH, hOff, maxHold, '#3c7eaa');
+    bar(hx + w * 0.5 + 1, Y.hullBot - 6, holdH, hOn, maxHold, '#b9862e');
+    // Hatch cover: on (a slab across the bay) or landed on the quay.
+    if (b.hatch === 'on') { ctx.fillStyle = '#8d9aa3'; ctx.fillRect(hx - 1, Y.deck - 2, w + 2, 4); }
+    else if (b.hatch === 'off') { ctx.fillStyle = '#6d7a83'; ctx.fillRect(hx + 2, Y.rail + 13, w - 4, 4); ctx.strokeStyle = '#6d7a8388'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(hx, Y.deck); ctx.lineTo(hx + w, Y.deck); ctx.stroke(); ctx.setLineDash([]); }
+    // Label + moves left; owner colour underline.
+    const rem = sim.remaining(b.i);
+    ctx.textAlign = 'center'; ctx.font = '700 12px system-ui'; ctx.fillStyle = rem ? '#e8edf1' : '#6f7d88';
+    ctx.fillText(BAY_LABEL(b.i), cx, Y.hullBot + 14);
+    ctx.font = '11px system-ui'; ctx.fillStyle = '#9fb0bc';
+    if (!rem) { ctx.fillStyle = '#6fd39a'; ctx.font = '700 14px system-ui'; ctx.fillText('✓', cx, Y.deck + 5); }
+    if (own && rem) { ctx.fillStyle = CRANE_COL[own.id]; ctx.fillRect(hx + 2, Y.hullBot + 18, w - 4, 3); }
+  }
+  // Tractors: four lanes (two out, two back); laden ones carry a box.
+  const atBay = new Map<number, number>();
+  for (const tr of sim.tractors) {
+    let x = sim.tractorX(tr), lane: number;
+    if (tr.state === 'atCrane') { const k = atBay.get(tr.bay) ?? 0; atBay.set(tr.bay, k + 1); lane = 0; x = tr.bay + (k - 0.5) * 0.36; }
+    else if (tr.state === 'toCrane') lane = 1 + (tr.id % 2) * 0;
+    else if (tr.state === 'toYard') lane = 2 + (tr.id % 2);
+    else { lane = (tr.id % 4); x = YARD_X + 0.55 + ((tr.id / 4) | 0) * 0.32; }
+    const px = bx(x), py = Y.lane0 + lane * Y.laneGap + (tr.state === 'toCrane' ? (tr.id % 2) * Y.laneGap * 0.45 : 0);
+    const tw = Math.min(20, P * 0.5), th = Math.max(5, Y.laneGap * 0.55);
+    ctx.fillStyle = '#e7d36a'; rr(px - tw / 2, py, tw * 0.32, th, 1.5); ctx.fill();
+    ctx.fillStyle = '#4b5359'; ctx.fillRect(px - tw / 2 + tw * 0.34, py + th * 0.35, tw * 0.66, th * 0.4);
+    if (tr.laden) { ctx.fillStyle = tr.kind === 'dis' ? '#4f9fd6' : '#e0a73c'; ctx.fillRect(px - tw / 2 + tw * 0.34, py - 1, tw * 0.66, th * 0.8); }
+  }
+  // Cranes: legs on the rail, boom out over the ship, trolley moving when working.
+  for (const c of sim.cranes) {
+    if (!present(c)) continue;
+    const cx = bx(c.pos), col = CRANE_COL[c.id], lw = P * 0.46;
+    ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.fillRect(cx - lw, Y.hullTop - 2, lw * 2, Y.rail - Y.hullTop + 8); ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx - lw, Y.rail + 8); ctx.lineTo(cx - lw, Y.hullTop - 6); ctx.moveTo(cx + lw, Y.rail + 8); ctx.lineTo(cx + lw, Y.hullTop - 6); ctx.stroke();
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - lw, Y.hullTop - 6); ctx.lineTo(cx + lw, Y.hullTop - 6); ctx.moveTo(cx - lw, Y.rail - 14); ctx.lineTo(cx + lw, Y.rail - 14); ctx.stroke();
+    let ty = Y.rail - 20;
+    if (c.state === 'work') { const ph = (c.timer % 110) / 110; ty = Y.deck + (Y.rail - 20 - Y.deck) * (0.5 + 0.5 * Math.cos(ph * Math.PI * 2)); }
+    ctx.fillStyle = '#f3f6f8'; ctx.fillRect(cx - lw * 0.55, ty - 3, lw * 1.1, 6);
+    // Name + state tag under the rail.
+    const tag = c.state === 'down' ? 'DOWN' : c.state === 'wait' ? (c.cause === 'tractor' ? 'no tractor' : c.cause === 'yard' ? 'slow yard' : c.cause === 'late' ? 'late box' : c.cause === 'blocked' ? 'blocked' : '') : c.state === 'gantry' ? 'moving' : '';
+    ctx.font = '700 11px system-ui'; ctx.textAlign = 'center';
+    const tw = Math.max(ctx.measureText(c.name).width, tag ? ctx.measureText(tag).width : 0) + 10;
+    ctx.fillStyle = 'rgba(10,14,17,.88)'; rr(cx - tw / 2, Y.rail + 12, tw, tag ? 28 : 16, 4); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = col; ctx.fillText(c.name, cx, Y.rail + 24);
+    if (tag) { ctx.fillStyle = c.state === 'down' ? '#ff8a66' : '#f0b84a'; ctx.font = '600 10px system-ui'; ctx.fillText(tag, cx, Y.rail + 36); }
+  }
+  // STS3 coming: an arrow at the east end.
+  const s3 = sim.cranes[2];
+  if (s3.state === 'away' && sim.sts3Called) {
+    ctx.fillStyle = CRANE_COL[2]; ctx.font = '600 11px system-ui'; ctx.textAlign = 'right';
+    ctx.fillText(`STS3 → here ${clock(s3.arriveAt)}`, W - 6, Y.rail - 10);
+  }
+}
+
+// Markers over the strip: things that need a decision, pinned to their bay.
+let marksKey = '';
+function marks(): void {
+  const items: { bay: number; cls: string; icon: string; tip: string }[] = [];
+  for (const b of sim.bays) {
+    if (b.late && !b.late.arrived && !b.late.dropped) items.push({ bay: b.i, cls: 'bad', icon: '⏱', tip: `Late box, ETA ${clock(b.late.eta)}` });
+    if (b.restow?.state === 'asked') items.push({ bay: b.i, cls: '', icon: '↺', tip: `Restow request, answer by ${clock(b.restow.until)}` });
+    if (sim.slowYard?.bays.includes(b.i)) items.push({ bay: b.i, cls: 'info', icon: '⛏', tip: 'Slow loads: the yard is digging' });
+  }
+  const n = new Map<number, number>();
+  const key = `${W}|` + items.map((m) => `${m.bay}${m.icon}`).join('|');
+  if (key === marksKey) return; marksKey = key;
+  $('marks').innerHTML = items.map((m) => {
+    const k = n.get(m.bay) ?? 0; n.set(m.bay, k + 1);
+    return `<button class="mk ${m.cls}" data-bay="${m.bay}" title="${m.tip}" style="left:${bx(m.bay)}px;top:${Y.hullTop + 1 + k * 26}px">${m.icon}</button>`;
+  }).join('');
+}
+
+// Canvas tap: select a bay (or a crane's current bay).
+cv.addEventListener('click', (e) => {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const i = Math.round(x / P - 2.7);
+  if (y < Y.hullBot + 24 && i >= 0 && i < N_BAYS) select(i);
+  else if (y >= Y.rail) {
+    const c = sim.cranes.filter(present).sort((a, b) => Math.abs(bx(a.pos) - x) - Math.abs(bx(b.pos) - x))[0];
+    if (c && Math.abs(bx(c.pos) - x) < P && c.queue.length) select(c.queue[0]);
+  } else select(-1);
+});
+function select(i: number): void { selBay = i === selBay ? -1 : i; refresh(true); }
+
+// ------------------------------------------------------------------ crane lanes (Gantt)
+let T0 = START, T1 = START + 9 * 3600;
+const lanesEl = $('lanes');
+let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; el: HTMLElement } | null = null;
+function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
+function lanes(): void {
+  if (drag?.on) return;
+  const head = innerWidth < 820 ? 98 : 150;
+  lanesEl.style.setProperty('--head', `${head}px`);
+  // The axis rolls with the night: from just before now to past the window (or the latest forecast).
+  T0 = Math.max(START, sim.t - 20 * 60);
+  T1 = Math.max(WINDOW_END + 45 * 60, sim.shipForecast() + 25 * 60, T0 + 4 * 3600);
+  const step = (T1 - T0) / 3600 > 7 && innerWidth < 820 ? 7200 : 3600;
+  let h = '<div class="axis">';
+  const gap = (T1 - T0) / 3600 * 60 * 0.14; // minutes of axis a label needs
+  for (let t = Math.ceil(T0 / step) * step; t <= T1; t += step) if (Math.abs(t - WINDOW_END) / 60 > gap) h += `<span style="left:${pct(t)}%">${clock(t)}</span>`;
+  h += `<span class="win" style="left:${pct(WINDOW_END)}%;color:#ffb79f">${innerWidth < 820 ? 'window ' : ''}${clock(WINDOW_END)}${innerWidth < 820 ? '' : ' window'}</span>`;
+  h += '</div>';
+  for (const c of sim.cranes) {
+    const away = c.state === 'away';
+    if (away && !sim.sts3Called && sim.t < START + 90 * 60 && c.id === 2) {
+      h += `<div class="lane" style="--c:${CRANE_COL[2]}"><div class="lhead"><span class="nm">STS3</span><span class="st">on berth 2 · free from 23:30</span></div><div class="track" style="opacity:.5"></div></div>`;
+      continue;
+    }
+    const plan = sim.plan(c), fc = sim.forecast(c);
+    const st = away ? (sim.sts3Called ? `arrives ${clock(c.arriveAt)}` : 'on berth 2') :
+      c.state === 'down' ? 'broken down' : c.state === 'wait' ? CAUSE_TEXT[c.cause!] : c.state === 'gantry' ? 'moving' : c.state === 'work' ? `working ${BAY_LABEL(c.work!.bay)}` : c.queue.length ? 'lining up' : 'idle';
+    const cls = c.state === 'down' ? 'b' : c.state === 'wait' ? 'w' : '';
+    const fcTxt = plan.length ? `done ~${clock(fc)}` : '';
+    const btn = away ? (sim.sts3Called ? '' : `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>`) :
+      `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
+    h += `<div class="lane" style="--c:${CRANE_COL[c.id]}"><div class="lhead"><span class="nm">${c.name} ${btn}</span><span class="st ${cls}">${st}</span><span class="st ${fc > WINDOW_END ? 'b' : ''}">${fcTxt}</span></div>`;
+    h += `<div class="track" data-crane="${c.id}">`;
+    // Chips sit at their forecast times but never overlap: a short bay still gets a tappable chip.
+    const trackW = Math.max(100, lanesEl.clientWidth - 16 - head);
+    let right = 0;
+    plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
+      const b = sim.bays[p.bay], ev = (b.restow?.state === 'asked') || (b.late && !b.late.arrived && !b.late.dropped) || sim.slowYard?.bays.includes(p.bay);
+      const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
+      right = r;
+      h += `<div class="chip${k === 0 && !away ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small></div>`;
+    });
+    h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;
+    h += '</div></div>';
+  }
+  h += `<div class="lanehint">Drag a bay to another crane or place in line · tap a bay for options${innerWidth >= 820 ? ' · keys 1 2 3 send the selected bay next to that crane' : ''}</div>`;
+  lanesEl.innerHTML = h;
+}
+lanesEl.addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (a) act(a.dataset.act!);
+});
+lanesEl.addEventListener('pointerdown', (e) => {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('.chip');
+  if (!el) return;
+  e.preventDefault();
+  drag = { bay: Number(el.dataset.bay), from: Number(el.closest<HTMLElement>('.track')!.dataset.crane), x0: e.clientX, y0: e.clientY, on: false, ghost: null, el };
+  el.setPointerCapture(e.pointerId);
+});
+lanesEl.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.on && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 7) return;
+  if (!drag.on) {
+    drag.on = true;
+    const g = drag.el.cloneNode(true) as HTMLElement; g.classList.add('ghost'); g.style.width = '64px'; g.style.left = '0'; g.style.setProperty('--c', getComputedStyle(drag.el).getPropertyValue('--c'));
+    document.body.appendChild(g); drag.ghost = g; drag.el.style.opacity = '.3';
+  }
+  drag.ghost!.style.left = `${e.clientX - 32}px`; drag.ghost!.style.top = `${e.clientY - 19}px`;
+  const t = dropTarget(e.clientX, e.clientY);
+  lanesEl.querySelectorAll('.track.drop').forEach((x) => x.classList.remove('drop'));
+  lanesEl.querySelectorAll('.caret').forEach((x) => x.remove());
+  if (t) {
+    t.track.classList.add('drop');
+    const car = document.createElement('div'); car.className = 'caret'; car.style.left = `${t.caretX}px`; t.track.appendChild(car);
+  }
+});
+function dropTarget(x: number, y: number): { track: HTMLElement; crane: number; index: number; caretX: number } | null {
+  const tracks = [...lanesEl.querySelectorAll<HTMLElement>('.track[data-crane]')];
+  const track = tracks.find((t) => { const r = t.getBoundingClientRect(); return y >= r.top - 6 && y <= r.bottom + 6; });
+  if (!track) return null;
+  const crane = Number(track.dataset.crane), tr = track.getBoundingClientRect();
+  const chips = [...track.querySelectorAll<HTMLElement>('.chip')].filter((c) => Number(c.dataset.bay) !== drag!.bay);
+  let index = 0, caretX = 2;
+  for (const c of chips) { const r = c.getBoundingClientRect(); if (x > r.left + r.width / 2) { index++; caretX = r.right - tr.left + 1; } }
+  return { track, crane, index, caretX };
+}
+lanesEl.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  d.ghost?.remove();
+  if (!d.on) { select(d.bay); return; }
+  const t = dropTarget(e.clientX, e.clientY);
+  if (t) {
+    const c = sim.cranes[t.crane];
+    if (c.state === 'away') toast(`${c.name} isn't here yet.`, true);
+    else { send({ c: 'place', crane: t.crane, bay: d.bay, index: t.index }); toast(`Bay ${BAY_LABEL(d.bay)} → ${c.name}, ${t.index === 0 ? 'now' : `#${t.index + 1} in line`}`); }
+  }
+  refresh(true);
+});
+lanesEl.addEventListener('pointercancel', () => { drag?.ghost?.remove(); drag = null; refresh(true); });
+
+// ------------------------------------------------------------------ side panel: needs-you, selected bay, radio
+function act(a: string): void {
+  const [k, v] = a.split(':');
+  if (k === 'feed') send({ c: 'feed', crane: Number(v) });
+  else if (k === 'call3') send({ c: 'callSTS3' });
+  else if (k === 'rsY') send({ c: 'restow', bay: Number(v), accept: true });
+  else if (k === 'rsN') send({ c: 'restow', bay: Number(v), accept: false });
+  else if (k === 'short') send({ c: 'shortShip', bay: Number(v) });
+  else if (k === 'sel') select(Number(v));
+  else if (k === 'now' || k === 'next' || k === 'last') {
+    const [cs, bs] = v.split('/'); const c = sim.cranes[Number(cs)], bay = Number(bs);
+    const others = c.queue.filter((b) => b !== bay);
+    const idx = k === 'now' ? 0 : k === 'next' ? Math.min(nextIndex(c), others.length) : others.length;
+    send({ c: 'place', crane: c.id, bay, index: idx });
+    toast(`Bay ${BAY_LABEL(bay)} → ${c.name}, ${k}`);
+  }
+}
+document.querySelector('aside')!.addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+  if (a) act(a.dataset.act!);
+});
+
+function needs(): string {
+  let h = '';
+  for (const b of sim.bays) {
+    if (b.restow?.state === 'asked') h += `<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. Answer by ${clock(b.restow.until)}.</p><div class="row"><button class="primary" data-act="rsY:${b.i}">Accept</button><button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div></div>`;
+    if (b.late && !b.late.arrived && !b.late.dropped) h += `<div class="card ask"><span class="t">Late box · bay ${BAY_LABEL(b.i)}</span><p>Fenmoor's reefer is the last deck load in bay ${BAY_LABEL(b.i)}. ETA ${clock(b.late.eta)} (they usually run late). Wait for it, work other bays meanwhile, or sail without it.</p><div class="row"><button data-act="short:${b.i}">Sail without it</button><button data-act="sel:${b.i}">Show bay</button></div></div>`;
+  }
+  const s2 = sim.cranes[1], s3 = sim.cranes[2];
+  if (s2.state === 'down' && !sim.sts3Called) h += `<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button></div></div>`;
+  if (s3.state === 'idle' && !s3.queue.length && !sim.done) h += `<div class="card ask"><span class="t">STS3 has no bays</span><p>It's on the berth with a paid gang. Drag a bay onto its lane, or pick a bay and send it.</p></div>`;
+  return h ? `<h3>Needs you</h3>${h}` : '';
+}
+function bayCard(): string {
+  if (selBay < 0) return `<div class="card sb">Tap a bay (on the ship or in a crane lane) to see what's left in it and move it between cranes.</div>`;
+  const b = sim.bays[selBay], rem = sim.remaining(selBay), own = ownerOf(selBay);
+  const name: Record<string, string> = { dis: 'off', load: 'on', hatchOff: 'hatch off', hatchOn: 'hatch on', restow: 'restow' };
+  const cur = sim.task(selBay);
+  const tasks = b.tasks.filter((t) => t.n0 > 0).map((t) => `<span class="${t.n === 0 ? 'done' : t === cur ? 'now' : ''}">${t.k === 'dis' || t.k === 'load' ? `${t.deck ? 'deck' : 'hold'} ${name[t.k]} ${t.n}` : name[t.k]}</span>`).join('');
+  const p = own ? sim.plan(own).find((x) => x.bay === selBay) : null;
+  let h = `<div class="card"><b>Bay ${BAY_LABEL(selBay)}</b> · ${rem ? `${rem} jobs left` : 'finished'}${own ? ` · <span style="color:${CRANE_COL[own.id]}">${own.name}</span> #${own.queue.indexOf(selBay) + 1}${p ? `, ~${clock(p.start)}–${clock(p.end)}` : ''}` : ''}<div class="tasks">${tasks}</div>`;
+  if (rem) for (const c of sim.cranes.filter(present)) {
+    h += `<div class="row"><span class="lbl" style="color:${CRANE_COL[c.id]}">${c.name}</span><button data-act="now:${c.id}/${selBay}" title="Leave its current bay after this move and go">Now</button><button data-act="next:${c.id}/${selBay}">Next</button><button data-act="last:${c.id}/${selBay}">Last</button></div>`;
+  }
+  return h + '</div>';
+}
+let radioN = -1;
+function radio(): void {
+  if (sim.radio.length === radioN) return;
+  const fresh = sim.radio.length - Math.max(0, radioN);
+  radioN = sim.radio.length;
+  $('radio').innerHTML = sim.radio.slice(-40).reverse().map((r, k) => `<div class="${k < fresh && radioN > 3 ? 'fresh' : ''}"><span class="t">${clock(r.t)}</span><b>${r.who}</b><span class="${r.tone === 'info' ? '' : r.tone}">${r.text}</span></div>`).join('');
+}
+
+// ------------------------------------------------------------------ header + loop
+function header(): void {
+  $('clock').textContent = clock(sim.t);
+  const f = sim.shipForecast(), late = Math.round((f - WINDOW_END) / 60), el = $('fc');
+  el.className = `stat ${late > 0 ? 'late' : 'ok'}`;
+  const ph = innerWidth < 820;
+  el.innerHTML = sim.done ? `Sailed ${clock(sim.sailed)}` : `${ph ? 'Done' : 'Ship done'} ~${clock(f)} <small>${late > 0 ? `${late} min late` : `${-late} min spare`}</small>`;
+  $('pause').textContent = paused ? '▶' : '⏸';
+}
+let lastSlow = 0;
+function refresh(all = false): void {
+  header(); draw(); marks();
+  const now = performance.now();
+  if (all || now - lastSlow > 300) {
+    lastSlow = now; lanes();
+    $('needs').innerHTML = needs(); $('bayCard').innerHTML = bayCard(); radio();
+  }
+}
+let last = performance.now();
+function frame(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused && !sim.done && started) {
+    acc += dt * speed;
+    let n = Math.floor(acc); acc -= n;
+    while (n-- > 0 && !sim.done) {
+      sim.step();
+      if (autoPause && sim.radio.length > seenRadio && sim.radio.slice(seenRadio).some((r) => r.tone === 'warn' || r.tone === 'bad')) {
+        seenRadio = sim.radio.length; paused = true; acc = 0; toast('Paused: a call needs you'); break;
+      }
+      seenRadio = sim.radio.length;
+    }
+    if (sim.done) setTimeout(debrief, 900);
+  }
+  if (toastT && now > toastT) { $('toast').textContent = ''; toastT = 0; }
+  refresh();
+  requestAnimationFrame(frame);
+}
+
+$('pause').onclick = () => { paused = !paused; refresh(true); };
+document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) => b.onclick = () => {
+  speed = Number(b.dataset.speed); document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b));
+  if (paused) paused = false;
+});
+$('autoP').onclick = () => { autoPause = !autoPause; $('autoP').classList.toggle('on', autoPause); };
+$('help').onclick = () => { paused = true; brief(); };
+addEventListener('keydown', (e) => {
+  if (!$('sheet').hidden) return;
+  if (e.key === ' ') { e.preventDefault(); paused = !paused; refresh(true); }
+  else if (e.key === 'Escape') select(-1);
+  else if (/^[123]$/.test(e.key) && selBay >= 0) {
+    const c = sim.cranes[Number(e.key) - 1];
+    if (present(c)) act(`${e.shiftKey ? 'now' : 'next'}:${c.id}/${selBay}`); else toast(`${c.name} isn't here.`, true);
+  }
+});
+
+// ------------------------------------------------------------------ brief and debrief
+function sheet(html: string): void { $('sheetBox').innerHTML = html; $('sheet').hidden = false; }
+$('sheet').addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
+  if (!a) return;
+  if (a.dataset.go === 'start') { $('sheet').hidden = true; started = true; paused = false; last = performance.now(); }
+  if (a.dataset.go === 'replay') restart(seed);
+  if (a.dataset.go === 'new') restart(seed + 1);
+  if (a.dataset.go === 'close') $('sheet').hidden = true;
+});
+function restart(s: number): void {
+  seed = s; sim = new QuaySim(seed); selBay = -1; radioN = -1; seenRadio = 0; marksKey = ''; started = false; paused = true;
+  history.replaceState(null, '', `?seed=${seed}`);
+  brief();
+}
+function brief(): void {
+  const first = !started;
+  sheet(`<div class="kick">Phase 2 demo · night ${seed}</div><h2>Quay supervisor, berth 1</h2>
+  <p>MV Coldharbour Star is alongside with about ${sim.bays.reduce((a, b) => a + b.total, 0)} boxes to work. She must sail by <b>${clock(WINDOW_END)}</b>. You don't drive the cranes: you <b>run</b> them.</p>
+  <ul>
+    <li><b>Split and order the bays.</b> The ship is finished only when the slowest crane is. The system's split is five bays each, which isn't even work. Drag bays between the crane lanes, or tap a bay and use Now / Next / Last.</li>
+    <li><b>Cranes can't pass</b> on the rail and keep a bay apart. A bad split leaves one blocked.</li>
+    <li><b>Feed first</b> gives one crane more of the tractors. Far bays need more tractors.</li>
+    <li><b>Calls come in</b>: a late box, a restow request, a slow yard, a breakdown. The game pauses so you can decide.</li>
+  </ul>
+  <p class="small">Graded on: ship sailed on time (most), gang hours paid (cost), and customers (no short-shipping, the line's request).</p>
+  <h4>How real is this?</h4>
+  <ul class="small">${REALISM.map(([t, s]) => `<li><span class="tag ${t}">${t}</span>${s}</li>`).join('')}</ul>
+  <div class="btns">${first ? '<button class="primary" data-go="start">Start the night</button>' : '<button class="primary" data-go="close">Back to the night</button>'}<button data-go="new">Different night</button></div>`);
+}
+function debrief(): void {
+  if (!$('sheet').hidden) return;
+  const s = sim.score(), key = `quay.best.${seed}`, best = Number(localStorage.getItem(key) || 0);
+  if (s.total > best) localStorage.setItem(key, String(s.total));
+  const g = (x: string) => `<span class="gr g${x}">${x}</span>`;
+  const loss = s.losses.filter((l) => l.s >= 120).map((l) => `<li><b style="color:${CRANE_COL[l.crane]}">${sim.cranes[l.crane].name}</b> ${CAUSE_TEXT[l.cause]} at bay ${BAY_LABEL(l.bay)}: <b>${Math.round(l.s / 60)} min</b></li>`).join('');
+  const calls = sim.log.length;
+  sheet(`<div class="kick">Night ${seed} · debrief</div>
+  <h2>${s.late <= 0 ? `Sailed ${clock(sim.sailed)}, ${-s.late} min inside the window` : `Sailed ${clock(sim.sailed)}, ${s.late} min late`}</h2>
+  <div class="big">${s.total}<span class="small"> / 1000 ${s.total > best ? (best ? '· new best for this night' : '') : `· best ${best}`}</span></div>
+  <table class="res">
+    <tr><th>Schedule</th><td>${g(s.grades.schedule)}</td><td>${s.late <= 0 ? 'On time.' : `${s.late} min past ${clock(WINDOW_END)}.`} A: on time · B: ≤20 min · C: ≤45 min.</td></tr>
+    <tr><th>Cost</th><td>${g(s.grades.cost)}</td><td>${s.gangH.toFixed(1)} gang hours paid (a crane with work keeps its gang, waiting or not).</td></tr>
+    <tr><th>Customers</th><td>${g(s.grades.customers)}</td><td>${s.shortShipped ? 'Fenmoor\'s reefer short-shipped. ' : 'Nothing left behind. '}${s.restow === 'accepted' ? 'Northline\'s restows done.' : s.restow ? 'Northline\'s restows not done.' : ''}</td></tr>
+  </table>
+  <h4>Where the time went</h4>
+  <ul>${loss || '<li>No crane waited more than 2 minutes in one place. Tidy.</li>'}</ul>
+  <p class="small">Cranes waited ${s.waitMin} min in all (breakdowns not counted). ${calls} decision${calls === 1 ? '' : 's'} made. Same night, same events: replay to try a different split.</p>
+  <div class="btns"><button class="primary" data-go="replay">Replay this night</button><button data-go="new">Next night</button></div>`);
+}
+
+resize();
+history.replaceState(null, '', `?seed=${seed}`);
+brief();
+refresh(true);
+requestAnimationFrame(frame);

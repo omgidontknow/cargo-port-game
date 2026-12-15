@@ -1,7 +1,7 @@
 # Phase 2 plan: ship crane and tractors
 
 > Status: **draft for the owner** (2026-12-15). Nothing here is built. Owner decisions are marked **Q1–Q6**.
-> Demo to try the questions: `demos/crane/` (branch preview, see decisions 2026-12-15).
+> Demo: `demos/quay/`, the quay supervisor (branch preview, see decisions 2026-12-15). The earlier `demos/crane/` was binned.
 > Sources: `05_BUILD_PLAN` Phase 2, brief §"the seat widens", pillars §4/§5/§9, domain §4, §6, §13 (2, 3, 5).
 
 ## 0. The idea in one line

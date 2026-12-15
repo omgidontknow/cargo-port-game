@@ -41,4 +41,4 @@ _Updated before every merge to `main`._
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
-4. Phase 2 plan (STS driver + tractor dispatcher), with the pillars' §7 checklist: draft in `docs/plans/PHASE2_PLAN.md`, waiting for owner answers Q1–Q6. Demo to answer them by playing: `demos/crane/` on the branch preview (not on main). Gate part 3 parked by the owner ("it has its charms").
+4. Phase 2 plan (STS driver + tractor dispatcher), with the pillars' §7 checklist: draft in `docs/plans/PHASE2_PLAN.md`, waiting for owner answers Q1–Q6. Demo: `demos/quay/` (quay supervisor) on the branch preview, not on main; the crane demo was binned. Gate part 3 parked by the owner ("it has its charms").

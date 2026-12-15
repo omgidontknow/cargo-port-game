@@ -15,8 +15,9 @@
 - Block plan: row numbers down the left (Row 1–3, row 1 next to the aisle) and a Bay label over the bay numbers.
 - Schematic, wide map areas (owner request): the yard now sits between the ship and the gate. Ship and quay along the top, the yard road and Block A across the middle, the trouble window, holding and in-gate down the right and along the bottom, the public roads coming in from below. Every road still at its true length. Tall or narrow map areas (phones, half-width windows) keep the L shape; the old quarter-turned L is gone.
 
-### Phase 2 demo: crane and tractors (branch preview only)
-- `demos/crane/`: play the Phase 2 questions. "Work bay 10" (the crane seat: restow, hatch cover, late box) and "Feed the ship" (tap a tractor, then a crane; 7 or 10 bays, 2 or 3 cranes, 9/12/15 tractors, gangs / by hand / computer). Debriefs compare settings on the same ship.
+### Phase 2 demo: quay supervisor (branch preview only)
+- The crane-and-tractors demo is binned (owner: not fun, not in line with the pillars).
+- New `demos/quay/`: one night shift as quay supervisor on berth 1. Split and order ten bays between the cranes (drag bays between crane lanes, or tap a bay for Now / Next / Last), pick which crane is fed first, and handle the calls: a slow yard, a late reefer (wait or short-ship), a line's restow request (accept or decline), a crane breakdown (bring STS3 over or not). Lanes show each crane's forecast against the 06:00 window. Pauses on calls. Debrief: grades for schedule, cost (gang hours) and customers, where the time went, and a best score per night; replay the same night to try another split.
 
 ### Terminal bar over the map (BACKLOG #23, owner request)
 - The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.

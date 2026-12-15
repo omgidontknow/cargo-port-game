@@ -26,5 +26,5 @@ export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) },
   // Phase 2 demo page (branch preview only until the owner says "merge it" or "bin it").
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), crane: resolve(__dirname, 'demos/crane/index.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html') } } },
 });
