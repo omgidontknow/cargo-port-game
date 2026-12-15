@@ -379,3 +379,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Due-out: interleave the working cranes' next loads one move each for "soon" (the yard sees demand from all of them), but label a box by the crane that wants its class first, counted in that crane's own moves: a number the player can check on the map.
 - Work list: grouped by crane, each in its own work order. Alternative: one list in time order; rejected, no single order exists before the moves happen.
 - Fingerprints unchanged for every scenario (radio and due are read-only).
+
+## 2026-12-15 · Cranes kept off the yard queue (owner bug report: "the sts cranes run over the yard queue")
+- Cause: the rail ran to x 395 and the extra cranes parked at its east end, but the yard queue's four places sit on every crane lane from x ~335 to 410. Tractors may drive under a portal (lanes run under the cranes), so no vehicle check fired, and no invariant compared crane positions with the queue: a gap in the checks, not a flaky test.
+- Fix: the sim's rail end is computed from the queue (queue rear − half portal − 2 m), so parking and yielding stop short of it; PORTAL_HALF moved into the sim so drawing and limits agree. New invariant (runs in harness and soak): no crane's portal, at its position or its reserved target, reaches the queue. New unit test over every scenario. Alternative: move the queue west of the cranes; rejected, it is where laden tractors leave the lanes for the yard.

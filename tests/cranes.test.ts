@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSim, CRANE_GAP } from '../src/sim/sim';
+import { createSim, CRANE_GAP, PORTAL_HALF } from '../src/sim/sim';
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
 import { dueOut, nextLoads } from '../src/sim/due';
@@ -103,5 +103,17 @@ describe('cranes on one rail', () => {
     const exp = [...sim.containers.values()].find((c) => c.flow !== 'IMP' && c.loc.k === 'yard' && c.boundWi < 0 && loads.includes(c.wclass));
     if (exp) expect(dueOut(sim, exp, loads).label).toMatch(/ on STS\d in /);
     for (const h of sim.radio.health) expect(h.craneWait).toBeLessThanOrEqual(100);
+  });
+
+  it('keeps every crane clear of the yard queue, parked or moving (owner bug report)', () => {
+    for (const sc of SCENARIOS) {
+      const sim = createSim(sc, 1);
+      expect(sim.railMax + PORTAL_HALF, sc.id).toBeLessThan(sim.yardQueueRear());
+      if (!sc.cranes) continue;
+      for (let m = 0; m < 4 * 60; m++) {
+        sim.run(60);
+        for (const c of sim.cranes) expect(Math.max(c.x, c.target) + PORTAL_HALF, `${sc.id} ${c.name} at ${m} min`).toBeLessThan(sim.yardQueueRear());
+      }
+    }
   });
 });

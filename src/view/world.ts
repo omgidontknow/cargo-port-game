@@ -220,7 +220,7 @@ export class WorldRenderer {
       g.beginPath(); g.arc(q.x, q.y, 9 + (s.level === 'bad' ? 3 * pulse : 0), 0, Math.PI * 2); g.stroke();
       g.globalAlpha = 1;
       // Badge above, nudged up past any badge already drawn.
-      const icon = s.kind === 'crane' ? '⏱ STS ' : s.kind === 'tp' ? '⏱ ' : s.kind === 'outside' ? '⚠ ' : '⚠ ';
+      const icon = s.kind === 'crane' ? (s.text.startsWith('STS') ? '⏱ ' : '⏱ STS ') : s.kind === 'tp' ? '⏱ ' : s.kind === 'outside' ? '⚠ ' : '⚠ ';
       const text = icon + s.text;
       const tw = g.measureText(text).width + 14, th = 22;
       let x = Math.max(4, Math.min(w - tw - 4, q.x - tw / 2)), y = q.y - 16 - th;

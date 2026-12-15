@@ -1,7 +1,7 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP } from './sim';
+import { CRANE_GAP, PORTAL_HALF } from './sim';
 
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
@@ -85,6 +85,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (b.x - a.x < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} only ${(b.x - a.x).toFixed(1)} m apart`);
     if (Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
   }
+  // No crane's portal over the yard queue (owner bug report: cranes parked and gantried over queued tractors).
+  { const rear = sim.yardQueueRear();
+    for (const cr of sim.cranes) if (Math.max(cr.x, cr.target) + PORTAL_HALF > rear + 0.01) errs.push(`rail: ${cr.name} portal over the yard queue (x ${cr.x.toFixed(1)}, queue from ${rear.toFixed(1)})`); }
   // A rail wait is real while the other crane works or is broken down; waiting on an idle crane, or on each other, is a bug.
   for (const cr of sim.cranes) {
     if (!cr.railWait) continue;

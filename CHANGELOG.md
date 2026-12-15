@@ -10,6 +10,10 @@
 - One-crane scenarios play exactly as before.
 - Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
 
+### Fixed: ship cranes parked and moved over the yard queue (owner report)
+- In the multi-crane scenarios STS2 and STS3 parked (and moved aside) over the yard queue at the east end of the lanes. The crane rail now ends short of the queue, so cranes park at the east end of the ship instead. A new check fails any crane whose portal, or planned move, reaches the queue. One-crane games are unchanged.
+- Fixed: the map's crane wait bubble read "STS STS1 waiting".
+
 ### Several cranes: work list, radio and due-out cues cover every crane
 - Work list (debug panel): every crane's work instructions, under a heading per crane with how many are left.
 - Radio: each crane calls its own waits ("Stood here a minute") and rhythm ("10 moves straight"). A tractor at a TP names the crane it's holding up ("STS2's waiting on me") and only says so while that crane is waiting. A crane waiting for a neighbour on the rail or broken down doesn't call: the map tag shows that. One-crane games read exactly as before.
