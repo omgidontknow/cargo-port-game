@@ -264,4 +264,4 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-15 · "Orders" for the reach stacker's moves
 - The owner asked for a word to tell the moves you give the machine apart from TP jobs. Chose **Orders**: plain, already used in the UI ("order 2", "Cancel this order"). The real term is a work instruction sent to the driver's in-cab terminal (VMT); the codex entry says so (tag SIMPLIFIED). "Work instruction" was rejected as a heading: long, and WI already names the crane's planned moves.
 - A TP job is credited with the move in progress only until the box leaves or reaches that vehicle (RS phase), so a new vehicle at the same TP isn't shown as "doing it now".
-- Pulse tile explanations moved from the whole tile to the number and sparkline, so native titles never stack on term tooltips.
+- Pulse tile explanations stay on the whole tile; term spans in the bar carry an empty `title`, which blocks the inherited native tooltip, so it never stacks on a term pop-up.

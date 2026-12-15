@@ -6,7 +6,10 @@
 - New "RS1 orders · now and queued" heading over the Now and Queued box. Codex: Orders (the moves you give your machine; TP jobs are what vehicles ask for).
 - Tap the Now line to show the move in progress on the block plan, like a queued order.
 - Fixed: a TP job said "doing it now" when the reach stacker was still finishing the move for the vehicle that had just left that TP.
-- Terminal bar: the explanation tooltip now sits on the number and sparkline only, so it no longer overlaps term tooltips such as GCR.
+- Terminal bar: a tile's explanation shows when you hover anywhere on the tile except a term (GCR, RS…), which keeps its own pop-up.
+- The Now order is a chip like the queued ones (tap it to show it on the block plan); "game paused" is gone from the panel (the map says it).
+- Yard queue moved onto the "Jobs at your transfer points" heading line (count and tractors); the "empty: …" line is gone.
+- A little more space between the sections of the role panel.
 
 ### Phase 2 demo: crane and tractors (branch preview only)
 - `demos/crane/`: play the Phase 2 questions. "Work bay 10" (the crane seat: restow, hatch cover, late box) and "Feed the ship" (tap a tractor, then a crane; 7 or 10 bays, 2 or 3 cranes, 9/12/15 tractors, gangs / by hand / computer). Debriefs compare settings on the same ship.

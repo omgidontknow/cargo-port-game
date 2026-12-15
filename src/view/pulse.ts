@@ -6,7 +6,8 @@ import type { HealthSample, Level } from '../sim/radio';
  * into one row of tiles. Read-only HTML over sim state; the only tap is `ui.pulse` (open or fold).
  * Colour thresholds are INVENTED for colour only (A-031).
  */
-const term = (key: string, label: string) => `<span class="term" data-term="${key}">${label}</span>`;
+// title="" stops the tile's own tooltip showing over a term's pop-up (an empty title blocks the inherited one).
+const term = (key: string, label: string) => `<span class="term" data-term="${key}" title="">${label}</span>`;
 
 interface Tile {
   key: string;
@@ -118,10 +119,10 @@ export function pulseHtml(sim: Sim, open: boolean): string {
     const chips = ts.map((t) => `<span class="pc lv-${t.level}${mine(t)}"><i></i>${t.chip} <b>${t.value}${t.unit === '%' ? '%' : ''}</b></span>`).join('');
     return `<button class="pchips" data-action="ui.pulse" title="Show the terminal bar">${chips}<span class="pmore">▾</span></button>`;
   }
-  // The explanation sits on the number and the sparkline only, never on text that holds a term (its own tooltip).
+  // The explanation covers the whole tile except the terms, which have their own pop-up.
   const tip = (t: Tile) => (t.title ? ` title="${t.title}"` : '');
-  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"><div class="pl">${t.label}</div>
-    <div class="pr"><div class="pv"><span${tip(t)}>${t.value}</span><small> ${t.unit}</small></div>${t.spark ? `<span class="psw"${tip(t)}>${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
+  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"${tip(t)}><div class="pl">${t.label}</div>
+    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark ? `<span class="psw">${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
   const cols = ts.map((t) => (t.key === 'ship' ? 'minmax(0,1.9fr)' : 'minmax(0,1fr)')).join(' ');
   return `<div class="ptiles" style="--cols:${cols}">${body}</div><button class="pfold" data-action="ui.pulse" title="Fold the terminal bar" aria-label="Fold the terminal bar">▴</button>`;
 }
