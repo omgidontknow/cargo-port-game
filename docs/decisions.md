@@ -263,3 +263,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Click away deselects (owner request)
 - A new action, `ui.deselect`, fires on a tap that starts and ends on nothing interactive (not a button, input, link, role="button" row, term, canvas, the info card or a sheet), with no text selected. It clears the yard console's picks (job, source stack, order, trace). The map keeps its own tap handling, and the gate console always shows one lane's truck, so neither changes.
+
+## 2026-12-15 · Phase 2 becomes "running the ship" (owner: likes the quay demo's mechanic; proceed with that part of the plan, don't merge the demo)
+- The crane demo (`demos/crane/`) was binned and replaced on the branch preview by a quay supervisor demo (`demos/quay/`): the player splits and orders bays between cranes on crane lanes (a timeline per crane against the berth window), picks which crane is fed first, and answers calls (slow yard, late reefer, restow request, breakdown with an overtime crane on offer) with cards that pause the game; the debrief says where the time went.
+- Phase 2 builds that live crane-split control into the game on the real map and sim, in place of the crane driver and hand-dispatcher stints. Planning the split before arrival stays in Phase 5. This reorders `05_BUILD_PLAN`, flagged in the plan (§1) for the owner. The old Q1–Q6 are superseded by Q1–Q4 in `docs/plans/PHASE2_PLAN.md`.

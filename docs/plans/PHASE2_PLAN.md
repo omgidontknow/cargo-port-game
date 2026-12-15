@@ -1,73 +1,85 @@
-# Phase 2 plan: ship crane and tractors
+# Phase 2 plan: running the ship (quay operations)
 
-> Status: **draft for the owner** (2026-12-15). Nothing here is built. Owner decisions are marked **Q1–Q6**.
-> Sources: `05_BUILD_PLAN` Phase 2, brief §"the seat widens", pillars §4/§5/§9, domain §4, §6, §13 (2, 3, 5).
+> Status: **draft for the owner** (2026-12-15, revised). Nothing here is built in the game.
+> The owner liked the mechanic in the quay supervisor demo (`demos/quay/`, branch preview) and asked to build that part of the plan into the game. The demo itself is not merged.
+> Replaces the earlier draft (crane driver stint + tractor dispatcher stint, questions Q1–Q6), which tested badly against the pillars. The binned `demos/crane/` was the proof of that.
+> Sources: pillars (00) §2, §3, §7, §8; domain (02) §3 roles, §6.2–6.4, §13; build plan (05) Phase 2 and Phase 5; decisions 2026-12-15 (quay demo).
 
 ## 0. The idea in one line
-You become the person who keeps the ship cranes fed: first for one crane (seeing why the crane is king), then for a three-crane ship where you choose how to share the tractors between cranes, and the slowest ("long") crane decides when the ship sails.
+You run the ship side of a night shift. Your tools are the crane split (which crane works which bays, in what order), which crane gets fed first, and the calls that come in. The ship has to sail inside its berth window, and the slowest crane decides when it does.
 
-The pillars flag "work one bay as STS driver" as a driving-skill risk (§8, §9). So no driving: the crane stint is about **sequence and pressure**, with real choices a crane driver and foreman make.
+## 1. Flag: this moves a Phase 5 mechanic into Phase 2
+`05_BUILD_PLAN` puts the **crane split** under Phase 5 (planning roles), and Phase 2 is "STS driver + tractor dispatcher, tractors by hand". The demo showed that the hand-dispatching seat is chores, while live re-splitting is the fun part. The proposal:
+- Phase 2 builds the **live** version: a split made by an NPC planner, which the player adjusts during the shift. This is REAL: the shift / operations controller handles exceptions live (domain §3), and re-splitting after a breakdown or delay is ordinary practice (see the realism flags in §6).
+- Phase 5 keeps **planning the split before the ship arrives**, plus load-sequence editing. The player does the same thing, but earlier and with more freedom.
+- Hand dispatching of tractors is dropped as a stint. The dispatcher stays automatic (imperfect, configurable), as in the demo. That matches pillars §8 ("not a chore") and §3.6 (automation the player tunes).
+- `05_BUILD_PLAN`'s Phase 2 accept checks still hold: misconceptions 2 (cranes can't work any bay, anytime) and 5 (more cranes aren't faster for ever; the long crane sets departure) are what the stint is about. Check 3 is already covered by the yard stint.
 
-## 1. What gets built (in this order, each one playtestable)
+## 2. What carries over from the demo (proved fun)
+- **Crane lanes**: one lane per crane, with its bays as chips on a time axis, the forecast finish and the berth-window line. Drag a bay to another crane or another place in the line; or tap a bay and use Now / Next / Last. Hatched bands show when a crane can't work, and the bay it's working is pinned under "now".
+- **Feed first**: one crane gets a bigger share of the tractors (a rule the dispatcher follows).
+- **Calls with cards**: the game pauses for a call. Each card says what the call means and gives the answers, including "leave it". Once every open call has an answer, the game carries on.
+  - Calls from the demo: slow yard, late reefer (wait or short-ship), the line's restow request, a crane breakdown with an overtime crane on offer, a crane blocked by its neighbour.
+- **Debrief**: grades for schedule, cost (gang hours) and customers; where the time went, per crane, bay and cause; the same night replays from its seed, and there's a best score per night.
 
-### 2a. Multi-crane sim (no new stint yet)
-- `sim.crane` becomes `sim.cranes[]`, each with its own work list (its bays), position on the shared rail and its own stop on the crane lane. **REAL**: cranes share one rail, can't pass, keep a gap (domain §4, §6.4).
-- Crane split: an NPC planner assigns bays to cranes (contiguous runs, roughly equal moves). The player can't change it yet (planner role, Phase 5).
-- Gantry between bays: a crane moving along the rail stops if the next crane is within the safety gap; it waits for it.
-- Traffic: tractors for a far crane must get past tractors standing under a near crane. Plan: each crane gets a short **bay** on the crane lane; tractors bound for another crane use the through lane and cut in just before their crane. This is the riskiest part (polish bar: no overlaps, no stuck vehicles). It gets its own geometry checks and soak, and the default scenario must still run clean with one crane.
-- Bigger ship for the three-crane stint (**Q1**).
-- Existing one-crane scenarios keep working (one crane in the list).
+## 3. What's new in the game (not in the demo)
+- **The real map and traffic.** Tractors drive the real roads, under the cranes and to the real yard. Cranes gantry along the real rail. This is the polish-bar risk (no overlap, no stuck vehicles), so it gets its own step and checks.
+- **A real yard behind it.** Slow loads come from what's actually in Block A (buried boxes, a busy reach stacker), not a scripted event. Your yard-stint choices start to matter to the ship.
+- **Real ship geometry.** Bays with deck / hatch cover / hold work in the right order (REAL, domain §6.2). The hatch cover is landed on the quay and takes apron space. A restow is real moves.
+- **Integrated with the rest.** The terminal bar's Ship tile shows each crane, and the radio panel and map signals work as they do today.
 
-### 2b. Stint: crane driver ("Work bay 10", ~20 game min, short)
-You're in the cab's seat, but you call the work, not the joystick. The sequence (deck off, hatch off, hold out, hold in, hatch on, deck on) is shown as a bay cross-section you can see emptying and filling. Decisions:
-1. **Where the hatch cover goes** (REAL: "on the apron or a nearby slot", domain §6.2): on the apron (blocks a tractor lane under the crane for the whole hold phase) or on the next bay's closed hatch (free, but that bay's hold can't open until it's moved: an extra move later). Trade-off: lane space now vs a move later.
-2. **A load box is late or buried**: wait for it, or take the next slot whose box is ready (same weight class: fine; a different class breaks heavy-low, so the planner must agree: they may say no). Trade-off: crane moving vs plan quality (stability margin shown as a small gauge). Domain §4 "edit the load sequence".
-3. **A restow**: a box for a later port is on top of one for this port. Shift it to another cell on board (1 move, needs a free cell) or land it on the quay and reload it (2 moves, needs quay space). REAL (domain §6.3).
-- Calm to pressure: discharge is calm; loading brings late boxes and one restow.
-- Teaches: bay-row-tier, hatch covers, deck/hold order, POD, why the crane waiting costs (P10).
-- Density check: ~3 decisions in 20 min plus the tractor arrivals you watch. Low, by design: it's the short "why" stint. **Q2** below asks whether to fold it into 2c instead.
+## 4. Build steps (each one playtestable)
+**2a. Several cranes in the sim (no new stint yet).**
+- `sim.crane` becomes `cranes[]` on one rail. Each crane has a queue of bays, keeps the gap from its neighbours and never passes them (REAL).
+- Bays carry the deck / hatch / hold task order. An NPC planner makes the split: an even number of bays per crane, so not even work, imperfect on purpose.
+- Tractors are routed to several cranes on the crane lane. This is the riskiest part: it gets geometry checks, a soak and a stuck-vehicle test.
+- You can watch a two- or three-crane ship being worked by NPCs. Today's one-crane scenarios keep working.
 
-### 2c. Stint: tractor dispatcher ("Feed the ship", ~60 game min)
-Three cranes on one ship, ~12 tractors (**Q3**), one yard with two reach stackers (NPC).
-- **Gangs on the map** (REAL: dedicated gangs vs pooling, domain §4 table, systems spec §6 ladder rung 1–2): tap a tractor, then tap a crane, to put it in that crane's gang. Within a gang, each driver takes their crane's next job (REAL practice for dedicated gangs). You rebalance as workloads shift.
-- **Per-move interrupt**: tap a tractor, then a job (or a crane's next box) to send it now, e.g. lend one to the long crane for a burst.
-- **The long crane** (REAL, domain §6.4): the ship sails when its slowest crane finishes. Each crane shows moves left and a finish-time forecast; the long crane is marked. Starving a short crane to feed the long one is often right.
-- **Soft information** (§3.3): drivers have names and habits (one is quick, one stops for a tea break). Crane drivers differ in rate. A reach stacker that's slow today. (INVENTED people; the habits are the learnable part.)
-- **Conflicting goals**: the ship's departure (berth window) vs the trucks waiting in the yard for the same reach stackers (the yard's turn time). Two cranes pulling from the same block slow each other (REAL, domain §6.4 yard congestion).
-- **Calm to chaos**: starts with one crane working; the second and third start a few minutes apart; a reach stacker breakdown or a late box mid-stint (P8).
-- **Unlock (P5)**: after the stint, "pool" mode: the TOS dispatches each move, you set gang sizes and priorities, it makes greedy mistakes you can override (§3.6).
+**2b. Quay operations stint ("Night shift, berth 1").**
+- Crane lanes in the role panel, wired through named actions to new sim commands: place a bay, feed first, call a crane, answer a restow, short-ship.
+- Calls come through the radio, with cards and pause-on-call.
+- About 8 game hours with fast-forward, played in roughly 10–15 minutes at the top speed.
 
-### 2d. Debrief and scores
-Grades: ship time vs berth window, crane productivity (GCR per crane, BMPH), crane waiting, tractor travel empty. Causal traces: "STS2 waited 4 min ← its gang was 3 tractors ← you moved T7 to STS1 at 10:14". Personal bests per stint.
+**2c. Debrief, grades and personal bests**, using the existing stint framework. Causal traces work like the yard stint's ("STS2 waited 18 min for tractors at bay 18 ← you moved bay 18 to STS2 at 01:10").
 
-## 2. What doesn't change
-Gate, yard stints, map views, terminal bar (it gains a tile per crane inside the Ship tile, and BMPH returns).
+**2d. Later, only if playtests ask for it:**
+- unlock more dispatcher settings (gang sizes per crane);
+- double cycling;
+- the crane driver's view of one bay as a short lesson in the codex rather than a stint.
 
-## 3. §7 checklist
-1. **Pillars**: P1 (cranes can't wait), P3 (starving crane visible), P6 (gangs vs lending, long crane vs the rest), P8 (breakdown, late box), P10 (bay order, long crane, interference), P11 (a crane that never waits), P12 (sail on time to keep the service).
-2. **Decisions and trade-offs**: hatch cover place (lane now vs move later); wait vs re-sequence (crane time vs plan quality); restow route (moves vs space); gang sizes and lending (fair share vs feeding the long crane); yard vs ship priority. None has an always-right answer.
-3. **On the map**: tap tractor → tap crane / job (phone: same two taps, large targets); hatch cover: tap cover → tap the apron spot or hatch. The bay cross-section is a view, not a form.
-4. **Soft info / conflicting goals**: named drivers and habits; forecasts as ranges; berth window vs truck turn time.
-5. **See it going wrong**: crane wait timers (built), per-crane finish forecast with the long crane marked, gang sizes drawn as coloured tractor tags.
-6. **Trace back**: traces name the gang change or the hatch-cover choice that cost time.
-7. **Automation**: in-gang dispatch is a rule ("my crane's next job"); pool mode is unlocked later, greedy and overridable.
-8. **Density**: 2c ~1–2 decisions a minute at peak; quiet starts get fast-forward. 2b is low (see Q2).
-9. **Calm → chaos**: cranes start in turn; disruption mid-stint.
-10. **Realism**: see §4.
-11. **Polish**: multi-crane traffic is the main risk; geometry checks, soak and a stuck-vehicle test before any stint is built on it.
+## 5. §7 checklist
+1. **Pillars**:
+   - P1: the cranes must not wait.
+   - P3: you can see a starving or blocked crane.
+   - P6: trade-offs (feed the long crane or the others; restow money or time; wait for the reefer or short-ship it).
+   - P8: calm, then disruption.
+   - P10: teaches the long crane, rail interference and deck/hold order.
+   - P12: sailing on time keeps the service.
+2. **Decisions and trade-offs**: the split, queue order, feed first, accepting the restow, the late box, calling STS3 (overtime cost and diluted tractors). The demo bots show more than one decent line through a night.
+3. **On the map**: the lanes are a timeline control, not a form. Bays on the ship strip and on the map are tappable and highlight their crane. Calls are pinned to their bay.
+4. **Soft information**:
+   - The yard's and the engineer's estimates are guesses: the cards show the guess, never the truth.
+   - "Fenmoor usually run late."
+   - A slow crane driver is mentioned on the radio, not shown as a number.
+   - Conflicting goals: schedule against cost against customers.
+5. **Seeing it go wrong**: the lane forecasts against the window line, the crane status words, hatched unavailable time, and the header's ship forecast.
+6. **Tracing it back**: the debrief lists where the time went by crane, bay and cause, with the decision behind it.
+7. **Automation**: the dispatcher follows a stated rule (an even share, with feed first), is imperfect in a learnable way (far bays starve), and you can override it.
+8. **Decision density**: roughly 6–12 real decisions a night plus continuous re-planning; quiet stretches fast-forward. Calls arrive between about 22:20 and 00:10, then the long crane plays out.
+9. **Calm to pressure**: a quiet start, then the calls stack up (the demo's two-hour arc).
+10. **Realism**: see §6.
+11. **Polish**: the multi-crane traffic in 2a is the gate; no stint is built on it until it runs clean.
 
-## 4. Realism flags (to source or tag before building)
-- Crane gap on the rail: domain says "roughly one bay (approx.)". Crane physical width vs bay pitch (13.6 m in our feeder) is **unverified**; it decides how close cranes can work.
-- Tractors per crane in a dedicated gang: commonly quoted 4–6 per STS, **unverified** in our sources.
-- How many cranes work a feeder: depends on ship size; **unverified**. Three cranes on our 7-bay, 132 m feeder may be unrealistic (Q1).
-- Planner approval for out-of-class loading: INVENTED mechanic over a REAL constraint.
-- Hatch cover on another hatch: REAL per domain §6.2 ("nearby slot"); the rule that the covered bay can't open is a REAL consequence.
-- Named drivers and habits: INVENTED.
+## 6. Realism flags (to source or tag before building)
+- **Who re-splits live:** in the demo the player is called "quay supervisor". The actual title varies by terminal (vessel supervisor, ship foreman, operations controller); **unverified**. The mechanic of adjusting the crane split during operations to recover the schedule is REAL in principle (domain §6.4, ref 15). How freely a real supervisor can re-split without the vessel planner is **unverified**: tag SIMPLIFIED.
+- **Gap between working cranes:** one bay, **unverified** (already flagged).
+- **Tractors per crane** (4–6 is commonly quoted): **unverified**.
+- **Number of cranes on a 10-bay feeder:** 2, plus a third on call; **unverified**.
+- **Gang hours as the cost measure:** SIMPLIFIED.
+- **All timings:** INVENTED, logged in `ASSUMPTIONS.md`.
 
-## 5. Owner decisions
-- **Q1** Ship for the three-crane stint: a bigger feeder (~170 m, ~10 bays: room for three cranes with gaps) or keep the 132 m feeder with two cranes? Proposal: bigger ship, three cranes.
-- **Q2** Crane driver stint (2b): keep it as a short separate stint, or make it the first 15 minutes of the dispatcher stint (you run one crane's bay, then the seat widens to three cranes)? Proposal: fold it in (fewer dead minutes, and it matches "the seat widens").
-- **Q3** Tractor count for 3 cranes: 12 (4 each, tight, decisions matter) or 15 (5 each, comfortable)? Proposal: 12.
-- **Q4** Dispatch unit: gangs plus interrupts (proposed), or every move by hand (systems spec rung 1; very busy at 3 cranes)?
-- **Q5** Tap a tractor, then a crane: OK as the main gesture? Drag also works on desktop.
-- **Q6** Build order: 2a alone first (you playtest three cranes run by NPCs), then 2b/2c? Proposal: yes.
+## 7. Owner decisions
+- **Q1** Ship: about 10 bays, two cranes plus STS3 on call from berth 2, as in the demo? Proposal: yes. It needs a longer berth on the map. Today's feeder has 7 bays and 132 m; this ship would be about 170 m.
+- **Q2** Where the lanes go: in the role panel (like the yard console), with the map beside them? On a phone: lanes, then the map, then the cards. Proposal: yes.
+- **Q3** Build order: 2a alone first, so you can playtest several cranes run by NPCs on the real map, then 2b and 2c? Proposal: yes.
+- **Q4** Bin the old stints (crane driver, hand dispatcher) from the plan? Proposal: yes. The crane driver's bay view becomes a codex lesson if it's wanted at all.

@@ -41,4 +41,4 @@ _Updated before every merge to `main`._
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
-4. Phase 2 plan (STS driver + tractor dispatcher), with the pillars' §7 checklist: draft in `docs/plans/PHASE2_PLAN.md`, waiting for owner answers Q1–Q6. Gate part 3 parked by the owner ("it has its charms").
+4. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, waiting for owner answers Q1–Q4. The demo is on the branch preview only.
