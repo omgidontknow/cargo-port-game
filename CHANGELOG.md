@@ -10,6 +10,8 @@
 - The Now order is a chip like the queued ones (tap it to show it on the block plan); "game paused" is gone from the panel (the map says it).
 - Yard queue moved onto the "Jobs at your transfer points" heading line (count and tractors); the "empty: …" line is gone.
 - A little more space between the sections of the role panel.
+- Order chips (Now and queued) have a stronger fill and border so they stand out from the card.
+- Schematic, wide map areas (owner request): the yard now sits between the ship and the gate. Ship and quay along the top, the yard road and Block A across the middle, the trouble window, holding and in-gate down the right and along the bottom, the public roads coming in from below. Every road still at its true length. Tall or narrow map areas (phones, half-width windows) keep the L shape; the old quarter-turned L is gone.
 
 ### Phase 2 demo: crane and tractors (branch preview only)
 - `demos/crane/`: play the Phase 2 questions. "Work bay 10" (the crane seat: restow, hatch cover, late box) and "Feed the ship" (tap a tractor, then a crane; 7 or 10 bays, 2 or 3 cranes, 9/12/15 tractors, gangs / by hand / computer). Debriefs compare settings on the same ship.

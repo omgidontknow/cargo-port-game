@@ -48,15 +48,18 @@ export class WorldRenderer {
   /** Site plan (to scale) or schematic (true road lengths, rearranged). The camera works in display units of the current mode. */
   mode: MapMode = 'plan';
   diagram: Diagram | null = null;
-  /** Schematic turned a quarter (water on the left) to fill a wide map area, e.g. a phone. */
-  rot = false;
+  /** Both schematic shapes: the tall L and the wide "flow" (ship, yard, gate top to bottom); the one that shows bigger is used. */
+  private shapes: { L: Diagram; flow: Diagram } | null = null;
   private pats: { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } | null = null;
   constructor(public canvas: HTMLCanvasElement) {}
 
   /** The whole terminal: zooming out stops here and panning keeps it on screen. */
   bounds: [number, number, number, number] = [-30, -48, 470, 137];
 
-  setLayout(L: Layout): void { this.diagram = new Diagram(L); }
+  setLayout(L: Layout): void {
+    this.shapes = { L: new Diagram(L, false), flow: new Diagram(L, true) };
+    this.diagram = this.diagram?.flow ? this.shapes.flow : this.shapes.L;
+  }
   /** A world rectangle in display units (the schematic rearranges it: take the box around its mapped points). */
   private disp(r: [number, number, number, number]): [number, number, number, number] {
     const D = this.diagram;
@@ -65,12 +68,9 @@ export class WorldRenderer {
     if (r === this.bounds) { const [a, b, c, d] = D.bounds; pts.push({ x: a, y: b }, { x: c, y: d }); }
     else { const [a, b, c, d] = D.rect(r); pts.push({ x: a, y: b }, { x: c, y: d }); }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const p of pts) { const q = this.toDisp(p); x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+    for (const q of pts) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
     return [x0, y0, x1, y1];
   }
-  /** Diagram point -> display point (turned a quarter when `rot`), and back. */
-  private toDisp(p: Vec): Vec { return this.mode === 'schematic' && this.rot ? { x: p.y, y: -p.x } : p; }
-  private fromDisp(p: Vec): Vec { return this.mode === 'schematic' && this.rot ? { x: -p.y, y: p.x } : p; }
   /** Tap tolerance in metres for tap-for-info (both views are in metres). */
   tapTol(): number { return Math.max(3, 16 / this.cam.scale); }
 
@@ -115,7 +115,7 @@ export class WorldRenderer {
     const ok = Math.abs(c.x) < 1e5;
     this.mode = m;
     if (!w || !h) return;
-    const d = !ok ? null : m === 'plan' ? c : this.toDisp(this.diagram?.p(c) ?? c);
+    const d = !ok ? null : m === 'plan' ? c : (this.diagram?.p(c) ?? c);
     if (d) { this.cam.x = d.x - w / 2 / this.cam.scale; this.cam.y = d.y - h / 2 / this.cam.scale; this.clamp(); } else this.fitAll();
   }
 
@@ -159,13 +159,11 @@ export class WorldRenderer {
     const s = this.cam.scale;
     g.setTransform(dpr * s, 0, 0, dpr * s, -this.cam.x * s * dpr, -this.cam.y * s * dpr);
     if (this.mode === 'schematic' && this.diagram) {
-      const wantRot = cv.clientWidth > cv.clientHeight * 1.15;
-      if (wantRot !== this.rot) { this.rot = wantRot; this.fitAll(); this.draw(sim, prev, alpha, prevRs, prevCrane); return; }
-      const a = this.fromDisp({ x: this.cam.x, y: this.cam.y }), b = this.fromDisp({ x: this.cam.x + cv.clientWidth / s, y: this.cam.y + cv.clientHeight / s });
-      const view: [number, number, number, number] = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
-      if (this.rot) g.transform(0, -1, 1, 0, 0, 0);
+      const want = this.shapeFor(cv.clientWidth, cv.clientHeight);
+      if (want !== this.diagram) { this.diagram = want; this.fitAll(); this.draw(sim, prev, alpha, prevRs, prevCrane); return; }
+      const view: [number, number, number, number] = [this.cam.x, this.cam.y, this.cam.x + cv.clientWidth / s, this.cam.y + cv.clientHeight / s];
       drawSchematic(g, sim, this.diagram, {
-        scale: s, rot: this.rot, f: (a, b, c) => this.f(a, b, c), prev, alpha, prevRs, prevCrane, hl: this.hl, paths: this.overlays.has('paths'),
+        scale: s, f: (a, b, c) => this.f(a, b, c), prev, alpha, prevRs, prevCrane, hl: this.hl, paths: this.overlays.has('paths'),
         boxColor, colors: { tractor: COLORS.tractor, rs: COLORS.rs, hatch: COLORS.hatch, lane: COLORS.lane, crane: COLORS.crane, craneDark: COLORS.craneDark }, cab: (h) => HAULIER_CAB[h] ?? '#ddd',
       }, view);
     } else this.drawPlan(g, sim, prev, alpha, prevRs, prevCrane);
@@ -175,11 +173,20 @@ export class WorldRenderer {
   }
 
   /** A "go there" target from the radio: briefly ringed on the map. */
+  /** Schematic shape for a map area: the flow shape (yard between ship and gate) unless it would show clearly
+   *  smaller than the L (a tall or narrow map area, e.g. a phone). A small dead band stops it flipping on resize. */
+  private shapeFor(w: number, h: number): Diagram | null {
+    if (!this.shapes) return this.diagram;
+    const fit = (D: Diagram) => { const [x0, y0, x1, y1] = D.bounds; return Math.min(w / (x1 - x0), h / (y1 - y0)); };
+    const r = fit(this.shapes.flow) / fit(this.shapes.L);
+    const isFlow = this.diagram === this.shapes.flow;
+    return (isFlow ? r >= 0.86 : r >= 0.92) ? this.shapes.flow : this.shapes.L;
+  }
   ping: { p: Vec; until: number } | null = null;
 
   /** World metres -> screen pixels (both views). */
   worldToScreen(p: Vec): Vec {
-    const d = this.mode === 'schematic' && this.diagram ? this.toDisp(this.diagram.p(p)) : p;
+    const d = this.mode === 'schematic' && this.diagram ? this.diagram.p(p) : p;
     return { x: (d.x - this.cam.x) * this.cam.scale, y: (d.y - this.cam.y) * this.cam.scale };
   }
 
@@ -188,7 +195,7 @@ export class WorldRenderer {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.cam.scale = Math.max(this.cam.scale, minScale);
-    const d = this.mode === 'schematic' && this.diagram ? this.toDisp(this.diagram.p(p)) : p;
+    const d = this.mode === 'schematic' && this.diagram ? this.diagram.p(p) : p;
     this.cam.x = d.x - w / 2 / this.cam.scale; this.cam.y = d.y - h / 2 / this.cam.scale;
     this.clamp();
   }
@@ -644,7 +651,7 @@ export class WorldRenderer {
   /** World metres under a screen point (in the schematic, the matching place on the site plan). */
   screenToWorld(px: number, py: number): Vec {
     const d = this.screenToDisp(px, py);
-    return this.mode === 'schematic' && this.diagram ? this.diagram.inv(this.fromDisp(d)) : d;
+    return this.mode === 'schematic' && this.diagram ? this.diagram.inv(d) : d;
   }
 }
 

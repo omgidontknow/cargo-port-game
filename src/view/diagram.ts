@@ -8,7 +8,12 @@
  * sits in the corner of the L, with the public road down the west edge.
  *
  * Most links are moved as rigid pieces (rotate/translate), so their lengths are exact. Bends are hand-placed
- * and checked by a test (tests/diagram.test.ts).
+ * and checked by a test (tests/schematic.test.ts).
+ *
+ * Wide screens use the "flow" shape instead: ship along the top, the yard across the middle, the gate along the
+ * bottom (owner: the yard is the interface between the ship and the outside world). The tractor loop and the
+ * yard keep their site-plan shape (shifted with the quay); only the in-gate turns to run along the bottom, and
+ * the public roads come in from below.
  */
 import type { Layout } from '../sim/layout';
 import { Polyline, type Vec } from '../sim/geometry';
@@ -36,12 +41,40 @@ const N = v(185, 293); // yard entry: the bottom of the yard road
 const UTURN: Vec[] = [v(200, 283), v(200, 297), ...Array.from({ length: 7 }, (_, k) => v(192.5 + 7.5 * Math.cos(((k + 1) * Math.PI) / 8), 297 + 7.5 * Math.sin(((k + 1) * Math.PI) / 8))), v(185, 297), N];
 const YX = v(185, 76); // yard exit box: the top of the yard road
 
+/** Flow shape: everything moves with the quay, except the in-gate, turned to run east along the bottom. */
+const FY = 249.1; // in-gate row
+const INGATE: Map2 = (p) => v(652.9 - p.y, p.x - 430 + FY);
+/** Points along a circle (centre, radius, start and end angle). */
+const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n = 8): Vec[] =>
+  Array.from({ length: n + 1 }, (_, k) => v(cx + r * Math.cos(a0 + ((a1 - a0) * k) / n), cy + r * Math.sin(a0 + ((a1 - a0) * k) / n)));
+/** Fence along the bottom of the flow shape: outside it, the public road. */
+export const FLOW_FENCE = 266;
+
 export class Diagram {
   /** Diagram polyline per sim link id. */
   readonly lines: Polyline[] = [];
   readonly bounds: [number, number, number, number];
-  constructor(private L: Layout) {
+  /** Quay drawn up to here (rails, apron). */
+  readonly quayEnd: number;
+  constructor(private L: Layout, readonly flow = false) {
     const net = L.net;
+    this.quayEnd = flow ? 400 : 214;
+    if (flow) {
+      const flowCustom: Record<string, () => Vec[]> = {
+        // Quarter turn from the in-gate row (heading east) up into the trouble window (heading north).
+        gateApron: () => arc(400.9, 244, 5.1, Math.PI / 2, 0),
+        pubIn: () => [v(327, FY + 11 + 19.8), v(327, FY + 11), ...arc(338, FY + 11, 11, Math.PI, 1.5 * Math.PI).slice(1), v(352.9, FY)],
+        pubOut: () => [v(36, 186), v(20, 186), ...arc(20, 196, 10, -Math.PI / 2, -Math.PI).slice(1), v(10, 269.3)],
+      };
+      for (const l of net.links) {
+        const f = flowCustom[l.name];
+        this.lines[l.id] = new Polyline(f ? f() : /^ingate\./.test(l.name) ? l.line.pts.map(INGATE) : l.line.pts.map(QUAY));
+      }
+      let x0 = -42, x1 = 0, y1 = 0;
+      for (const ln of this.lines) for (const p of ln.pts) { x0 = Math.min(x0, p.x - 12); x1 = Math.max(x1, p.x + 14); y1 = Math.max(y1, p.y + 8); }
+      this.bounds = [x0, -42, x1, y1];
+      return;
+    }
     const custom: Record<string, (pts: Vec[]) => Vec[]> = {
       service: () => SV, through: () => TH,
       'QW.0': () => [v(-30, 38), v(-30, 30), v(-17, 17), v(-4, 17)],
@@ -100,6 +133,11 @@ export class Diagram {
   }
   /** Areas moved as one piece (quay, block, pool, gate column); null elsewhere. */
   private area(w: Vec): Vec | null {
+    if (this.flow) {
+      if (w.x >= 395 && w.y > 248 && w.y <= 300) return INGATE(w);
+      if (w.y <= 248 && w.x >= -10 && w.x <= 460) return QUAY(w);
+      return null;
+    }
     if (w.y < 45 && w.x < 230) return QUAY(w);
     if (w.x >= 184 && w.x <= 400 && w.y >= 86 && w.y <= 140) return BLOCK(w);
     if (w.x < 184 && w.y >= 60 && w.y <= 120 && w.x > 20) return POOL(w);
@@ -119,13 +157,19 @@ export class Diagram {
     return [Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y))];
   }
   quay(w: Vec): Vec { return QUAY(w); }
-  block(w: Vec): Vec { return BLOCK(w); }
-  land(w: Vec): Vec { return LAND(w); }
+  block(w: Vec): Vec { return this.flow ? QUAY(w) : BLOCK(w); }
+  land(w: Vec): Vec { return !this.flow ? LAND(w) : w.y > 248 ? INGATE(w) : QUAY(w); }
 
   /** World point under a diagram point (for tap-for-info), or far away when nothing is near. */
   inv(d: Vec): Vec {
-    if (d.y < 36 && d.x > -12 && d.x < 196) return QUAY_INV(d);
-    if (d.x >= 150 && d.x <= 191 && d.y >= 70 && d.y <= 282) return BLOCK_INV(d);
+    if (this.flow) {
+      // The quay, the yard and the pool are the site plan, shifted: map straight back.
+      if (d.y < 36 && d.x > -12 && d.x < 392) return QUAY_INV(d);
+      if (d.x >= 160 && d.x <= 372 && d.y >= 95 && d.y <= 124) return QUAY_INV(d);
+    } else {
+      if (d.y < 36 && d.x > -12 && d.x < 196) return QUAY_INV(d);
+      if (d.x >= 150 && d.x <= 191 && d.y >= 70 && d.y <= 282) return BLOCK_INV(d);
+    }
     const n = nearest(this.lines, d);
     if (!n || n.d > 15) return v(1e6, 1e6);
     const line = this.L.net.links[n.i].line;
