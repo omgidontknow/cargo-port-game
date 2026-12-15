@@ -93,6 +93,7 @@
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
   .card { background: #1b252c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  #needs .card + .card { margin-top: 10px; }
   .card.ask { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel) inset; }
   .card.paused { border-color: var(--accent); background: #13293a; }
   .card.ask .t { color: var(--sel); font-weight: 600; }
@@ -127,7 +128,7 @@
     #left, aside { display: contents; }
     #lanes { order: 1; } #wrap { order: 2; flex: none; } #needs { order: 3; } #bayCard { order: 4; } aside h3 { order: 5; } #radio { order: 6; }
     #needs, #bayCard, #radio, aside h3 { padding: 0 8px; } #needs:not(:empty) { padding-top: 6px; } #bayCard { padding-top: 8px; } #radio { padding-bottom: 16px; }
-    #needs .card + .card { margin-top: 6px; }
+    #needs .card + .card { margin-top: 10px; }
     header h1 { display: none; }
     #wrap { height: 230px; min-height: 0; }
     #lanes { flex: none; overflow: visible; }
