@@ -158,7 +158,10 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .selrow.on { background: #24445a; border-color: var(--accent); }
 .selrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .plan { --bays: 8; }
-.plan .bayhead, .plan .grid { display: grid; grid-template-columns: repeat(var(--bays), 1fr); gap: 3px; }
+.plan .bayhead, .plan .grid { display: grid; grid-template-columns: 30px repeat(var(--bays), 1fr); gap: 3px; }
+.plan .rl { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--dim); font-size: 13px; font-weight: 600; line-height: 1.1; }
+.plan .rl small { font-size: 9px; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
+.plan .bayhead .rl { font-size: 9px; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; flex-direction: row; }
 .plan .bayhead span { text-align: center; color: var(--dim); font-size: 11px; }
 .plan .stk { display: flex; flex-direction: column; gap: 1px; padding: 3px; min-height: 0; height: auto; background: #1b242b; border: 1px solid #2c3842; }
 .plan .stk.src { border-color: #f0e442; box-shadow: 0 0 0 1px #f0e442 inset; }
