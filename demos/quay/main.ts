@@ -4,6 +4,8 @@
  */
 import { QuaySim, BAY_LABEL, N_BAYS, YARD_X, WINDOW_END, START, REALISM, CAUSE_TEXT, clock, type Crane, type Cmd, type Task } from './sim';
 
+declare const __BUILD__: string;
+const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
 const CRANE_COL = ['#56b4e9', '#e69f00', '#cc79a7'];
@@ -336,7 +338,7 @@ function needs(): string {
   if (s2.state === 'down' && !sim.sts3Called) h += `<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button></div></div>`;
   if (s3.state === 'idle' && !s3.queue.length && !sim.done) h += `<div class="card ask"><span class="t">STS3 has no bays</span><p>It's on the berth with a paid gang. Drag a bay onto its lane, or pick a bay and send it.</p></div>`;
   if (paused && callPause && started && !sim.done) h = `<div class="card paused"><b>Paused for a call.</b> Decide below, or let it run. <div class="row"><button class="primary" data-act="go">▶ Carry on</button></div></div>` + h;
-  return h ? `<h3>Needs you</h3>${h}` : '';
+  return `<h3>Needs you</h3>${h || '<div class="card sb">Nothing right now. Calls that need a decision appear here, and the game pauses for them.</div>'}`;
 }
 function bayCard(): string {
   if (selBay < 0) return `<div class="card sb">Tap a bay (on the ship or in a crane lane) to see what's left in it and move it between cranes.</div>`;
@@ -468,6 +470,7 @@ function debrief(): void {
   <div class="btns"><button class="primary" data-go="replay">Replay this night</button><button data-go="new">Next night</button></div>`);
 }
 
+$('build').textContent = `build ${BUILD}`;
 resize();
 history.replaceState(null, '', `?seed=${seed}`);
 brief();
