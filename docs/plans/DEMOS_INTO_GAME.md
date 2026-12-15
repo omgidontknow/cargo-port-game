@@ -130,7 +130,9 @@ It doesn't fit the ladder as a stint of its own (decided before). Its pieces are
 - They become calls in steps C and E: the restow request and the late box.
 - They also become a short codex lesson.
 
-## 8. Your decisions (nothing is built until you say)
+## 8. Your decisions (answered 2026-12-15: see `DEMO_FEEDBACK_MAP.md` §8)
+Answers: Q1 yes, with an override button. Q2 yes. Q3 yes. Q4 offer both as a choice. Q5 keep the demos as a lab page. Bay numbering is still open.
+
 - **Q1 Bay dragging.** Keep the supervisor's automatic split, with an optional drag override as in the quay demo? (Recommended: automation that's earned and overridable, per the pillars. Losing the override takes away agency.)
 - **Q2 Order.** Quay supervisor first, then the shift manager (recommended, §5.1)? Or the shift manager straight after step A?
 - **Q3 Two berths on the map** (step D): fine to lengthen the quay and change the layout?

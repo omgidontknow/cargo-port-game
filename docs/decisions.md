@@ -353,3 +353,10 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-15 · Main game: selectable text guard
 - Same guard as the demos: a held() check (pointer down in the element, or the selection's anchor or focus inside it) on every periodic panel write; text writes only when changed. Force renders after the player's own action still redraw.
 
+## 2026-12-15 · Demos into the game: owner answers
+- Bay dragging: the automatic split is the default, and an **override button** lets the player drag bays; the NPC supervisor then keeps the player's split until it is handed back. This follows the pillars: automation is earned, configurable and overridable.
+- Tractors: the player **chooses** pooled (with favour) or gangs per crane.
+- Order: quay supervisor (steps A–C) before the shift manager (D–E). The quay is lengthened to two berths in step D.
+- The demos become a **lab page** once their parts are in the game. Not merged or binned for now.
+- Bay numbering is still open (options 1–3 in `docs/plans/DEMO_FEEDBACK_MAP.md` §8).
+

@@ -85,11 +85,14 @@
 | "Make text in UI panels selectable" (quay demo) | 📏 Same rule. |
 | Taps lost while panels redraw (found while fixing selection) | 📏 Panels never redraw under a press. Already done in the main game. |
 
-## 8. Still waiting on you
-1. **Bay dragging** (Q1): keep an optional drag over the automatic split? (Recommended: yes.)
-2. **Bay numbering**: the option I recommended earlier (1), or leave it?
-3. **Tractors** (Q4): pool with favour, gangs per crane, or gangs first and pooling earned later?
-4. **Order** (Q2): quay supervisor first, then the shift manager? (Recommended: yes.)
-5. **Two berths on the map** (Q3): OK to lengthen the quay and change the layout for step D?
-6. **The demos afterwards** (Q5): bin each once it's in the game, or keep a lab page?
-7. **"Merge it" or "bin it"** for the demos on this branch. Nothing in the plan needs them on `main`.
+## 8. Your answers (2026-12-15)
+1. **Bay dragging: yes, with an override button.** The automatic split stays on by default. An override button lets you drag bays yourself; the supervisor then keeps your split until you hand it back.
+2. **Bay numbering: options reminded, waiting on your pick.**
+   - Option 1: number bays 1–10 with the real number small ("Bay 4 · 08").
+   - Option 2: keep the real even numbers and add a codex note.
+   - Option 3: mix 20 ft and 40 ft bays (01, 03, 06, 09…) as on a real ship.
+3. **Tractors: allow a choice.** Pooled (with favour) or gangs per crane, picked in the stint, as in the quay demo's switch.
+4. **Order: yes.** Quay supervisor first (steps A–C), then the shift manager (D–E).
+5. **Two berths on the map: yes.** Step D lengthens the quay.
+6. **Demos afterwards: keep them as a lab page.**
+7. **Merge or bin the demos: leave for now.** They stay on the branch.
