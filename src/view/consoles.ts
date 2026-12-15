@@ -478,17 +478,21 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const buriedIds = new Set(buried.map((b) => b.c.id));
 
   // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
+  // Once the move in progress is past the vehicle (box lifted off it, or landed on it), that vehicle may have gone
+  // and the next one at the same TP is a different job: don't credit it with the move in progress.
+  const pastVehicle = !!r.current && ((r.current.k === 'take' && r.phase >= 1) || (r.current.k === 'give' && r.phase >= 2));
   const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
+  const tpOrders = orders.filter((x) => !(x.now && pastVehicle));
   const proj = projectQueue(sim, rsId, jobs);
   const qn = !ui.qsel ? -1 : r.program && r.current === ui.qsel ? 0 : r.orders.indexOf(ui.qsel) + 1;
   if (qn < 0 || (qn === 0 && ui.qsel && r.current !== ui.qsel)) ui.qsel = null;
   const qmove = ui.qsel && qn >= 0 ? proj.moves.get(qn) ?? null : null;
   if (qmove) {
     for (const sp of [qmove.from, qmove.to]) if (sp) hl.stacks.push({ bay: sp.bay, row: sp.row, color: '#f0e442' });
-    if (qmove.stand !== null) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
+    if (qmove.stand !== null && !(qn === 0 && pastVehicle)) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
   }
   const covered = (j: Job): string | null => {
-    const hit = orders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
+    const hit = tpOrders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
     if (hit) return hit.now ? '▶ doing it now' : `✓ ordered (${hit.o.k === 'take' ? `→ ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`})`;
     if (j.kind === 'collect') {
       const c = sim.containers.get(j.box);
@@ -600,7 +604,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
     <div class="yq ${sim.yardQueue.length ? 'on' : ''}" title="Laden tractors from the ship crane wait here, on the crane lane, until a transfer point is free. They take the next free TP in order.">${term('YardQueue', 'Yard queue')} <span class="dim">(${sim.yardQueue.length}/${YARD_QUEUE_CAP})</span> ${sim.yardQueue.length ? sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return `<span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join(' ') : '<span class="dim">empty: every tractor from the crane has a TP</span>'}</div>
-    <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}
+    <h3>${r.name} ${term('Orders', 'orders')} <span class="dim">· now and queued</span></h3>
+    ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. Tap one to see it on the block plan.')}
+    <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><div class="nowline ${r.program && r.current ? 'sel' : ''} ${r.program && r.current && ui.qsel === r.current ? 'on' : ''}" ${r.program && r.current ? 'role="button" tabindex="0" data-action="yard.qsel:-1" title="Show this move on the block plan"' : ''}><b>Now:</b> ${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</div>
       <div>${queue ? `<b>Queued:</b> ${queue}` : '<span class="dim">No orders queued.</span>'}</div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}

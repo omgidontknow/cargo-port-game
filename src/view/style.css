@@ -386,6 +386,7 @@ body.isPaused #pausePill { display: block; }
 .pt .pv small { font-size: 11px; font-weight: 400; color: var(--dim); }
 .pt .ps { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .pt .hx { color: var(--lv-bad); font-weight: 600; }
+.pt .psw { flex: 1; min-width: 24px; display: flex; }
 .pt .spark { flex: 1; min-width: 24px; height: 18px; }
 .pt .spark polyline { fill: none; stroke: var(--lv); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .pt .spark .sw { stroke: rgba(242,177,52,.35); stroke-dasharray: 2 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -405,3 +406,7 @@ body.isPaused #pausePill { display: block; }
   .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pt.k-ship { grid-column: span 2; }
 }
+.nowcard .nowline { display: flow-root; border-radius: 3px; padding: 2px 4px; margin: -2px 0 2px -4px; }
+.nowcard .nowline.sel { cursor: pointer; user-select: text; -webkit-user-select: text; }
+.nowcard .nowline.sel:hover { background: #222c34; }
+.nowcard .nowline.on { background: #3a3a1f; box-shadow: inset 0 0 0 1px #f0e442; }
