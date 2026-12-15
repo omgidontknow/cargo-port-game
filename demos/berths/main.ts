@@ -2,7 +2,7 @@
  * Shift manager demo: page, drawing and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { BerthSim, START, SAIL_PREP_S, RAIL_W, RAIL_E, OT_ARRIVE_S, GANG_WALK_S, OT_MIN_H, REALISM, CAUSE_TEXT, bayLabel, clock, dur, type Crane, type Cmd, type DevCall, type Ship } from './sim';
+import { BerthSim, START, SAIL_PREP_S, NEXT_TIDE_S, RAIL_W, RAIL_E, OT_ARRIVE_S, GANG_WALK_S, OT_MIN_H, REALISM, CAUSE_TEXT, bayLabel, clock, dur, type Crane, type Cmd, type DevCall, type Ship } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -299,17 +299,24 @@ function lanes(): void {
         if (isFinite(f)) h += `<div class="vline done ${f > ship.deadline ? 'bad' : 'ok'}" style="left:${pct(lb(f))}%" title="${ship.name}: last box forecast ~${clock(lb(f))}"></div>`;
         h += `<div class="vline" style="left:${pct(lastBy(ship))}%" title="${ship.name}: last box by ${clock(lastBy(ship))} (${sailWhy(ship)})"></div>`;
       }
+      // Tide-bound: once the tide has gone, no sailing until the next one (~12½ h). The closed period is striped blue.
+      if (ship && ship.kind === 'tide' && !ship.sailed && pct(ship.deadline) < 100) {
+        const next = ship.deadline + NEXT_TIDE_S, tip = `Tide gone at ${clock(ship.deadline)}: ${ship.name} can't sail until the next tide, about ${clock(next)} (~12½ h). Her last box must be aboard by ${clock(lastBy(ship))} to make this one.`;
+        h += `<div class="tidegone" style="left:${pct(ship.deadline)}%" data-tip="${tip}"></div>`;
+      }
       h += `<div class="vline now" style="left:${pct(sim.t)}%"></div></div></div>`;
     }
     if (ship && !ship.sailed && !ship.doneAt) {
       const f = sim.sailAt(ship.id);
       if (isFinite(f)) {
-        const nm = ship.short === 'S' ? 'Star' : 'Kestrel', dl = `last box by ${clock(lastBy(ship))}`, cls = f > ship.deadline ? 'bad' : 'ok';
+        const nm = ship.short === 'S' ? 'Star' : 'Kestrel', cls = f > ship.deadline ? 'bad' : 'ok';
+        const tide = ship.kind === 'tide' ? ` <em class="tl">· tide ${clock(ship.deadline)}</em>` : '';
+        const dl = `last box by ${clock(lastBy(ship))}${tide}`;
         const edge = (p: number) => `left:${p}%;transform:translateX(-${p}%)`; // anchored so it never runs off either end
         const pf = pct(lb(f)), pd = pct(lastBy(ship));
-        const gapPx = (Math.abs(pd - pf) / 100) * trackW, need = (`${nm} last box ~00:00`.length + dl.length) * 3.6 + 16;
+        const gapPx = (Math.abs(pd - pf) / 100) * trackW, need = (`${nm} last box ~00:00 last box by 00:00 · tide 00:00`.length) * 3.6 + 16;
         h += gapPx < need
-          ? `<div class="axis foot"><span class="done ${cls}" style="${edge(pf)}">${nm} last box ~${clock(lb(f))} <em style="color:#ffb79f;font-weight:400;font-style:normal">· by ${clock(lastBy(ship))}</em></span></div>`
+          ? `<div class="axis foot"><span class="done ${cls}" style="${edge(pf)}">${nm} ${tide ? '' : 'last box '}~${clock(lb(f))} <em style="color:#ffb79f;font-weight:400;font-style:normal">· by ${clock(lastBy(ship))}</em>${tide}</span></div>`
           : `<div class="axis foot"><span class="done ${cls}" style="${edge(pf)}">${nm} last box ~${clock(lb(f))}</span><span class="win" style="color:#ffb79f;${edge(pd)}">${dl}</span></div>`;
       }
     }

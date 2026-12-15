@@ -29,7 +29,7 @@ export const GANG_WALK_S = 15 * 60; // INVENTED: a free gang gets to another cra
 export const OT_ARRIVE_S = 45 * 60; // INVENTED: the overtime gang gets in from home
 export const OT_MIN_H = 4; // INVENTED: an overtime call-out pays at least 4 hours
 export const BERTHING_S = 30 * 60; // INVENTED: one ship off the berth to the next one all fast (pilot, tugs)
-const NEXT_TIDE_S = 12 * 3600 + 25 * 60; // REAL: semi-diurnal tides come about every 12 h 25 min
+export const NEXT_TIDE_S = 12 * 3600 + 25 * 60; // REAL: semi-diurnal tides come about every 12 h 25 min
 /** Rail ends where a crane without a gang is parked, clear of the ships. */
 export const RAIL_W = -5, RAIL_E = 22;
 const parkPos = (id: number, west: boolean) => (west ? -4.5 + 2 * id : 21 - 2 * (3 - id));

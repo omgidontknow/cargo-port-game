@@ -332,3 +332,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Shift manager: deadlines shown as last box aboard (owner request)
 - The cranes work to the last box; the ship's sailing (window) or off-berth time (tide) comes ~20 min later. Showing sailing times made the lanes read wrong (chips ending 20 min before the forecast line). Now everything the cranes control is shown as last box, with the sailing reason beside it. Grades still judge the sailing, which is the same test shifted by 20 min. REAL: ships sail after cargo completion plus lashing checks and pilotage; the 20 min is INVENTED (A-034).
+
+## 2026-12-15 · Shift manager: the closed tide shown as blue stripes (owner request)
+- The tide is a hard cliff, unlike the Star's window (late is late, but she still sails). Stripes from the tide to the next one make the cliff visible on the lanes; the last-box line stays the target. SIMPLIFIED: the tide is a single "off by" time; real tidal windows open and close around high water, and the next one opens a little before ~12 h 25 min later (A-034).

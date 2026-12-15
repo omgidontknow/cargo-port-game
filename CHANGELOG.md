@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Shift manager: the tide marked out (owner request)
+- Kestrel's lanes are striped blue from the tide to the end of the view: once the tide has gone she can't sail for ~12½ h. Hover or tap the stripes for the next tide. The label row reads "last box by 02:40 · tide 03:00", so missing the last-box line by a little (cutting into the 20 min margin) reads differently from missing the tide.
+
 ### Demo delay bands: hover tips stay open (owner: the ⓘ tip only flickered)
 - The lanes redraw several times a second, which closed the browser's tooltip at once. Delay bands (away, crossing, breakdown, clash waits) now show the page's own tip, which stays while the mouse rests on the band, in both the quay and shift manager demos. Tap still shows it as a toast on a phone.
 
