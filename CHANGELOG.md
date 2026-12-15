@@ -10,6 +10,9 @@
 - One-crane scenarios play exactly as before.
 - Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
 
+### Schematic: the L is retired (owner request)
+- One-crane scenarios on a phone now use the turned shape too, so every schematic reads ship, yard, gate. The L put the gate beside the yard; it showed a phone ~25% bigger, which the owner traded for consistency.
+
 ### Shift manager: one deadline, the tide on both berths, tractor favour fixed (owner reports)
 - One deadline per ship: the last-box time. For Kestrel it's the tide cut-off: the blue tide stripes now start there, and the amber 20-min zone and the separate "tide 03:00" marker are gone (the 20 min stays in the hover tips).
 - The tide shows on both berths: strong stripes on Kestrel, faint ones on the Star, whose draught clears the channel at any tide (INVENTED for the demo).

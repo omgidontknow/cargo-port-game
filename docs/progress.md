@@ -18,7 +18,7 @@ _Updated before every merge to `main`._
 - Playtest feedback round 1: decision review pop-up; gate card UX pass; plain-English helper (`?plain=1`).
 - Typed box-number correction at the gate (C3).
 - Playtest feedback round 2 (`docs/playtest/PHASE1_FEEDBACK.md`): new landside layout with holding area, map controls and tap-for-info, console-first shift screen, gate card regrouped, guided first shift, dev truck sender.
-- Two map views: site plan (to scale, aerial style) and schematic (every road at its true length, bent into an L to fit the screen; turned on its side on a phone). Berth moved 50 m west for it.
+- Two map views: site plan (to scale, aerial style) and schematic (every road at its true length; ship, yard, gate in order: top to bottom on wide screens, turned a quarter on a phone). Berth moved 50 m west for it.
 - Gate camera conditions (A-028): varied photos; misreads (letters, digits, check digit) on the character the image makes hardest to read; near-miss seal discrepancies.
 - Yard queue between the ship crane and the yard (A-033).
 - Yard console: ✕ and ▲▼ on queued orders; planned/leaving boxes in the block plan; corner tag for "you put it here"; selectable job text (owner requests).
@@ -32,9 +32,8 @@ _Updated before every merge to `main`._
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
-- Several cranes: no L schematic (it can't hold the 170 m quay at true lengths); tall screens get the flow shape turned. The debug work list, radio and due-out cues still follow STS1 only.
+- Several cranes: the debug work list, radio and due-out cues still follow STS1 only.
 - On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
-- Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
 - Per-area grades judge only what happened: a yard player who does nothing still gets A for rehandles (the overall total and productivity grade catch it).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
