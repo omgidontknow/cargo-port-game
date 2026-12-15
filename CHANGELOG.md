@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Step A: several ship cranes on the real map (watch-only)
+- Up to three ship cranes share the quay rail, each in its own colour with its own lane underneath. They keep their gap, work west to east, and wait (and say so) when a neighbour is in the way. Idle cranes move aside.
+- The ship's bays are split into even runs by moves; a late crane takes bays from both neighbours when it joins. The long crane is marked.
+- Tractors: pooled (the long crane favoured) or gangs (each crane its own tractors). Breakdowns stop a crane; the engineer gives a rough repair time.
+- Inspector, pulse Ship tile and crane status tags show every crane. Test scenarios: "Three-crane feeder (watch)", "Crowded rail", "Breakdown". `?dev=1` dev menu: "Cranes and tractors (step A)" (break a crane, call STS3 now, move a boundary bay, tractor mode).
+- One-crane scenarios play exactly as before.
+
 ### Shift manager: one deadline, the tide on both berths, tractor favour fixed (owner reports)
 - One deadline per ship: the last-box time. For Kestrel it's the tide cut-off: the blue tide stripes now start there, and the amber 20-min zone and the separate "tide 03:00" marker are gone (the 20 min stays in the hover tips).
 - The tide shows on both berths: strong stripes on Kestrel, faint ones on the Star, whose draught clears the channel at any tide (INVENTED for the demo).

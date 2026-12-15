@@ -360,3 +360,13 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - The demos become a **lab page** once their parts are in the game. Not merged or binned for now.
 - Bay numbering: **option 3**, mixed 20 ft and 40 ft bays with real numbers (odd for 20 ft, even for 40 ft spanning two). REAL convention; the owner chose it over game labels (option 1) and all-40 ft real numbers (option 2) as the most realistic. Built in step A; the demos keep their all-40 ft numbering.
 
+
+## 2026-12-15 · Step A: several cranes on one rail
+- **Lanes per crane** under the portal (4 m pitch) rather than pull-ins off one service lane: every crane can be fed without tractors queuing through a neighbour's work. SIMPLIFIED (A-035).
+- **Whole-position rail reservation:** a crane reserves its sweep plus the whole bay position it works, so two cranes on adjacent 20 ft bays can't deadlock waiting for each other.
+- **West-to-east monotone rule:** a bay can move to the east neighbour only if that crane hasn't started; otherwise rail waits could form a cycle. Moves are neighbour-only, from the end of a run, and only untouched bays.
+- **Deadlock-safe dispatch:** in a pooled fleet a crane gets at most need + 2 tractors while others are working, and rail-blocked or broken cranes get no new tractors, so the fleet can't all sit at a crane that can't work. Gangs change only when a tractor is free.
+- **Yard grown to 4 zones and 4 reach stackers** for the three-crane scenarios (two RS ran at ~90% and starved the cranes); one-crane scenarios keep their yard.
+- **Schematic:** with several crane lanes the L can't hold the 170 m quay, so the flow shape is used (also on a phone). Flagged to the owner; refit later if wanted.
+- **Soak:** two new 7-day soaks (pooled with a late joiner and a breakdown; gangs), fuzzed on even seeds with the new dev commands; invariants check rail gap and order, reservation overlap, and rail waits that never resolve.
+- **Identity:** one-crane scenarios keep byte-identical fingerprints, checked before every commit.

@@ -252,3 +252,10 @@ Real world: cranes share the quay rail and must keep apart; moving one between b
 Game: branch preview only (`demos/berths/`), to test the shift-manager seat before it's planned into the game.
 Confidence: medium for the shape, low for every number
 Status: open
+
+## A-035 Several ship cranes on one rail (step A)
+Tag: REAL (cranes share one rail and can't pass; each works a contiguous run of bays; work goes in bay order; a broken crane blocks its neighbours; the long crane sets the finish), SIMPLIFIED (one tractor lane per crane under the portal; a crane reserves the whole bay position it works plus its sweep; cranes keep 20 m apart centre to centre, portal drawn 19 m wide; bays move between cranes only at the ends of runs and only eastward onto a crane that hasn't started, or westward; a breakdown starts between moves, never mid-lift; a 20 ft box takes a whole yard slot), INVENTED (4 m lane pitch; favour weight 1.6 for the long crane in a pooled fleet; tractor need estimate = round trip ÷ crane cycle, cap = need + 2 while other cranes are short; the engineer's repair guess is ±30%; the Feeder 700 ship and its cargo; the 4-zone yard with one transfer point per zone)
+Real world: quay cranes on a common rail keep a safety distance (typically a bay or two; terminal-specific, unverified for Coldharbour). Crane splits by bay are planned so cranes finish together; the crane with most work is the "long crane". Pooled versus dedicated (gang) tractor allocation both exist in practice.
+Game: test scenarios "Three-crane feeder (watch)", "Crowded rail", "Breakdown"; dev menu "Cranes and tractors (step A)".
+Confidence: medium for the shape, low for every number
+Status: open

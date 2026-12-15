@@ -6,6 +6,7 @@ _Updated before every merge to `main`._
 **Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
 
 ## Done
+- Step A: up to three ship cranes on one rail (gap, order, rail waits, late joiner, breakdowns), pooled or gang tractors, per-crane status, test scenarios (`docs/plans/STEP_A_PLAN.md`).
 - Selectable text everywhere (owner rule, CLAUDE.md polish bar): main game panels no longer redraw under a press or a selection.
 - Yard console: "RS1 orders" heading (codex: Orders), tap the Now line to show it on the block plan, TP "doing it now" fix, terminal-bar tooltips no longer overlap term tooltips; Now order chip, yard queue on the TP heading, roomier sections; stronger order chips; schematic flow shape on wide screens (yard between ship and gate); block plan above housekeeping, with row and bay labels; tap empty space to deselect; Now and queued order chips line up.
 - Terminal bar over the map (BACKLOG #23): health strip, KPIs and Vessel merged into one row of tiles; folds to chips (starts folded on a phone).
@@ -27,10 +28,11 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Step A plan (several cranes on the real map, mixed 20/40 ft bays): `docs/plans/STEP_A_PLAN.md`, agreed; building.
+- Step A (several cranes on the real map): built, watch-only; next the owner playtest, then step B (player in the quay seat).
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
+- Several cranes: the schematic uses the flow shape (also on a phone), as the L can't hold the 170 m quay. The debug work list, radio and due-out cues still follow STS1 only.
 - On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
