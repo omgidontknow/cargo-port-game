@@ -265,13 +265,13 @@ function lanes(): void {
         const to = Math.max(from + 30, (pct(free) / 100) * trackW);
         const lab = c.state === 'down' ? `being fixed · eng. says ~${clock(c.downGuess)}` : c.state === 'manning' ? `gang on its way · ${clock(c.manAt)}` : `crossing · ~${clock(free)}`;
         h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${c.name}: ${lab}" data-tip="${c.name}: ${lab}"><span>${fitLabel(to - from, lab, clock(free))}</span></div>`;
-        right = to + 2;
+        right = to;
       }
       plan.forEach((p, k) => {
-        const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 28);
+        const l = Math.max((pct(p.start) / 100) * trackW, right), r = Math.max((pct(p.end) / 100) * trackW, l + 28);
         right = r;
         const b = sim.bays[p.bay];
-        h += `<div title="${bayLabel(b, sim.ships)}: ${b.dis} off, ${b.load} on" class="chip${k === 0 && c.state !== 'down' && !c.crossing ? ' cur' : ''}" data-act="sel:${c.id}" style="left:${l}px;width:${r - l - 2}px;--c:${CRANE_COL[c.id]}"><b>${r - l - 2 < 40 ? String(b.num).padStart(2, '0') : bayLabel(b, sim.ships)}</b><small>${b.dis + b.load}</small></div>`;
+        h += `<div title="${bayLabel(b, sim.ships)}: ${b.dis} off, ${b.load} on" class="chip${k === 0 && c.state !== 'down' && !c.crossing ? ' cur' : ''}" data-act="sel:${c.id}" style="left:${l}px;width:${r - l}px;--c:${CRANE_COL[c.id]}"><b>${innerWidth < 820 || r - l < 42 ? String(b.num).padStart(2, '0') : bayLabel(b, sim.ships)}</b><small>${b.dis + b.load}</small></div>`;
       });
       if (ship && !ship.sailed) {
         const f = sim.sailAt(ship.id);

@@ -303,21 +303,21 @@ function lanes(): void {
       const full = `${c.name}: ${c.state === 'down' ? `being fixed, engineer says 20–40 min (free ~${clock(sim.freeAt(c))})` : lab}. Bays dropped here start after it.`;
       const short = c.state === 'down' ? 'fixing' : `here ${clock(sim.freeAt(c))}`;
       h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${full}" data-tip="${full}"><span>${fitLabel(to - from, lab, short, c.state === 'down' ? '' : clock(sim.freeAt(c)))}</span></div>`;
-      right = to + 2;
+      right = to;
     }
     plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
       const b = sim.bays[p.bay], ev = (b.restow?.state === 'asked') || (b.late && !b.late.arrived && !b.late.dropped) || sim.slowYard?.bays.includes(p.bay);
       // A bay that would bring two cranes too close waits for the other: shown as a red band before it.
       if (p.wait && p.clash && p.wait > 60) {
         waitsTxt.push(`<span style="color:${CRANE_COL[c.id]}">${c.name}</span> ~${mins(p.wait)} min before ${BAY_LABEL(p.bay)} (${sim.cranes[p.clash.crane].name} on ${BAY_LABEL(p.clash.bay)})`);
-        const wl = Math.max(right + 2, (pct(p.start - p.wait) / 100) * trackW), wr = (pct(p.start) / 100) * trackW;
+        const wl = Math.max(right, (pct(p.start - p.wait) / 100) * trackW), wr = (pct(p.start) / 100) * trackW;
         if (wr - wl > 6) { const o = sim.cranes[p.clash.crane]; const tip = `${c.name} waits ~${mins(p.wait)} min before bay ${BAY_LABEL(p.bay)}: it's too close to ${o.name} on bay ${BAY_LABEL(p.clash.bay)}. Cranes keep one empty bay apart. Move a bay to avoid it.`;
-          h += `<div class="cw" style="left:${wl}px;width:${wr - wl - 2}px" title="${tip}" data-tip="${tip}"><span>${fitLabel(wr - wl - 2, `waits ${mins(p.wait)}m · ${o.name}`, `waits ${mins(p.wait)}m`, `${mins(p.wait)}m`)}</span></div>`; right = wr; }
+          h += `<div class="cw" style="left:${wl}px;width:${wr - wl}px" title="${tip}" data-tip="${tip}"><span>${fitLabel(wr - wl - 2, `waits ${mins(p.wait)}m · ${o.name}`, `waits ${mins(p.wait)}m`, `${mins(p.wait)}m`)}</span></div>`; right = wr; }
       }
-      const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
+      const l = Math.max((pct(p.start) / 100) * trackW, right), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
       right = r;
       const add = pv?.[p.bay] ?? 0, aw = add ? Math.min(r - l - 4, (add / (T1 - T0)) * trackW) : 0;
-      h += `<div class="chip${p.clash ? ' clash' : ''}${add ? ' pv' : ''}${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small>${aw > 0 ? `<i class="add" style="width:${aw}px" title="+${mins(add)} min"></i>` : ''}</div>`;
+      h += `<div class="chip${p.clash ? ' clash' : ''}${add ? ' pv' : ''}${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small>${aw > 0 ? `<i class="add" style="width:${aw}px" title="+${mins(add)} min"></i>` : ''}</div>`;
     });
     if (showDone) h += `<div class="vline done ${late ? 'bad' : 'ok'}" style="left:${pct(shipF)}%" title="Ship done ~${clock(shipF)}"></div>`;
     h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;

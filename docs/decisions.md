@@ -326,3 +326,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
   9. Calm to pressure: the opening is calm (Kestrel's problem is visible from the start, not urgent); the tide call, breakdown and Arno's ETA come later.
   10. Realism: A-034. Every number is INVENTED; the overtime terms vary by port.
   11. Polish: cranes keep the gap and never pass (tested); labels fit on a phone; no page errors in the smoke.
+
+## 2026-12-15 · Crane lanes: chips abut; a gap means real lost time (owner request)
+- The move to a bay is part of that bay's chip (as a crane plan counts it), so consecutive bays touch. Visible gaps are reserved for time the crane can't work: clash waits, away, crossing, breakdown. Alternative: draw the gantry move as its own sliver; rejected, it's ~1 min and would read as a gap.

@@ -396,8 +396,10 @@ export class BerthSim {
     for (const bay of c.queue) {
       if (this.remaining(bay) <= 0) continue;
       const b = this.bays[bay];
+      // The gantry move to a bay is part of that bay's time on the lanes: chips abut unless the crane really waits.
+      const start = t;
       if (Math.abs(b.pos - pos) > 1e-6) t += Math.abs(b.pos - pos) * GANTRY_S_PER_BAY + SETTLE_S;
-      const start = t; t += this.bayTime(c, bay, working);
+      t += this.bayTime(c, bay, working);
       out.push({ bay, start, end: t }); pos = b.pos;
     }
     return out;

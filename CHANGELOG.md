@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Demo crane lanes: no gaps between bays (owner request)
+- Bay chips on the STS strips (quay and shift manager demos) now touch: the gantry move to a bay is counted in that bay's chip, and the 2 px spacers are gone. A gap now only means real time with no bay: a clash wait (red band), or the crane away, crossing or broken down.
+- Shift manager on a phone: chips show bay numbers only (the berth heading names the ship).
+
 ### Shift manager demo: two ships, one rail (branch preview only; owner: "build the two-ship demo")
 - New demo `demos/berths/`: you're the shift manager. MV Coldharbour Star (berth 1, 8 bays, sail by 06:00) and MV Kestrel (berth 2, 6 bays, off by 03:00 for the tide) share four cranes on one rail, three gangs and ten pooled tractors. STS4 is parked with no gang; STS3 on Kestrel has a trainee.
 - Your levers: cross an end crane to the other berth (boom up, gantry, boom down), park an end crane to free its gang, man a parked crane, call the overtime gang (45 min, 4 h minimum) and send it home, favour a berth with tractors. Each berth's supervisor re-splits the bays when cranes come or go.
