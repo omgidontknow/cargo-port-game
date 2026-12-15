@@ -358,5 +358,5 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Tractors: the player **chooses** pooled (with favour) or gangs per crane.
 - Order: quay supervisor (steps A–C) before the shift manager (D–E). The quay is lengthened to two berths in step D.
 - The demos become a **lab page** once their parts are in the game. Not merged or binned for now.
-- Bay numbering is still open (options 1–3 in `docs/plans/DEMO_FEEDBACK_MAP.md` §8).
+- Bay numbering: **option 3**, mixed 20 ft and 40 ft bays with real numbers (odd for 20 ft, even for 40 ft spanning two). REAL convention; the owner chose it over game labels (option 1) and all-40 ft real numbers (option 2) as the most realistic. Built in step A; the demos keep their all-40 ft numbering.
 

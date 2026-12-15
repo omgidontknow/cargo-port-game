@@ -77,6 +77,7 @@ The quay seat comes first because the shift manager *needs* everything the quay 
 ### 5.2 The steps (each one playtestable on `main`)
 **Step A: several cranes on the real map (the risky part)**
 - `sim.crane` becomes `sim.cranes[]` on one rail: the gap rule, no passing, gantry, boom.
+- Ships carry mixed 20 ft and 40 ft bays with real bay numbers: odd for 20 ft, the even number between for 40 ft (owner: option 3).
 - Tractors serve several cranes on the real roads, with the pooled dispatcher and the "capped at need" rule from day one.
 - Gates: a soak with 2–3 cranes, invariants (no two vehicles in one place, no stuck vehicle, cranes keep their gap), and a geometry test. **Nothing is built on top until this runs clean** (polish bar).
 - Playtest: watch a 2–3 crane ship being worked. No controls yet.
@@ -131,7 +132,7 @@ It doesn't fit the ladder as a stint of its own (decided before). Its pieces are
 - They also become a short codex lesson.
 
 ## 8. Your decisions (answered 2026-12-15: see `DEMO_FEEDBACK_MAP.md` §8)
-Answers: Q1 yes, with an override button. Q2 yes. Q3 yes. Q4 offer both as a choice. Q5 keep the demos as a lab page. Bay numbering is still open.
+Answers: Q1 yes, with an override button. Q2 yes. Q3 yes. Q4 offer both as a choice. Q5 keep the demos as a lab page. Bay numbering: option 3, mixed 20 ft and 40 ft bays with real numbers.
 
 - **Q1 Bay dragging.** Keep the supervisor's automatic split, with an optional drag override as in the quay demo? (Recommended: automation that's earned and overridable, per the pillars. Losing the override takes away agency.)
 - **Q2 Order.** Quay supervisor first, then the shift manager (recommended, §5.1)? Or the shift manager straight after step A?

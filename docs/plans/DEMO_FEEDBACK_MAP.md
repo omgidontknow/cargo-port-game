@@ -38,7 +38,7 @@
 | "Text explaining waiting time is often obscured" | Footer labels that don't overlap, and hover tips. | ✅ Ported, plus the tip rule in the next row. |
 | "The ⓘ mouseover only flickers" | A hover tip that stays open. | ✅ Ported. 📏 No native `title` tooltips on things that redraw. |
 | "Make it 'on S02 · done by ~08:46'" | Done. | ✅ Ported wording. |
-| "Bays are even numbers only? confusing" | Explained: 40 ft boxes sit over two 20 ft bay slots, so even numbers are REAL. Options offered. | ❓ Your pick on bay numbering is still open (I'd recommended option 1). |
+| "Bays are even numbers only? confusing" | Explained: 40 ft boxes sit over two 20 ft bay slots, so even numbers are REAL. Options offered. | ✅ Decided: option 3, mixed 20 ft and 40 ft bays with real numbers (step A). |
 | "Fixed now line"; crane colours; berth-rate colours; "/h" | Fixed now line at 4%; crane colours that avoid the status colours; rate targets coloured; units shown. | ✅ Ported. 📏 Crane colours never reuse ok/warn/bad/selected colours. |
 | "Pink containers" (restows read as a crane colour) | Restows striped white, with a key. | ✅ Ported. 📏 Same colour rule. |
 
@@ -87,10 +87,7 @@
 
 ## 8. Your answers (2026-12-15)
 1. **Bay dragging: yes, with an override button.** The automatic split stays on by default. An override button lets you drag bays yourself; the supervisor then keeps your split until you hand it back.
-2. **Bay numbering: options reminded, waiting on your pick.**
-   - Option 1: number bays 1–10 with the real number small ("Bay 4 · 08").
-   - Option 2: keep the real even numbers and add a codex note.
-   - Option 3: mix 20 ft and 40 ft bays (01, 03, 06, 09…) as on a real ship.
+2. **Bay numbering: option 3, mixed 20 ft and 40 ft bays.** These are real bay numbers: odd for a 20 ft bay, the even number between two for a 40 ft bay (02 covers 01 and 03). A ship carries both, so a plan reads 01, 03, 06, 10, 13… Built in step A from the sim's container sizes. The demos keep their all-40 ft numbering.
 3. **Tractors: allow a choice.** Pooled (with favour) or gangs per crane, picked in the stint, as in the quay demo's switch.
 4. **Order: yes.** Quay supervisor first (steps A–C), then the shift manager (D–E).
 5. **Two berths on the map: yes.** Step D lengthens the quay.
