@@ -11,7 +11,10 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
   body { display: flex; flex-direction: column; }
   /* Text is selectable everywhere except what you tap or drag: buttons, the ship strip and the bay chips. */
-  button, canvas, .chip, .track, .mk { user-select: none; -webkit-user-select: none; }
+  /* Text is selectable everywhere (owner rule); only the canvas, map marks and (in the quay demo) draggable bay chips opt out. */
+  body { user-select: text; -webkit-user-select: text; }
+  canvas, .mk, .chip, .track { user-select: none; -webkit-user-select: none; }
+  button small, button span { user-select: text; -webkit-user-select: text; }
   header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); background: #11181d; }
   header h1 { font-size: 15px; margin: 0 6px 0 0; white-space: nowrap; }
   header h1 .dim { color: var(--dim); font-weight: 400; }

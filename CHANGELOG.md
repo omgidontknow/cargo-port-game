@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Demos: text is always selectable (owner rule)
+- Quay, crane seat and shift manager: all panel text can be selected (buttons' text too). Panels don't redraw while you press on them or while a selection sits in them, the clock and header no longer rewrite every frame, and a click that ends a text selection doesn't also act. Only the canvas, map marks and the quay demo's draggable bay chips opt out. Added to the polish bar in CLAUDE.md.
+
 ### Shift manager: the line can sail Kestrel short (owner: keep it realistic; include it if it affects the manager)
 - Skerry Feeders, not the shift manager, decide. Their rule is on the radio at 22:00: if Kestrel isn't finished by her last-box time, they sail short on the tide when every import is off and 20 exports or fewer are left; any more and she waits ~12½ h for the next tide.
 - What it changes for you: forecasts, KPIs, the berth heading and every answer say "sails short ~N" (amber) or "misses the tide" (red), so a small miss reads differently from a big one. Arno isn't held up when she sails short. The call card reads "Kestrel will sail short: ~N exports left behind" and explains the rule.

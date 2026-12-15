@@ -33,13 +33,24 @@ const prepM = SAIL_PREP_S / 60;
 const sailWhy = (s: Ship) => (s.kind === 'tide' ? `off the berth ${clock(s.deadline)} for the tide` : `sails ${clock(s.deadline)}, ${s.line}'s window`);
 const SHORT: Record<string, string> = { tractor: 'no tractors', blocked: 'blocked', down: 'broken down' };
 
-function held(el: HTMLElement): boolean { const sel = getSelection(); return !!sel && !sel.isCollapsed && !!sel.anchorNode && el.contains(sel.anchorNode); }
-/** The element under a pressed pointer: not re-rendered until release, so a tap is never lost mid-press. */
+/**
+ * Text in the UI is always selectable (owner rule). Panels re-render often, so nothing is redrawn while the pointer
+ * is pressed on it or while a selection sits in it, and a click that ends a text selection doesn't also act.
+ */
 let pressed: HTMLElement | null = null;
 addEventListener('pointerdown', (e) => { pressed = e.target as HTMLElement; }, true);
 addEventListener('pointerup', () => { setTimeout(() => { pressed = null; }, 0); }, true);
 addEventListener('pointercancel', () => { pressed = null; }, true);
-function put(el: HTMLElement, html: string): void { if (pressed && el.contains(pressed)) return; if (el.innerHTML !== html && !held(el) && (el as HTMLElement & { _h?: string })._h !== html) { el.innerHTML = html; (el as HTMLElement & { _h?: string })._h = html; } }
+addEventListener('click', (e) => {
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed && sel.toString().trim() && !(e.target as HTMLElement).closest('button')) e.stopPropagation();
+}, true);
+function held(el: HTMLElement): boolean {
+  if (pressed && el.contains(pressed)) return true;
+  const s = getSelection();
+  return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
+}
+function put(el: HTMLElement, html: string): void { if (el.innerHTML !== html && !held(el) && (el as HTMLElement & { _h?: string })._h !== html) { el.innerHTML = html; (el as HTMLElement & { _h?: string })._h = html; } }
 
 // ------------------------------------------------------------------ commands
 function send(...cmds: Cmd[]): boolean {
@@ -417,13 +428,13 @@ function radio(): void {
 
 // ------------------------------------------------------------------ header + loop
 function header(): void {
-  $('clock').textContent = clock(sim.t);
+  put($('clock'), clock(sim.t));
   const ph = innerWidth < 820;
   for (const s of sim.ships) {
     const el = $(s.id ? 'fcK' : 'fcS'), f = sim.sailAt(s.id), late = !isFinite(f) || f > s.deadline;
     el.className = `stat ${s.sailed ? (s.missedTide ? 'late' : s.shortShipped ? 'warn' : '') : late ? (s.kind === 'tide' && isFinite(f) && sim.shortFor(f) !== null ? 'warn' : 'late') : 'ok'}`;
     const nm = s.id ? 'Kestrel' : 'Star';
-    el.innerHTML = s.sailed ? `${nm} ${s.missedTide ? 'missed tide' : `sailed ${clock(s.sailed)}${s.shortShipped ? ' short' : ''}`}` : s.kind === 'tide' && isFinite(f) && f > s.deadline ? `${nm} ${kesFate(f).short}` : `${nm} last box ~${isFinite(f) ? clock(lb(f)) : '--:--'}${ph ? '' : ` <small>by ${clock(lastBy(s))}</small>`}`;
+    put(el, s.sailed ? `${nm} ${s.missedTide ? 'missed tide' : `sailed ${clock(s.sailed)}${s.shortShipped ? ' short' : ''}`}` : s.kind === 'tide' && isFinite(f) && f > s.deadline ? `${nm} ${kesFate(f).short}` : `${nm} last box ~${isFinite(f) ? clock(lb(f)) : '--:--'}${ph ? '' : ` <small>by ${clock(lastBy(s))}</small>`}`);
   }
   $('pause').textContent = paused ? '▶' : '⏸';
 }

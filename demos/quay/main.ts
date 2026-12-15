@@ -32,8 +32,24 @@ let openAsks = 0;
 let slowAck = -1; // the slow-yard call the player has answered (by its start time)
 
 /** Text selected inside this element (the player is copying): leave it alone until they're done. */
-function held(el: HTMLElement): boolean { const sel = getSelection(); return !!sel && !sel.isCollapsed && !!sel.anchorNode && el.contains(sel.anchorNode); }
 /** Replace an element's HTML only when it changed and isn't holding a text selection. */
+/**
+ * Text in the UI is always selectable (owner rule). Panels re-render often, so nothing is redrawn while the pointer
+ * is pressed on it or while a selection sits in it, and a click that ends a text selection doesn't also act.
+ */
+let pressed: HTMLElement | null = null;
+addEventListener('pointerdown', (e) => { pressed = e.target as HTMLElement; }, true);
+addEventListener('pointerup', () => { setTimeout(() => { pressed = null; }, 0); }, true);
+addEventListener('pointercancel', () => { pressed = null; }, true);
+addEventListener('click', (e) => {
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed && sel.toString().trim() && !(e.target as HTMLElement).closest('button')) e.stopPropagation();
+}, true);
+function held(el: HTMLElement): boolean {
+  if (pressed && el.contains(pressed)) return true;
+  const s = getSelection();
+  return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
+}
 function put(el: HTMLElement, html: string): void { if (el.innerHTML !== html && !held(el) && (el as HTMLElement & { _h?: string })._h !== html) { el.innerHTML = html; (el as HTMLElement & { _h?: string })._h = html; } }
 
 // ------------------------------------------------------------------ commands
@@ -529,11 +545,11 @@ function radio(): void {
 
 // ------------------------------------------------------------------ header + loop
 function header(): void {
-  $('clock').textContent = clock(sim.t);
+  put($('clock'), clock(sim.t));
   const f = sim.shipForecast(), late = Math.round((f - WINDOW_END) / 60), el = $('fc');
   el.className = `stat ${late > 0 ? 'late' : 'ok'}`;
   const ph = innerWidth < 820;
-  el.innerHTML = sim.done ? `Sailed ${clock(sim.sailed)}` : `${ph ? 'Done' : 'Ship done'} ~${clock(f)} <small>${late > 0 ? `${late} min late` : `${-late} min spare`}</small>`;
+  put(el, sim.done ? `Sailed ${clock(sim.sailed)}` : `${ph ? 'Done' : 'Ship done'} ~${clock(f)} <small>${late > 0 ? `${late} min late` : `${-late} min spare`}</small>`);
   $('pause').textContent = paused ? '▶' : '⏸';
 }
 let lastSlow = 0;

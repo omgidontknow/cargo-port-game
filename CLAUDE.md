@@ -16,6 +16,7 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 ## Polish bar
 - It must look fantastic.
 - Vehicles that overlap, drive through each other or get stuck are **blocking bugs**. No ghosting, teleporting or cheating watchdogs.
+- All UI text must be selectable (owner rule): redraws must never wipe a selection or block one starting. Only canvases, map marks and drag handles may opt out.
 
 ## Architecture
 - Keep the sim separate from rendering. `src/sim` is headless: no DOM, no wall clock, no `Math.random`.

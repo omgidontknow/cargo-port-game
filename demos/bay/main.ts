@@ -14,7 +14,23 @@ let sim = new BaySim(seed);
 let speed = 25, paused = true, autoPause = true, started = false, callPause = false, acc = 0, ended = false;
 let hadPrompt = false;
 
-function held(el: HTMLElement): boolean { const s = getSelection(); return !!s && !s.isCollapsed && !!s.anchorNode && el.contains(s.anchorNode); }
+/**
+ * Text in the UI is always selectable (owner rule). Panels re-render often, so nothing is redrawn while the pointer
+ * is pressed on it or while a selection sits in it, and a click that ends a text selection doesn't also act.
+ */
+let pressed: HTMLElement | null = null;
+addEventListener('pointerdown', (e) => { pressed = e.target as HTMLElement; }, true);
+addEventListener('pointerup', () => { setTimeout(() => { pressed = null; }, 0); }, true);
+addEventListener('pointercancel', () => { pressed = null; }, true);
+addEventListener('click', (e) => {
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed && sel.toString().trim() && !(e.target as HTMLElement).closest('button')) e.stopPropagation();
+}, true);
+function held(el: HTMLElement): boolean {
+  if (pressed && el.contains(pressed)) return true;
+  const s = getSelection();
+  return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
+}
 function put(el: HTMLElement, html: string): void { const e = el as HTMLElement & { _h?: string }; if (e._h !== html && !held(el)) { el.innerHTML = html; e._h = html; } }
 
 // ------------------------------------------------------------------ commands
@@ -222,10 +238,10 @@ function radio(): void {
   $('radio').innerHTML = sim.notes.slice(-40).reverse().map((r) => `<div><span class="t">${clockB(r.t)}</span><b>${r.who}</b><span class="${r.lv === 'info' ? '' : r.lv}">${r.msg}</span></div>`).join('');
 }
 function header(): void {
-  $('clock').textContent = clockB(sim.t);
+  put($('clock'), clockB(sim.t));
   const f = sim.forecast(), late = Math.round((f - TARGET) / 60), el = $('fc');
   el.className = `stat ${late > 0 ? 'late' : 'ok'}`;
-  el.innerHTML = sim.phase === 'done' ? `Done ${clockB(sim.doneAt)}` : `Bay done ~${clockB(f)} <small>${late > 0 ? `${late} min late` : `${-late} min spare`}</small>`;
+  put(el, sim.phase === 'done' ? `Done ${clockB(sim.doneAt)}` : `Bay done ~${clockB(f)} <small>${late > 0 ? `${late} min late` : `${-late} min spare`}</small>`);
   $('pause').textContent = paused ? '▶' : '⏸';
 }
 let lastSlow = 0;
