@@ -476,7 +476,7 @@ function needs(): string {
   }
   for (const b of sim.bays) {
     // Answer-by calls keep the game running, so they don't hold a paused game either.
-    if (b.restow?.state === 'asked') h += (`<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. <b class="due">Answer by ${clock(b.restow.until)} · ${Math.max(0, Math.ceil((b.restow.until - sim.t) / 60))} min left</b> (the game keeps running; no answer counts as a no).</p><div class="row">${sim.restowOptions(b.i).map((o) => opt(`rs${o.route === 'board' ? 'B' : 'Q'}:${b.i}`, o.route === 'board' ? 'Accept · shift on board' : 'Accept · via the quay', o.cost, o.route === 'board' ? `${b.restow!.n > 1 ? `${b.restow!.n} exports roll` : 'an export rolls'} to the next call` : 'lands them on the apron and back')).join('')}<button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div><p class="sb">Under each answer: how much later (or sooner) each crane and the ship finish. Hover or hold an answer to see it on the crane lanes.</p></div>`);
+    if (b.restow?.state === 'asked') h += (`<div class="card ask"><span class="t">Restow request · bay ${BAY_LABEL(b.i)}</span><p>Northline want ${b.restow.n} boxes moved in bay ${BAY_LABEL(b.i)} before its deck is loaded. About ${Math.round(b.restow.n * 2.5 * sim.cranes[0].factor)} min of crane time; they pay per move. <b class="due">Answer by ${clock(b.restow.until)} · ${Math.max(0, Math.ceil((b.restow.until - sim.t) / 60))} min left</b> (the game keeps running; no answer counts as a no).</p><div class="row">${sim.restowOptions(b.i).map((o) => opt(`rs${o.route === 'board' ? 'B' : 'Q'}:${b.i}`, o.route === 'board' ? 'Accept · shift on board' : 'Accept · via the quay', o.cost, o.route === 'board' ? `${b.restow!.n > 1 ? `${b.restow!.n} exports roll` : 'an export rolls'} to the next call: those shippers won't be pleased` : 'lands them on the apron and back')).join('')}<button data-act="rsN:${b.i}">Decline</button><button data-act="sel:${b.i}">Show bay</button></div><p class="sb">Under each answer: how much later (or sooner) each crane and the ship finish. Hover or hold an answer to see it on the crane lanes.</p></div>`);
     if (b.late && !b.late.arrived && !b.late.dropped && !acked.has(`late:${b.i}`)) ask(`<div class="card ask"><span class="t">Late box · bay ${BAY_LABEL(b.i)}</span><p>Fenmoor's reefer is the last deck load in bay ${BAY_LABEL(b.i)}. ETA ${clock(b.late.eta)} (they usually run late). Wait for it, work other bays meanwhile, or sail without it.</p><div class="row"><button data-act="ack:late:${b.i}">Wait for it</button><button data-act="short:${b.i}">Sail without it</button><button data-act="sel:${b.i}">Show bay</button></div></div>`);
   }
   const s3 = sim.cranes[2];
@@ -630,6 +630,19 @@ function brief(): void {
   <p class="small">The other Phase 2 demo: <a href="../bay/" style="color:var(--accent)">crane seat</a> (one bay, from STS1's cab).</p>
   <div class="btns">${first ? '<button class="primary" data-go="start">Start the night</button>' : '<button class="primary" data-go="close">Back to the night</button>'}<button data-go="new">Different night</button></div>`);
 }
+/** The customers grade, explained: what happened and, short of an A, what would have earned it. */
+function custWhy(s: ReturnType<QuaySim['score']>): string {
+  const bits = [s.shortShipped ? 'Fenmoor\'s reefer short-shipped.' : 'Nothing left behind.'];
+  const r = s.restows, many = r.done + r.declined + r.missed > 1;
+  const parts = [r.done ? `${many ? `${r.done} ` : ''}done` : '', r.declined ? `${many ? `${r.declined} ` : ''}declined` : '', r.missed ? `${many ? `${r.missed} ` : ''}not answered in time` : ''].filter(Boolean);
+  if (parts.length) bits.push(`Northline's restow${many ? ' requests' : 's'}: ${parts.join(', ')}.`);
+  if (s.rolled) bits.push(`Shifting restows on board took the slots of ${s.rolled} export${s.rolled > 1 ? 's' : ''}: rolled to the next call, so those shippers miss this ship.`);
+  if (s.grades.customers !== 'A') {
+    const need = [s.shortShipped ? 'load every box (wait for a late one)' : '', r.declined + r.missed ? 'accept every restow request' : '', s.rolled ? 'restow via the quay instead of on board (slower, but nothing rolls)' : ''].filter(Boolean);
+    bits.push(`<br><span class="sb">For an A: ${need.join(', ')}.</span>`);
+  }
+  return bits.join(' ');
+}
 function debrief(): void {
   if (!$('sheet').hidden) return;
   const s = sim.score(), key = `quay.best.${seed}`, best = Number(localStorage.getItem(key) || 0);
@@ -643,7 +656,7 @@ function debrief(): void {
   <table class="res">
     <tr><th>Schedule</th><td>${g(s.grades.schedule)}</td><td>${s.late <= 0 ? 'On time.' : `${s.late} min past ${clock(WINDOW_END)}.`} A: on time · B: ≤20 min · C: ≤45 min.</td></tr>
     <tr><th>Cost</th><td>${g(s.grades.cost)}</td><td>${s.gangH.toFixed(1)} gang hours paid (a crane with work keeps its gang, waiting or not).</td></tr>
-    <tr><th>Customers</th><td>${g(s.grades.customers)}</td><td>${s.shortShipped ? 'Fenmoor\'s reefer short-shipped. ' : 'Nothing left behind. '}${s.restow === 'accepted' ? 'Northline\'s restows done.' : s.restow ? 'Northline\'s restows not done.' : ''}</td></tr>
+    <tr><th>Customers</th><td>${g(s.grades.customers)}</td><td>${custWhy(s)}</td></tr>
   </table>
   <h4>Where the time went</h4>
   <ul>${loss || '<li>No crane waited more than 2 minutes in one place. Tidy.</li>'}</ul>
@@ -661,4 +674,4 @@ brief();
 refresh(true);
 requestAnimationFrame(frame);
 // Test hook for the smoke scripts (read-only).
-(window as unknown as { __quay: unknown }).__quay = { sim: () => sim };
+(window as unknown as { __quay: unknown }).__quay = { sim: () => sim, debrief: () => debrief() };

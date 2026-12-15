@@ -829,25 +829,28 @@ export class QuaySim {
     const waits = [...this.waitRecs.values()].filter((w) => w.cause !== 'down');
     const waitMin = Math.round(waits.reduce((a, w) => a + w.s, 0) / 60);
     const gangH = this.cranes.reduce((a, c) => a + c.busy, 0) / 3600;
-    const restowAns = this.bays.map((b) => b.restow).filter(Boolean)[0];
-    const lineMood = !restowAns ? 0 : restowAns.state === 'accepted' ? 1 : -1;
+    // Every restow request counts (the night's own, plus any summoned from the dev menu).
+    const asks = this.bays.map((b) => b.restow).filter((r): r is NonNullable<typeof r> => !!r);
+    const restows = { done: asks.filter((r) => r.state === 'accepted').length, declined: asks.filter((r) => r.state === 'declined').length, missed: asks.filter((r) => r.state !== 'accepted' && r.state !== 'declined').length };
+    const restowAns = asks.find((r) => r.state !== 'accepted') ?? asks[0];
+    const lineMood = !asks.length ? 0 : restows.done === asks.length ? 1 : -1;
     const grade = (x: number, a: number, b: number, cc: number) => (x <= a ? 'A' : x <= b ? 'B' : x <= cc ? 'C' : 'D');
     const g = {
       schedule: grade(late, 0, 20, 45),
       cost: grade(gangH, 15, 16, 17),
-      customers: this.shortShipped === 0 && lineMood >= 0 ? (lineMood > 0 && !this.rolled ? 'A' : 'B') : this.shortShipped === 0 || lineMood > 0 ? 'C' : 'D',
+      customers: this.shortShipped === 0 && lineMood >= 0 ? ((lineMood > 0 || !asks.length) && !this.rolled ? 'A' : 'B') : this.shortShipped === 0 || lineMood > 0 ? 'C' : 'D',
     };
     const pts = { A: 4, B: 3, C: 2, D: 1 } as const;
     // Schedule points slide with the minutes late (a letter alone would rate 50 and 100 min late the same).
     const schedPts = Math.max(0.25, Math.min(4, 4 - Math.max(0, late) / 20));
     const total = Math.round(((schedPts * 4 + pts[g.cost as 'A'] + pts[g.customers as 'A'] * 2) / 28) * 1000);
     const losses = [...this.waitRecs.values()].sort((a, b) => b.s - a.s).slice(0, 4);
-    return { late, waitMin, gangH, shortShipped: this.shortShipped, restow: restowAns?.state ?? null, grades: g, total, losses };
+    return { late, waitMin, gangH, shortShipped: this.shortShipped, restow: restowAns?.state ?? null, restows, rolled: this.rolled, grades: g, total, losses };
   }
 }
 export interface PlanItem { bay: number; start: number; end: number; /** seconds it waits for another crane, and which */ wait?: number; clash?: { crane: number; bay: number } }
 export interface Score {
-  late: number; waitMin: number; gangH: number; shortShipped: number; restow: string | null;
+  late: number; waitMin: number; gangH: number; shortShipped: number; restow: string | null; restows: { done: number; declined: number; missed: number }; rolled: number;
   grades: { schedule: string; cost: string; customers: string }; total: number; losses: WaitRec[];
 }
 
