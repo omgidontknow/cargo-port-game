@@ -23,6 +23,8 @@ export interface HealthSample {
   tpWait: number;
   /** Yard fill, %. */
   fill: number;
+  /** Crane moves so far this shift (for a rolling crane rate in the view). */
+  moves: number;
 }
 export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' | 'queue' }
 
@@ -247,7 +249,7 @@ export class Radio {
     this.last.tp = tpSum;
     const cap = sim.yard.capacity();
     const fill = cap ? (100 * sim.yard.count()) / cap : 0;
-    this.health.push({ t: sim.t, queue, outside, turn, craneWait, tpWait, fill });
+    this.health.push({ t: sim.t, queue, outside, turn, craneWait, tpWait, fill, moves: sim.kpi.craneMovesTotal });
     if (this.health.length > KEEP) this.health.splice(0, this.health.length - KEEP);
   }
 }

@@ -86,9 +86,13 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
     }
     case 'crane': {
       const c = sim.crane;
+      const w = c.wi >= 0 ? sim.wis[c.wi] : null;
+      const act = c.program?.current?.label;
+      const hold = sim.scenario.stint ? '' : `<div><button data-action="crane.toggleHold" title="key H">${c.held ? 'Release crane' : 'Hold crane'}</button></div>`;
       return `<b>Ship-to-shore crane ${c.name}</b><div class="dim">Lifts boxes between the ship and the quay</div>
-        <div>Now: ${c.held ? 'held by you' : c.program ? 'working' : 'waiting'}${c.waitReason ? ` · ${c.waitReason}` : ''}</div>
-        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>`;
+        <div>Now: ${c.held ? 'held by you' : c.program ? 'working' : 'waiting'}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held ? ` · ${act}` : ''}</div>
+        ${c.waitReason ? `<div class="bad">${c.waitReason}</div>` : ''}
+        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${hold}`;
     }
     case 'stack': {
       const st = sim.yard.stacks[p.bay][p.row];

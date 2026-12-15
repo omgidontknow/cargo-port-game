@@ -28,6 +28,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 20 | Gate | C2 (parked 2026-12-14, owner: close to "not fun"): more kinds of OCR misread (size/type, plate, seal read from the photo). Today only the box number can be misread. |
 | 21 | Yard | Drag queued reach stacker orders to reorder them (mouse and touch, same action), instead of ▲▼ one step at a time. |
 | 22 | Yard | Loads ahead: neither the block plan nor the "Crane's next loads" strip tells the player which boxes to dig out for the ship's coming loads (beyond what's needed right now); owner: the strip is "basically useless". Heavy-first only holds within a bay. Idea: drop the strip; number on the block plan the actual boxes the crane would take for its next ~6–10 loads, as the dispatcher would pick them now (L1, L2…, red when buried), with a per-bay line like "Bay 03 next: needs 3 heavy, 2 on top". Check first: does a real terminal pick a specific box per load slot (pre-planned) or any box of the class at dispatch? The sim does the latter. |
-| 23 | UI | Move the terminal health strip into the terminal (map) display; today it sits low in the role panel and is often out of view. |
+| 23 | UI | ✅ Built 2026-12-15: terminal bar over the map (health, KPIs and Vessel merged). Was: move the terminal health strip into the terminal (map) display; today it sits low in the role panel and is often out of view. |
 
 ## Closed (most recent first)

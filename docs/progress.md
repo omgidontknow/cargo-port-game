@@ -6,6 +6,7 @@ _Updated before every merge to `main`._
 **Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
 
 ## Done
+- Terminal bar over the map (BACKLOG #23): health strip, KPIs and Vessel merged into one row of tiles; folds to chips (starts folded on a phone).
 - Pillars doc reviewed with the owner: P10–P12, phone tap-then-tap, attention, learnable people (real firms' names, legal risk flagged), rules as a toy, four more decisions, time compression, seeded challenges accepted; two extra checklist questions cut.
 - Fun demo "Feed the crane" (three versions) tried and shelved: not fun yet; BACKLOG #19 to revisit.
 - Phase 0: deterministic sim core, reservation traffic, STS + reach stacker ops, ship call, KPIs, debug view, soak (see CHANGELOG).
@@ -32,11 +33,11 @@ _Updated before every merge to `main`._
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
 - Per-area grades judge only what happened: a yard player who does nothing still gets A for rehandles (the overall total and productivity grade catch it).
 - Default scenario: the crane waits ~30 min per call for tractors (backlog #7).
-- On a phone the health strip and radio log sit below the console; the map ticker carries the latest calls.
+- On a phone the radio log sits below the console; the map ticker carries the latest calls.
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
-4. Phase 2 plan (dispatcher: tractors by hand), with the pillars' §7 checklist.
+4. Phase 2 plan (STS driver + tractor dispatcher), with the pillars' §7 checklist: being drafted for owner approval. Gate part 3 parked by the owner ("it has its charms").

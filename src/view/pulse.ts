@@ -1,0 +1,125 @@
+import type { Sim } from '../sim/sim';
+import type { HealthSample, Level } from '../sim/radio';
+
+/**
+ * Terminal bar over the map (BACKLOG #23): the ship, the old KPIs and the terminal health gauges merged
+ * into one row of tiles. Read-only HTML over sim state; the only tap is `ui.pulse` (open or fold).
+ * Colour thresholds are INVENTED for colour only (A-031).
+ */
+const term = (key: string, label: string) => `<span class="term" data-term="${key}">${label}</span>`;
+
+interface Tile {
+  key: string;
+  /** Tile heading (HTML). */
+  label: string;
+  /** Short name for the folded chip. */
+  chip: string;
+  value: string;
+  unit: string;
+  level: Level;
+  roles: string[];
+  spark: string;
+  /** Lines under the value (HTML). */
+  sub: string[];
+  /** Hover text for the whole tile. */
+  title?: string;
+}
+
+const lvl = (v: number, warn: number, bad: number): Level => (v < 0 ? 'info' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'good');
+
+/** Sparkline of the last 30 samples; `warn` draws the amber line. */
+function spark(vals: number[], top: number, warn?: number): string {
+  const W = 84, H = 20, n = 30;
+  const max = Math.max(top, ...vals);
+  const pts: string[] = [];
+  vals.forEach((v, i) => {
+    if (v < 0) return;
+    const x = (W * (i + n - vals.length)) / (n - 1), y = H - 1 - ((H - 2) * v) / max;
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  });
+  const wy = warn === undefined ? null : H - 1 - ((H - 2) * warn) / max;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+    ${wy === null ? '' : `<line x1="0" x2="${W}" y1="${wy.toFixed(1)}" y2="${wy.toFixed(1)}" class="sw"/>`}
+    ${pts.length > 1 ? `<polyline points="${pts.join(' ')}"/>` : ''}</svg>`;
+}
+
+const STATUS: Record<string, string> = {
+  approaching: 'on the way in', alongside: 'alongside', working: 'working', finishing: 'finishing', departing: 'sailing', gone: 'sailed',
+};
+
+/** Crane moves per hour over the 15 minutes before sample i (-1 when there's no such window). */
+function rateAt(hs: HealthSample[], i: number, win = 15): number {
+  const j = i - win;
+  if (j < 0) return -1;
+  return ((hs[i].moves - hs[j].moves) * 60) / ((hs[i].t - hs[j].t) / 60);
+}
+
+function tiles(sim: Sim): Tile[] {
+  const all = sim.radio.health;
+  const hs = all.slice(-30);
+  const now = hs[hs.length - 1];
+  const out: Tile[] = [];
+  const k = sim.kpi;
+  const call = sim.calls[sim.activeCall];
+  if (sim.scenario.calls > 0 && call) {
+    const total = sim.craneSeq.filter((id) => sim.wis[id].order >= 0).length;
+    const off = all.length - hs.length;
+    const rates = hs.map((_, i) => rateAt(all, off + i));
+    const working = call.status === 'working' || call.status === 'finishing';
+    const rate = working ? rates[rates.length - 1] : -1;
+    const pct = total ? Math.min(100, (100 * call.moves) / total) : 0;
+    const waitMin = (k.craneWaitTractor + k.craneWaitYard) / 60;
+    out.push({
+      key: 'ship', chip: 'Crane', roles: ['yard'],
+      label: `<b>${call.name}</b> · ${STATUS[call.status] ?? call.status}`,
+      value: rate < 0 ? '–' : rate.toFixed(0), unit: `moves/h ${term('GCR', 'GCR')}`,
+      title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
+      level: working ? lvl(now.craneWait, 25, 50) : 'info',
+      spark: spark(rates, 30),
+      sub: [`<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`],
+    });
+  }
+  if (sim.landside) {
+    out.push({
+      key: 'queue', chip: 'Gate', roles: ['gate'], label: 'Gate queue',
+      value: String(now.queue), unit: 'trucks', level: lvl(now.queue, 3, 6),
+      spark: spark(hs.map((h) => h.queue), 8, 3),
+      sub: now.outside > 0 ? [`<span class="hx">${now.outside} on the public road</span>`] : [],
+    });
+    out.push({
+      key: 'turn', chip: 'Turn', roles: ['gate', 'yard'], label: term('TurnTime', 'Turn time'),
+      value: now.turn < 0 ? '–' : now.turn.toFixed(0), unit: 'min', level: lvl(now.turn, 30, 45),
+      spark: spark(hs.map((h) => h.turn), 60, 30),
+      sub: [], title: 'Average in-gate to out-gate time of trucks that left in the last 30 minutes',
+    });
+  }
+  out.push({
+    key: 'tp', chip: 'TPs', roles: ['yard'], label: `Waiting at ${term('TP', 'TPs')}`,
+    value: now.tpWait.toFixed(1), unit: '', level: lvl(now.tpWait, 1.5, 3),
+    spark: spark(hs.map((h) => h.tpWait), 4, 1.5), sub: [], title: 'Vehicles standing at transfer points waiting for a reach stacker (last minute)',
+  });
+  const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
+  out.push({
+    key: 'yard', chip: 'Yard', roles: ['yard'], label: 'Yard fill',
+    value: now.fill.toFixed(0), unit: '%', level: lvl(now.fill, 80, 90),
+    spark: spark(hs.map((h) => h.fill), 100, 80),
+    sub: [`${k.rehandles} ${term('Rehandle', k.rehandles === 1 ? 'rehandle' : 'rehandles')} · ${term('RS', 'RS')} ${rsUtil.toFixed(0)}%`], title: 'Yard fill; rehandles this shift; share of the shift the reach stackers were busy',
+  });
+  return out;
+}
+
+/** The bar: tiles when open, one row of chips when folded. The player's role comes first. */
+export function pulseHtml(sim: Sim, open: boolean): string {
+  if (!sim.radio.health.length) return '';
+  const role = sim.scenario.stint?.role ?? '';
+  const ts = tiles(sim).sort((a, b) => Number(b.roles.includes(role)) - Number(a.roles.includes(role)));
+  const mine = (t: Tile) => (role && t.roles.includes(role) ? ' mine' : '');
+  if (!open) {
+    const chips = ts.map((t) => `<span class="pc lv-${t.level}${mine(t)}"><i></i>${t.chip} <b>${t.value}${t.unit === '%' ? '%' : ''}</b></span>`).join('');
+    return `<button class="pchips" data-action="ui.pulse" title="Show the terminal bar">${chips}<span class="pmore">▾</span></button>`;
+  }
+  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"${t.title ? ` title="${t.title}"` : ''}><div class="pl">${t.label}</div>
+    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
+  const cols = ts.map((t) => (t.key === 'ship' ? 'minmax(0,1.9fr)' : 'minmax(0,1fr)')).join(' ');
+  return `<div class="ptiles" style="--cols:${cols}">${body}</div><button class="pfold" data-action="ui.pulse" title="Fold the terminal bar" aria-label="Fold the terminal bar">▴</button>`;
+}

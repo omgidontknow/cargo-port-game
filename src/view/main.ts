@@ -16,7 +16,8 @@ import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
 import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
-import { healthHtml, radioHtml, tickerHtml } from './radio';
+import { radioHtml, tickerHtml } from './radio';
+import { pulseHtml } from './pulse';
 import { buriedDue } from '../sim/due';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -84,6 +85,10 @@ actions.on('ui.map', () => {
   $('mapBtn').textContent = `Map: ${off ? 'off' : 'on'}`;
   if (!off) requestAnimationFrame(() => renderer.clamp());
 });
+// Terminal bar over the map: open on desktop, folded to chips on a phone until tapped.
+let pulseOpen = !window.matchMedia('(max-width: 900px)').matches;
+let pulseCache = '';
+actions.on('ui.pulse', () => { pulseOpen = !pulseOpen; renderPanel(); requestAnimationFrame(() => renderer.clamp()); });
 actions.on('ui.bigMap', () => {
   const on = document.body.classList.toggle('bigMap');
   $('bigMapBtn').textContent = on ? '⤡ Back to the console' : '⤢ Big map';
@@ -581,8 +586,9 @@ function renderPanel(force = false): void {
   if (hud !== hudHtml) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
   else if (role === 'yard') { yardUi.paused = game.paused; c += yardConsoleHtml(sim, yardUi, renderer.hl); }
-  const pulse = healthHtml(sim) + radioHtml(sim);
-  const i = pulse + (role === 'gate' ? gateInfo() : role === 'yard' ? vesselInfo(false) + logHtml() : vesselInfo(true) + (sim.landside ? truckTable() : '') + logHtml());
+  const pb = pulseHtml(sim, pulseOpen);
+  if (pb !== pulseCache) { $('pulse').innerHTML = pb; pulseCache = pb; }
+  const i = radioHtml(sim) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml() : vesselInfo() + (sim.landside ? truckTable() : '') + logHtml());
   const tk = tickerHtml(sim);
   if (tk !== tickerCache) { $('ticker').innerHTML = tk; tickerCache = tk; }
   const pc = $('pc'), pi = $('pi');
@@ -661,33 +667,10 @@ function logHtml(kinds?: string[]): string {
   return `<h3>Event log (${term('COARRI')}, ${term('CODECO')}…)</h3><div class="log">${rows}</div>`;
 }
 
-function vesselInfo(full: boolean): string {
+/** Debug tables for the non-stint scenarios; the ship and KPIs live in the terminal bar over the map. */
+function vesselInfo(): string {
   const sim = game.sim;
-  const call = sim.calls[sim.activeCall];
-  const k = sim.kpi;
-  const gcr = call ? sim.gcr(call) : 0;
-  const alongside = call && call.tAllFast >= 0 ? ((call.tDeparted > 0 ? call.tDeparted : sim.t) - call.tAllFast) / 3600 : 0;
-  const bmph = alongside > 0 && call ? call.moves / alongside : 0;
-  const total = sim.craneSeq.filter((id) => sim.wis[id].order >= 0).length;
   const cr = sim.crane;
-  const act = cr.program?.current?.label ?? 'idle';
-  const curWi = cr.wi >= 0 ? sim.wis[cr.wi] : null;
-  const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
-  const head = `
-    <h3>Vessel</h3>
-    <div class="status">${call ? `<b>${call.name}</b> ${call.voyage} · ${call.line}<br>Status: <b>${call.status}</b> · moves ${call.moves}/${total || '–'}` : 'No vessel'}<br>
-    ${term('STS')} STS1: ${cr.held ? '<span class="warn">ON HOLD</span> · ' : ''}${curWi ? `${curWi.kind} #${curWi.seq + 1} · ` : ''}${act}${cr.waitReason ? ` · <span class="warn">${cr.waitReason}</span>` : ''}
-    ${full ? `<br><button data-action="crane.toggleHold" title="key H">${cr.held ? 'Release crane' : 'Hold crane'}</button>` : ''}</div>
-    <h3>KPIs</h3>
-    <div class="kpis">
-      <div class="kpi"><div class="v">${gcr.toFixed(1)}</div><div class="l">${term('GCR')} moves/h</div></div>
-      <div class="kpi"><div class="v">${bmph.toFixed(1)}</div><div class="l">${term('BMPH')}</div></div>
-      <div class="kpi"><div class="v">${k.craneMovesTotal}</div><div class="l">crane moves</div></div>
-      <div class="kpi"><div class="v">${(k.craneWaitTractor / 60).toFixed(0)}<small> min</small></div><div class="l">crane waiting for tractor (${term('Starvation', 'starved')})</div></div>
-      <div class="kpi"><div class="v">${k.rehandles}</div><div class="l">${term('Rehandle', 'rehandles')}</div></div>
-      <div class="kpi"><div class="v">${rsUtil.toFixed(0)}%</div><div class="l">${term('RS', 'reach stacker')} busy</div></div>
-    </div>`;
-  if (!full) return head;
   const tractorRows = sim.tractors.map((t) => {
     const wi = t.wi >= 0 ? sim.wis[t.wi] : null;
     return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn">${t.waitReason ?? ''}</td></tr>`;
@@ -699,7 +682,7 @@ function vesselInfo(full: boolean): string {
     const cls = w.status === 'DONE' ? 'done' : id === cr.wi ? 'active' : '';
     return `<tr class="${cls}"><td>${w.seq + 1}</td><td>${w.kind}</td><td>${w.container ? formatContainerNumber(w.container) : w.kind.startsWith('HATCH') ? '(hatch cover)' : w.category ? `class ${w.category}` : ''}</td><td>${w.from}</td><td>${w.to}</td><td>STS1${che ? ' · ' + che : ''}</td><td>${w.status}</td></tr>`;
   }).join('');
-  return head + `
+  return `
     ${sim.tractors.length ? `<h3>Tractors</h3><table><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>` : ''}
     <h3>Yard: ${term('RS', 'reach stackers')}</h3>
     <table>${rsRows}</table>

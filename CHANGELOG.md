@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Terminal bar over the map (BACKLOG #23, owner request)
+- The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.
+- ▴ folds the bar to a row of coloured chips; tap the chips to open it again. On a phone it starts folded.
+- Gone from the side panel: the Vessel box and the KPIs box. Crane moves total now reads as "moves done/planned" on the Ship tile; BMPH is dropped until there's more than one crane (Phase 2).
+- The crane's tap-for-info card on the map now shows its current move and why it's waiting; outside the stints it also has the Hold/Release crane button.
+
 ### Yard queue between the ship crane and the yard (owner request, A-033)
 - Tractors no longer wait under the crane for a free transfer point. A tractor with a box and no free TP leaves the crane and queues at the east end of the crane lane (up to 4), then takes the next free TP in order. The crane keeps working while there is room; once the queue is full it waits ("yard queue full").
 - You can see it: dashed queue places and "Yard queue n/4" on both maps, a badge on the first tractor in the queue, a radio call when 2 are waiting, and a "Yard queue" line under your TP jobs. Codex: Yard queue.
