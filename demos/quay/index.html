@@ -26,13 +26,13 @@
   .spacer { flex: 1; }
   main { flex: 1; display: flex; min-height: 0; }
   #left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  #wrap { position: relative; flex: 1 1 auto; min-height: 260px; background: #12202b; border-bottom: 1px solid var(--line); }
+  #wrap { position: relative; flex: 1 1 auto; min-height: 260px; background: #12202b; border-top: 1px solid var(--line); }
   canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
   #marks { position: absolute; inset: 0; pointer-events: none; }
   .mk { position: absolute; transform: translateX(-50%); pointer-events: auto; font-size: 13px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #2a2412; border: 1.5px solid var(--warn); color: #ffe2a6; line-height: 1; box-shadow: 0 1px 4px #0008; }
   .mk.bad { background: #2c1810; border-color: var(--bad); color: #ffc3ad; }
   .mk.info { background: #13293a; border-color: var(--accent); color: #cfe9fb; }
-  #toast { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 12px; font-size: 13px; pointer-events: none; max-width: calc(100% - 16px); z-index: 3; }
+  #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 12px; font-size: 13px; pointer-events: none; max-width: calc(100% - 16px); z-index: 3; }
   #toast:empty { display: none; }
   #toast.err { background: #3a1c12; border-color: var(--bad); }
   /* Crane lanes: a Gantt per crane, against the clock and the berth window. */
@@ -94,10 +94,10 @@
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .small { font-size: 12px; color: var(--dim); }
   @media (max-width: 820px) {
-    /* Phone: one column, decisions first: strip, what needs you, the selected bay, the lanes, then the radio. */
+    /* Phone: one column: the crane lanes (the main control), the ship strip, what needs you, the selected bay, then the radio. */
     main { flex-direction: column; overflow: auto; }
     #left, aside { display: contents; }
-    #wrap { order: 1; flex: none; } #needs { order: 2; } #bayCard { order: 3; } #lanes { order: 4; } aside h3 { order: 5; } #radio { order: 6; }
+    #lanes { order: 1; } #wrap { order: 2; flex: none; } #needs { order: 3; } #bayCard { order: 4; } aside h3 { order: 5; } #radio { order: 6; }
     #needs, #bayCard, #radio, aside h3 { padding: 0 8px; } #needs:not(:empty) { padding-top: 6px; } #bayCard { padding-top: 8px; } #radio { padding-bottom: 16px; }
     #needs .card + .card { margin-top: 6px; }
     header h1 { display: none; }
@@ -127,8 +127,8 @@
 </header>
 <main>
   <div id="left">
-    <div id="wrap"><canvas id="cv"></canvas><div id="marks"></div><div id="toast"></div></div>
     <div id="lanes"></div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="marks"></div><div id="toast"></div></div>
   </div>
   <aside>
     <div id="needs"></div>

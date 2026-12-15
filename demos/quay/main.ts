@@ -162,7 +162,7 @@ function draw(): void {
   const s3 = sim.cranes[2];
   if (s3.state === 'away' && sim.sts3Called) {
     ctx.fillStyle = CRANE_COL[2]; ctx.font = '600 11px system-ui'; ctx.textAlign = 'right';
-    ctx.fillText(`STS3 → here ${clock(s3.arriveAt)}`, W - 6, Y.rail - 10);
+    ctx.fillText(`STS3 → here ${clock(s3.arriveAt)}`, W - 6, H - 8);
   }
 }
 
