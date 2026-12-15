@@ -119,7 +119,7 @@ export class QuaySim {
   /** Tractor trips wasted because their bay was moved away from its crane. */
   wasted = 0;
   /** Yard digging: loads for these bays are slow until `until`. */
-  slowYard: { bays: number[]; until: number } | null = null;
+  slowYard: { bays: number[]; until: number; said: number } | null = null;
   private rng: Rng;
   private events: { t: number; f: () => void; done: boolean }[] = [];
 
@@ -162,8 +162,8 @@ export class QuaySim {
     });
     const slowFrom = r.int(18, 28), slowFor = r.int(60, 85);
     at(slowFrom, () => {
-      this.slowYard = { bays: [5, 6], until: this.t + slowFor * 60 };
-      say('Yard', `Digging out in block C for the next hour or so. Loads for bays ${BAY_LABEL(5)} and ${BAY_LABEL(6)} will be slow till about ${clock(this.t + 60 * 60)}.`, 'warn', 5);
+      this.slowYard = { bays: [5, 6], until: this.t + slowFor * 60, said: this.t + 60 * 60 }; // the yard's guess, not the truth
+      say('Yard', `Digging out in block C for the next hour or so. Loads for bays ${BAY_LABEL(5)} and ${BAY_LABEL(6)} will be slow till about ${clock(this.slowYard.said)}.`, 'warn', 5);
     });
     const lateFrom = r.int(35, 45), eta = 40, actual = eta + r.int(-5, 40);
     at(lateFrom, () => {
