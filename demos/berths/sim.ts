@@ -333,13 +333,30 @@ export class BerthSim {
   bayTime(c: Crane, bay: number, working?: Crane[]): number { return this.remaining(bay) * CYCLE_S * c.factor * this.feedPenalty(c, bay, working); }
   /** Cranes that share the tractors now (or in a what-if). */
   private workingSet(): Crane[] { return this.cranes.filter((c) => c.berth && (c.queue.length || c.work)); }
-  /** Far bays need more tractors than a crane's share: the crane slows (rough, for forecasts). */
+  /** Tractors a crane needs on a bay to never wait: one tractor's round trip over the crane's cycle. */
+  tractorsNeeded(c: Crane, bay: number): number {
+    const b = this.bays[bay];
+    return (2 * drive(b.pos - this.ships[b.ship].yardX) + YARD_S + 30) / (CYCLE_S * c.factor);
+  }
+  /**
+   * Far bays need more tractors than a crane's share: the crane slows (rough, for forecasts). The pool is shared
+   * out by weight (the favoured berth 1.6×), but no crane holds more than it needs: the spare goes to the rest,
+   * as the dispatcher does. So favouring a berth that already has enough costs the other berth nothing.
+   */
   feedPenalty(c: Crane, bay: number, working = this.workingSet()): number {
     const w = (o: Crane) => (this.priority && o.berth === this.priority ? 1.6 : 1);
     const all = working.includes(c) ? working : [...working, c];
-    const share = (this.nTractors * w(c)) / Math.max(1, all.reduce((a, o) => a + w(o), 0));
-    const b = this.bays[bay], need = (2 * drive(b.pos - this.ships[b.ship].yardX) + YARD_S + 30) / (CYCLE_S * c.factor);
-    return Math.max(1, need / share) * FEED_SLACK;
+    const need = new Map(all.map((o) => [o, o === c ? this.tractorsNeeded(o, bay) : o.queue.length ? this.tractorsNeeded(o, o.queue[0]) : 0]));
+    const share = new Map<Crane, number>();
+    let open = all.filter((o) => need.get(o)! > 0), left = this.nTractors;
+    while (open.length && left > 1e-9) {
+      const sumW = open.reduce((a, o) => a + w(o), 0);
+      const capped = open.filter((o) => (left * w(o)) / sumW >= need.get(o)! - (share.get(o) ?? 0));
+      if (!capped.length) { for (const o of open) share.set(o, (share.get(o) ?? 0) + (left * w(o)) / sumW); break; }
+      for (const o of capped) { left -= need.get(o)! - (share.get(o) ?? 0); share.set(o, need.get(o)!); }
+      open = open.filter((o) => !capped.includes(o));
+    }
+    return Math.max(1, need.get(c)! / Math.max(1e-6, share.get(c) ?? 0)) * FEED_SLACK;
   }
   /** When a crane can start its next bay, as far as the player knows (the engineer's guess for a breakdown). */
   freeAt(c: Crane): number {
@@ -729,7 +746,7 @@ export class BerthSim {
     const enRoute = this.tractors.filter((tr) => tr.bay === bay && tr.kind === kind && (kind === 'load' ? ['toPick', 'pick', 'toCrane', 'atCrane'].includes(tr.state) : ['toCrane', 'atCrane'].includes(tr.state))).length;
     return { kind, want: left - enRoute };
   }
-  /** Pooled dispatch: a free tractor goes to the working crane furthest below its share (the priority berth gets 1.6×). */
+  /** Pooled dispatch: a free tractor goes to the working crane furthest below its share (the priority berth gets 1.6×), skipping cranes that already have all they can use. */
   private dispatch(): void {
     const working = this.cranes.filter((c) => c.berth && c.queue.length && c.state !== 'down' && c.state !== 'manning' && c.state !== 'parking');
     if (this.cranes.some((c) => c.state === 'wait' && c.cause === 'tractor')) this.idleStarved += this.tractors.filter((t) => t.state === 'free').length * DT;
@@ -742,7 +759,9 @@ export class BerthSim {
         const bay = c.queue[0], need = this.tractorNeed(bay);
         if (!need || need.want <= 0) continue;
         const mine = this.tractors.filter((x) => x.state !== 'free' && x.state !== 'back' && x.state !== 'toDrop' && x.state !== 'drop' && x.bay === bay).length;
-        const share = mine / ((this.nTractors * w(c)) / sumW), d = Math.abs(this.bays[bay].pos - tr.x1);
+        // A crane that already has all the tractors it can use only gets more once every other crane has too.
+        const full = mine >= Math.ceil(this.tractorsNeeded(c, bay)) + 1 ? 1e6 : 0;
+        const share = full + mine / ((this.nTractors * w(c)) / sumW), d = Math.abs(this.bays[bay].pos - tr.x1);
         if (!best || share < best.share - 1e-9 || (Math.abs(share - best.share) < 1e-9 && d < best.d)) best = { c, share, need, bay, d };
       }
       if (!best) return;

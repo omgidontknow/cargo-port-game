@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Shift manager: one deadline, the tide on both berths, tractor favour fixed (owner reports)
+- One deadline per ship: the last-box time. For Kestrel it's the tide cut-off: the blue tide stripes now start there, and the amber 20-min zone and the separate "tide 03:00" marker are gone (the 20 min stays in the hover tips).
+- The tide shows on both berths: strong stripes on Kestrel, faint ones on the Star, whose draught clears the channel at any tide (INVENTED for the demo).
+- Fixed: "Favour B2" took tractors from the Star even when Kestrel's cranes already had all they could use, so B1 got slower for nothing. Favouring a berth now only matters when the pool is short: no crane is given (or forecast) more tractors than it can use, and the spare goes to the other berth.
+
+### Main game: text is always selectable (owner rule)
+- The clock, terminal bar, pulse, ticker, inspector and radio/log panel no longer redraw while you press in them or while text is selected in them, and the clock only rewrites when it changes. Console parts already skipped redraws under a selection; they now also hold while the pointer is down and when the selection ends inside them.
+
 ### Shift manager: boom fix, re-split on breakdown, the 20 min before sailing shaded (owner reports)
 - Fixed: a crossing crane held up on the way (blocked, or no bay yet) kept lowering and raising its boom ("boom up" over and over). The boom now goes up once per crossing.
 - When a crane breaks down, the berth supervisor re-splits on the engineer's guess. A broken crane can't move out of the way, so the cranes either side can only take bays they can reach: in a case like STS4 broken at K10, STS3 can't take K10 or K12 (cranes can't pass).

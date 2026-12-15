@@ -342,3 +342,14 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Selectable text is a standing rule (owner request)
 - Added to CLAUDE.md's polish bar. In the demos: page-wide user-select, with only canvas, map marks and drag handles opting out; panel writes go through one helper that skips a redraw while the pointer is down in the panel or a selection is in it; clicks that end a selection are swallowed (except on buttons). Checked with a script that drag-selects in each panel while the game runs and confirms the selection survives 2 s of redraws.
+
+## 2026-12-15 · Shift manager: one deadline, tide shown on both berths (owner request)
+- The owner found "last box by 02:40", "off the berth 03:00" and an amber prep zone too many lines. The deadline the player works to is the last-box time; for a tide ship that is the tide cut-off, so the tide stripes start there. The 20 min prep is explained in tips only.
+- The tide is one tide for the port, so it is drawn on both berths; it binds only Kestrel (draught). REAL: tidal windows depend on a ship's draught against the channel depth. INVENTED: that the Star clears at any tide.
+
+## 2026-12-15 · Shift manager: tractor favour shares out only what cranes can use
+- The forecast split the pool by weight (favoured berth 1.6×) as if each share were reserved, and the dispatcher kept feeding a favoured crane past its need. So favouring a berth whose cranes were already fed only slowed the other berth. Now: shares are capped at each crane's need (round-trip time over crane cycle) and the rest is shared among the others (water-fill), and the dispatcher skips a crane holding ceil(need)+1 tractors while another is below. Favour is a priority when tractors are short, as a real pooled dispatch would be (no idle tractors queued at a fed crane).
+
+## 2026-12-15 · Main game: selectable text guard
+- Same guard as the demos: a held() check (pointer down in the element, or the selection's anchor or focus inside it) on every periodic panel write; text writes only when changed. Force renders after the player's own action still redraw.
+
