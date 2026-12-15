@@ -76,4 +76,49 @@ describe('quay supervisor demo', () => {
     expect(Math.abs(c.pos - c.queue[0])).toBeLessThan(0.01);
     expect(s.plan(c)[0].start).toBe(s.t);
   });
+  describe('tractor gangs', () => {
+    /** The smart bot with gangs: sized by the work, a down crane's gang lent to STS3. */
+    function gangBot(s: QuaySim): void {
+      s.command({ c: 'gangs', on: true });
+      s.command({ c: 'gang', crane: 0, d: -1 }); s.command({ c: 'gang', crane: 1, d: 1 });
+      smart(s, () => {
+        const g = s.gangs!, c3 = s.cranes[2];
+        if (c3.state !== 'away' && c3.queue.length && g[2] < 3) { const from = g[1] > 2 ? 1 : 0; if (g[from] > 1) { s.command({ c: 'gang', crane: from, d: -1 }); s.command({ c: 'gang', crane: 2, d: 1 }); } }
+      });
+    }
+    it('splits the tractors and keeps every one in one gang', () => {
+      const s = new QuaySim(3);
+      expect(s.command({ c: 'gang', crane: 0, d: 1 })).toMatch(/switch to gangs/);
+      expect(s.command({ c: 'gangs', on: true })).toBeNull();
+      expect(s.gangs!.reduce((a, x) => a + x, 0)).toBe(s.nTractors);
+      expect(s.command({ c: 'gang', crane: 0, d: 1 })).toMatch(/No spare/);
+      expect(s.command({ c: 'gang', crane: 2, d: -1 })).toMatch(/no tractors/);
+      expect(s.command({ c: 'gang', crane: 0, d: -1 })).toBeNull();
+      s.run(600);
+      expect(s.tractors.filter((t) => t.gang === 0).length).toBe(s.gangs![0]);
+      expect(s.tractors.filter((t) => t.gang === -1).length).toBe(1); // the spare waits in the yard
+      expect(s.command({ c: 'gangs', on: false })).toBeNull();
+      expect(s.tractors.every((t) => t.gang === -1)).toBe(true);
+    });
+    it('a gang only serves its own crane', () => {
+      const s = new QuaySim(4);
+      s.command({ c: 'gangs', on: true });
+      for (let k = 0; k < 3000; k++) {
+        s.step();
+        for (const t of s.tractors) if (t.state !== 'free' && t.gang >= 0 && (t.state === 'toCrane' || t.state === 'atCrane')) {
+          const own = s.cranes[t.gang];
+          // Its bay is its own crane's, or one just moved away from it (then it heads back to the yard).
+          if (own.queue.length) expect(own.queue[0] === t.bay || !s.cranes.some((c) => c.queue[0] === t.bay)).toBe(true);
+        }
+      }
+    });
+    for (const seed of [1, 2, 3]) it(`seed ${seed}: gangs finish the ship, deterministically`, () => {
+      const a = new QuaySim(seed); gangBot(a);
+      for (let i = 0; i < N_BAYS; i++) expect(a.remaining(i)).toBe(0);
+      const b = new QuaySim(seed);
+      for (const e of a.log) { while (b.t < e.t) b.step(); expect(b.command(e.cmd)).toBeNull(); }
+      while (!b.done) b.step();
+      expect(b.sailed).toBe(a.sailed);
+    });
+  });
 });

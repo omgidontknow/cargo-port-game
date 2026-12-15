@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Crane seat · Stack Overflow demo</title>
+<style>
+  :root { --bg: #0f1418; --panel: #161e24; --line: #2a353e; --text: #d9e2ea; --dim: #8796a3; --accent: #56b4e9; --warn: #f0b84a; --bad: #e8643c; --ok: #6fd39a; --sel: #f0e442;
+    --c0: #56b4e9; --c1: #e69f00; --c2: #cc79a7; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; flex-direction: column; }
+  /* Text is selectable everywhere except what you tap or drag: buttons, the ship strip and the bay chips. */
+  button, canvas, .chip, .track, .mk { user-select: none; -webkit-user-select: none; }
+  header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); background: #11181d; }
+  header h1 { font-size: 15px; margin: 0 6px 0 0; white-space: nowrap; }
+  header h1 .dim { color: var(--dim); font-weight: 400; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat.late { border-color: var(--bad); color: #ffb79f; } .stat.ok { border-color: #2f7a55; color: var(--ok); }
+  .stat small { color: var(--dim); }
+  button { background: #22303a; color: var(--text); border: 1px solid #34434e; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; touch-action: manipulation; }
+  button:hover { border-color: #4a5c69; }
+  button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  button.primary { background: #1f5b7a; border-color: #2c7aa3; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .spacer { flex: 1; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #wrap { position: relative; flex: 1 1 auto; min-height: 260px; background: #12202b; border-top: 1px solid var(--line); }
+  canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  #marks { position: absolute; inset: 0; pointer-events: none; }
+  .mk { position: absolute; transform: translateX(-50%); pointer-events: auto; font-size: 13px; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: #2a2412; border: 1.5px solid var(--warn); color: #ffe2a6; line-height: 1; box-shadow: 0 1px 4px #0008; }
+  .mk.bad { background: #2c1810; border-color: var(--bad); color: #ffc3ad; }
+  .mk.info { background: #13293a; border-color: var(--accent); color: #cfe9fb; }
+  #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 5px 12px; font-size: 13px; pointer-events: none; max-width: calc(100% - 16px); z-index: 3; }
+  #toast:empty { display: none; }
+  #toast.err { background: #3a1c12; border-color: var(--bad); }
+  aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .card { background: #1b252c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .card.ask { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel) inset; }
+  .card.paused { border-color: var(--accent); background: #13293a; }
+  .card.ask .t { color: var(--sel); font-weight: 600; }
+  .card p { margin: 4px 0; }
+  .card .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+  .card .row .lbl { color: var(--dim); font-size: 12px; min-width: 40px; }
+  .sb { font-size: 12px; color: var(--dim); }
+  .tasks { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; } .tasks span { font-size: 12px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.07); }
+  .tasks span.done { opacity: .4; text-decoration: line-through; } .tasks span.now { background: #2b4256; }
+  #radio { font-size: 13px; } #radio div { padding: 3px 0; border-bottom: 1px solid #1e272e; } #radio .t { color: var(--dim); font-variant-numeric: tabular-nums; margin-right: 6px; font-size: 12px; }
+  #radio .warn { color: var(--warn); } #radio .bad { color: var(--bad); } #radio .good { color: var(--ok); } #radio b { margin-right: 4px; }
+  #radio div.fresh { animation: fresh 2.5s ease-out; } @keyframes fresh { from { background: #2b3a47; } to { background: transparent; } }
+  #sheet { position: fixed; inset: 0; background: rgba(5,8,10,.78); display: flex; align-items: flex-start; justify-content: center; padding: 14px; z-index: 20; overflow: auto; }
+  #sheet[hidden] { display: none; }
+  #sheet .box { background: var(--panel); border: 1px solid #3a4853; border-radius: 10px; max-width: 660px; width: 100%; padding: 14px 16px; }
+  #sheet h2 { margin: 2px 0 6px; font-size: 20px; } #sheet .kick { color: var(--accent); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  #sheet h4 { margin: 14px 0 4px; }
+  #sheet ul { margin: 4px 0; padding-left: 20px; } #sheet li { margin: 3px 0; }
+  .tag { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 3px; margin-right: 4px; background: #2a353e; }
+  .tag.REAL { background: #1d4a35; } .tag.SIMPLIFIED { background: #3d3a1b; } .tag.INVENTED { background: #4a2a1d; } .tag.UNVERIFIED { background: #3a2445; }
+  table.res { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; } table.res td, table.res th { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; } table.res th { color: var(--dim); font-weight: 400; }
+  .gr { display: inline-block; width: 26px; text-align: center; font-weight: 800; border-radius: 4px; }
+  .gA { background: #1d4a35; color: #8ff0bd; } .gB { background: #1d3a4a; color: #9fd8ff; } .gC { background: #4a3d1d; color: #ffd98a; } .gD { background: #4a221d; color: #ffab95; }
+  .big { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .small { font-size: 12px; color: var(--dim); }
+  #wrap { flex: 1; min-height: 300px; background: #18242d; border-top: 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; } .steps span { font-size: 12px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,.07); }
+  .steps span.done { opacity: .45; text-decoration: line-through; } .steps span.now { background: #2b4256; color: #fff; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; margin-top: 4px; } .kv span:nth-child(odd) { color: var(--dim); }
+  .sw { display: flex; gap: 0; } .sw button { border-radius: 0; } .sw button:first-child { border-radius: 6px 0 0 6px; } .sw button:last-child { border-radius: 0 6px 6px 0; }
+  .qs li { margin: 4px 0; } .qs b { color: var(--text); }
+  @media (max-width: 820px) {
+    main { flex-direction: column; overflow: auto; }
+    #wrap { flex: none; height: 52vh; min-height: 0; }
+    aside { width: 100%; border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+    header h1 { display: none; } header { gap: 4px; } header button { padding: 5px 8px; }
+    #autoP::before { content: 'Auto-pause'; } #autoP span { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Crane seat <span class="dim">· demo</span></h1>
+  <span class="stat" id="build" title="Build: the commit this page was made from"></span>
+  <span class="stat" id="clock">22:00</span>
+  <span class="stat" id="fc">Bay done ~ --:--</span>
+  <span class="spacer"></span>
+  <button id="pause" title="Pause (Space)">⏸</button>
+  <button data-speed="10" title="Slow">1×</button>
+  <button data-speed="25" class="on" title="Normal">2×</button>
+  <button data-speed="70" title="Fast">3×</button>
+  <button id="autoP" class="on" title="Pause when a call needs you"><span>Pause on calls</span></button>
+  <button id="help" title="Brief">?</button>
+</header>
+<main>
+  <div id="wrap"><canvas id="cv"></canvas><div id="toast"></div></div>
+  <aside>
+    <div id="needs"></div>
+    <div id="bay"></div>
+    <h3>Radio</h3>
+    <div id="radio"></div>
+  </aside>
+</main>
+<div id="sheet" hidden><div class="box" id="sheetBox"></div></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

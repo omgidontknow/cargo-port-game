@@ -19,6 +19,11 @@
 - Tapping empty space (panel background, headings, gaps) drops a selected job, stack, order or trace, like Esc.
 - The Now order chip is the same height as the queued chips, and both start at the same left edge.
 
+### Phase 2 demos: crane seat and tractor gangs (branch preview only; owner: "spin up some demos for me to explore")
+- New `demos/bay/` crane seat: STS1 on bay 10, seen end-on. The crane works by itself; you make the seat's calls: a restow (shift on board, or land it and put it back), where the hatch cover goes (apron, which shuts a lane, or bay 12's hatch, a gantry trip each way), a late box (wait, or load what's here) and dual cycling the hold (a tractor brings a load and takes a discharge back). A forecast shows the finish against the supervisor's time. Pauses on calls; answer on the card or on the picture. Debrief: time, crane waits by cause, tractor trips, knock-ons for others, and the questions the demo should answer.
+- Quay demo: Tractors switch, Computer (pooled) or Gangs. With gangs each crane has a fixed gang you size with − and + on its lane; a gang only serves its own crane, so a broken-down crane's gang stands idle and STS3 arrives with none (a card offers to move one over). Tractors are coloured by gang. Debrief adds tractor-minutes idle while a crane waited.
+- Both briefs list the questions each demo should answer, and link to each other.
+
 ### Phase 2 demo: quay supervisor (branch preview only)
 - The crane-and-tractors demo is binned (owner: not fun, not in line with the pillars).
 - New `demos/quay/`: one night shift as quay supervisor on berth 1. Split and order ten bays between the cranes (drag bays between crane lanes, or tap a bay for Now / Next / Last), pick which crane is fed first, and handle the calls: a slow yard, a late reefer (wait or short-ship), a line's restow request (accept or decline), a crane breakdown (bring STS3 over or not). Lanes show each crane's forecast against the 06:00 window. Pauses on calls; each call that pauses gets a card in Needs you with its options and Carry on. Hatched bands show when a crane can't work; drop a bay on STS3 before it arrives to call it over. Debrief: grades for schedule, cost (gang hours) and customers, where the time went, and a best score per night; replay the same night to try another split.

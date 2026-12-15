@@ -25,6 +25,6 @@ const build = process.env.BUILD_LABEL || gitInfo();
 export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) },
-  // Phase 2 demo page (branch preview only until the owner says "merge it" or "bin it").
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html') } } },
+  // Phase 2 demo pages (branch preview only until the owner says "merge it" or "bin it").
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html'), bay: resolve(__dirname, 'demos/bay/index.html') } } },
 });

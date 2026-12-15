@@ -138,7 +138,7 @@ function draw(): void {
     else { lane = (tr.id % 4); x = YARD_X + 0.55 + ((tr.id / 4) | 0) * 0.32; }
     const px = bx(x), py = Y.lane0 + lane * Y.laneGap + (tr.state === 'toCrane' ? (tr.id % 2) * Y.laneGap * 0.45 : 0);
     const tw = Math.min(20, P * 0.5), th = Math.max(5, Y.laneGap * 0.55);
-    ctx.fillStyle = '#e7d36a'; rr(px - tw / 2, py, tw * 0.32, th, 1.5); ctx.fill();
+    ctx.fillStyle = sim.gangs ? (tr.gang >= 0 ? CRANE_COL[tr.gang] : '#8a949b') : '#e7d36a'; rr(px - tw / 2, py, tw * 0.32, th, 1.5); ctx.fill();
     ctx.fillStyle = '#4b5359'; ctx.fillRect(px - tw / 2 + tw * 0.34, py + th * 0.35, tw * 0.66, th * 0.4);
     if (tr.laden) { ctx.fillStyle = tr.kind === 'dis' ? '#4f9fd6' : '#e0a73c'; ctx.fillRect(px - tw / 2 + tw * 0.34, py - 1, tw * 0.66, th * 0.8); }
   }
@@ -207,7 +207,7 @@ let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghos
 function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
 function lanes(): void {
   if (drag?.on) return;
-  const head = innerWidth < 820 ? 98 : 150;
+  const head = innerWidth < 820 ? (sim.gangs ? 126 : 98) : 150; // gang − n + needs a little more room on a phone
   lanesEl.style.setProperty('--head', `${head}px`);
   // The axis rolls with the night: from just before now to past the window (or the latest forecast).
   T0 = Math.max(START, sim.t - 20 * 60);
@@ -226,8 +226,9 @@ function lanes(): void {
     const cls = c.state === 'down' ? 'b' : c.state === 'wait' ? 'w' : '';
     // Always three lines (name, status, forecast), each one line: the lanes never change height.
     const fcTxt = plan.length ? `done ~${clock(fc)}` : away && !sim.sts3Called ? (sim.t < START + 90 * 60 ? 'free 23:30' : 'on call') : 'no bays';
-    const btn = away ? (sim.sts3Called ? '' : `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>`) :
-      `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
+    const btn = away && !sim.sts3Called ? `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>` :
+      sim.gangs ? `<span class="gang" title="Tractors in ${c.name}'s gang"><button data-act="gang:${c.id}:-1" aria-label="One tractor less">−</button><b>${sim.gangs[c.id]}</b><button data-act="gang:${c.id}:1" aria-label="One tractor more">+</button></span>` :
+      away ? '' : `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
     h += `<div class="lane" style="--c:${CRANE_COL[c.id]}"><div class="lhead"><span class="nm">${c.name} ${btn}</span><span class="st ${cls}" title="${c.state === 'wait' ? CAUSE_TEXT[c.cause!] : st}">${st}</span><span class="st ${fc > WINDOW_END ? 'b' : ''}">${fcTxt}</span></div>`;
     h += `<div class="track" data-crane="${c.id}">`;
     // Chips sit at their forecast times but never overlap: a short bay still gets a tappable chip.
@@ -249,6 +250,8 @@ function lanes(): void {
     h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;
     h += '</div></div>';
   }
+  const spare = sim.gangs ? sim.nTractors - sim.gangs.reduce((a, x) => a + x, 0) : 0;
+  h += `<div class="tmode">Tractors <span class="sw"><button data-act="gangs:0" class="${sim.gangs ? '' : 'on'}" title="The computer sends each tractor where it's needed next">Computer</button><button data-act="gangs:1" class="${sim.gangs ? 'on' : ''}" title="Fixed gangs: each tractor serves one crane; you size the gangs">Gangs</button></span>${sim.gangs ? `<span class="sb">${spare ? `${spare} spare in the yard` : 'none spare'} · − + on each crane</span>` : '<span class="sb">pooled</span>'}</div>`;
   h += `<div class="lanehint">Drag a bay to another crane or place in line · tap a bay for options${innerWidth >= 820 ? ' · keys 1 2 3 send the selected bay next to that crane' : ''}</div>`;
   put(lanesEl, h);
 }
@@ -308,7 +311,7 @@ lanesEl.addEventListener('pointercancel', () => { drag?.ghost?.remove(); drag = 
 
 // ------------------------------------------------------------------ side panel: needs-you, selected bay, radio
 /** Answers to a call: once every open call has one, a game paused for calls carries on by itself. */
-const ANSWERS = new Set(['call3', 'rsY', 'rsN', 'short', 'slowOk', 'slowLater', 'give', 'ack']);
+const ANSWERS = new Set(['call3', 'rsY', 'rsN', 'short', 'slowOk', 'slowLater', 'give', 'ack', 'mv']);
 function act(a: string): void {
   actInner(a);
   const k = a.split(':')[0];
@@ -322,6 +325,9 @@ function actInner(a: string): void {
   const [k, v] = a.split(':');
   if (k === 'ack') { acked.add(a.slice(4)); refresh(true); return; }
   if (k === 'feed') send({ c: 'feed', crane: Number(v) });
+  else if (k === 'gangs') send({ c: 'gangs', on: v === '1' });
+  else if (k === 'gang') send({ c: 'gang', crane: Number(v), d: Number(a.split(':')[2]) as 1 | -1 });
+  else if (k === 'mv') { const [f, to] = v.split('/').map(Number); sim.command({ c: 'gang', crane: f, d: -1 }); send({ c: 'gang', crane: to, d: 1 }); toast(`One tractor ${sim.cranes[f].name} → ${sim.cranes[to].name}`); }
   else if (k === 'call3') send({ c: 'callSTS3' });
   else if (k === 'rsY') send({ c: 'restow', bay: Number(v), accept: true });
   else if (k === 'rsN') send({ c: 'restow', bay: Number(v), accept: false });
@@ -373,6 +379,11 @@ function needs(): string {
   }
   const s2 = sim.cranes[1], s3 = sim.cranes[2];
   if (s2.state === 'down' && !sim.sts3Called && !acked.has('down')) ask(`<div class="card ask"><span class="t">STS2 broken down</span><p>Engineer says 20 to 40 minutes. STS3 can come over from berth 2: about 30 min, with an overtime gang. More cranes also share the same tractors.</p><div class="row"><button class="primary" data-act="call3">Call STS3</button><button data-act="ack:down">Do without it</button></div></div>`);
+  const g = sim.gangs;
+  if (g && s3.state !== 'away' && !g[2] && s3.queue.length && !acked.has('s3gang')) {
+    const from = sim.cranes.filter((c) => c.id !== 2 && g[c.id] > 0);
+    ask(`<div class="card ask"><span class="t">STS3 has no tractors</span><p>Tractors are in gangs, and STS3's gang is empty, so it will stand at bay ${BAY_LABEL(s3.queue[0])}. Move some over from another gang (that crane slows), or use − + on the lanes.</p><div class="row">${from.map((c) => `<button data-act="mv:${c.id}/2">One from ${c.name} (${g[c.id]})</button>`).join('')}<button data-act="ack:s3gang">Let it stand</button></div></div>`);
+  }
   if (s3.state === 'idle' && !s3.queue.length && !sim.done) h += `<div class="card ask"><span class="t">STS3 has no bays</span><p>It's on the berth with a paid gang. Drag a bay onto its lane, or pick a bay and send it.</p></div>`;
   if (paused && callPause && started && !sim.done) h = `<div class="card paused"><b>Paused for a call.</b> Answer below and it carries on, or let it run as it is. <div class="row"><button class="primary" data-act="go">▶ Carry on</button></div></div>` + h;
   return `<h3>Needs you</h3>${h || '<div class="card sb">Nothing right now. Calls that need a decision appear here, and the game pauses for them.</div>'}`;
@@ -473,6 +484,12 @@ function restart(s: number): void {
   history.replaceState(null, '', `?seed=${seed}`);
   brief();
 }
+const QUESTIONS = `<ol class="qs">
+  <li><b>Tractors: a choice or a chore?</b> Play a night on Computer, then replay it on Gangs. Did sizing gangs give you a real decision (which crane is starving, what a breakdown frees up), or just more buttons?</li>
+  <li><b>Whose job is it?</b> Should tractor gangs be the quay supervisor's control (the seat widens), or a separate dispatcher stint before it?</li>
+  <li><b>Earned automation?</b> Start with gangs and earn the computer's pooling later, or the other way round?</li>
+  <li><b>Hand dispatch</b> (tap a tractor, tap a crane) is left out here on purpose: is anything lost?</li>
+</ol>`;
 function brief(): void {
   const first = !started;
   sheet(`<div class="kick">Phase 2 demo · night ${seed}</div><h2>Quay supervisor, berth 1</h2>
@@ -481,11 +498,14 @@ function brief(): void {
     <li><b>Split and order the bays.</b> The ship is finished only when the slowest crane is. The system's split is five bays each, which isn't even work. Drag bays between the crane lanes, or tap a bay and use Now / Next / Last.</li>
     <li><b>Cranes can't pass</b> on the rail and keep a bay apart. A bad split leaves one blocked.</li>
     <li><b>Feed first</b> gives one crane more of the tractors. Far bays need more tractors.</li>
+    <li><b>Tractors</b> (try both): <b>Computer</b> pools them and sends each one where it's needed next. <b>Gangs</b> gives each crane a fixed gang you size with − and +: a gang only serves its own crane, so a crane that stops leaves its gang standing.</li>
     <li><b>Calls come in</b>: a late box, a restow request, a slow yard, a breakdown. The game pauses so you can decide.</li>
   </ul>
   <p class="small">Graded on: ship sailed on time (most), gang hours paid (cost), and customers (no short-shipping, the line's request).</p>
+  <h4>Questions this demo should answer</h4>${QUESTIONS}
   <h4>How real is this?</h4>
   <ul class="small">${REALISM.map(([t, s]) => `<li><span class="tag ${t}">${t}</span>${s}</li>`).join('')}</ul>
+  <p class="small">The other Phase 2 demo: <a href="../bay/" style="color:var(--accent)">crane seat</a> (one bay, from STS1's cab).</p>
   <div class="btns">${first ? '<button class="primary" data-go="start">Start the night</button>' : '<button class="primary" data-go="close">Back to the night</button>'}<button data-go="new">Different night</button></div>`);
 }
 function debrief(): void {
@@ -505,7 +525,9 @@ function debrief(): void {
   </table>
   <h4>Where the time went</h4>
   <ul>${loss || '<li>No crane waited more than 2 minutes in one place. Tidy.</li>'}</ul>
+  <p class="small">Tractors: ${sim.gangs ? `gangs (you moved tractors ${sim.gangMoves} time${sim.gangMoves === 1 ? '' : 's'})` : 'pooled by the computer'}. Tractors stood in the yard while a crane waited for one: ${Math.round(sim.idleStarved / 60)} tractor-min.</p>
   <p class="small">Cranes waited ${s.waitMin} min in all (breakdowns not counted). ${calls} decision${calls === 1 ? '' : 's'} made. Same night, same events: replay to try a different split.</p>
+  <h4>Questions this demo should answer</h4>${QUESTIONS}
   <div class="btns"><button class="primary" data-go="replay">Replay this night</button><button data-go="new">Next night</button></div>`);
 }
 

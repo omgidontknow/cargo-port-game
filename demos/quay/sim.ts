@@ -35,6 +35,7 @@ export const REALISM = [
   ['REAL', 'Lines ask for restows and pay for them; a late export can be short-shipped (left behind).'],
   ['SIMPLIFIED', 'Tractors run yard → crane → yard; no dual cycling; one yard at the west end.'],
   ['SIMPLIFIED', 'The dispatcher splits tractors evenly between working cranes (a plausible naive rule, not a real product).'],
+  ['REAL', 'Tractors can work in fixed gangs per crane, or be pooled and sent wherever they\'re needed next.'],
   ['UNVERIFIED', 'Working cranes keep one empty bay between them.'],
   ['INVENTED', 'All times (crane ~110 s a move, gantry 25 s a bay, tractor trips, breakdown length).'],
 ] as const;
@@ -81,6 +82,8 @@ export interface Tractor {
   laden: boolean;
   timer: number; dur: number; // progress of the current leg
   x0: number; x1: number; // where the current drive starts and ends (bay units; the yard is at YARD_X)
+  /** Gangs mode: the crane this tractor serves (-1: spare, waits in the yard). */
+  gang: number;
 }
 export const YARD_X = -1.6;
 export interface Radio { t: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'good'; bay?: number; crane?: number }
@@ -101,7 +104,9 @@ export type Cmd =
   | { c: 'feed'; crane: number } // this crane gets fed first (toggle)
   | { c: 'restow'; bay: number; accept: boolean }
   | { c: 'shortShip'; bay: number }
-  | { c: 'callSTS3' };
+  | { c: 'callSTS3' }
+  | { c: 'gangs'; on: boolean } // tractors in fixed gangs per crane (on) or pooled by the computer (off)
+  | { c: 'gang'; crane: number; d: 1 | -1 }; // one tractor more or less in a crane's gang
 
 export class QuaySim {
   t = START;
@@ -122,6 +127,11 @@ export class QuaySim {
   wasted = 0;
   /** Yard digging: loads for these bays are slow until `until`. */
   slowYard: { bays: number[]; until: number; said: number } | null = null;
+  /** Gangs mode: tractors wanted per crane (null: the computer pools them). */
+  gangs: number[] | null = null;
+  /** Tractor-seconds spent idle in the yard while some crane stood waiting for tractors. */
+  idleStarved = 0;
+  gangMoves = 0;
   private rng: Rng;
   private events: { t: number; f: () => void; done: boolean }[] = [];
 
@@ -149,7 +159,7 @@ export class QuaySim {
     this.cranes.push(mk(0, 'STS1', 0, r.range(0.95, 1.02), [0, 1, 2, 3, 4]));
     this.cranes.push(mk(1, 'STS2', 5, r.range(1.12, 1.18), [5, 6, 7, 8, 9]));
     const s3 = mk(2, 'STS3', N_BAYS + 2, 1, []); s3.state = 'away'; this.cranes.push(s3);
-    for (let k = 0; k < nTractors; k++) this.tractors.push({ id: k, state: 'free', bay: -1, kind: 'dis', laden: false, timer: 0, dur: 0, x0: YARD_X, x1: YARD_X });
+    for (let k = 0; k < nTractors; k++) this.tractors.push({ id: k, state: 'free', bay: -1, kind: 'dis', laden: false, timer: 0, dur: 0, x0: YARD_X, x1: YARD_X, gang: -1 });
     this.schedule();
   }
 
@@ -186,6 +196,7 @@ export class QuaySim {
       const c = this.cranes[1];
       c.state = 'down'; c.downUntil = this.t + downFor * 60; c.downGuess = this.t + 30 * 60; c.work = null;
       say('STS2', 'Spreader fault. Engineer says 20 to 40 minutes.', 'bad', undefined, 1);
+      if (this.gangs?.[1]) say('Planner', `STS2's gang (${this.gangs[1]} tractors) is standing in the yard until it's fixed.`, 'info', undefined, 1);
       say('Planner', 'STS3 is free on berth 2. It can come over: about 30 minutes to get here, and it needs a gang (overtime).', 'info', undefined, 2);
     });
   }
@@ -238,6 +249,29 @@ export class QuaySim {
         const last = b.tasks[b.tasks.length - 1]; last.n--; last.n0--; b.total--;
         this.shortShipped++;
         this.say('Planner', `Bay ${BAY_LABEL(cmd.bay)}'s reefer will be short-shipped. Fenmoor's customer won't be happy.`, 'warn', cmd.bay);
+        return null;
+      }
+      case 'gangs': {
+        if (!!this.gangs === cmd.on) return null;
+        if (!cmd.on) { this.gangs = null; for (const tr of this.tractors) tr.gang = -1; this.say('Planner', 'Tractors pooled again: the computer sends each one where it\'s needed next.'); return null; }
+        // Start from an even split between the cranes on the berth, the odd one to the crane with more work left.
+        const here = this.cranes.filter((c) => c.state !== 'away');
+        const g = this.cranes.map(() => 0);
+        here.forEach((c) => { g[c.id] = Math.floor(this.nTractors / here.length); });
+        const most = [...here].sort((a, b) => this.forecast(b) - this.forecast(a))[0];
+        g[most.id] += this.nTractors - g.reduce((a, x) => a + x, 0);
+        this.gangs = g; this.rebalance();
+        this.say('Planner', `Tractors in gangs: ${here.map((c) => `${c.name} ${g[c.id]}`).join(', ')}. A gang only serves its own crane.`);
+        return null;
+      }
+      case 'gang': {
+        if (!this.gangs) return 'Tractors are pooled: switch to gangs first.';
+        const c = this.cranes[cmd.crane];
+        if (!c) return 'No such crane.';
+        const spare = this.nTractors - this.gangs.reduce((a, x) => a + x, 0);
+        if (cmd.d > 0 && spare <= 0) return 'No spare tractors: take one off another gang first.';
+        if (cmd.d < 0 && this.gangs[c.id] <= 0) return `${c.name} has no tractors.`;
+        this.gangs[c.id] += cmd.d; this.gangMoves++; this.rebalance();
         return null;
       }
       case 'callSTS3': {
@@ -335,6 +369,7 @@ export class QuaySim {
       if (c.arriveAt && this.t >= c.arriveAt) {
         c.state = 'idle'; c.pos = N_BAYS + 1.5;
         this.say('STS3', c.queue.length ? `STS3 on the berth, east end. Heading for bay ${BAY_LABEL(c.queue[0])}.` : 'STS3 on the berth, east end. Where do you want me?', 'good', undefined, 2);
+        if (this.gangs && !this.gangs[2]) this.say('STS3', 'STS3 here: no tractors in my gang. Give me some or I\'ll stand.', 'warn', undefined, 2);
       }
       return;
     }
@@ -440,6 +475,8 @@ export class QuaySim {
    * crane is about to stop. "Feed first" gives one crane a bigger share.
    */
   private dispatch(): void {
+    if (this.cranes.some((c) => c.state === 'wait' && c.cause === 'tractor')) this.idleStarved += this.tractors.filter((t) => t.state === 'free').length * DT;
+    if (this.gangs) { this.dispatchGangs(); return; }
     const working = this.cranes.filter((c) => (c.state !== 'away' && c.state !== 'down') && c.queue.length);
     if (!working.length) return;
     for (const tr of this.tractors) {
@@ -455,6 +492,35 @@ export class QuaySim {
       }
       if (!best) return;
       tr.bay = best.bay; tr.kind = best.need.kind; tr.laden = false;
+      if (tr.kind === 'load') this.leg(tr, 'yardPick', YARD_S + (this.slowYard?.bays.includes(tr.bay) ? SLOW_YARD_S : 0) + this.rng.range(0, 40));
+      else this.leg(tr, 'toCrane', travel(tr.bay));
+    }
+  }
+
+  /** Gangs: make each gang's size match what's wanted. Free tractors move first; busy ones finish their trip. */
+  private rebalance(): void {
+    const g = this.gangs; if (!g) return;
+    const n = (c: number) => this.tractors.filter((t) => t.gang === c).length;
+    for (const c of this.cranes) while (n(c.id) > g[c.id]) {
+      const t = this.tractors.filter((x) => x.gang === c.id).sort((a, b) => Number(b.state === 'free') - Number(a.state === 'free'))[0];
+      t.gang = -1;
+    }
+    for (const c of this.cranes) while (n(c.id) < g[c.id]) {
+      const t = this.tractors.filter((x) => x.gang === -1).sort((a, b) => Number(b.state === 'free') - Number(a.state === 'free'))[0];
+      if (!t) break;
+      t.gang = c.id;
+    }
+  }
+  /** Gangs: a free tractor goes to its own crane's bay, or waits in the yard (a spare, or its crane can't use it). */
+  private dispatchGangs(): void {
+    this.rebalance(); // spares back from a trip join a gang that's short
+    for (const tr of this.tractors) {
+      if (tr.state !== 'free' || tr.gang < 0) continue;
+      const c = this.cranes[tr.gang];
+      if (c.state === 'away' || c.state === 'down' || !c.queue.length) continue;
+      const bay = c.queue[0], need = this.tractorNeed(bay);
+      if (!need || need.want <= 0) continue;
+      tr.bay = bay; tr.kind = need.kind; tr.laden = false;
       if (tr.kind === 'load') this.leg(tr, 'yardPick', YARD_S + (this.slowYard?.bays.includes(tr.bay) ? SLOW_YARD_S : 0) + this.rng.range(0, 40));
       else this.leg(tr, 'toCrane', travel(tr.bay));
     }
@@ -525,15 +591,15 @@ export class QuaySim {
     let s = 0;
     for (const x of this.bays[bay].tasks) {
       if (x.n <= 0) continue;
-      if (x.k === 'dis' || x.k === 'load') s += x.n * CYCLE_S * c.factor * this.feedPenalty(bay);
+      if (x.k === 'dis' || x.k === 'load') s += x.n * CYCLE_S * c.factor * this.feedPenalty(bay, c);
       else s += x.n * (x.k === 'restow' ? RESTOW_S : HATCH_S) * c.factor;
     }
     return s;
   }
   /** Far bays get fewer tractors than they need under the even split: the crane slows (rough, for the forecast). */
-  private feedPenalty(bay: number): number {
+  private feedPenalty(bay: number, c: Crane): number {
     const working = Math.max(1, this.cranes.filter((c) => c.state !== 'away' && c.queue.length).length);
-    const share = this.nTractors / working;
+    const share = this.gangs ? Math.max(0.5, this.gangs[c.id]) : this.nTractors / working;
     const need = (2 * travel(bay) + YARD_S + 40) / CYCLE_S;
     return Math.max(1, need / share);
   }
