@@ -4,6 +4,7 @@
 
 ### Terminal bar over the map (BACKLOG #23, owner request)
 - The terminal health strip, the KPIs and the Vessel box are merged into one bar along the top of the map, so they stay in view. Five tiles at most: Ship (name, status, moves per hour over the last 15 min with a sparkline, moves done of the plan, crane waiting now and this shift), Gate queue, Turn time, Waiting at TPs, Yard fill (with rehandles and reach stacker busy %). Your role's tiles come first and are marked.
+- The Ship tile is labelled "Vessel" before the ship's name (owner: players won't recognise the name alone).
 - ▴ folds the bar to a row of coloured chips; tap the chips to open it again. On a phone it starts folded.
 - Gone from the side panel: the Vessel box and the KPIs box. Crane moves total now reads as "moves done/planned" on the Ship tile; BMPH is dropped until there's more than one crane (Phase 2).
 - The crane's tap-for-info card on the map now shows its current move and why it's waiting; outside the stints it also has the Hold/Release crane button.

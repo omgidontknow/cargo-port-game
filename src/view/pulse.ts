@@ -70,8 +70,8 @@ function tiles(sim: Sim): Tile[] {
     const pct = total ? Math.min(100, (100 * call.moves) / total) : 0;
     const waitMin = (k.craneWaitTractor + k.craneWaitYard) / 60;
     out.push({
-      key: 'ship', chip: 'Crane', roles: ['yard'],
-      label: `<b>${call.name}</b> · ${STATUS[call.status] ?? call.status}`,
+      key: 'ship', chip: 'Vessel', roles: ['yard'],
+      label: `Vessel <b>${call.name}</b> · ${STATUS[call.status] ?? call.status}`,
       value: rate < 0 ? '–' : rate.toFixed(0), unit: `moves/h ${term('GCR', 'GCR')}`,
       title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
       level: working ? lvl(now.craneWait, 25, 50) : 'info',
