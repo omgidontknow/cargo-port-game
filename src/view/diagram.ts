@@ -14,11 +14,19 @@
  * bottom (owner: the yard is the interface between the ship and the outside world). The tractor loop and the
  * yard keep their site-plan shape (shifted with the quay); only the in-gate turns to run along the bottom, and
  * the public roads come in from below.
+ *
+ * Tall screens (a phone) can use the flow shape "turned": the same drawing a quarter turn clockwise, so the ship
+ * runs down the right edge, the yard sits in the middle and the gate on the left (owner: the yard is the interface
+ * between the ship and the outside world, in every schematic). Only the view turns: drawing stays in flow units,
+ * under a canvas rotation; p/bounds/rect/inv speak screen (turned) units.
  */
 import type { Layout } from '../sim/layout';
 import { Polyline, type Vec } from '../sim/geometry';
 
 const v = (x: number, y: number): Vec => ({ x, y });
+/** A quarter turn clockwise on screen (y points down): flow (x, y) -> turned (-y, x), and back. */
+const TURN = (p: Vec): Vec => v(-p.y, p.x);
+const UNTURN = (p: Vec): Vec => v(p.y, -p.x);
 type Map2 = (p: Vec) => Vec;
 
 /** Quay strip (ship, apron, crane): shifted so the crane positions line up with the diagram's quay lanes. */
@@ -53,10 +61,14 @@ export const FLOW_FENCE = 266;
 export class Diagram {
   /** Diagram polyline per sim link id. */
   readonly lines: Polyline[] = [];
-  readonly bounds: [number, number, number, number];
+  /** Box around the drawing, in flow units (before any turn). */
+  private fb: [number, number, number, number];
+  /** Box around the drawing on screen (turned when the shape is turned). */
+  get bounds(): [number, number, number, number] { return this.turnRect(this.fb); }
   /** Quay drawn up to here (rails, apron). */
   readonly quayEnd: number;
-  constructor(private L: Layout, readonly flow = false) {
+  constructor(private L: Layout, readonly flow = false, readonly turned = false) {
+    if (turned && !flow) throw new Error('schematic: only the flow shape turns');
     const net = L.net;
     this.quayEnd = flow ? 400 : 214;
     if (flow) {
@@ -72,7 +84,7 @@ export class Diagram {
       }
       let x0 = -42, x1 = 0, y1 = 0;
       for (const ln of this.lines) for (const p of ln.pts) { x0 = Math.min(x0, p.x - 12); x1 = Math.max(x1, p.x + 14); y1 = Math.max(y1, p.y + 8); }
-      this.bounds = [x0, -42, x1, y1];
+      this.fb = [x0, -42, x1, y1];
       return;
     }
     const custom: Record<string, (pts: Vec[]) => Vec[]> = {
@@ -108,7 +120,7 @@ export class Diagram {
     }
     let x0 = -48, x1 = 222, y1 = 0;
     for (const ln of this.lines) for (const p of ln.pts) { x0 = Math.min(x0, p.x - 12); x1 = Math.max(x1, p.x + 16); y1 = Math.max(y1, p.y + 8); }
-    this.bounds = [x0, -42, x1, y1];
+    this.fb = [x0, -42, x1, y1];
   }
 
   /** Diagram point at distance s along sim link `id` (s in sim metres; scaled to the diagram line). */
@@ -127,9 +139,23 @@ export class Diagram {
   /** Any world point: by area for things off the roads (ship, crane, block, RS), else the nearest road. */
   p(w: Vec): Vec {
     const r = this.area(w);
-    if (r) return r;
+    if (r) return this.out(r);
     const n = nearest(this.L.net.links.map((l) => l.line), w);
-    return n ? this.onLink(n.i, n.s).p : w;
+    return this.out(n ? this.onLink(n.i, n.s).p : w);
+  }
+  /** Flow units -> screen units (turned when the shape is turned). */
+  out(p: Vec): Vec { return this.turned ? TURN(p) : p; }
+  /** Screen units -> flow units. */
+  back(p: Vec): Vec { return this.turned ? UNTURN(p) : p; }
+  /** A flow-unit box as the box around it on screen. */
+  turnRect(r: [number, number, number, number]): [number, number, number, number] {
+    if (!this.turned) return r;
+    return [-r[3], r[0], -r[1], r[2]];
+  }
+  /** A screen box as the box in flow units under it. */
+  unturnRect(r: [number, number, number, number]): [number, number, number, number] {
+    if (!this.turned) return r;
+    return [r[1], -r[2], r[3], -r[0]];
   }
   /** Areas moved as one piece (quay, block, pool, gate column); null elsewhere. */
   private area(w: Vec): Vec | null {
@@ -154,7 +180,7 @@ export class Diagram {
     }
     for (const l of this.L.net.links) for (let s = 0; s <= l.line.length; s += 3) if (inside(l.line.at(s).p)) pts.push(this.onLink(l.id, s).p);
     if (!pts.length) return [...this.bounds];
-    return [Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y))];
+    return this.turnRect([Math.min(...pts.map((q) => q.x)), Math.min(...pts.map((q) => q.y)), Math.max(...pts.map((q) => q.x)), Math.max(...pts.map((q) => q.y))]);
   }
   quay(w: Vec): Vec { return QUAY(w); }
   block(w: Vec): Vec { return this.flow ? QUAY(w) : BLOCK(w); }
@@ -162,6 +188,7 @@ export class Diagram {
 
   /** World point under a diagram point (for tap-for-info), or far away when nothing is near. */
   inv(d: Vec): Vec {
+    d = this.back(d);
     if (this.flow) {
       // The quay, the yard and the pool are the site plan, shifted: map straight back.
       if (d.y < 36 && d.x > -12 && d.x < 392) return QUAY_INV(d);

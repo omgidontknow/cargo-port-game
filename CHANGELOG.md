@@ -8,6 +8,7 @@
 - Tractors: pooled (the long crane favoured) or gangs (each crane its own tractors). Breakdowns stop a crane; the engineer gives a rough repair time.
 - Inspector, pulse Ship tile and crane status tags show every crane. Test scenarios: "Three-crane feeder (watch)", "Crowded rail", "Breakdown". `?dev=1` dev menu: "Cranes and tractors (step A)" (break a crane, call STS3 now, move a boundary bay, tractor mode).
 - One-crane scenarios play exactly as before.
+- Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
 
 ### Shift manager: one deadline, the tide on both berths, tractor favour fixed (owner reports)
 - One deadline per ship: the last-box time. For Kestrel it's the tide cut-off: the blue tide stripes now start there, and the amber 20-min zone and the separate "tide 03:00" marker are gone (the 20 min stays in the hover tips).

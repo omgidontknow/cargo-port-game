@@ -49,8 +49,9 @@ export class WorldRenderer {
   /** Site plan (to scale) or schematic (true road lengths, rearranged). The camera works in display units of the current mode. */
   mode: MapMode = 'plan';
   diagram: Diagram | null = null;
-  /** Both schematic shapes: the tall L and the wide "flow" (ship, yard, gate top to bottom); the one that shows bigger is used. */
-  private shapes: { L: Diagram | null; flow: Diagram } | null = null;
+  /** Schematic shapes: the tall L, the wide "flow" (ship, yard, gate top to bottom) and the flow turned a quarter
+   *  (ship, yard, gate right to left) for tall screens; the one that shows biggest is used. */
+  private shapes: { L: Diagram | null; flow: Diagram; turned: Diagram } | null = null;
   private pats: { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } | null = null;
   constructor(public canvas: HTMLCanvasElement) {}
 
@@ -58,9 +59,10 @@ export class WorldRenderer {
   bounds: [number, number, number, number] = [-30, -48, 470, 137];
 
   setLayout(L: Layout): void {
-    // Several crane lanes (step A, a long ship) don't fit the L's quay arm yet: the flow shape only (A-035, owner to decide).
-    this.shapes = { L: L.craneLanes.length > 1 ? null : new Diagram(L, false), flow: new Diagram(L, true) };
-    this.diagram = this.diagram?.flow || !this.shapes.L ? this.shapes.flow : this.shapes.L;
+    // Several crane lanes (step A, a long ship) can't fit the L's quay arm at true length: no L there (A-035).
+    const was = this.diagram ? (this.diagram.turned ? 'turned' : this.diagram.flow ? 'flow' : 'L') : 'L';
+    this.shapes = { L: L.craneLanes.length > 1 ? null : new Diagram(L, false), flow: new Diagram(L, true), turned: new Diagram(L, true, true) };
+    this.diagram = this.shapes[was] ?? this.shapes.turned;
   }
   /** A world rectangle in display units (the schematic rearranges it: take the box around its mapped points). */
   private disp(r: [number, number, number, number]): [number, number, number, number] {
@@ -175,15 +177,17 @@ export class WorldRenderer {
   }
 
   /** A "go there" target from the radio: briefly ringed on the map. */
-  /** Schematic shape for a map area: the flow shape (yard between ship and gate) unless it would show clearly
-   *  smaller than the L (a tall or narrow map area, e.g. a phone). A small dead band stops it flipping on resize. */
+  /** Schematic shape for a map area: the one that shows biggest, with the flow shapes (yard between ship and gate,
+   *  wide or turned) preferred over the L unless the L is clearly bigger. A dead band stops it flipping on resize. */
   private shapeFor(w: number, h: number): Diagram | null {
     if (!this.shapes) return this.diagram;
-    if (!this.shapes.L) return this.shapes.flow;
-    const fit = (D: Diagram) => { const [x0, y0, x1, y1] = D.bounds; return Math.min(w / (x1 - x0), h / (y1 - y0)); };
-    const r = fit(this.shapes.flow) / fit(this.shapes.L);
-    const isFlow = this.diagram === this.shapes.flow;
-    return (isFlow ? r >= 0.86 : r >= 0.92) ? this.shapes.flow : this.shapes.L;
+    const score = (D: Diagram) => { const [x0, y0, x1, y1] = D.bounds; return Math.min(w / (x1 - x0), h / (y1 - y0)) * (D.flow ? 1 / 0.92 : 1); };
+    const all = [this.shapes.L, this.shapes.flow, this.shapes.turned].filter((D): D is Diagram => !!D);
+    const cur = this.diagram && all.includes(this.diagram) ? this.diagram : null;
+    let best = all[0];
+    for (const D of all) if (score(D) > score(best)) best = D;
+    if (cur && best !== cur && score(best) < score(cur) * (0.92 / 0.86)) return cur;
+    return best;
   }
   ping: { p: Vec; until: number } | null = null;
 

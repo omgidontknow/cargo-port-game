@@ -32,7 +32,7 @@ _Updated before every merge to `main`._
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
-- Several cranes: the schematic uses the flow shape (also on a phone), as the L can't hold the 170 m quay. The debug work list, radio and due-out cues still follow STS1 only.
+- Several cranes: no L schematic (it can't hold the 170 m quay at true lengths); tall screens get the flow shape turned. The debug work list, radio and due-out cues still follow STS1 only.
 - On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
