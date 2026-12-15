@@ -65,6 +65,8 @@ export interface Crane {
   factor: number; // driver speed (soft info: told on the radio, not shown as a number)
   feedFirst: boolean;
   downUntil: number;
+  /** When the engineer said it would be fixed (what the player knows; downUntil is the truth). */
+  downGuess: number;
   arriveAt: number; // STS3: when it reaches the berth
   moves: number;
   waits: Record<Cause, number>;
@@ -140,7 +142,7 @@ export class QuaySim {
       this.bays.push({ i, tasks, hatch: hasHold ? 'on' : 'none', total, done: 0, late: null, restow: null });
     }
     const mk = (id: number, name: string, pos: number, factor: number, queue: number[]): Crane => ({
-      id, name, pos, queue, state: 'idle', cause: null, timer: 0, work: null, factor, feedFirst: false, downUntil: 0, arriveAt: 0, moves: 0,
+      id, name, pos, queue, state: 'idle', cause: null, timer: 0, work: null, factor, feedFirst: false, downUntil: 0, downGuess: 0, arriveAt: 0, moves: 0,
       waits: { tractor: 0, yard: 0, late: 0, blocked: 0, down: 0 }, busy: 0, blockedBy: -1, blockedSince: 0,
     });
     // The terminal system's split: five bays each, worked west to east. Even by bays, not by moves (imperfect on purpose).
@@ -182,7 +184,7 @@ export class QuaySim {
     const downAt = r.int(105, 125), downFor = r.int(15, 55);
     at(downAt, () => {
       const c = this.cranes[1];
-      c.state = 'down'; c.downUntil = this.t + downFor * 60; c.work = null;
+      c.state = 'down'; c.downUntil = this.t + downFor * 60; c.downGuess = this.t + 30 * 60; c.work = null;
       say('STS2', 'Spreader fault. Engineer says 20 to 40 minutes.', 'bad', undefined, 1);
       say('Planner', 'STS3 is free on berth 2. It can come over: about 30 minutes to get here, and it needs a gang (overtime).', 'info', undefined, 2);
     });
@@ -202,7 +204,8 @@ export class QuaySim {
     switch (cmd.c) {
       case 'go': case 'place': {
         const c = this.cranes[cmd.crane];
-        if (!c || c.state === 'away') return 'That crane is not here.';
+        if (!c) return 'No such crane.';
+        if (c.state === 'away' && !this.sts3Called) return `Call ${c.name} over first.`;
         if (this.remaining(cmd.bay) === 0) return `Bay ${BAY_LABEL(cmd.bay)} is finished.`;
         for (const o of this.cranes) o.queue = o.queue.filter((b) => b !== cmd.bay);
         const idx = cmd.c === 'go' ? 0 : Math.max(0, Math.min(cmd.index, c.queue.length));
@@ -240,9 +243,12 @@ export class QuaySim {
       case 'callSTS3': {
         const c = this.cranes[2];
         if (this.sts3Called) return 'STS3 is already called.';
-        if (this.t < START + 90 * 60) return 'STS3 is busy on berth 2 until 23:30.';
-        this.sts3Called = true; c.arriveAt = this.t + 30 * 60;
-        this.say('Planner', `STS3 is on its way from berth 2, here about ${clock(c.arriveAt)}. It comes in at the east end.`, 'info', undefined, 2);
+        // Before 23:30 it's booked: it leaves berth 2 when it's free there.
+        const leaves = Math.max(this.t, START + 90 * 60);
+        this.sts3Called = true; c.arriveAt = leaves + 30 * 60;
+        this.say('Planner', leaves > this.t
+          ? `STS3 booked: it leaves berth 2 at ${clock(leaves)} and gets here about ${clock(c.arriveAt)}, at the east end.`
+          : `STS3 is on its way from berth 2, here about ${clock(c.arriveAt)}. It comes in at the east end.`, 'info', undefined, 2);
         return null;
       }
     }
@@ -328,7 +334,7 @@ export class QuaySim {
     if (c.state === 'away') {
       if (c.arriveAt && this.t >= c.arriveAt) {
         c.state = 'idle'; c.pos = N_BAYS + 1.5;
-        this.say('STS3', 'STS3 on the berth, east end. Where do you want me?', 'good', undefined, 2);
+        this.say('STS3', c.queue.length ? `STS3 on the berth, east end. Heading for bay ${BAY_LABEL(c.queue[0])}.` : 'STS3 on the berth, east end. Where do you want me?', 'good', undefined, 2);
       }
       return;
     }
@@ -495,12 +501,15 @@ export class QuaySim {
 
   /** Forecast per crane at the current pace: when each queued bay starts and ends (gantry moves included). */
   plan(c: Crane): { bay: number; start: number; end: number }[] {
-    if (c.state === 'away') return [];
-    let t = Math.max(this.t, c.state === 'down' ? c.downUntil : this.t) + (c.work ? Math.max(0, c.timer) : 0);
-    let pos = c.pos;
+    const away = c.state === 'away';
+    if (away && !this.sts3Called) return [];
+    // From when the crane is free: now, when it arrives, or when the engineer said it would be fixed.
+    let t = away ? Math.max(this.t, c.arriveAt) : c.state === 'down' ? Math.max(this.t + 60, c.downGuess) : this.t + (c.work ? Math.max(0, c.timer) : 0);
+    let pos = away ? N_BAYS + 1.5 : c.pos;
     const out: { bay: number; start: number; end: number }[] = [];
-    for (const bay of c.queue) {
-      const start = t;
+    for (const [k, bay] of c.queue.entries()) {
+      // The bay the crane is at now starts now (its forecast end moves, its start doesn't).
+      const start = k === 0 && !away && c.state !== 'down' && Math.abs(c.pos - bay) < 0.01 ? this.t : t;
       t += Math.abs(bay - pos) * GANTRY_S_PER_BAY + (Math.abs(bay - pos) > 0.01 ? SETTLE_S : 0); pos = bay;
       t += this.bayTime(bay, c);
       out.push({ bay, start, end: t });
@@ -508,7 +517,9 @@ export class QuaySim {
     return out;
   }
   /** Forecast finish for a crane. */
-  forecast(c: Crane): number { const p = this.plan(c); return p.length ? p[p.length - 1].end : Math.max(this.t, c.state === 'down' ? c.downUntil : this.t); }
+  forecast(c: Crane): number { const p = this.plan(c); return p.length ? p[p.length - 1].end : this.t; }
+  /** When a crane can start work: now, or when it arrives / is fixed (as far as the player knows). */
+  freeAt(c: Crane): number { return c.state === 'away' ? (this.sts3Called ? c.arriveAt : Math.max(this.t, START + 90 * 60) + 30 * 60) : c.state === 'down' ? Math.max(this.t + 60, c.downGuess) : this.t; }
   /** Rough time a crane needs for what's left in a bay (with the tractor supply it can expect). */
   bayTime(bay: number, c: Crane): number {
     let s = 0;

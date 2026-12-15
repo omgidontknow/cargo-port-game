@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QuaySim, GAP, N_BAYS, WINDOW_END } from '../demos/quay/sim';
+import { QuaySim, GAP, N_BAYS, WINDOW_END, START } from '../demos/quay/sim';
 
 /** A bot that plays the night well: the reference for "good play makes the window". */
 function smart(s: QuaySim, check?: () => void): void {
@@ -51,8 +51,29 @@ describe('quay supervisor demo', () => {
   });
   it('refuses impossible commands', () => {
     const s = new QuaySim(1);
-    expect(s.command({ c: 'callSTS3' })).toMatch(/23:30/);
-    expect(s.command({ c: 'go', crane: 2, bay: 3 })).toMatch(/not here/);
+    expect(s.command({ c: 'go', crane: 2, bay: 3 })).toMatch(/Call STS3 over first/);
     expect(s.command({ c: 'restow', bay: 3, accept: true })).toMatch(/No restow/);
+  });
+  it('STS3 can be booked early and given a bay before it arrives', () => {
+    const s = new QuaySim(2);
+    expect(s.command({ c: 'callSTS3' })).toBeNull(); // 22:00: booked, leaves berth 2 at 23:30
+    const c3 = s.cranes[2];
+    expect(c3.arriveAt).toBe(START + 120 * 60);
+    expect(s.command({ c: 'place', crane: 2, bay: 9, index: 0 })).toBeNull();
+    expect(s.cranes[1].queue).not.toContain(9);
+    expect(s.plan(c3)[0].start).toBe(c3.arriveAt); // planned from its arrival
+    s.run(110 * 60);
+    expect(s.remaining(9)).toBe(s.bays[9].total); // nobody works it while STS3 is away
+    s.run(60 * 60);
+    expect(s.remaining(9)).toBeLessThan(s.bays[9].total); // STS3 started on it after arriving
+    while (!s.done) s.step();
+    for (let i = 0; i < N_BAYS; i++) expect(s.remaining(i)).toBe(0);
+  });
+  it('the bay a crane is working starts now in its plan', () => {
+    const s = new QuaySim(1);
+    s.run(15 * 60);
+    const c = s.cranes[0];
+    expect(Math.abs(c.pos - c.queue[0])).toBeLessThan(0.01);
+    expect(s.plan(c)[0].start).toBe(s.t);
   });
 });

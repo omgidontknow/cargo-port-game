@@ -40,10 +40,11 @@
   .axis { position: relative; height: 18px; margin-left: var(--head); font-size: 11px; color: var(--dim); }
   .axis span { position: absolute; transform: translateX(-50%); top: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .axis span.win { transform: translateX(-80%); }
-  .lane { display: flex; align-items: stretch; min-height: 54px; margin: 6px 0; }
+  .lane { display: flex; align-items: stretch; margin: 6px 0; }
   .lhead { width: var(--head); flex: none; padding: 4px 8px 4px 9px; border-left: 4px solid var(--c); background: var(--panel); border-radius: 6px 0 0 6px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
   .lhead .nm { font-weight: 700; display: flex; align-items: center; gap: 6px; }
-  .lhead .st { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+  .lhead .st { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+  .lane { height: 68px; }
   .lhead .st.w { color: var(--warn); } .lhead .st.b { color: var(--bad); }
   .lhead button { padding: 2px 7px; font-size: 12px; }
   .track { position: relative; flex: 1; background: #141b20; border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; min-width: 0; }
@@ -54,6 +55,9 @@
   .chip.sel { outline: 2px solid var(--sel); outline-offset: 1px; z-index: 2; }
   .chip.ev::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
   .chip.ghost { opacity: .85; pointer-events: none; position: fixed; z-index: 10; height: 38px; top: auto; bottom: auto; }
+  /* Time a crane can't work (away, on its way, being fixed): hatched, so it reads as "not available" at a glance. */
+  .band { position: absolute; top: 7px; bottom: 7px; border-radius: 5px; border: 1px dashed color-mix(in srgb, var(--c) 60%, #000); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent) 0 6px, transparent 6px 12px); color: #b9c6d0; font-size: 11px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; white-space: nowrap; pointer-events: none; }
+  .band span { overflow: hidden; text-overflow: ellipsis; }
   .caret { position: absolute; top: 2px; bottom: 2px; width: 3px; background: var(--sel); border-radius: 2px; z-index: 3; }
   .vline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--bad); pointer-events: none; z-index: 1; }
   .vline.now { border-left: 2px solid #8fb3c9; }

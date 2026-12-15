@@ -16,6 +16,8 @@ let speed = 90, paused = true, autoPause = true, acc = 0;
 let selBay = -1;
 let seenRadio = 0;
 let started = false;
+/** Lane status words short enough for a phone's lane label (full text on hover and in the radio). */
+const SHORT_CAUSE: Record<string, string> = { tractor: 'no tractors', yard: 'slow yard', late: 'late box', blocked: 'blocked', down: 'broken down' };
 /** Paused by a call (not by the player): the Needs-you list says so and offers Carry on. */
 let callPause = false;
 let slowAck = -1; // the slow-yard call the player has answered (by its start time)
@@ -36,6 +38,12 @@ function toast(text: string, err = false): void {
   const el = $('toast'); el.textContent = text; el.className = err ? 'err' : ''; toastT = performance.now() + 2600;
 }
 
+/** A bay given to STS3 before it's called calls it over (booked for 23:30 if it's still busy on berth 2). */
+function callIfAway(c: Crane): string {
+  if (c.state !== 'away' || sim.sts3Called) return '';
+  sim.command({ c: 'callSTS3' });
+  return ` · ${c.name} called over, here ~${clock(c.arriveAt)}`;
+}
 /** "Next" for a crane: after the bay it's on now, or first if it isn't working one. */
 function nextIndex(c: Crane): number { return c.queue.length && (c.work || Math.abs(c.pos - c.queue[0]) < 0.01) ? 1 : 0; }
 const present = (c: Crane) => c.state !== 'away';
@@ -208,27 +216,31 @@ function lanes(): void {
   h += '</div>';
   for (const c of sim.cranes) {
     const away = c.state === 'away';
-    if (away && !sim.sts3Called && sim.t < START + 90 * 60 && c.id === 2) {
-      h += `<div class="lane" style="--c:${CRANE_COL[2]}"><div class="lhead"><span class="nm">STS3</span><span class="st">on berth 2</span><span class="st">free from 23:30</span></div><div class="track" style="opacity:.5"></div></div>`;
-      continue;
-    }
     const plan = sim.plan(c), fc = sim.forecast(c);
     const st = away ? (sim.sts3Called ? `arrives ${clock(c.arriveAt)}` : 'on berth 2') :
-      c.state === 'down' ? 'broken down' : c.state === 'wait' ? CAUSE_TEXT[c.cause!] : c.state === 'gantry' ? 'moving' : c.state === 'work' ? `working ${BAY_LABEL(c.work!.bay)}` : c.queue.length ? 'lining up' : 'idle';
+      c.state === 'down' ? 'broken down' : c.state === 'wait' ? SHORT_CAUSE[c.cause!] : c.state === 'gantry' ? 'moving' : c.state === 'work' ? `working ${BAY_LABEL(c.work!.bay)}` : c.queue.length ? 'lining up' : 'idle';
     const cls = c.state === 'down' ? 'b' : c.state === 'wait' ? 'w' : '';
-    const fcTxt = plan.length ? `done ~${clock(fc)}` : '';
+    // Always three lines (name, status, forecast), each one line: the lanes never change height.
+    const fcTxt = plan.length ? `done ~${clock(fc)}` : away && !sim.sts3Called ? (sim.t < START + 90 * 60 ? 'free 23:30' : 'on call') : 'no bays';
     const btn = away ? (sim.sts3Called ? '' : `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>`) :
       `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
-    h += `<div class="lane" style="--c:${CRANE_COL[c.id]}"><div class="lhead"><span class="nm">${c.name} ${btn}</span><span class="st ${cls}">${st}</span><span class="st ${fc > WINDOW_END ? 'b' : ''}">${fcTxt}</span></div>`;
+    h += `<div class="lane" style="--c:${CRANE_COL[c.id]}"><div class="lhead"><span class="nm">${c.name} ${btn}</span><span class="st ${cls}" title="${c.state === 'wait' ? CAUSE_TEXT[c.cause!] : st}">${st}</span><span class="st ${fc > WINDOW_END ? 'b' : ''}">${fcTxt}</span></div>`;
     h += `<div class="track" data-crane="${c.id}">`;
     // Chips sit at their forecast times but never overlap: a short bay still gets a tappable chip.
     const trackW = Math.max(100, lanesEl.clientWidth - 16 - head);
+    // The time the crane can't work: away on berth 2, on its way, or being fixed. Bays dropped here start after it.
     let right = 0;
+    if (away || c.state === 'down') {
+      const from = (pct(sim.t) / 100) * trackW, to = Math.max(from + 40, (pct(sim.freeAt(c)) / 100) * trackW);
+      const lab = c.state === 'down' ? 'being fixed · eng. 20–40 min' : sim.sts3Called ? (sim.t < START + 90 * 60 ? `on berth 2 till 23:30 · here ${clock(c.arriveAt)}` : `on its way · here ${clock(c.arriveAt)}`) : sim.t < START + 90 * 60 ? 'on berth 2 till 23:30 · then 30 min here' : 'on berth 2 · 30 min once called';
+      h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${lab}"><span>${lab}</span></div>`;
+      right = to + 2;
+    }
     plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
       const b = sim.bays[p.bay], ev = (b.restow?.state === 'asked') || (b.late && !b.late.arrived && !b.late.dropped) || sim.slowYard?.bays.includes(p.bay);
       const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
       right = r;
-      h += `<div class="chip${k === 0 && !away ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small></div>`;
+      h += `<div class="chip${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small></div>`;
     });
     h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;
     h += '</div></div>';
@@ -282,8 +294,9 @@ lanesEl.addEventListener('pointerup', (e) => {
   const t = dropTarget(e.clientX, e.clientY, d.bay);
   if (t) {
     const c = sim.cranes[t.crane];
-    if (c.state === 'away') toast(`${c.name} isn't here yet.`, true);
-    else { send({ c: 'place', crane: t.crane, bay: d.bay, index: t.index }); toast(`Bay ${BAY_LABEL(d.bay)} → ${c.name}, ${t.index === 0 ? 'now' : `#${t.index + 1} in line`}`); }
+    const called = callIfAway(c);
+    send({ c: 'place', crane: t.crane, bay: d.bay, index: t.index });
+    toast(`Bay ${BAY_LABEL(d.bay)} → ${c.name}, ${t.index === 0 ? (c.state === 'away' ? 'first' : 'now') : `#${t.index + 1} in line`}${called}`);
   }
   refresh(true);
 });
@@ -308,10 +321,11 @@ function act(a: string): void {
   else if (k === 'give') { const [bs, cs] = v.split('/'); const c = sim.cranes[Number(cs)]; send({ c: 'place', crane: c.id, bay: Number(bs), index: c.queue.length }); toast(`Bay ${BAY_LABEL(Number(bs))} → ${c.name}, last`); }
   else if (k === 'now' || k === 'next' || k === 'last') {
     const [cs, bs] = v.split('/'); const c = sim.cranes[Number(cs)], bay = Number(bs);
+    const called = callIfAway(c);
     const others = c.queue.filter((b) => b !== bay);
     const idx = k === 'now' ? 0 : k === 'next' ? Math.min(nextIndex(c), others.length) : others.length;
     send({ c: 'place', crane: c.id, bay, index: idx });
-    toast(`Bay ${BAY_LABEL(bay)} → ${c.name}, ${k}`);
+    toast(`Bay ${BAY_LABEL(bay)} → ${c.name}, ${k}${called}`);
   }
 }
 document.querySelector('aside')!.addEventListener('click', (e) => {
@@ -353,8 +367,9 @@ function bayCard(): string {
   const tasks = b.tasks.filter((t) => t.n0 > 0).map((t) => `<span class="${t.n === 0 ? 'done' : t === cur ? 'now' : ''}">${t.k === 'dis' || t.k === 'load' ? `${t.deck ? 'deck' : 'hold'} ${name[t.k]} ${t.n}` : name[t.k]}</span>`).join('');
   const p = own ? sim.plan(own).find((x) => x.bay === selBay) : null;
   let h = `<div class="card"><b>Bay ${BAY_LABEL(selBay)}</b> · ${rem ? `${rem} jobs left` : 'finished'}${own ? ` · <span style="color:${CRANE_COL[own.id]}">${own.name}</span> #${own.queue.indexOf(selBay) + 1}${p ? `, ~${clock(p.start)}–${clock(p.end)}` : ''}` : ''}<div class="tasks">${tasks}</div>`;
-  if (rem) for (const c of sim.cranes.filter(present)) {
-    h += `<div class="row"><span class="lbl" style="color:${CRANE_COL[c.id]}">${c.name}</span><button data-act="now:${c.id}/${selBay}" title="Leave its current bay after this move and go">Now</button><button data-act="next:${c.id}/${selBay}">Next</button><button data-act="last:${c.id}/${selBay}">Last</button></div>`;
+  if (rem) for (const c of sim.cranes) {
+    const away = !present(c), note = away ? `<span class="sb">${sim.sts3Called ? `here ${clock(c.arriveAt)}` : 'calls it over'}</span>` : '';
+    h += `<div class="row"><span class="lbl" style="color:${CRANE_COL[c.id]}">${c.name}</span>${away ? '' : `<button data-act="now:${c.id}/${selBay}" title="Leave its current bay after this move and go">Now</button>`}<button data-act="next:${c.id}/${selBay}">${away ? 'First' : 'Next'}</button><button data-act="last:${c.id}/${selBay}">Last</button>${note}</div>`;
   }
   return h + '</div>';
 }
@@ -420,7 +435,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') select(-1);
   else if (/^[123]$/.test(e.key) && selBay >= 0) {
     const c = sim.cranes[Number(e.key) - 1];
-    if (present(c)) act(`${e.shiftKey ? 'now' : 'next'}:${c.id}/${selBay}`); else toast(`${c.name} isn't here.`, true);
+    act(`${e.shiftKey && present(c) ? 'now' : 'next'}:${c.id}/${selBay}`);
   }
 });
 
