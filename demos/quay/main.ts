@@ -225,6 +225,7 @@ function select(i: number): void { selBay = i === selBay ? -1 : i; refresh(true)
 
 // ------------------------------------------------------------------ crane lanes (Gantt)
 let T0 = START, T1 = START + 9 * 3600;
+const NOW_AT = 0.04; // where 'now' sits on the crane strips, as a fraction of their width
 const lanesEl = $('lanes');
 let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; el: HTMLElement } | null = null;
 function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
@@ -258,8 +259,11 @@ function lanes(): void {
   const head = innerWidth < 820 ? (sim.gangs ? 126 : 98) : 150; // gang − n + needs a little more room on a phone
   lanesEl.style.setProperty('--head', `${head}px`);
   // The axis rolls with the night: from just before now to past the window (or the latest forecast).
-  T0 = Math.max(START, sim.t - 20 * 60);
-  T1 = Math.max(WINDOW_END + 45 * 60, sim.shipForecast(pv ?? undefined) + 25 * 60, T0 + 4 * 3600);
+  // "Now" sits at a fixed place on the strip (NOW_AT of the width): the schedule slides towards it. The span only
+  // zooms to keep the window and the forecast finish in view, which never moves the now line.
+  const ahead = Math.max(WINDOW_END + 45 * 60, sim.shipForecast(pv ?? undefined) + 25 * 60, sim.t + 4 * 3600) - sim.t;
+  const span = ahead / (1 - NOW_AT);
+  T0 = sim.t - NOW_AT * span; T1 = sim.t + ahead;
   const step = (T1 - T0) / 3600 > 7 && innerWidth < 820 ? 7200 : 3600;
   const long = sim.longCrane(pv ?? undefined);
   let h = kpis(long) + '<div class="axis">';
