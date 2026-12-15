@@ -39,7 +39,7 @@ body.schem #viewChip { border-color: #d9b93c88; }
 #legend i.dia { width: 8px; height: 8px; transform: rotate(45deg); }
 #legend i { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 10px; vertical-align: middle; border-radius: 1px; }
 #panel { width: 440px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 12px; }
-#panel h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+#panel h3 { margin: 20px 0 7px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
 #panel h3:first-child { margin-top: 0; }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .kpi { background: #1b242b; border-radius: 4px; padding: 6px 8px; }
@@ -130,7 +130,8 @@ table.tx td { white-space: normal; }
 .jobs .job.done.f-imp, .jobs .job.done.f-exp { border-left-style: solid; }
 .jobs .job.f-imp.on, .jobs .job.f-exp.on { background-color: #24445a; background-image: none; }
 .jobs i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; vertical-align: -2px; font-size: 11px; font-weight: 700; margin: 0 2px; }
-.yq { margin: 4px 0 8px; padding: 4px 8px; min-height: 30px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; border: 1px dashed #4a4030; border-radius: 4px; color: var(--dim); }
+#panel h3.jobsh { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
+.yq { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; color: var(--dim); padding: 1px 8px; border: 1px dashed #4a4030; border-radius: 4px; }
 .yq.on { border-color: #f2b134; color: var(--text); }
 .yq .yqt { display: inline-flex; align-items: center; gap: 2px; }
 .yq i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; font-size: 11px; font-weight: 700; text-align: center; }
@@ -371,7 +372,6 @@ body.isPaused #pausePill { display: block; }
 .nowcard .rsbtns { float: right; display: flex; gap: 4px; margin: 0 0 4px 8px; }
 .nowcard .rsbtns button { margin-left: 0; }
 .nowcard .rsbtns button[disabled] { opacity: .45; cursor: default; }
-.pausedTag { color: #f0e442; font-weight: 700; margin-left: 6px; }
 
 /* ---- terminal bar over the map (BACKLOG #23): ship, KPIs and health in one row */
 #pulse { position: relative; flex: none; background: #10171c; border-bottom: 1px solid var(--line); padding: 5px 38px 5px 6px; z-index: 6; }
@@ -406,7 +406,4 @@ body.isPaused #pausePill { display: block; }
   .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pt.k-ship { grid-column: span 2; }
 }
-.nowcard .nowline { display: flow-root; border-radius: 3px; padding: 2px 4px; margin: -2px 0 2px -4px; }
-.nowcard .nowline.sel { cursor: pointer; user-select: text; -webkit-user-select: text; }
-.nowcard .nowline.sel:hover { background: #222c34; }
-.nowcard .nowline.on { background: #3a3a1f; box-shadow: inset 0 0 0 1px #f0e442; }
+.q.qnow { padding-right: 6px; }
