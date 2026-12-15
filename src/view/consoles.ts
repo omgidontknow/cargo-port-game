@@ -541,6 +541,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const bays = sim.yard.baysInZone(r.zone);
   const cells: string[] = [];
   for (let row = 0; row < sim.yard.g.rows; row++) {
+    cells.push(`<span class="rl" title="Row ${row + 1}${row === 0 ? ': next to the aisle' : ''}"><small>Row</small>${row + 1}</span>`);
     for (const bay of bays) {
       const st = sim.yard.stacks[bay][row];
       const max = sim.yard.maxTiers[row];
@@ -583,7 +584,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
       cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
-  const head = bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
+  const head = '<span class="rl">Bay</span>' + bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
   // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
   const waitingN = jobs.filter((j) => j.ready).length;
   const doing = (r.program ? `${r.current ? `<span class="q qnow ${ui.qsel === r.current ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:-1" title="Show this move on the block plan">${orderText(sim, r.current)}</span></span> ` : ''}${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle');
