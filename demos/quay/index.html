@@ -41,6 +41,8 @@
   .axis { position: relative; height: 18px; margin-left: var(--head); font-size: 11px; color: var(--dim); }
   .axis span { position: absolute; transform: translateX(-50%); top: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .axis span.win { transform: translateX(-80%); }
+  .axis.foot { height: 16px; margin-top: 2px; } .axis span.done { font-weight: 700; font-size: 11px; } .axis span.done.ok { color: var(--ok); } .axis span.done.bad { color: var(--bad); }
+  .vline.done { border-left: 2px solid var(--ok); opacity: .85; } .vline.done.bad { border-left-color: var(--bad); }
   .lane { display: flex; align-items: stretch; margin: 6px 0; }
   .lhead { width: var(--head); flex: none; padding: 4px 8px 4px 9px; border-left: 4px solid var(--c); background: var(--panel); border-radius: 6px 0 0 6px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
   .lhead .nm { font-weight: 700; display: flex; align-items: center; gap: 6px; }
@@ -87,8 +89,9 @@
   #dev[hidden] { display: none; } #dev button { text-align: left; } #dev button small { display: block; color: var(--dim); font-size: 11px; }
   .due { color: var(--warn); }
   .cw { position: absolute; top: 0; bottom: 0; border-radius: 0; border: 0; border-left: 1px dashed var(--bad); border-right: 1px dashed var(--bad); background: repeating-linear-gradient(135deg, #e8643c33 0 5px, transparent 5px 10px); color: #ffb79f; font-size: 10px; display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; pointer-events: auto; }
-  .band, .cw { z-index: 0; } .chip { z-index: 1; }
+  .band, .cw { z-index: 0; cursor: help; pointer-events: auto; } .chip { z-index: 1; }
   .chip.clash { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }
+  .waits { font-size: 12px; color: #ffb79f; margin: 4px 0 0 var(--head); line-height: 1.4; } .waits b { color: var(--bad); margin-right: 4px; } .waits .sb { color: var(--dim); }
   .lanehint { font-size: 12px; color: var(--dim); margin: 2px 0 0 var(--head); }
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }

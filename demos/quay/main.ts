@@ -44,8 +44,8 @@ function send(cmd: Cmd): void {
   refresh(true);
 }
 let toastT = 0;
-function toast(text: string, err = false): void {
-  const el = $('toast'); el.textContent = text; el.className = err ? 'err' : ''; toastT = performance.now() + 2600;
+function toast(text: string, err = false, ms = 2600): void {
+  const el = $('toast'); el.textContent = text; el.className = err ? 'err' : ''; toastT = performance.now() + ms;
 }
 
 /** A bay given to STS3 before it's called calls it over (booked for 23:30 if it's still busy on berth 2). */
@@ -228,6 +228,11 @@ let T0 = START, T1 = START + 9 * 3600;
 const NOW_AT = 0.04; // where 'now' sits on the crane strips, as a fraction of their width
 const lanesEl = $('lanes');
 let drag: { bay: number; from: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; el: HTMLElement } | null = null;
+/** The longest label that fits a band this wide: full, short, or a dot (tap it to read). ~6.2 px a character at 10–11 px. */
+function fitLabel(w: number, ...opts: string[]): string {
+  for (const o of opts) if (w - 10 >= o.length * 6.2) return o;
+  return w >= 12 ? 'ⓘ' : '';
+}
 function pct(t: number): number { return Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100)); }
 /** Berth moves per hour over the 30 min before `at`. */
 function rateAt(at: number): number { const from = Math.max(START, at - 1800), span = Math.max(600, at - from); return Math.round((sim.moveLog.filter((m) => m.t > from && m.t <= at).length * 3600) / span); }
@@ -266,8 +271,10 @@ function lanes(): void {
   T0 = sim.t - NOW_AT * span; T1 = sim.t + ahead;
   const step = (T1 - T0) / 3600 > 7 && innerWidth < 820 ? 7200 : 3600;
   const long = sim.longCrane(pv ?? undefined);
+  const waitsTxt: string[] = [];
   let h = kpis(long) + '<div class="axis">';
   const tw = Math.max(100, lanesEl.clientWidth - 16 - head), gap = ((T1 - T0) / 60) * (105 / tw); // minutes of axis the window label needs
+  const shipF = sim.shipForecast(pv ?? undefined), showDone = !sim.done && sim.movesLeft() > 0, late = shipF > WINDOW_END;
   for (let t = Math.ceil(T0 / step) * step; t <= T1; t += step) if (Math.abs(t - WINDOW_END) / 60 > gap) h += `<span style="left:${pct(t)}%">${clock(t)}</span>`;
   h += `<span class="win" style="left:${pct(WINDOW_END)}%;color:#ffb79f">${innerWidth < 820 ? 'window ' : ''}${clock(WINDOW_END)}${innerWidth < 820 ? '' : ' window'}</span>`;
   h += '</div>';
@@ -293,32 +300,43 @@ function lanes(): void {
     if (away || c.state === 'down') {
       const from = (pct(sim.t) / 100) * trackW, to = Math.max(from + 40, (pct(sim.freeAt(c)) / 100) * trackW);
       const lab = c.state === 'down' ? 'being fixed · eng. 20–40 min' : sim.sts3Called ? (sim.t < START + 90 * 60 ? `on berth 2 till 23:30 · here ${clock(c.arriveAt)}` : `on its way · here ${clock(c.arriveAt)}`) : sim.t < START + 90 * 60 ? 'on berth 2 till 23:30 · then 30 min here' : 'on berth 2 · 30 min once called';
-      h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${lab}"><span>${lab}</span></div>`;
+      const full = `${c.name}: ${c.state === 'down' ? `being fixed, engineer says 20–40 min (free ~${clock(sim.freeAt(c))})` : lab}. Bays dropped here start after it.`;
+      const short = c.state === 'down' ? 'fixing' : `here ${clock(sim.freeAt(c))}`;
+      h += `<div class="band" style="left:${from}px;width:${to - from}px" title="${full}" data-tip="${full}"><span>${fitLabel(to - from, lab, short, c.state === 'down' ? '' : clock(sim.freeAt(c)))}</span></div>`;
       right = to + 2;
     }
     plan.filter((p) => sim.remaining(p.bay) > 0).forEach((p, k) => {
       const b = sim.bays[p.bay], ev = (b.restow?.state === 'asked') || (b.late && !b.late.arrived && !b.late.dropped) || sim.slowYard?.bays.includes(p.bay);
       // A bay that would bring two cranes too close waits for the other: shown as a red band before it.
       if (p.wait && p.clash && p.wait > 60) {
+        waitsTxt.push(`<span style="color:${CRANE_COL[c.id]}">${c.name}</span> ~${mins(p.wait)} min before ${BAY_LABEL(p.bay)} (${sim.cranes[p.clash.crane].name} on ${BAY_LABEL(p.clash.bay)})`);
         const wl = Math.max(right + 2, (pct(p.start - p.wait) / 100) * trackW), wr = (pct(p.start) / 100) * trackW;
-        if (wr - wl > 6) { const o = sim.cranes[p.clash.crane]; h += `<div class="cw" style="left:${wl}px;width:${wr - wl - 2}px" title="${c.name} waits ~${mins(p.wait)} min: bay ${BAY_LABEL(p.bay)} is too close to ${o.name} on bay ${BAY_LABEL(p.clash.bay)}"><span>waits ${mins(p.wait)}m · ${o.name}</span></div>`; right = wr; }
+        if (wr - wl > 6) { const o = sim.cranes[p.clash.crane]; const tip = `${c.name} waits ~${mins(p.wait)} min before bay ${BAY_LABEL(p.bay)}: it's too close to ${o.name} on bay ${BAY_LABEL(p.clash.bay)}. Cranes keep one empty bay apart. Move a bay to avoid it.`;
+          h += `<div class="cw" style="left:${wl}px;width:${wr - wl - 2}px" title="${tip}" data-tip="${tip}"><span>${fitLabel(wr - wl - 2, `waits ${mins(p.wait)}m · ${o.name}`, `waits ${mins(p.wait)}m`, `${mins(p.wait)}m`)}</span></div>`; right = wr; }
       }
       const l = Math.max((pct(p.start) / 100) * trackW, right + (k ? 2 : 0)), r = Math.max((pct(p.end) / 100) * trackW, l + 32);
       right = r;
       const add = pv?.[p.bay] ?? 0, aw = add ? Math.min(r - l - 4, (add / (T1 - T0)) * trackW) : 0;
       h += `<div class="chip${p.clash ? ' clash' : ''}${add ? ' pv' : ''}${k === 0 && !away && c.state !== 'down' ? ' cur' : ''}${p.bay === selBay ? ' sel' : ''}${ev ? ' ev' : ''}" data-bay="${p.bay}" style="left:${l}px;width:${r - l - 2}px"><b>${BAY_LABEL(p.bay)}</b><small>${sim.remaining(p.bay)}</small>${aw > 0 ? `<i class="add" style="width:${aw}px" title="+${mins(add)} min"></i>` : ''}</div>`;
     });
+    if (showDone) h += `<div class="vline done ${late ? 'bad' : 'ok'}" style="left:${pct(shipF)}%" title="Ship done ~${clock(shipF)}"></div>`;
     h += `<div class="vline now" style="left:${pct(sim.t)}%"></div><div class="vline" style="left:${pct(WINDOW_END)}%"></div>`;
     h += '</div></div>';
   }
   const spare = sim.gangs ? sim.nTractors - sim.gangs.reduce((a, x) => a + x, 0) : 0;
+  // Ship done: a line through the lanes, labelled underneath (clear of the window label on the axis above).
+  if (showDone) h += `<div class="axis foot"><span class="done ${late ? 'bad' : 'ok'}" style="left:${pct(shipF)}%;transform:translateX(${pct(shipF) > 80 ? '-90%' : '-50%'})" title="Ship done: forecast for the last crane">ship done ${clock(shipF)}${late ? ` · ${mins(shipF - WINDOW_END)} min late` : ''}</span></div>`;
+  if (waitsTxt.length) h += `<div class="waits"><b>Clash waits</b> ${waitsTxt.join(' · ')} <span class="sb">(cranes keep one empty bay apart: move a bay to avoid them)</span></div>`;
   h += `<div class="tmode">Tractors <span class="sw"><button data-act="gangs:0" class="${sim.gangs ? '' : 'on'}" title="Pooled: dispatch sends each tractor to whichever crane needs one next">Pooled</button><button data-act="gangs:1" class="${sim.gangs ? 'on' : ''}" title="Fixed gangs: each tractor serves one crane; you size the gangs">Gangs</button></span>${sim.gangs ? `<span class="sb">${spare ? `${spare} spare in the yard` : 'none spare'} · − + on each crane</span>` : `<button data-act="autoLong:${sim.autoLong ? 0 : 1}" class="${sim.autoLong ? 'on' : ''}" title="Dispatch feeds the long crane first (it sets when the ship sails). A crane's Feed button overrides it.">Long crane first</button>${sim.cranes.some((c) => c.feedFirst) ? '<span class="sb">overridden</span>' : ''}`}</div>`;
   h += `<div class="lanehint">Drag a bay to another crane or place in line · tap a bay for options${innerWidth >= 820 ? ' · keys 1 2 3 send the selected bay next to that crane' : ''}</div>`;
   put(lanesEl, h);
 }
 lanesEl.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
-  if (a) act(a.dataset.act!);
+  if (a) { act(a.dataset.act!); return; }
+  // Tap a shaded delay to read why (the label may be cut short).
+  const tipEl = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+  if (tipEl) toast(tipEl.dataset.tip!, false, 7000);
 });
 lanesEl.addEventListener('pointerdown', (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.chip');
