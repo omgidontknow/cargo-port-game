@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Step A: several ship cranes on the real map (watch-only)
+- Ships now have mixed 20 ft and 40 ft bays with real bay numbers (odd for 20 ft, even for a 40 ft spanning two).
+- Up to three ship cranes share the quay rail, each in its own colour with its own lane underneath. They keep their gap, work west to east, and wait (and say so) when a neighbour is in the way. Idle cranes move aside.
+- The ship's bays are split into even runs by moves; a late crane takes bays from both neighbours when it joins. The long crane is marked.
+- Tractors: pooled (the long crane favoured) or gangs (each crane its own tractors). Breakdowns stop a crane; the engineer gives a rough repair time.
+- Inspector, pulse Ship tile and crane status tags show every crane. Test scenarios: "Three-crane feeder (watch)", "Crowded rail", "Breakdown". `?dev=1` dev menu: "Cranes and tractors (step A)" (break a crane, call STS3 now, move a boundary bay, tractor mode).
+- One-crane scenarios play exactly as before.
+- Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
+
 ### Text is always selectable (owner rule)
 - The clock, terminal bar, pulse, ticker, inspector and radio/log panel no longer redraw while you press in them or while text is selected in them, and the clock only rewrites when it changes. Console parts already skipped redraws under a selection; they now also hold while the pointer is down and when the selection ends inside them. Added to the polish bar in CLAUDE.md.
 

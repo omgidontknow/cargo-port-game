@@ -17,6 +17,19 @@ describe('headless sim check: 8 h x seeds x scenarios', () => {
   }
 });
 
+/** Step A: several cranes on one rail (watch-only scenarios). */
+describe('headless multi-crane check: 8 h x seeds', () => {
+  for (const scenario of ['three-crane', 'crowded-rail', 'breakdown']) {
+    for (const seed of [1, 2]) {
+      test(`${scenario} seed ${seed}`, () => {
+        const { sim, violations } = runChecked(scenario, seed, { hours: 8, fuzz: seed === 2 });
+        expect(violations).toEqual([]);
+        expect(sim.kpi.craneMovesTotal).toBeGreaterThan(120);
+      });
+    }
+  }
+});
+
 /** Phase 1 stints: the player's seat is played by a bot (good on seeds 1-2, careless on seed 3). */
 describe('headless stint check: 8 h x seeds, bot in the seat', () => {
   for (const scenario of ['gate-stint', 'yard-stint']) {

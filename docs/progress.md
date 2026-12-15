@@ -6,7 +6,8 @@ _Updated before every merge to `main`._
 **Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
 
 ## Done
-- Selectable text everywhere (owner rule, CLAUDE.md polish bar): panels no longer redraw under a press or a selection.
+- Step A: up to three ship cranes on one rail (gap, order, rail waits, late joiner, breakdowns), pooled or gang tractors, per-crane status, test scenarios (`docs/plans/STEP_A_PLAN.md`).
+- Selectable text everywhere (owner rule, CLAUDE.md polish bar): main game panels no longer redraw under a press or a selection.
 - Yard console: "RS1 orders" heading (codex: Orders), tap the Now line to show it on the block plan, TP "doing it now" fix, terminal-bar tooltips no longer overlap term tooltips; Now order chip, yard queue on the TP heading, roomier sections; stronger order chips; schematic flow shape on wide screens (yard between ship and gate); block plan above housekeeping, with row and bay labels; tap empty space to deselect; Now and queued order chips line up.
 - Terminal bar over the map (BACKLOG #23): health strip, KPIs and Vessel merged into one row of tiles; folds to chips (starts folded on a phone).
 - Pillars doc reviewed with the owner: P10–P12, phone tap-then-tap, attention, learnable people (real firms' names, legal risk flagged), rules as a toy, four more decisions, time compression, seeded challenges accepted; two extra checklist questions cut.
@@ -27,9 +28,11 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
+- Step A (several cranes on the real map): built, watch-only; next the owner playtest, then step B (player in the quay seat).
 - Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
 
 ## Known issues
+- Several cranes: no L schematic (it can't hold the 170 m quay at true lengths); tall screens get the flow shape turned. The debug work list, radio and due-out cues still follow STS1 only.
 - On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
 - Quay-only scenarios (Phase 0) leave the corner of the schematic's L empty.
 - Replay saves diverge after sim code changes: autosaves from other sim code now start fresh; imported save files still replay into the new sim (decisions.md).
@@ -42,4 +45,6 @@ _Updated before every merge to `main`._
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
-4. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, waiting for owner answers Q1–Q4. The demo is on the branch preview only.
+4. Owner explores two new demos on the branch preview, each with its questions: `demos/bay/` (crane seat) and the quay demo's tractor gangs. Then answers plan Q3 (fold 2a into 2b?) and Q4 (keep, fold in or drop the crane and dispatcher stints).
+5. Owner tries the shift manager demo (`demos/berths/`, branch preview): two ships, one rail of cranes, three gangs; its brief lists 5 questions.
+6. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, Q1 (ships vary) and Q2 (yes) answered; Q3 and Q4 wait for the demos. Demo stays on the branch preview (`demos/quay/`). Gate part 3 parked by the owner ("it has its charms").

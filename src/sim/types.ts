@@ -55,8 +55,10 @@ export interface WI {
   id: number;
   kind: WiKind;
   call: number;
+  /** Crane whose queue this instruction is in (moves with its position when the split changes). */
+  crane: number;
   seq: number; // position in the crane's sequence
-  order: number; // global tractor-order number (-1 when no tractor is involved)
+  order: number; // tractor-order number within its crane's queue (-1 when no tractor is involved)
   bay: number; // vessel bay index
   row: number; // row index in the hold/deck row list
   tier: number;
@@ -72,7 +74,10 @@ export interface WI {
 }
 
 export interface VesselBay {
-  bayNo: number; // even = 40' bay, e.g. 2 -> "02"
+  bayNo: number; // even = 40' bay ("02"), odd = 20' bay ("01", "03")
+  /** Position (40'-long hatch section) index, bow to stern; two 20' bays share a position and its hatch cover. */
+  pos: number;
+  size: 20 | 40;
   dx: number; // centre x relative to ship origin
   hold: string[][]; // [rowIdx] bottom->top
   deck: string[][];
@@ -118,6 +123,8 @@ export interface Tractor {
   decided: number;
   legSince: number;
   waitReason: string | null;
+  /** Gangs mode: the crane this tractor is dedicated to (-1: pooled). */
+  gang: number;
 }
 
 export interface LogEvent { t: number; kind: string; msg: string }

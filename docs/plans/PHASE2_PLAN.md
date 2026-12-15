@@ -79,7 +79,9 @@ You run the ship side of a night shift. Your tools are the crane split (which cr
 - **All timings:** INVENTED, logged in `ASSUMPTIONS.md`.
 
 ## 7. Owner decisions
-- **Q1** Ship: about 10 bays, two cranes plus STS3 on call from berth 2, as in the demo? Proposal: yes. It needs a longer berth on the map. Today's feeder has 7 bays and 132 m; this ship would be about 170 m.
-- **Q2** Where the lanes go: in the role panel (like the yard console), with the map beside them? On a phone: lanes, then the map, then the cards. Proposal: yes.
-- **Q3** Build order: 2a alone first, so you can playtest several cranes run by NPCs on the real map, then 2b and 2c? Proposal: yes.
-- **Q4** Bin the old stints (crane driver, hand dispatcher) from the plan? Proposal: yes. The crane driver's bay view becomes a codex lesson if it's wanted at all.
+- **Q1** Ship size: **answered** (owner: "not sure we need to be rigid, different ships can vary"). The sim takes any number of bays and cranes per ship call; scenarios pick them. The first scenario keeps the demo's 10 bays, two cranes and STS3 on call. The map still needs a longer berth for it (today's feeder: 7 bays, 132 m; this ship about 170 m).
+- **Q2** Lanes in the role panel, map beside them; on a phone lanes, map, cards: **yes** (owner).
+- **Q3** Build order: **reworded** (owner: "if NPCs run the cranes what does the player do?"). "NPC cranes" only meant that the cranes drive themselves, as in the demo: the player is the quay supervisor, who splits and orders the bays, sizes the tractor gangs and answers the calls. Step 2a was a watch-only checkpoint (several cranes and their traffic on the real map, before any controls). Proposal now: fold 2a into 2b, so the first build you play already has the lanes and the calls. Waiting for the owner.
+- **Q4** Old stints (crane driver, tractor dispatcher): **kept for now** (owner: "don't drop them yet"). Two demos explore them, each with the questions it should answer (on its brief and debrief):
+  - `demos/bay/` **crane seat**: STS1's cab on bay 10. The crane drives itself; the seat's calls are the restow route, the hatch cover, the late box and dual cycling, against the supervisor's target time. Answers: is it a stint, the opening of the quay stint, or a codex lesson? Which calls are real choices? Should they reach the supervisor as cards?
+  - `demos/quay/` **tractor gangs**: a Computer / Gangs switch. Gangs: each crane has a fixed gang sized with − and +, which only serves its own crane. Answers: is sizing gangs a choice or a chore? Is it the supervisor's control or a dispatcher stint? Gangs first and pooling earned later, or the reverse? Is hand dispatch missed?

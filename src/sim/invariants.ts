@@ -1,5 +1,7 @@
+import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
+import { CRANE_GAP } from './sim';
 
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
@@ -63,6 +65,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
       bay.deck.forEach((st, r) => st.forEach((id, t) => { mark(id, `ship${call.id}`); const l = sim.containers.get(id)?.loc; if (!l || l.k !== 'ship' || l.bay !== b || l.row !== r || l.tier !== t || !l.deck) errs.push(`loc mismatch ${id}`); }));
       // Physical: deck boxes only when the hatch cover is on; hold not reachable otherwise (checked in crane).
       if (bay.hatch !== 'closed' && bay.deck.some((s) => s.length > 0)) errs.push(`deck boxes without hatch cover bay ${bay.bayNo}`);
+      // Both 20' bays of a position share one hatch cover; every box is the size of its bay.
+      if (call.bays.some((o) => o.pos === bay.pos && o.hatch !== bay.hatch)) errs.push(`hatch out of step in position of bay ${bay.bayNo}`);
+      for (const sec of [bay.hold, bay.deck]) for (const st of sec) for (const id of st) { const c = sim.containers.get(id); if (c && boxFeet(c.iso) !== bay.size) errs.push(`${c.iso} box in ${bay.size}' bay ${bay.bayNo}`); }
       for (const st of bay.hold) if (st.length > call.holdTiers) errs.push('hold stack too high');
       for (const st of bay.deck) if (st.length > call.deckTiers) errs.push('deck stack too high');
     });
@@ -73,7 +78,20 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   }));
   for (const t of sim.tractors) if (t.load) { mark(t.load, t.name); const l = sim.containers.get(t.load)?.loc; if (!l || l.k !== 'tractor' || l.id !== t.id) errs.push(`tractor loc mismatch ${t.load}`); }
   if (sim.landside) for (const k of sim.landside.trucks) if (k.load) { mark(k.load, k.plate); const l = sim.containers.get(k.load)?.loc; if (!l || l.k !== 'truck' || l.id !== k.id) errs.push(`truck loc mismatch ${k.load}`); }
-  if (sim.crane.load && sim.crane.load !== 'HATCH') mark(sim.crane.load, 'STS1');
+  for (const cr of sim.cranes) if (cr.load && cr.load !== 'HATCH') { mark(cr.load, cr.name); const l = sim.containers.get(cr.load)?.loc; if (!l || l.k !== 'sts' || l.id !== cr.id) errs.push(`crane loc mismatch ${cr.load}`); }
+  // Rail (step A): cranes stay in order west to east, a portal's width apart, and never sweep into each other.
+  for (let k = 1; k < sim.cranes.length; k++) {
+    const a = sim.cranes[k - 1], b = sim.cranes[k];
+    if (b.x - a.x < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} only ${(b.x - a.x).toFixed(1)} m apart`);
+    if (Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
+  }
+  // A rail wait is real while the other crane works or is broken down; waiting on an idle crane, or on each other, is a bug.
+  for (const cr of sim.cranes) {
+    if (!cr.railWait) continue;
+    const b = sim.cranes[cr.railWait.by], waited = sim.t - cr.railWait.since;
+    if (b.railWait?.by === cr.id && waited > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
+    else if (waited > 120 && !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for idle ${b.name}`);
+  }
   for (const r of sim.rs) if (r.load) mark(r.load, r.name);
   if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
   if (sim.kpi.createdBoxes - sim.kpi.departedBoxes !== sim.containers.size) errs.push(`conservation: created ${sim.kpi.createdBoxes} - departed ${sim.kpi.departedBoxes} != ${sim.containers.size}`);
@@ -115,7 +133,10 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     }
   }
   const call = sim.calls[sim.activeCall];
-  if (call && call.status === 'working' && !sim.crane.held && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
+  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too.
+  const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
+    c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+  if (call && call.status === 'working' && !sim.cranes.every((c) => stopped(c)) && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
 
   // 5. Stands: a booked stand is booked by a tractor that is there or going there.
   for (const st of net.stands) {

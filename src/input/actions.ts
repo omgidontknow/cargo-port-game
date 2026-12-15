@@ -8,7 +8,7 @@ export type ActionId =
   | 'ui.menu' | 'ui.deselect' | 'ui.map' | 'ui.pulse' | 'ui.bigMap' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.mode' | 'view.tap' | 'view.infoClose' | 'radio.go'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
-  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks'
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.rung' | 'dev.grant' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks' | 'dev.crane'
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.fixApply' | 'gate.fixCancel' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'

@@ -1,13 +1,15 @@
 import type { Sim } from '../sim/sim';
 import type { Vehicle } from '../sim/traffic';
 import { formatContainerNumber } from '../sim/iso6346';
+import { craneQueue, craneStatus, PORTAL_HALF } from './cranes';
+const clock = (t: number) => { const m = Math.floor(t / 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
 /** Tap-for-info on the map: find what is under a tap, and describe it in plain words. View-only. */
 export type Pick =
   | { kind: 'truck'; id: number }
   | { kind: 'tractor'; id: number }
   | { kind: 'rs'; id: number }
-  | { kind: 'crane' }
+  | { kind: 'crane'; id: number }
   | { kind: 'stack'; bay: number; row: number }
   | { kind: 'stand'; id: number };
 
@@ -30,7 +32,7 @@ export function pickAt(sim: Sim, x: number, y: number, tol: number): Pick | null
   if (best) return (best as { p: Pick }).p;
   // Things with an area: tapping inside counts.
   const L = sim.layout;
-  if (Math.abs(sim.crane.x - x) < 13 && y > -38 && y < L.laneY.railLand + 1) return { kind: 'crane' };
+  for (const c of sim.cranes) if (Math.abs(c.x - x) < PORTAL_HALF && y > -46 && y < L.laneY.railLand + 1) return { kind: 'crane', id: c.id };
   const yd = sim.yard;
   for (let b = 0; b < yd.g.bays; b++) for (let r = 0; r < yd.g.rows; r++) {
     if (Math.abs(yd.bayX(b) - x) <= 6.1 && Math.abs(yd.rowY(r) - y) <= 1.5) return { kind: 'stack', bay: b, row: r };
@@ -85,14 +87,25 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
         <div>${r.load ? `Holding ${box(r.load)}` : 'Empty'}</div>${r.lastError ? `<div class="bad">${r.lastError}</div>` : ''}`;
     }
     case 'crane': {
-      const c = sim.crane;
+      const c = sim.cranes[p.id];
+      if (!c) return null;
       const w = c.wi >= 0 ? sim.wis[c.wi] : null;
       const act = c.program?.current?.label;
-      const hold = sim.scenario.stint ? '' : `<div><button data-action="crane.toggleHold" title="key H">${c.held ? 'Release crane' : 'Hold crane'}</button></div>`;
+      const hold = sim.scenario.stint || c.id !== 0 ? '' : `<div><button data-action="crane.toggleHold" title="key H">${c.held ? 'Release crane' : 'Hold crane'}</button></div>`;
+      // Several cranes (step A): its queue of bays, moves, rate and the long crane.
+      let multi = '';
+      if (sim.cranes.length > 1) {
+        const left = sim.movesLeft(c), long = sim.longCrane();
+        const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
+        const down = c.downUntil >= 0 ? `<div class="bad">Broken down. Engineer's estimate: back about ${clock(c.downGuess)}</div>` : '';
+        multi = `${down}<div>Bays to do: ${craneQueue(sim, c) || '<span class="dim">none</span>'}</div>
+          <div>${c.stats.moves} moves done, ${left} to go${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)} moves/h` : ''}${long && long.id === c.id && left > 0 ? ' · <b>long crane</b> (sets when the ship finishes)' : ''}</div>
+          <div class="dim">Tractors with it: ${sim.holding(c)} (needs about ${Math.ceil(sim.tractorsNeeded(c))})</div>`;
+      }
       return `<b>Ship-to-shore crane ${c.name}</b><div class="dim">Lifts boxes between the ship and the quay</div>
-        <div>Now: ${c.held ? 'held by you' : c.program ? 'working' : 'waiting'}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held ? ` · ${act}` : ''}</div>
-        ${c.waitReason ? `<div class="bad">${c.waitReason}</div>` : ''}
-        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${hold}`;
+        <div>Now: ${c.held ? 'held by you' : craneStatus(sim, c).text}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held && !c.railWait ? ` · ${act}` : ''}</div>
+        ${c.waitReason && c.downUntil < 0 ? `<div class="bad">${c.waitReason}</div>` : ''}
+        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${multi}${hold}`;
     }
     case 'stack': {
       const st = sim.yard.stacks[p.bay][p.row];

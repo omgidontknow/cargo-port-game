@@ -37,7 +37,7 @@ export interface Scenario {
   name: string;
   blurb: string;
   tractors: number;
-  reachStackers: 1 | 2;
+  reachStackers: 1 | 2 | 4;
   discharge: number;
   load: number;
   /** Number of vessel calls; Infinity = keep calling (soak). */
@@ -51,6 +51,16 @@ export interface Scenario {
   backgroundImports: number;
   landside?: LandsideConfig;
   stint?: StintConfig;
+  /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
+  vessel?: 'feeder500' | 'feeder700';
+  /** STS cranes on the rail (default 1). STS1 is the westmost; each crane works its own lane. */
+  cranes?: number;
+  /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */
+  craneJoins?: { crane: number; after: number }[];
+  /** Tractor dispatch: pooled (share by weight, the long crane favoured) or gangs (dedicated per crane). */
+  tractorMode?: 'pooled' | 'gangs';
+  /** Test: a crane breaks down `after` seconds into the work, for `minutes` (the engineer guesses ±30%). */
+  craneBreaks?: { crane: number; after: number; minutes: number }[];
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -77,6 +87,47 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
     tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: true, backgroundImports: 0,
+  },
+  {
+    id: 'feeder700', name: 'Test: Feeder 700, mixed 20/40 ft bays (one crane)',
+    blurb: 'Test harness: a 170 m feeder with 20 ft and 40 ft bays (01, 03, 06 …), worked by STS1 alone.',
+    tractors: 6, reachStackers: 2, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20, vessel: 'feeder700',
+  },
+  {
+    id: 'three-crane', name: 'Test: Three-crane feeder (watch)',
+    blurb: 'A 170 m feeder with mixed 20 ft and 40 ft bays. STS1 and STS2 work her from the start; STS3 joins two hours in. Tractors pooled.',
+    tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled',
+  },
+  {
+    id: 'crowded-rail', name: 'Test: Crowded rail (three cranes, seven bays)',
+    blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
+    tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20,
+    cranes: 3, tractorMode: 'pooled',
+  },
+  {
+    id: 'breakdown', name: 'Test: Breakdown (STS2 down 30 min in)',
+    blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors in gangs.',
+    tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, tractorMode: 'gangs', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }],
+  },
+  {
+    id: 'soak-cranes', name: 'Soak: three cranes, ships back to back (pooled)',
+    blurb: 'Test harness: Feeder 700 calls one after another; STS3 joins an hour in and STS2 breaks down every call.',
+    tractors: 12, reachStackers: 4, discharge: 60, load: 60, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 3600 }], craneBreaks: [{ crane: 1, after: 40 * 60, minutes: 30 }], tractorMode: 'pooled',
+  },
+  {
+    id: 'soak-gangs', name: 'Soak: crowded rail, ships back to back (gangs)',
+    blurb: 'Test harness: three cranes on a Feeder 500, tractors in gangs, calls one after another.',
+    tractors: 10, reachStackers: 4, discharge: 45, load: 45, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 3, tractorMode: 'gangs',
   },
   {
     id: 'gate-first', name: 'Act I: Gate clerk, first shift (guided)',

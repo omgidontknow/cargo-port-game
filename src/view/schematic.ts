@@ -7,8 +7,9 @@ import type { Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
 import type { Vec } from '../sim/geometry';
 import type { Vehicle } from '../sim/traffic';
-import { rowY, VESSEL_CLASS } from '../sim/vessel';
+import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import { FLOW_FENCE, type Diagram } from './diagram';
+import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
 
@@ -18,7 +19,7 @@ export interface SchemCtx {
   prev: Map<number, { s?: number; r0?: number }>;
   alpha: number;
   prevRs: Map<number, number>;
-  prevCrane: { x: number; y: number; z: number } | null;
+  prevCrane: { x: number; y: number; z: number }[];
   hl: { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null };
   paths: boolean;
   boxColor: (c: Container | undefined) => string;
@@ -36,8 +37,15 @@ function rectVia(m: (p: Vec) => Vec, x0: number, y0: number, x1: number, y1: num
 
 export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram, c: SchemCtx, view: [number, number, number, number]): void {
   const L = sim.layout, net = L.net, s = c.scale, F = L.land;
-  const [vx0, vy0, vx1, vy1] = view;
-  const tx = (t: string, x: number, y: number) => g.fillText(t, x, y);
+  // Turned shape (tall screens): draw in flow units under a quarter turn; text is turned back upright, except
+  // names that run along a road or the ship (they read top to bottom, along it).
+  const T = D.turned;
+  const [vx0, vy0, vx1, vy1] = D.unturnRect(view);
+  if (T) { g.save(); g.transform(0, 1, -1, 0, 0, 0); }
+  const tx = (t: string, x: number, y: number, along = false) => {
+    if (!T || along) { g.fillText(t, x, y); return; }
+    g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.fillText(t, 0, 0); g.restore();
+  };
   const flow = D.flow, qe = D.quayEnd;
   const Bk = (p: Vec) => D.block(p), Qy = (p: Vec) => D.quay(p), Ld = (p: Vec) => D.land(p);
 
@@ -90,8 +98,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   {
     const len = 17.5;
     g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.8)'; g.lineWidth = 0.3;
-    for (const cc of sim.yardQueueSpots()) {
-      const pts = [0, 1, 2, 3, 4].map((k) => D.onLink(sim.layout.serviceLink, cc - len / 2 + (len * k) / 4).p);
+    for (const lane of sim.layout.craneLanes) for (const cc of sim.yardQueueSpots()) {
+      const pts = [0, 1, 2, 3, 4].map((k) => D.onLink(lane, cc - len / 2 + (len * k) / 4).p);
       const a = pts[0], b = pts[4];
       const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
       if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.6, Math.abs(b.x - a.x), 3.2);
@@ -118,9 +126,10 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const [x0, y0, w, h] = rectVia(Bk, y.bayX(bb) - 6.1, y.rowY(r) - 1.22, y.bayX(bb) + 6.1, y.rowY(r) + 1.22);
     g.strokeStyle = '#3d464d'; g.lineWidth = 0.15; g.strokeRect(x0, y0, w, h);
     if (!st.length) continue;
-    g.fillStyle = c.boxColor(sim.containers.get(st[st.length - 1]));
+    const top = sim.containers.get(st[st.length - 1]), hb = boxHalf(top);
+    g.fillStyle = c.boxColor(top);
     g.globalAlpha = 0.55 + 0.45 * (st.length / y.maxTiers[r]);
-    g.fillRect(x0, y0, w, h); g.globalAlpha = 1;
+    g.fillRect(...rectVia(Bk, y.bayX(bb) - hb, y.rowY(r) - 1.22, y.bayX(bb) + hb, y.rowY(r) + 1.22)); g.globalAlpha = 1;
     if (s > 5) { g.fillStyle = '#10151a'; g.font = c.f(1.9, false, 0); tx(String(st.length), x0 + w / 2 - 0.5, y0 + h / 2 + 0.7); }
   }
   for (const z of y.g.zones) { const a = Bk({ x: z.x1, y: 100 }), b = Bk({ x: z.x1, y: 124 }); g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, a.x, a.y, b.x, b.y); g.setLineDash([]); }
@@ -139,14 +148,15 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     fill('#e8e2d6', x1 - 15, cy - 7, x1 - 6, cy + 7);
     for (const bay of call.bays) {
       const bx = call.x + bay.dx;
-      fill(bay.hatch === 'closed' ? c.colors.hatch : '#1c2125', bx - 6.3, rowY(3) - 1.5, bx + 6.3, rowY(4) + 1.5);
+      const hw = bay.size === 20 ? 3.25 : 6.3;
+      fill(bay.hatch === 'closed' ? c.colors.hatch : '#1c2125', bx - hw, rowY(3) - 1.5, bx + hw, rowY(4) + 1.5);
       const rows = new Map<number, string | null>();
       bay.deck.forEach((st, i) => rows.set(call.deckRows[i], st.length ? st[st.length - 1] : null));
       if (bay.hatch !== 'closed') bay.hold.forEach((st, i) => { if (!rows.get(call.holdRows[i])) rows.set(call.holdRows[i], st.length ? st[st.length - 1] : null); });
-      for (const [rowNo, id] of rows) if (id) fill(c.boxColor(sim.containers.get(id)), bx - 6.1, rowY(rowNo) - 1.15, bx + 6.1, rowY(rowNo) + 1.15);
+      for (const [rowNo, id] of rows) if (id) { const bc = sim.containers.get(id), hb = boxHalf(bc); fill(c.boxColor(bc), bx - hb, rowY(rowNo) - 1.15, bx + hb, rowY(rowNo) + 1.15); }
       if (s >= 3) { g.fillStyle = '#c9d2d8'; g.font = c.f(2.2); tx(String(bay.bayNo).padStart(2, '0'), Qy({ x: bx, y: 0 }).x - 1.3, cy - hb - 1); }
     }
-    g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, cy - hb - 4);
+    g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, T ? -39 : cy - hb - 4, true); // turned: beyond the boom tips
     for (const bay of call.bays) if (bay.hatch === 'apron') {
       fill(c.colors.hatch, call.berthX + bay.dx - 6.3, 6, call.berthX + bay.dx + 6.3, 12);
       g.strokeStyle = '#7fae86'; g.lineWidth = 0.2; g.strokeRect(...rectVia(Qy, call.berthX + bay.dx - 6.3, 6, call.berthX + bay.dx + 6.3, 12));
@@ -172,8 +182,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     g.fillStyle = '#333'; g.fillRect(0.1, -0.95, 0.7, 1.9);
     if (v.refused) { g.fillStyle = '#d55e00'; g.fillRect(-3, -1.15, 0.9, 2.3); }
     g.restore();
-    const boxPts = spine.slice(0, Math.max(2, Math.round(n * 0.78)));
     const box = v.load ? sim.containers.get(v.load) : undefined;
+    const boxPts = spine.slice(0, Math.max(2, Math.round(n * (box && boxHalf(box) < 5 ? 0.42 : 0.78))));
     if (box) { g.strokeStyle = c.boxColor(box); g.lineWidth = 2.0; poly(g, boxPts); g.stroke(); }
     else if (v.awaiting) { g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 2.0; g.setLineDash([1.2, 0.9]); poly(g, boxPts); g.stroke(); g.setLineDash([]); }
     if (s > 3) { g.fillStyle = '#fff'; g.font = c.f(2.2); tx(v.name, back.x - 1, back.y - 2); }
@@ -201,45 +211,61 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const ay = y.g.aisleY;
     g.fillStyle = c.colors.rs; g.fillRect(...rectVia(Bk, rx - 2, ay - 4.5, rx + 2, ay + 3.5));
     g.fillStyle = '#2a2f33'; g.fillRect(...rectVia(Bk, rx - 1.4, ay + 1.3, rx + 1.4, ay + 3.3));
-    if (r.load) { const R = rectVia(Bk, rx - 6.1, ay - 6.2, rx + 6.1, ay - 3.9); g.fillStyle = c.boxColor(sim.containers.get(r.load)); g.fillRect(...R); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(...R); }
+    if (r.load) { const hb = boxHalf(sim.containers.get(r.load)); const R = rectVia(Bk, rx - hb, ay - 6.2, rx + hb, ay - 3.9); g.fillStyle = c.boxColor(sim.containers.get(r.load)); g.fillRect(...R); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(...R); }
     const q = Bk({ x: rx, y: ay });
-    g.fillStyle = '#fff'; g.font = c.f(2.2); g.textAlign = 'center'; tx(r.name, q.x + 2, q.y - 3.2); g.textAlign = 'left';
+    g.fillStyle = '#fff'; g.font = c.f(2.2); g.textAlign = 'center'; if (T) tx(r.name, q.x - 3.6, q.y); else tx(r.name, q.x + 2, q.y - 3.2); g.textAlign = 'left';
   }
 
-  // STS crane on top.
-  const cr = sim.crane;
-  const cxw = c.prevCrane ? c.prevCrane.x + (cr.x - c.prevCrane.x) * c.alpha : cr.x;
-  const x = Qy({ x: cxw, y: 0 }).x, hw = 13;
-  const ty = c.prevCrane ? c.prevCrane.y + (cr.trolleyY - c.prevCrane.y) * c.alpha : cr.trolleyY;
-  const hz = c.prevCrane ? c.prevCrane.z + (cr.hoistZ - c.prevCrane.z) * c.alpha : cr.hoistZ;
-  const rsY = L.laneY.railSea, rlY = L.laneY.railLand;
-  g.globalAlpha = 0.92;
-  g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, hw * 2, 2); g.fillRect(x - hw, rlY - 1, hw * 2, 2);
-  g.fillStyle = c.colors.crane; g.fillRect(x - 2, -38, 4, 76);
-  g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, 2, rlY - rsY + 2); g.fillRect(x + hw - 2, rsY - 1, 2, rlY - rsY + 2);
-  g.globalAlpha = 1;
-  const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
-  g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
-  if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }
-  else if (cr.load) { g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
-  else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
-  g.fillStyle = '#fff'; g.font = c.f(2.6, true); tx(cr.name, x + 3, 41.5);
+  // STS cranes on top.
+  for (const cr of sim.cranes) {
+    const pc = c.prevCrane[cr.id];
+    const cxw = pc ? pc.x + (cr.x - pc.x) * c.alpha : cr.x;
+    const x = Qy({ x: cxw, y: 0 }).x, hw = PORTAL_HALF;
+    const ty = pc ? pc.y + (cr.trolleyY - pc.y) * c.alpha : cr.trolleyY;
+    const hz = pc ? pc.z + (cr.hoistZ - pc.z) * c.alpha : cr.hoistZ;
+    const rsY = L.laneY.railSea, rlY = L.laneY.railLand;
+    g.globalAlpha = 0.92;
+    g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, hw * 2, 2); g.fillRect(x - hw, rlY - 1, hw * 2, 2);
+    g.fillStyle = c.colors.crane; g.fillRect(x - 2, -38, 4, 76);
+    g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, 2, rlY - rsY + 2); g.fillRect(x + hw - 2, rsY - 1, 2, rlY - rsY + 2);
+    g.globalAlpha = 1;
+    const multi = sim.cranes.length > 1;
+    if (multi) { g.fillStyle = CRANE_TINT[cr.id % CRANE_TINT.length]; g.fillRect(x - 2, -38, 4, 2.2); g.fillRect(x - 2, 35.8, 4, 2.2); }
+    const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
+    g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
+    if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }
+    else if (cr.load) { const lb = boxHalf(sim.containers.get(cr.load)) * k; g.fillStyle = c.boxColor(sim.containers.get(cr.load)); g.fillRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(x - lb, ty - 1.22 * k, lb * 2, 2.44 * k); }
+    else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - bw, ty - 1.22 * k, bw * 2, 2.44 * k); }
+    g.fillStyle = '#fff'; g.font = c.f(2.6, true); if (T) { g.textAlign = 'right'; tx(cr.name, x + 1, 37); g.textAlign = 'left'; } else tx(cr.name, x + 3, 41.5);
+    if (multi && c.scale >= 2.6) {
+      const st = craneTag(sim, cr), ty0 = cr.id % 2 ? -50.4 : -45.2;
+      g.font = c.f(2.2, true); const w = g.measureText(st.text).width + 2.4;
+      g.fillStyle = 'rgba(20,24,28,0.82)'; g.fillRect(x - w / 2, ty0, w, 4.2);
+      g.fillStyle = st.color; g.fillRect(x - w / 2 + 0.6, ty0 + 0.8, 0.8, 2.6);
+      g.fillStyle = '#e8eae4'; tx(st.text, x - w / 2 + 1.8, ty0 + 3.1);
+    }
+  }
 
   // Labels.
-  const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left') => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly); g.textAlign = 'left'; };
+  const lab = (t: string, lx: number, ly: number, size = 3, align: CanvasTextAlign = 'left', along = false) => { g.font = c.f(size); g.textAlign = align; tx(t, lx, ly, along); g.textAlign = 'left'; };
   g.fillStyle = SCHEM.label;
   lab('Tractor pool', flow ? 30 : 60, flow ? 115 : 80, 3.4);
   { const sp = sim.yardQueueSpots(); const tail = sp[sp.length - 1] - 8.75 - 2, a = D.onLink(sim.layout.serviceLink, tail).p, b = D.onLink(sim.layout.serviceLink, tail - 1).p; g.fillStyle = '#f2b134';
     // Above (or before) the tail of the queue, centred on the lane, whichever way the lane runs here.
     lab(`Yard queue ${sim.yardQueue.length}/${sp.length}`, a.x, Math.abs(b.y - a.y) > Math.abs(b.x - a.x) ? a.y - 1 : a.y - 2.4, 2.6, 'center'); g.fillStyle = SCHEM.label; }
-  if (s >= 2) { lab('Crane lane', 0, 15.3); lab('Through lane', 0, 23.3); }
+  if (s >= 2) {
+    const ly = L.laneY;
+    if (sim.cranes.length > 1 && s >= 3.5) ly.cranes.forEach((yy, i) => lab(`${sim.cranes[i].name} lane`, 0, yy - 1.7, 3, 'left', true));
+    else lab(sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 0, 15.3, 3, 'left', true);
+    if (sim.cranes.length === 1 || s >= 3.5) lab('Through lane', 0, ly.through - 1.7, 3, 'left', true);
+  }
   if (flow) lab('Block A', 162, 114, 3.4, 'right'); else lab('Block A', 150, 180, 3.4, 'right');
   if (F && flow) {
     g.fillStyle = '#b7c2ca';
     const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
     lab('In-gate', 362, 240, 3.4, 'right'); lab('Trouble window', 366, 222, 3.4, 'right'); lab('Truck holding', 385, 165, 3.4, 'right');
     lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-    lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331, 286, 3);
+    lab(T ? '← to the motorway' : '↓ to the motorway', 14, 276, 3); lab(T ? '→ from the motorway' : '↑ from the motorway', 331, 286, 3);
   } else if (F) {
     g.fillStyle = '#b7c2ca';
     const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
@@ -247,4 +273,5 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     lab('Out road', 97, 200, 3); lab('Yard exit', 100, 68, 3); lab('Out-gate (OCR)', pg.x, 66, 3, 'center');
     lab('↓ to the motorway', -46, 196, 3); lab('↑ from the motorway', -46, 374, 3);
   }
+  if (T) g.restore();
 }

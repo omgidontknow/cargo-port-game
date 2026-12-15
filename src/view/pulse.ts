@@ -1,5 +1,6 @@
 import type { Sim } from '../sim/sim';
 import type { HealthSample, Level } from '../sim/radio';
+import { CRANE_TINT, craneStatus } from './cranes';
 
 /**
  * Terminal bar over the map (BACKLOG #23): the ship, the old KPIs and the terminal health gauges merged
@@ -55,6 +56,19 @@ function rateAt(hs: HealthSample[], i: number, win = 15): number {
   return ((hs[i].moves - hs[j].moves) * 60) / ((hs[i].t - hs[j].t) / 60);
 }
 
+/** Several cranes (step A): one line each, with moves, rate and what it is doing; the long crane marked. */
+function craneLines(sim: Sim): string[] {
+  if (sim.cranes.length < 2 || sim.calls[sim.activeCall]?.status !== 'working') return [];
+  const long = sim.longCrane();
+  return sim.cranes.map((c) => {
+    const n = c.seq.filter((id) => sim.wis[id].order >= 0).length;
+    const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
+    const st = craneStatus(sim, c);
+    const isLong = long && long.id === c.id && sim.movesLeft(c) > 0;
+    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: the most work left, so it sets when the ship finishes">long</b>' : ''} ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} · <span style="color:${st.color}">${st.text}</span></span>`;
+  });
+}
+
 function tiles(sim: Sim): Tile[] {
   const all = sim.radio.health;
   const hs = all.slice(-30);
@@ -63,7 +77,7 @@ function tiles(sim: Sim): Tile[] {
   const k = sim.kpi;
   const call = sim.calls[sim.activeCall];
   if (sim.scenario.calls > 0 && call) {
-    const total = sim.craneSeq.filter((id) => sim.wis[id].order >= 0).length;
+    const total = sim.cranes.reduce((n, c) => n + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
     const off = all.length - hs.length;
     const rates = hs.map((_, i) => rateAt(all, off + i));
     const working = call.status === 'working' || call.status === 'finishing';
@@ -77,7 +91,7 @@ function tiles(sim: Sim): Tile[] {
       title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
       level: working ? lvl(now.craneWait, 25, 50) : 'info',
       spark: spark(rates, 30),
-      sub: [`<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`],
+      sub: [`<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`, ...craneLines(sim)],
     });
   }
   if (sim.landside) {

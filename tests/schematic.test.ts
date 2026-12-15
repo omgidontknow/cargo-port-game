@@ -59,3 +59,26 @@ describe('schematic diagram', () => {
     });
   }
 });
+
+describe('schematic diagram, flow turned for tall screens', () => {
+  for (const landside of [false, true]) for (const cranes of [1, 3]) {
+    const L = buildLayout({ zones: cranes > 1 ? 4 : 2, tractors: cranes > 1 ? 12 : 6, landside, cranes });
+    const D = new Diagram(L, true, true), W = new Diagram(L, true);
+    const tag = `${landside ? 'landside' : 'quay only'}, ${cranes} crane${cranes > 1 ? 's' : ''}`;
+    it(`is the wide shape a quarter turn clockwise: ship on the right, gate on the left (${tag})`, () => {
+      const [a0, b0, a1, b1] = D.bounds, [x0, y0, x1, y1] = W.bounds;
+      expect(a1 - a0).toBeCloseTo(y1 - y0); expect(b1 - b0).toBeCloseTo(x1 - x0);
+      const ship = D.p({ x: 150, y: -10 }), yard = D.p({ x: 250, y: 110 });
+      expect(ship.x).toBeGreaterThan(yard.x);
+      if (landside) { const gate = L.net.links.filter((l) => /^ingate\./.test(l.name)).map((l) => D.out(D.lines[l.id].pts[0]).x); for (const g of gate) expect(g).toBeLessThan(yard.x); }
+    });
+    it(`maps taps back onto the same road (${tag})`, () => {
+      for (const l of L.net.links) {
+        if (l.kind === 'box') continue;
+        const mid = D.out(D.onLink(l.id, l.line.length / 2).p);
+        const w = D.inv(mid), truth = l.line.at(l.line.length / 2).p;
+        expect(Math.hypot(w.x - truth.x, w.y - truth.y), l.name).toBeLessThan(3);
+      }
+    });
+  }
+});
