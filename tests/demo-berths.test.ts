@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BerthSim, GAP, RAIL_W, RAIL_E } from '../demos/berths/sim';
+import { BerthSim, GAP, RAIL_W, RAIL_E, SHORT_MAX } from '../demos/berths/sim';
 
 type Policy = 'none' | 'cross' | 'ot';
 /** Three plans for the night: do nothing, cross STS2 to Kestrel and back, or call the overtime gang for STS4. */
@@ -92,5 +92,28 @@ describe('shift manager demo (berths)', () => {
     s.command({ c: 'move', crane: 1 });
     while (!s.ships[1].doneAt && !s.done) s.step();
     expect(Math.abs(s.ships[1].doneAt + 20 * 60 - w.kes)).toBeLessThan(45 * 60);
+  });
+  it('the line sails Kestrel short on the tide only within its rule, and Arno is not held up by it', () => {
+    let shorts = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = new BerthSim(seed);
+      let moved = false;
+      while (!s.done) {
+        s.step();
+        if (!moved && s.t >= 22 * 3600 + 100 * 60) { moved = true; s.command({ c: 'move', crane: 1 }); } // a late crossing
+      }
+      const k = s.ships[1], sc = s.score();
+      if (k.shortShipped) {
+        shorts++;
+        expect(k.shortShipped).toBeLessThanOrEqual(SHORT_MAX);
+        expect(k.missedTide).toBe(false);
+        expect(k.sailed).toBeLessThanOrEqual(k.deadline + 5 * 60); // the move in hand may land a minute or two late
+        expect(['B', 'C']).toContain(sc.grades.kestrel);
+        expect(s.offBerth(k.sailed)).toBeLessThan(k.deadline + 3600);
+        expect(s.bays.every((b) => b.dis === 0 && b.load >= 0)).toBe(true);
+      }
+      if (k.missedTide) expect(k.shortShipped).toBe(0);
+    }
+    expect(shorts).toBeGreaterThanOrEqual(2);
   });
 });

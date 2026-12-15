@@ -29,6 +29,8 @@ export const GANG_WALK_S = 15 * 60; // INVENTED: a free gang gets to another cra
 export const OT_ARRIVE_S = 45 * 60; // INVENTED: the overtime gang gets in from home
 export const OT_MIN_H = 4; // INVENTED: an overtime call-out pays at least 4 hours
 export const BERTHING_S = 30 * 60; // INVENTED: one ship off the berth to the next one all fast (pilot, tugs)
+/** INVENTED: Skerry Feeders sail short on the tide if every import is off and no more than this many exports are left. */
+export const SHORT_MAX = 20;
 export const NEXT_TIDE_S = 12 * 3600 + 25 * 60; // REAL: semi-diurnal tides come about every 12 h 25 min
 /** Rail ends where a crane without a gang is parked, clear of the ships. */
 export const RAIL_W = -5, RAIL_E = 22;
@@ -41,6 +43,8 @@ export const REALISM = [
   ['REAL', 'Moving cranes between berths, calling an overtime gang and favouring one berth with tractors are shift or operations manager decisions.'],
   ['REAL', 'A ship is finished only when its slowest crane is. Each berth\'s supervisor splits its bays between the cranes it has.'],
   ['REAL', 'Deep-draught and tide-bound ships must sail on the tide; miss it and the next one is about 12½ hours later.'],
+  ['REAL', 'A ship needn\'t be fully loaded to sail. When time runs out the line (not the terminal) can sail short: exports left behind go on the next call. Imports are normally all discharged first.'],
+  ['INVENTED', `Skerry Feeders\' rule: sail short on the tide if every import is off and ${SHORT_MAX} exports or fewer are left.`],
   ['REAL', 'A ship waiting for a berth anchors outside until the berth is clear and a pilot and tugs bring it in.'],
   ['SIMPLIFIED', 'A crane needs a gang (driver, lashers, signaller) to work. Gangs are interchangeable; three on the night shift.'],
   ['SIMPLIFIED', 'The supervisors split bays in one contiguous block per crane, balanced by forecast time, and re-split when cranes come or go.'],
@@ -60,6 +64,10 @@ export interface Ship {
   doneAt: number; // last move landed (0: still working)
   sailed: number; // lines off (0: not yet)
   missedTide: boolean;
+  /** Exports left behind when the line sailed short on the tide (0: none). */
+  shortShipped: number;
+  /** The line's call at the last-box time has been made (sail short, or wait for the next tide). */
+  lineCalled: boolean;
 }
 export interface Bay { i: number; ship: number; num: number; pos: number; dis: number; load: number; dis0: number; load0: number; done: number }
 export const bayLabel = (b: Bay, ships: Ship[]) => `${ships[b.ship].short}${String(b.num).padStart(2, '0')}`;
@@ -146,7 +154,7 @@ export class BerthSim {
     this.rng = new Rng(seed);
     const r = this.rng;
     const mkShip = (id: number, name: string, short: string, line: string, berth: 1 | 2, nBays: number, pos0: number, deadline: number, kind: Ship['kind'], lo: number, hi: number): void => {
-      const ship: Ship = { id, name, short, line, berth, bays: [], deadline, kind, yardX: pos0 + (nBays - 1) / 2, doneAt: 0, sailed: 0, missedTide: false };
+      const ship: Ship = { id, name, short, line, berth, bays: [], deadline, kind, yardX: pos0 + (nBays - 1) / 2, doneAt: 0, sailed: 0, missedTide: false, shortShipped: 0, lineCalled: false };
       for (let k = 0; k < nBays; k++) {
         const w = 0.85 + 0.3 * Math.sin((k / (nBays - 1)) * Math.PI); // mid-ship bays carry more (INVENTED)
         const dis = Math.round(r.int(lo, hi) * w), load = Math.round(r.int(lo, hi) * w);
@@ -178,6 +186,7 @@ export class BerthSim {
       this.say('Planner', `Two ships alongside. Berth 1: ${star.name} (${star.line}), about ${this.movesLeft(0)} moves, must sail by ${clock(star.deadline)}. Berth 2: ${kes.name} (${kes.line}), about ${this.movesLeft(1)} moves, must be off the berth by ${clock(kes.deadline)} for the tide.`);
       this.say('Planner', 'Three gangs tonight: STS1 and STS2 on the Star, STS3 on Kestrel. STS4 is parked at the east end with no gang. The labour office can send an overtime gang: about 45 min to get in, 4 hours minimum.');
       this.say('STS3', 'Trainee on STS3 tonight. Careful, not quick.', 'info', 2);
+      this.say('Skerry ops', `Skerry Feeders: Kestrel goes on the tide. If she isn't finished in time we'll sail short, as long as every import is off and it's ${SHORT_MAX} exports or fewer left behind. Any more than that and she waits for the next tide.`, 'info', undefined, 1);
     });
     // The pilot's tide call moves Kestrel's deadline (soft information: it can go either way).
     const tideAt = r.int(65, 95), shift = [-30, -20, 20, 30][r.int(0, 3)];
@@ -425,15 +434,75 @@ export class BerthSim {
   }
   /** Minutes a ship would have to spare against its deadline (negative: late). */
   slack(berth: 1 | 2): number { const s = this.ships.find((x) => x.berth === berth)!; return (s.deadline - this.sailAt(s.id)) / 60; }
-  /** When berth 2 is clear for Arno: Kestrel off on its tide, or the next tide if she misses it. */
-  offBerth(sail = this.sailAt(1)): number { const k = this.ships[1]; return sail <= k.deadline ? sail : k.deadline + NEXT_TIDE_S; }
+  /**
+   * The line's call when Kestrel reaches her last-box time unfinished (REAL that the line decides; INVENTED rule):
+   * sail short if every import is off and few enough exports are left, else wait for the next tide.
+   */
+  private lineCall(s: Ship): void {
+    s.lineCalled = true;
+    const inHand = (bay: number, kind: 'dis' | 'load') => this.cranes.filter((c) => c.work?.bay === bay && c.work.kind === kind).length;
+    let dis = 0, load = 0;
+    for (const i of s.bays) { const b = this.bays[i]; dis += b.dis - inHand(i, 'dis'); load += b.load - inHand(i, 'load'); }
+    if (dis === 0 && load <= SHORT_MAX) {
+      s.shortShipped = load;
+      for (const i of s.bays) this.bays[i].load = inHand(i, 'load'); // moves in hand finish; the rest stay in the yard
+      this.say('Skerry ops', `Skerry Feeders: we're sailing short on the tide. ${load} export${load === 1 ? '' : 's'} left for the next call.`, 'warn', undefined, s.id);
+      this.radio[this.radio.length - 1].fyi = true;
+    } else {
+      this.say('Skerry ops', `Skerry Feeders: ${dis ? `${dis} import${dis === 1 ? '' : 's'} still aboard` : `${load} exports still to load`}: we can't sail short on that. She waits for the next tide, about ${clock(s.deadline + NEXT_TIDE_S)}.`, 'bad', undefined, s.id);
+      this.radio[this.radio.length - 1].fyi = true;
+    }
+  }
+  /**
+   * Forecast boxes still to do on a ship at a time: each crane's bays in order, discharge before load in a bay.
+   * With specs, for a what-if (the supervisors' fresh split).
+   */
+  leftAt(shipId: number, by: number, specsOverride?: { 1: Spec[]; 2: Spec[] }, working?: Crane[]): { dis: number; load: number } {
+    const ship = this.ships[shipId];
+    const items: PlanItem[] = [];
+    if (!specsOverride) for (const c of this.cranes) { if (c.berth === ship.berth) items.push(...this.plan(c)); }
+    else {
+      const specs = specsOverride[ship.berth], { groups } = this.split(specs, shipId, working);
+      specs.forEach((sp, i) => {
+        let t = sp.avail, pos = sp.pos;
+        for (const bay of groups[i] ?? []) {
+          const b = this.bays[bay], start = t;
+          if (Math.abs(b.pos - pos) > 1e-6) t += Math.abs(b.pos - pos) * GANTRY_S_PER_BAY + SETTLE_S;
+          t += this.bayTime(sp.c, bay, working); items.push({ bay, start, end: t }); pos = b.pos;
+        }
+      });
+    }
+    let dis = 0, load = 0;
+    for (const i of ship.bays) {
+      const b = this.bays[i], it = items.find((x) => x.bay === i);
+      const f = !it ? 0 : Math.max(0, Math.min(1, (by - it.start) / Math.max(1, it.end - it.start)));
+      const done = f * (b.dis + b.load);
+      dis += Math.max(0, b.dis - done); load += b.load - Math.max(0, done - b.dis);
+    }
+    return { dis: Math.round(dis), load: Math.round(load) };
+  }
+  /** Forecast: will the line sail Kestrel short, and with how many exports left (null: she makes the tide or waits). */
+  shortFor(sail: number, left?: { dis: number; load: number }): number | null {
+    const k = this.ships[1];
+    if (k.shortShipped) return k.shortShipped;
+    if (sail <= k.deadline || k.missedTide || (k.lineCalled && !k.shortShipped)) return null;
+    const l = left ?? this.leftAt(1, k.deadline - SAIL_PREP_S);
+    return l.dis === 0 && l.load <= SHORT_MAX ? l.load : null;
+  }
+  /** When berth 2 is clear for Arno: Kestrel off on her tide (full or short), or the next tide. */
+  offBerth(sail = this.sailAt(1), left?: { dis: number; load: number }): number {
+    const k = this.ships[1];
+    if (sail <= k.deadline) return sail;
+    if (k.shortShipped) return Math.max(k.deadline, k.sailed || 0);
+    return this.shortFor(sail, left) !== null ? k.deadline : k.deadline + NEXT_TIDE_S;
+  }
   /** Arno at anchor: minutes past her (true) arrival until berth 2 is clear and she's brought in. */
   arnoWait(off = this.offBerth()): number { return this.arno.told ? Math.max(0, Math.round((off + BERTHING_S - this.arno.arrive) / 60)) : 0; }
   /**
    * What-if for a decision: the forecast for both ships if these cranes changed berth (or joined), so the answer
    * buttons can show what they'd do before you press them.
    */
-  whatIf(change: { crane: number; berth: 0 | 1 | 2; avail?: number; back?: boolean }[], priority = this.priority): { star: number; kes: number } {
+  whatIf(change: { crane: number; berth: 0 | 1 | 2; avail?: number; back?: boolean }[], priority = this.priority): { star: number; kes: number; kesLeft: { dis: number; load: number } } {
     const specs: { 1: Spec[]; 2: Spec[] } = { 1: [], 2: [] };
     const berthOf = (c: Crane) => change.find((x) => x.crane === c.id)?.berth ?? c.berth;
     const saved = this.priority; this.priority = priority;
@@ -461,8 +530,10 @@ export class BerthSim {
     }
     const star = this.ships[0].sailed || this.lastMove(0, specs, working) + SAIL_PREP_S;
     const kes = this.ships[1].sailed || (this.ships[1].doneAt ? this.ships[1].doneAt + SAIL_PREP_S : this.lastMove(1, specs, working) + SAIL_PREP_S);
+    const k = this.ships[1];
+    const kesLeft = k.doneAt || k.sailed ? { dis: 0, load: 0 } : this.leftAt(1, k.deadline - SAIL_PREP_S, specs, working);
     this.priority = saved;
-    return { star, kes };
+    return { star, kes, kesLeft };
   }
   otHours(end = this.t): number {
     if (!this.ot.called) return 0;
@@ -494,10 +565,12 @@ export class BerthSim {
   }
   private tickShips(): void {
     for (const s of this.ships) {
+      if (s.kind === 'tide' && !s.doneAt && !s.lineCalled && this.t >= s.deadline - SAIL_PREP_S) this.lineCall(s);
       if (!s.doneAt && this.movesLeft(s.id) === 0 && !this.cranes.some((c) => c.work && this.bays[c.work.bay].ship === s.id)) {
         s.doneAt = this.t;
         const sail = this.t + SAIL_PREP_S;
-        if (s.kind === 'tide' && sail > s.deadline) { s.missedTide = true; this.say('Pilot', `${s.name} finished too late for the tide. Next tide about ${clock(s.deadline + NEXT_TIDE_S)}: she stays on berth 2 till then.`, 'bad', undefined, s.id); }
+        if (s.kind === 'tide' && sail > s.deadline && !s.shortShipped) { s.missedTide = true; this.say('Pilot', `${s.name} finished too late for the tide. Next tide about ${clock(s.deadline + NEXT_TIDE_S)}: she stays on berth 2 till then.`, 'bad', undefined, s.id); }
+        else if (s.shortShipped) this.say('Pilot', `${s.name} sailing short on the tide: lines off about ${clock(sail)}.`, 'info', undefined, s.id);
         else this.say('Planner', `${s.name}: last box aboard. Lines off about ${clock(sail)}${s.kind === 'tide' ? `, inside the tide (${clock(s.deadline)})` : ''}.`, 'good', undefined, s.id);
         this.say('Planner', `Cranes on berth ${s.berth} are free.${s.berth === 2 ? ' Cross them to the Star, or park them.' : ''}`, 'info', undefined, s.id);
         this.radio[this.radio.length - 1].fyi = true;
@@ -688,7 +761,7 @@ export class BerthSim {
   // ---------------------------------------------------------------- the end
   private finish(): void {
     this.done = true;
-    for (const s of this.ships) if (!s.sailed) s.sailed = s.missedTide ? s.deadline + NEXT_TIDE_S : (s.doneAt ? s.doneAt + SAIL_PREP_S : this.t + 3600);
+    for (const s of this.ships) if (!s.sailed) s.sailed = s.missedTide || (s.kind === 'tide' && !s.doneAt) ? s.deadline + NEXT_TIDE_S : (s.doneAt ? s.doneAt + SAIL_PREP_S : this.t + 3600);
     this.say('Planner', 'Night over.', 'info');
   }
   score(): Score {
@@ -700,7 +773,8 @@ export class BerthSim {
     const grade = (x: number, a: number, b: number, c: number) => (x <= a ? 'A' : x <= b ? 'B' : x <= c ? 'C' : 'D');
     const g = {
       star: grade(starLate, 0, 20, 45),
-      kestrel: kes.missedTide ? 'D' : 'A',
+      // Sailing short is the line's call, but other shippers' boxes left behind count against the night.
+      kestrel: kes.missedTide ? 'D' : kes.shortShipped > 10 ? 'C' : kes.shortShipped > 0 ? 'B' : 'A',
       arno: grade(arnoWait, 0, 20, 60),
       cost: grade(otH, 0, OT_MIN_H, OT_MIN_H + 2),
     };
@@ -708,11 +782,11 @@ export class BerthSim {
     const starPts = Math.max(0.25, Math.min(4, 4 - Math.max(0, starLate) / 15));
     const total = Math.round(((starPts * 3 + pts[g.kestrel as 'A'] * 3 + pts[g.arno as 'A'] + pts[g.cost as 'A']) / 32) * 1000);
     const losses = [...this.waitRecs.values()].filter((w) => w.s >= 120).sort((a, b) => b.s - a.s).slice(0, 6);
-    return { starLate, kesSpare, missedTide: kes.missedTide, arnoWait, otH, grades: g, total, losses, crossings: this.crossings };
+    return { starLate, kesSpare, missedTide: kes.missedTide, shortShipped: kes.shortShipped, arnoWait, otH, grades: g, total, losses, crossings: this.crossings };
   }
 }
 export interface Score {
-  starLate: number; kesSpare: number; missedTide: boolean; arnoWait: number; otH: number;
+  starLate: number; kesSpare: number; missedTide: boolean; shortShipped: number; arnoWait: number; otH: number;
   grades: { star: string; kestrel: string; arno: string; cost: string }; total: number; losses: WaitRec[]; crossings: number;
 }
 

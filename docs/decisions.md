@@ -335,3 +335,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-15 · Shift manager: the closed tide shown as blue stripes (owner request)
 - The tide is a hard cliff, unlike the Star's window (late is late, but she still sails). Stripes from the tide to the next one make the cliff visible on the lanes; the last-box line stays the target. SIMPLIFIED: the tide is a single "off by" time; real tidal windows open and close around high water, and the next one opens a little before ~12 h 25 min later (A-034).
+
+## 2026-12-15 · Shift manager: sailing short is the line's rule, not a player button (owner: "if the sail short decision is not performed by the shift manager lets keep it realistic")
+- The line decides; the terminal only sees the outcome. Modelled as a stated rule (every import off, ≤20 exports left) told at the start, applied at Kestrel's last-box time, and forecast on every answer, so the manager plays against it: a late crossing that leaves a few boxes is now a real middle option between crossing early and the overtime gang. Alternative: a card asking the player to sail short; rejected, it isn't the manager's call.
+- REAL: lines can sail short, leaving exports for the next call; imports are normally all discharged first. INVENTED: the rule's numbers and its fixed time (A-034). Forecast boxes left assume each bay is discharged before it's loaded, as the cranes do.

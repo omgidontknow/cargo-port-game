@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Shift manager: the line can sail Kestrel short (owner: keep it realistic; include it if it affects the manager)
+- Skerry Feeders, not the shift manager, decide. Their rule is on the radio at 22:00: if Kestrel isn't finished by her last-box time, they sail short on the tide when every import is off and 20 exports or fewer are left; any more and she waits ~12½ h for the next tide.
+- What it changes for you: forecasts, KPIs, the berth heading and every answer say "sails short ~N" (amber) or "misses the tide" (red), so a small miss reads differently from a big one. Arno isn't held up when she sails short. The call card reads "Kestrel will sail short: ~N exports left behind" and explains the rule.
+- Graded as boxes that missed the ship: 1–10 left B, 11–20 C, missed tide D.
+
 ### Shift manager: the tide marked out (owner request)
 - Kestrel's lanes are striped blue from the tide to the end of the view: once the tide has gone she can't sail for ~12½ h. Hover or tap the stripes for the next tide. The label row reads "last box by 02:40 · tide 03:00", so missing the last-box line by a little (cutting into the 20 min margin) reads differently from missing the tide.
 
