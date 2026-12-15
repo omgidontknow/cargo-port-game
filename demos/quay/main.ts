@@ -278,7 +278,8 @@ function lanes(): void {
     const fcTxt = plan.length ? `${isLong ? '<b class="lc">LONG</b> ' : ''}~${clock(fc)}${d ? ` <b class="dl">${sign(d)} min</b>` : ''}` : away && !sim.sts3Called ? (sim.t < START + 90 * 60 ? 'free 23:30' : 'on call') : 'no bays';
     const btn = away && !sim.sts3Called ? `<button data-act="call3" title="Bring STS3 over: ~30 min, overtime gang">Call over</button>` :
       sim.gangs ? `<span class="gang" title="Tractors in ${c.name}'s gang"><button data-act="gang:${c.id}:-1" aria-label="One tractor less">−</button><b>${sim.gangs[c.id]}</b><button data-act="gang:${c.id}:1" aria-label="One tractor more">+</button></span>` :
-      away ? '' : `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : ''}" title="The dispatcher sends this crane more tractors">Feed<span class="lg"> first</span></button>`;
+      away ? '' : (() => { const fed = sim.fedId() === c.id, auto = fed && !c.feedFirst;
+        return `<button data-act="feed:${c.id}" class="${c.feedFirst ? 'on' : auto ? 'auto' : ''}" title="${c.feedFirst ? 'You picked this crane to get more tractors. Tap again to hand back to dispatch.' : auto ? 'Dispatch is feeding this crane first: it\'s the long crane. Tap to pick it yourself.' : 'Send this crane more tractors (overrides dispatch)'}">${auto ? 'Fed<span class="lg"> · auto</span>' : 'Feed<span class="lg"> first</span>'}</button>`; })();
     h += `<div class="lane${isLong ? ' long' : ''}" style="--c:${CRANE_COL[c.id]}"><div class="lhead"><span class="nm">${c.name} ${btn}</span><span class="st ${cls}" title="${c.state === 'wait' ? CAUSE_TEXT[c.cause!] : st}">${st}</span><span class="st ${fc > WINDOW_END ? 'b' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets when the ship can sail' : 'Forecast finish'}">${fcTxt}</span></div>`;
     h += `<div class="track" data-crane="${c.id}">`;
     // Chips sit at their forecast times but never overlap: a short bay still gets a tappable chip.
@@ -307,7 +308,7 @@ function lanes(): void {
     h += '</div></div>';
   }
   const spare = sim.gangs ? sim.nTractors - sim.gangs.reduce((a, x) => a + x, 0) : 0;
-  h += `<div class="tmode">Tractors <span class="sw"><button data-act="gangs:0" class="${sim.gangs ? '' : 'on'}" title="The computer sends each tractor where it's needed next">Computer</button><button data-act="gangs:1" class="${sim.gangs ? 'on' : ''}" title="Fixed gangs: each tractor serves one crane; you size the gangs">Gangs</button></span>${sim.gangs ? `<span class="sb">${spare ? `${spare} spare in the yard` : 'none spare'} · − + on each crane</span>` : '<span class="sb">pooled</span>'}</div>`;
+  h += `<div class="tmode">Tractors <span class="sw"><button data-act="gangs:0" class="${sim.gangs ? '' : 'on'}" title="Pooled: dispatch sends each tractor to whichever crane needs one next">Pooled</button><button data-act="gangs:1" class="${sim.gangs ? 'on' : ''}" title="Fixed gangs: each tractor serves one crane; you size the gangs">Gangs</button></span>${sim.gangs ? `<span class="sb">${spare ? `${spare} spare in the yard` : 'none spare'} · − + on each crane</span>` : `<button data-act="autoLong:${sim.autoLong ? 0 : 1}" class="${sim.autoLong ? 'on' : ''}" title="Dispatch feeds the long crane first (it sets when the ship sails). A crane's Feed button overrides it.">Long crane first</button>${sim.cranes.some((c) => c.feedFirst) ? '<span class="sb">overridden</span>' : ''}`}</div>`;
   h += `<div class="lanehint">Drag a bay to another crane or place in line · tap a bay for options${innerWidth >= 820 ? ' · keys 1 2 3 send the selected bay next to that crane' : ''}</div>`;
   put(lanesEl, h);
 }
@@ -382,6 +383,7 @@ function actInner(a: string): void {
   const [k, v] = a.split(':');
   if (k === 'ack') { acked.add(a.slice(4)); refresh(true); return; }
   if (k === 'feed') send({ c: 'feed', crane: Number(v) });
+  else if (k === 'autoLong') send({ c: 'autoLong', on: v === '1' });
   else if (k === 'gangs') send({ c: 'gangs', on: v === '1' });
   else if (k === 'gang') send({ c: 'gang', crane: Number(v), d: Number(a.split(':')[2]) as 1 | -1 });
   else if (k === 'mv') { const [f, to] = v.split('/').map(Number); sim.command({ c: 'gang', crane: f, d: -1 }); send({ c: 'gang', crane: to, d: 1 }); toast(`One tractor ${sim.cranes[f].name} → ${sim.cranes[to].name}`); }
@@ -583,9 +585,9 @@ function restart(s: number): void {
   brief();
 }
 const QUESTIONS = `<ol class="qs">
-  <li><b>Tractors: a choice or a chore?</b> Play a night on Computer, then replay it on Gangs. Did sizing gangs give you a real decision (which crane is starving, what a breakdown frees up), or just more buttons?</li>
+  <li><b>Tractors: a choice or a chore?</b> Play a night Pooled, then replay it on Gangs. Did sizing gangs give you a real decision (which crane is starving, what a breakdown frees up), or just more buttons?</li>
   <li><b>Whose job is it?</b> Should tractor gangs be the quay supervisor's control (the seat widens), or a separate dispatcher stint before it?</li>
-  <li><b>Earned automation?</b> Start with gangs and earn the computer's pooling later, or the other way round?</li>
+  <li><b>Earned automation?</b> Start with gangs and earn pooling later, or the other way round?</li>
   <li><b>Hand dispatch</b> (tap a tractor, tap a crane) is left out here on purpose: is anything lost?</li>
 </ol>`;
 function brief(): void {
@@ -596,7 +598,7 @@ function brief(): void {
     <li><b>Split and order the bays.</b> The ship is finished only when the slowest crane is. The system's split is five bays each, which isn't even work. Drag bays between the crane lanes, or tap a bay and use Now / Next / Last.</li>
     <li><b>Cranes can't pass</b> on the rail and keep a bay apart. A bad split leaves one blocked.</li>
     <li><b>Feed first</b> gives one crane more of the tractors. Far bays need more tractors.</li>
-    <li><b>Tractors</b> (try both): <b>Computer</b> pools them and sends each one where it's needed next. <b>Gangs</b> gives each crane a fixed gang you size with − and +: a gang only serves its own crane, so a crane that stops leaves its gang standing.</li>
+    <li><b>Tractors</b> (try both): <b>Pooled</b>: dispatch sends each one where it's needed next, feeding the long crane first (switch it off, or pick a crane with its Feed button). <b>Gangs</b> gives each crane a fixed gang you size with − and +: a gang only serves its own crane, so a crane that stops leaves its gang standing.</li>
     <li><b>Calls come in</b>: a late box, a restow request, a slow yard, a breakdown. The game pauses so you can decide.</li>
   </ul>
   <p class="small">Graded on: ship sailed on time (most), gang hours paid (cost), and customers (no short-shipping, the line's request).</p>
@@ -624,7 +626,7 @@ function debrief(): void {
   <h4>Where the time went</h4>
   <ul>${loss || '<li>No crane waited more than 2 minutes in one place. Tidy.</li>'}</ul>
   ${devUsed ? `<p class="small">Dev menu used ${devUsed} time${devUsed === 1 ? '' : 's'} this night.</p>` : ''}
-  <p class="small">Tractors: ${sim.gangs ? `gangs (you moved tractors ${sim.gangMoves} time${sim.gangMoves === 1 ? '' : 's'})` : 'pooled by the computer'}. Tractors stood in the yard while a crane waited for one: ${Math.round(sim.idleStarved / 60)} tractor-min.</p>
+  <p class="small">Tractors: ${sim.gangs ? `gangs (you moved tractors ${sim.gangMoves} time${sim.gangMoves === 1 ? '' : 's'})` : `pooled${sim.autoLong ? ', long crane fed first' : ''}`}. Tractors stood in the yard while a crane waited for one: ${Math.round(sim.idleStarved / 60)} tractor-min.</p>
   <p class="small">Cranes waited ${s.waitMin} min in all (breakdowns not counted). ${calls} decision${calls === 1 ? '' : 's'} made. Same night, same events: replay to try a different split.</p>
   <h4>Questions this demo should answer</h4>${QUESTIONS}
   <div class="btns"><button class="primary" data-go="replay">Replay this night</button><button data-go="new">Next night</button></div>`);

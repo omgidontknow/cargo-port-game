@@ -165,3 +165,32 @@ describe('quay demo: hatch cover clashes', () => {
     expect(cleanSeen + blockedSeen).toBeGreaterThan(0);
   });
 });
+
+describe('quay demo: pooled, long crane fed first', () => {
+  const run = (seed: number, f?: (s: QuaySim) => void) => { const s = new QuaySim(seed); f?.(s); while (!s.done && s.t < START + 9 * 3600) s.step(); return s; };
+  it('feeds the long crane first, and your pick overrides it', () => {
+    const s = new QuaySim(3);
+    while (s.t < START + 30 * 60) s.step();
+    const long = s.cranes.filter((c) => c.state !== 'away' && c.state !== 'down' && c.queue.length).reduce((a, c) => (s.forecast(c) > s.forecast(a) ? c : a));
+    expect(s.fedId()).toBeGreaterThanOrEqual(0);
+    expect(s.forecast(s.cranes[s.fedId()])).toBeGreaterThanOrEqual(s.forecast(long) - 180);
+    const other = s.cranes.find((c) => c.id !== s.fedId() && c.state !== 'away')!;
+    s.command({ c: 'feed', crane: other.id });
+    expect(s.fedId()).toBe(other.id);
+    s.command({ c: 'feed', crane: other.id }); // hand back
+    expect(s.fedId()).toBe(s.autoFed);
+    s.command({ c: 'autoLong', on: false });
+    expect(s.fedId()).toBe(-1);
+  });
+  it('is deterministic and finishes', () => {
+    const a = run(5), b = run(5);
+    expect(a.t).toBe(b.t); expect(a.radio.length).toBe(b.radio.length);
+    expect(a.done).toBe(true);
+  });
+  it('does no worse on average than the even split', () => {
+    let auto = 0, even = 0;
+    for (let seed = 1; seed <= 8; seed++) { auto += run(seed).t; even += run(seed, (s) => s.command({ c: 'autoLong', on: false })).t; }
+    console.log('mean finish (min after start): auto', Math.round((auto / 8 - START) / 60), 'even', Math.round((even / 8 - START) / 60));
+    expect(auto).toBeLessThanOrEqual(even + 8 * 120);
+  });
+});

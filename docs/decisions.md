@@ -304,5 +304,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Crane colours** avoid the status colours: blue, violet, orchid (green, amber, red and yellow mean ok, warning, problem and selected).
 - **Restow marking**: restows are striped white on the discharge bar, not a hue, so they never read as a crane. A key sits beside the yard.
 - **Cover on a neighbour's hatch** needs the crane to gantry over that bay: blocked (button disabled, reason shown) if another working crane is within GAP bays of it. The neighbour's later lift-off/on goes into the joint plan, so its clash waits show in the preview. SIMPLIFIED: real separation rules vary by terminal (in metres, not bays).
+- **Pooled, long crane first** (owner, 2026-12-15): "Computer" renamed "Pooled" (the industry word; the other mode is dedicated gangs). Pooled dispatch gives the long crane a 1.6× share by default, re-picked each minute with 3 min hysteresis so it doesn't flip-flop. Your Feed pick overrides; a toggle turns the auto rule off. Over 8 seeds it saves ~2 min on average: the bay split still matters more. UNVERIFIED how real TOS weight it.
 - **Pauses**: only calls with a card pause. Replies to your own answers and news (an unanswered restow expiring) don't.
 

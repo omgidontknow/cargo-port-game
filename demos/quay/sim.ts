@@ -36,7 +36,8 @@ export const REALISM = [
   ['REAL', 'Deck boxes come off before the hatch cover; the cover goes back before deck loads.'],
   ['REAL', 'Lines ask for restows and pay for them; a late export can be short-shipped (left behind).'],
   ['SIMPLIFIED', 'Tractors run yard → crane → yard; no dual cycling; one yard at the west end.'],
-  ['SIMPLIFIED', 'The dispatcher splits tractors evenly between working cranes (a plausible naive rule, not a real product).'],
+  ['SIMPLIFIED', 'Pooled tractors: the dispatcher splits them evenly between working cranes, with a bigger share to the crane fed first (a plausible rule, not a real product).'],
+  ['UNVERIFIED', 'Feeding the long crane first: controllers prioritise the crane that sets the ship\'s finish; how real terminal systems weight it is not checked.'],
   ['REAL', 'Tractors can work in fixed gangs per crane, or be pooled and sent wherever they\'re needed next.'],
   ['REAL', 'Hatch covers come off onto the quay apron or onto another hatch; a restow can be shifted on board or landed on the quay and put back.'],
   ['SIMPLIFIED', 'A hatch cover on another bay\'s hatch costs that bay two cover moves, whatever is on its deck.'],
@@ -112,7 +113,8 @@ export type Cmd =
   | { c: 'shortShip'; bay: number }
   | { c: 'callSTS3' }
   | { c: 'dev'; ev: DevCall } // dev menu: summon a call now
-  | { c: 'gangs'; on: boolean } // tractors in fixed gangs per crane (on) or pooled by the computer (off)
+  | { c: 'gangs'; on: boolean } // tractors in fixed gangs per crane (on) or pooled by the dispatcher (off)
+  | { c: 'autoLong'; on: boolean } // pooled: feed the long crane first automatically
   | { c: 'gang'; crane: number; d: 1 | -1 }; // one tractor more or less in a crane's gang
 
 export class QuaySim {
@@ -134,7 +136,12 @@ export class QuaySim {
   wasted = 0;
   /** Yard digging: loads for these bays are slow until `until`. */
   slowYard: { bays: number[]; until: number; said: number } | null = null;
-  /** Gangs mode: tractors wanted per crane (null: the computer pools them). */
+  /** Pooled mode: the dispatcher feeds the long crane first unless you pick a crane yourself. */
+  autoLong = true;
+  /** The crane the auto rule is feeding first (-1: none yet). Re-checked every minute, with hysteresis. */
+  autoFed = -1;
+  private autoAt = -1e9;
+  /** Gangs mode: tractors wanted per crane (null: the dispatcher pools them). */
   gangs: number[] | null = null;
   /** Tractor-seconds spent idle in the yard while some crane stood waiting for tractors. */
   idleStarved = 0;
@@ -186,7 +193,7 @@ export class QuaySim {
     const say = (who: string, text: string, tone: Radio['tone'] = 'info', bay?: number, crane?: number) => this.say(who, text, tone, bay, crane);
     at(0, () => {
       say('Planner', 'MV Coldharbour Star all fast. Window closes 06:00. The system split the bays five each: STS1 02–10, STS2 12–20, west to east.');
-      say('Planner', `${this.nTractors} tractors tonight. The dispatcher shares them out evenly between working cranes.`);
+      say('Planner', `${this.nTractors} tractors tonight, pooled. Dispatch shares them out, with more for the long crane.`);
       say('STS2', 'Dev on STS2 tonight. Steady hands, not quick ones.', 'info', undefined, 1);
     });
     const slowFrom = r.int(18, 28), slowFor = r.int(60, 85);
@@ -289,10 +296,15 @@ export class QuaySim {
         return null;
       }
       case 'feed': {
+        // Your pick overrides the auto rule; pick the same crane again to hand back to it.
         const c = this.cranes[cmd.crane];
         const on = !c.feedFirst;
         for (const o of this.cranes) o.feedFirst = false;
         c.feedFirst = on;
+        return null;
+      }
+      case 'autoLong': {
+        this.autoLong = cmd.on; this.autoAt = -1e9; if (!cmd.on) this.autoFed = -1;
         return null;
       }
       case 'restow': {
@@ -347,7 +359,7 @@ export class QuaySim {
       }
       case 'gangs': {
         if (!!this.gangs === cmd.on) return null;
-        if (!cmd.on) { this.gangs = null; for (const tr of this.tractors) tr.gang = -1; this.say('Planner', 'Tractors pooled again: the computer sends each one where it\'s needed next.'); return null; }
+        if (!cmd.on) { this.gangs = null; for (const tr of this.tractors) tr.gang = -1; this.say('Planner', 'Tractors pooled again: dispatch sends each one where it\'s needed next.'); return null; }
         // Start from an even split between the cranes on the berth, the odd one to the crane with more work left.
         const here = this.cranes.filter((c) => c.state !== 'away');
         const g = this.cranes.map(() => 0);
@@ -406,6 +418,7 @@ export class QuaySim {
     for (const e of this.events) if (!e.done && this.t >= e.t) { e.done = true; e.f(); }
     this.tickRequests();
     for (const c of this.cranes) this.tickCrane(c);
+    this.tickAutoFeed();
     this.dispatch();
     for (const tr of this.tractors) this.tickTractor(tr);
     this.t += DT;
@@ -574,8 +587,30 @@ export class QuaySim {
     tr.x0 = x; tr.x1 = state === 'toCrane' ? tr.bay : state === 'toYard' ? YARD_X : x;
   }
 
+  /** The crane fed first now: your pick, else the auto rule's, else none. */
+  fedId(): number {
+    const m = this.cranes.find((c) => c.feedFirst);
+    if (m) return m.id;
+    return this.autoLong && !this.gangs ? this.autoFed : -1;
+  }
+  /** Auto rule: once a minute, feed the long crane first. Switch only when another crane would finish 3+ min later. */
+  private tickAutoFeed(): void {
+    if (!this.autoLong || this.gangs || this.t - this.autoAt < 60) return;
+    this.autoAt = this.t;
+    const ok = (c: Crane) => c.state !== 'away' && c.state !== 'down' && c.queue.length > 0;
+    const cand = this.cranes.filter(ok);
+    if (!cand.length) { this.autoFed = -1; return; }
+    const f = new Map(cand.map((c) => [c.id, this.forecast(c)] as const));
+    const long = cand.reduce((a, c) => (f.get(c.id)! > f.get(a.id)! ? c : a));
+    const cur = this.cranes[this.autoFed];
+    if (!cur || !ok(cur) || f.get(long.id)! > f.get(cur.id)! + 180) {
+      if (this.autoFed !== long.id && this.t > START) this.say('Dispatch', `Feeding ${long.name} first: it's the long crane now.`, 'info', undefined, long.id);
+      this.autoFed = long.id;
+    }
+  }
+
   /**
-   * The dispatcher (the computer, imperfect on purpose): a free tractor goes to the working crane with the
+   * The dispatcher (imperfect on purpose): a free tractor goes to the working crane with the
    * fewest tractors against an even share. It does not know that a far bay needs more tractors, or that a
    * crane is about to stop. "Feed first" gives one crane a bigger share.
    */
@@ -584,6 +619,7 @@ export class QuaySim {
     if (this.gangs) { this.dispatchGangs(); return; }
     const working = this.cranes.filter((c) => (c.state !== 'away' && c.state !== 'down') && c.queue.length);
     if (!working.length) return;
+    const fed = this.fedId();
     for (const tr of this.tractors) {
       if (tr.state !== 'free') continue;
       let best: { c: Crane; share: number; need: { kind: 'dis' | 'load'; want: number }; bay: number } | null = null;
@@ -592,7 +628,7 @@ export class QuaySim {
         const need = this.tractorNeed(bay);
         if (!need || need.want <= 0) continue;
         const mine = this.tractors.filter((x) => x.state !== 'free' && this.cranes.find((o) => o.queue[0] === x.bay) === c).length;
-        const share = mine / ((this.nTractors / working.length) * (c.feedFirst ? 1.6 : 1));
+        const share = mine / ((this.nTractors / working.length) * (c.id === fed ? 1.6 : 1));
         if (!best || share < best.share - 1e-9 || (Math.abs(share - best.share) < 1e-9 && bay < best.bay)) best = { c, share, need, bay };
       }
       if (!best) return;
@@ -756,8 +792,9 @@ export class QuaySim {
   }
   /** Far bays get fewer tractors than they need under the even split: the crane slows (rough, for the forecast). */
   private feedPenalty(bay: number, c: Crane): number {
-    const working = Math.max(1, this.cranes.filter((c) => c.state !== 'away' && c.queue.length).length);
-    const share = this.gangs ? Math.max(0.5, this.gangs[c.id]) : this.nTractors / working;
+    const wk = this.cranes.filter((c) => c.state !== 'away' && c.queue.length), fed = this.fedId();
+    const sumW = Math.max(1, wk.reduce((a, o) => a + (o.id === fed ? 1.6 : 1), 0));
+    const share = this.gangs ? Math.max(0.5, this.gangs[c.id]) : (this.nTractors * (c.id === fed ? 1.6 : 1)) / sumW;
     const need = (2 * travel(bay) + YARD_S + 40) / CYCLE_S;
     return Math.max(1, need / share);
   }
