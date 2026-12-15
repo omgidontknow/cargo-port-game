@@ -23,6 +23,8 @@ const SETTLE_S = 45; // INVENTED: stop, lock, line up after a gantry move
 const CYCLE_S = 110; // INVENTED: one move with a tractor ready (~33 moves/h net)
 const HATCH_S = 180; // INVENTED: lift a hatch cover onto the quay or back
 const RESTOW_S = 150; // INVENTED: a restow via the quay apron (lift off, land back)
+const RESTOW_BOARD_S = 80; // INVENTED: a restow shifted to another slot on board
+const COVER_GANTRY_S = 2 * (GANTRY_S_PER_BAY + SETTLE_S); // gantry to the next bay and back, twice (off, then fetch for hatch on)
 const YARD_S = 80; // INVENTED: yard machine hands a box over / takes one
 const SLOW_YARD_S = 170; // INVENTED: extra when the yard is digging
 /** One-way tractor time between the yard (west of bay 02) and a bay. INVENTED. */
@@ -36,12 +38,14 @@ export const REALISM = [
   ['SIMPLIFIED', 'Tractors run yard → crane → yard; no dual cycling; one yard at the west end.'],
   ['SIMPLIFIED', 'The dispatcher splits tractors evenly between working cranes (a plausible naive rule, not a real product).'],
   ['REAL', 'Tractors can work in fixed gangs per crane, or be pooled and sent wherever they\'re needed next.'],
+  ['REAL', 'Hatch covers come off onto the quay apron or onto another hatch; a restow can be shifted on board or landed on the quay and put back.'],
+  ['SIMPLIFIED', 'A hatch cover on another bay\'s hatch costs that bay two cover moves, whatever is on its deck.'],
   ['UNVERIFIED', 'Working cranes keep one empty bay between them.'],
   ['INVENTED', 'All times (crane ~110 s a move, gantry 25 s a bay, tractor trips, breakdown length).'],
 ] as const;
 
-export type TaskKind = 'dis' | 'hatchOff' | 'load' | 'hatchOn' | 'restow';
-export interface Task { k: TaskKind; n: number; n0: number; deck: boolean }
+export type TaskKind = 'dis' | 'hatchOff' | 'load' | 'hatchOn' | 'restow' | 'extra';
+export interface Task { k: TaskKind; n: number; n0: number; deck: boolean; /** 'extra': seconds per job, and what it is */ s?: number; what?: string }
 export interface Bay {
   i: number;
   tasks: Task[]; // in order: deck dis, hatch off, hold dis, hold load, hatch on, deck load (restows go first when accepted)
@@ -51,9 +55,9 @@ export interface Bay {
   late: { eta: number; arrive: number; arrived: boolean; dropped: boolean } | null;
   restow: { n: number; state: 'asked' | 'accepted' | 'declined' | 'expired'; until: number } | null;
 }
-export type Cause = 'tractor' | 'yard' | 'late' | 'blocked' | 'down';
+export type Cause = 'tractor' | 'yard' | 'late' | 'blocked' | 'down' | 'cover';
 export const CAUSE_TEXT: Record<Cause, string> = {
-  tractor: 'waiting for tractors', yard: 'waiting for a slow yard', late: 'waiting for a late box', blocked: 'blocked by another crane', down: 'broken down',
+  tractor: 'waiting for tractors', yard: 'waiting for a slow yard', late: 'waiting for a late box', blocked: 'blocked by another crane', down: 'broken down', cover: 'waiting for room for a hatch cover',
 };
 export interface Crane {
   id: number; name: string;
@@ -102,7 +106,8 @@ export type Cmd =
   | { c: 'go'; crane: number; bay: number } // send a crane to a bay now (the bay moves to the front of its queue)
   | { c: 'place'; crane: number; bay: number; index: number } // put a bay at a place in a crane's queue
   | { c: 'feed'; crane: number } // this crane gets fed first (toggle)
-  | { c: 'restow'; bay: number; accept: boolean }
+  | { c: 'restow'; bay: number; accept: boolean; route?: 'board' | 'quay' } // board: shift on board (one export rolls); quay: land and put back
+  | { c: 'cover'; to: number } // the open hatch-cover call: -1 wait for the apron, else the bay whose hatch takes it
   | { c: 'shortShip'; bay: number }
   | { c: 'callSTS3' }
   | { c: 'gangs'; on: boolean } // tractors in fixed gangs per crane (on) or pooled by the computer (off)
@@ -132,6 +137,16 @@ export class QuaySim {
   /** Tractor-seconds spent idle in the yard while some crane stood waiting for tractors. */
   idleStarved = 0;
   gangMoves = 0;
+  /** Lashing cages on STS1's apron from 23:00 (the gang's guess for clearing them is `said`). */
+  apronBusy: { crane: number; from: number; until: number; said: number; call: number } | null = null;
+  /** The open crane call: STS1 at a bay needs somewhere for its hatch cover. */
+  coverCall: { crane: number; bay: number; since: number } | null = null;
+  coverAns = '';
+  rolled = 0;
+  /** When each move landed, per crane (for the rates in the KPI bar). */
+  moveLog: { t: number; crane: number }[] = [];
+  restowRoute = '';
+  /** Exports rolled to the next call (a restow shifted on board takes their slots). */
   private rng: Rng;
   private events: { t: number; f: () => void; done: boolean }[] = [];
 
@@ -153,7 +168,7 @@ export class QuaySim {
     }
     const mk = (id: number, name: string, pos: number, factor: number, queue: number[]): Crane => ({
       id, name, pos, queue, state: 'idle', cause: null, timer: 0, work: null, factor, feedFirst: false, downUntil: 0, downGuess: 0, arriveAt: 0, moves: 0,
-      waits: { tractor: 0, yard: 0, late: 0, blocked: 0, down: 0 }, busy: 0, blockedBy: -1, blockedSince: 0,
+      waits: { tractor: 0, yard: 0, late: 0, blocked: 0, down: 0, cover: 0 }, busy: 0, blockedBy: -1, blockedSince: 0,
     });
     // The terminal system's split: five bays each, worked west to east. Even by bays, not by moves (imperfect on purpose).
     this.cranes.push(mk(0, 'STS1', 0, r.range(0.95, 1.02), [0, 1, 2, 3, 4]));
@@ -190,6 +205,11 @@ export class QuaySim {
       const b = this.bays[cand];
       b.restow = { n: 3, state: 'asked', until: this.t + 30 * 60 };
       say('Line', `Northline asks for 3 restows in bay ${BAY_LABEL(cand)} before you load its deck. They pay per move. Answer by ${clock(this.t + 30 * 60)}.`, 'warn', cand);
+    });
+    const apronFor = r.int(12, 28);
+    at(60, () => {
+      this.apronBusy = { crane: 0, from: this.t, until: 0, said: 15 * 60, call: apronFor * 60 };
+      say('Lashing', 'Lashing gang: our cages are on STS1\'s apron while we work the deck. Shout if you need the space.', 'info', undefined, 0);
     });
     const downAt = r.int(105, 125), downFor = r.int(15, 55);
     at(downAt, () => {
@@ -237,9 +257,37 @@ export class QuaySim {
         b.restow.state = cmd.accept ? 'accepted' : 'declined';
         if (cmd.accept) {
           // Restows go before the deck loads (the line wants the boxes moved before more go on top).
-          b.tasks.splice(b.tasks.length - 1, 0, { k: 'restow', n: b.restow.n, n0: b.restow.n, deck: true });
+          const route = cmd.route ?? 'quay';
+          this.restowRoute = route;
+          b.tasks.splice(b.tasks.length - 1, 0, { k: 'restow', n: b.restow.n, n0: b.restow.n, deck: true, s: route === 'board' ? RESTOW_BOARD_S : RESTOW_S });
+          if (route === 'board') {
+            // Shifted into slots planned for exports: those exports roll to the next call.
+            const last = b.tasks[b.tasks.length - 1]; const k = Math.min(b.restow.n, Math.max(0, last.n - 1));
+            last.n -= k; last.n0 -= k; b.total -= k; this.rolled += k;
+          }
           this.say('Line', `Northline: thanks, ${b.restow.n} restows booked in bay ${BAY_LABEL(cmd.bay)}.`, 'good', cmd.bay);
         } else this.say('Line', `Northline: noted. We'll fix it at the next port and remember this.`, 'warn', cmd.bay);
+        return null;
+      }
+      case 'cover': {
+        const k = this.coverCall;
+        if (!k) return 'No hatch cover call open.';
+        const opt = this.coverOptions().find((o) => o.to === cmd.to);
+        if (!opt) return 'Not an option now.';
+        const b = this.bays[k.bay];
+        this.coverCall = null;
+        if (cmd.to < 0) { this.coverAns = 'waited for the apron'; this.say('STS1', `${this.cranes[k.crane].name} waiting for the lashing gang to clear the apron.`, 'info', k.bay, k.crane); return null; }
+        // Gantry there and back now, and again to fetch it for hatch on: added to this bay.
+        const i = b.tasks.findIndex((x) => x.k === 'hatchOff');
+        b.tasks.splice(i + 1, 0, { k: 'extra', n: 1, n0: 1, deck: true, s: COVER_GANTRY_S, what: `cover to ${BAY_LABEL(cmd.to)} and back` });
+        const j = this.bays[cmd.to];
+        if (opt.cost[cmd.to]) {
+          // The other bay lifts our cover off and back before it can open its own hatch.
+          const at = Math.max(0, j.tasks.findIndex((x) => x.n > 0));
+          j.tasks.splice(at, 0, { k: 'extra', n: 2, n0: 2, deck: true, s: HATCH_S, what: `${BAY_LABEL(k.bay)}'s cover off and on` });
+        }
+        this.coverAns = `on bay ${BAY_LABEL(cmd.to)}'s hatch`;
+        this.say(this.cranes[k.crane].name, `Cover going on bay ${BAY_LABEL(cmd.to)}'s hatch.`, 'info', k.bay, k.crane);
         return null;
       }
       case 'shortShip': {
@@ -416,9 +464,20 @@ export class QuaySim {
     const tk = this.task(bay);
     if (!tk) return;
     const b = this.bays[bay];
-    if (tk.k === 'hatchOff' || tk.k === 'hatchOn' || tk.k === 'restow') {
+    // STS1's apron is full of lashing cages: its next hatch cover has nowhere to go. The crane asks.
+    const ab = this.apronBusy;
+    if (ab && ab.crane === c.id && ab.until && this.t >= ab.until) { this.apronBusy = null; this.coverCall = null; this.say('Lashing', 'Cages off STS1\'s apron.', 'good', undefined, 0); }
+    else if (ab && ab.crane === c.id && tk.k === 'hatchOff' && !b.tasks.some((x) => x.k === 'extra' && x.what?.startsWith('cover'))) {
+      if (!ab.until) {
+        ab.until = this.t + ab.call; ab.said = this.t + 15 * 60;
+        this.coverCall = { crane: c.id, bay, since: this.t };
+        this.say(c.name, `${c.name} at bay ${BAY_LABEL(bay)}: the apron's full of lashing cages, nowhere for the hatch cover. Gang says about 15 minutes. Wait, or put it on another hatch?`, 'warn', bay, c.id);
+      }
+      this.wait(c, 'cover', bay); return; // until the cages go, or the player picks another hatch
+    }
+    if (tk.k === 'hatchOff' || tk.k === 'hatchOn' || tk.k === 'restow' || tk.k === 'extra') {
       c.work = { kind: tk.k, bay, tractor: -1 };
-      c.timer = (tk.k === 'restow' ? RESTOW_S : HATCH_S) * c.factor; c.state = 'work'; c.cause = null;
+      c.timer = (tk.s ?? (tk.k === 'restow' ? RESTOW_S : HATCH_S)) * c.factor; c.state = 'work'; c.cause = null;
       return;
     }
     // A move needs a tractor under the crane: empty to discharge, laden with this bay's box to load.
@@ -455,7 +514,7 @@ export class QuaySim {
     if (w.kind === 'hatchOn') b.hatch = 'on';
     if (w.kind === 'restow') this.restowsPaid++;
     if (w.kind === 'dis' || w.kind === 'load') {
-      b.done++; c.moves++;
+      b.done++; c.moves++; this.moveLog.push({ t: this.t, crane: c.id });
       const tr = this.tractors[w.tractor];
       if (w.kind === 'dis') { tr.laden = true; this.leg(tr, 'toYard', travel(w.bay)); }
       else { tr.laden = false; this.leg(tr, 'toYard', travel(w.bay)); }
@@ -566,7 +625,7 @@ export class QuaySim {
   }
 
   /** Forecast per crane at the current pace: when each queued bay starts and ends (gantry moves included). */
-  plan(c: Crane): { bay: number; start: number; end: number }[] {
+  plan(c: Crane, extra?: Record<number, number>): { bay: number; start: number; end: number }[] {
     const away = c.state === 'away';
     if (away && !this.sts3Called) return [];
     // From when the crane is free: now, when it arrives, or when the engineer said it would be fixed.
@@ -577,13 +636,34 @@ export class QuaySim {
       // The bay the crane is at now starts now (its forecast end moves, its start doesn't).
       const start = k === 0 && !away && c.state !== 'down' && Math.abs(c.pos - bay) < 0.01 ? this.t : t;
       t += Math.abs(bay - pos) * GANTRY_S_PER_BAY + (Math.abs(bay - pos) > 0.01 ? SETTLE_S : 0); pos = bay;
-      t += this.bayTime(bay, c);
+      t += this.bayTime(bay, c) + (extra?.[bay] ?? 0);
+      // A crane waiting for the apron: the forecast includes the gang's guess.
+      if (k === 0 && c.state === 'wait' && c.cause === 'cover' && this.apronBusy?.said && !extra) t += Math.max(0, this.apronBusy.said - this.t);
       out.push({ bay, start, end: t });
     }
     return out;
   }
   /** Forecast finish for a crane. */
-  forecast(c: Crane): number { const p = this.plan(c); return p.length ? p[p.length - 1].end : this.t; }
+  forecast(c: Crane, extra?: Record<number, number>): number { const p = this.plan(c, extra); return p.length ? p[p.length - 1].end : this.t; }
+
+  /** The hatch-cover call's options, each with the seconds it adds to which bays (for the lane preview). */
+  coverOptions(): { to: number; label: string; cost: Record<number, number> }[] {
+    const k = this.coverCall; if (!k) return [];
+    const wait = Math.max(60, (this.apronBusy?.said ?? this.t) - this.t);
+    const out: { to: number; label: string; cost: Record<number, number> }[] = [{ to: -1, label: 'Wait for the apron', cost: { [k.bay]: wait } }];
+    for (const j of [k.bay - 1, k.bay + 1]) {
+      const b = this.bays[j];
+      if (!b || b.hatch !== 'on') continue; // nothing to land on: no hold, or its hatch is open
+      const busy = this.remaining(j) > 0 && b.tasks.some((x) => x.k === 'hatchOff' && x.n > 0);
+      out.push({ to: j, label: `On bay ${BAY_LABEL(j)}'s hatch`, cost: { [k.bay]: COVER_GANTRY_S, ...(busy ? { [j]: 2 * HATCH_S } : {}) } });
+    }
+    return out;
+  }
+  /** The restow request's options and their cost in seconds to the bay. */
+  restowOptions(bay: number): { route: 'board' | 'quay'; cost: Record<number, number> }[] {
+    const n = this.bays[bay].restow?.n ?? 0;
+    return [{ route: 'board', cost: { [bay]: n * RESTOW_BOARD_S } }, { route: 'quay', cost: { [bay]: n * RESTOW_S } }];
+  }
   /** When a crane can start work: now, or when it arrives / is fixed (as far as the player knows). */
   freeAt(c: Crane): number { return c.state === 'away' ? (this.sts3Called ? c.arriveAt : Math.max(this.t, START + 90 * 60) + 30 * 60) : c.state === 'down' ? Math.max(this.t + 60, c.downGuess) : this.t; }
   /** Rough time a crane needs for what's left in a bay (with the tractor supply it can expect). */
@@ -592,7 +672,7 @@ export class QuaySim {
     for (const x of this.bays[bay].tasks) {
       if (x.n <= 0) continue;
       if (x.k === 'dis' || x.k === 'load') s += x.n * CYCLE_S * c.factor * this.feedPenalty(bay, c);
-      else s += x.n * (x.k === 'restow' ? RESTOW_S : HATCH_S) * c.factor;
+      else s += x.n * (x.s ?? (x.k === 'restow' ? RESTOW_S : HATCH_S)) * c.factor;
     }
     return s;
   }
@@ -604,7 +684,21 @@ export class QuaySim {
     return Math.max(1, need / share);
   }
 
-  shipForecast(): number { return Math.max(...this.cranes.map((c) => this.forecast(c))); }
+  shipForecast(extra?: Record<number, number>): number { return Math.max(...this.cranes.map((c) => this.forecast(c, extra))); }
+  /** Moves per hour over the last `win` seconds: the whole berth, or one crane (gross crane rate). */
+  rate(crane = -1, win = 1800): number {
+    const from = Math.max(START, this.t - win), span = Math.max(600, this.t - from);
+    return Math.round((this.moveLog.filter((m) => m.t >= from && (crane < 0 || m.crane === crane)).length * 3600) / span);
+  }
+  /** Crane intensity: crane-hours of work left over the long crane's hours left (how many cranes the rest really keeps busy). */
+  intensity(): number {
+    const end = this.shipForecast(), left = end - this.t;
+    if (left < 60) return 0;
+    return Math.round((this.cranes.reduce((a, c) => a + Math.max(0, this.forecast(c) - Math.max(this.t, this.freeAt(c))), 0) / left) * 10) / 10;
+  }
+  movesLeft(): number { return this.bays.reduce((a, b) => a + b.tasks.filter((x) => x.k === 'dis' || x.k === 'load').reduce((q, x) => q + x.n, 0), 0); }
+  /** The crane that finishes last: it sets when the ship can sail (the "long crane"). */
+  longCrane(extra?: Record<number, number>): Crane { return this.cranes.reduce((a, c) => (this.forecast(c, extra) > this.forecast(a, extra) ? c : a)); }
 
   private finish(): void {
     this.done = true; this.sailed = this.t;
@@ -626,7 +720,7 @@ export class QuaySim {
     const g = {
       schedule: grade(late, 0, 20, 45),
       cost: grade(gangH, 15, 16, 17),
-      customers: this.shortShipped === 0 && lineMood >= 0 ? (lineMood > 0 ? 'A' : 'B') : this.shortShipped === 0 || lineMood > 0 ? 'C' : 'D',
+      customers: this.shortShipped === 0 && lineMood >= 0 ? (lineMood > 0 && !this.rolled ? 'A' : 'B') : this.shortShipped === 0 || lineMood > 0 ? 'C' : 'D',
     };
     const pts = { A: 4, B: 3, C: 2, D: 1 } as const;
     // Schedule points slide with the minutes late (a letter alone would rate 50 and 100 min late the same).

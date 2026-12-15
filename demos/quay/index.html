@@ -66,6 +66,17 @@
   .gang { display: inline-flex; align-items: center; gap: 3px; } .gang button { padding: 0 6px; font-size: 13px; line-height: 18px; } .gang b { min-width: 12px; text-align: center; font-variant-numeric: tabular-nums; }
   .tmode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 0 var(--head); font-size: 12px; color: var(--dim); }
   .sw { display: inline-flex; } .sw button { border-radius: 0; padding: 2px 8px; font-size: 12px; } .sw button:first-child { border-radius: 6px 0 0 6px; } .sw button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .kpis { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; display: flex; flex-direction: column; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kpi small { color: var(--dim); font-size: 11px; } .kpi b { font-size: 14px; white-space: nowrap; }
+  .kpi.ok { border-color: #2f7a55; } .kpi.ok b { color: var(--ok); } .kpi.bad { border-color: var(--bad); } .kpi.bad b { color: #ffb79f; }
+  .dl { color: var(--warn); font-weight: 800; }
+  .lane.long .lhead { box-shadow: inset 0 0 0 1px var(--c); } .lane.long .track { border-color: var(--c); border-width: 2px; }
+  .lc { background: var(--c); color: #0f1418; border-radius: 3px; padding: 0 4px; font-size: 10px; letter-spacing: .04em; }
+  .chip i.add { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, #f0b84a99 0 4px, transparent 4px 8px); border-left: 2px solid var(--warn); }
+  .chip.pv { border-color: var(--warn); }
+  button.opt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 1px; } button.opt small { font-size: 11px; color: #b9c6d0; } button.opt small.nt { color: var(--dim); }
+  button.opt .bad { color: #ffb79f; } button.opt .ok { color: var(--ok); }
   .lanehint { font-size: 12px; color: var(--dim); margin: 2px 0 0 var(--head); }
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
@@ -112,6 +123,7 @@
     #autoP::before { content: 'Auto-pause'; } #autoP span { display: none; }
     #lanes { max-height: none; }
     .lhead .st { font-size: 11px; }
+    .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
     .gang button { padding: 0 4px; } .lhead .nm { gap: 4px; }
   }
 </style>

@@ -10,6 +10,8 @@ function smart(s: QuaySim, check?: () => void): void {
     const ask = s.bays.find((b) => b.restow?.state === 'asked'); if (ask) s.command({ c: 'restow', bay: ask.i, accept: false });
     for (const c of s.cranes) if (c.state === 'wait' && c.cause === 'late' && c.queue.length > 1) s.command({ c: 'place', crane: c.id, bay: c.queue[0], index: 1 });
     if (s.cranes[1].state === 'down' && !s.sts3Called) s.command({ c: 'callSTS3' });
+    // The hatch-cover call: the option that finishes the ship soonest.
+    if (s.coverCall) { const o = s.coverOptions().sort((x, y) => s.shipForecast(x.cost) - s.shipForecast(y.cost))[0]; s.command({ c: 'cover', to: o.to }); }
     // Blocked for a while: give the bay to the crane in the way (what the driver's radio call suggests).
     for (const c of s.cranes) if (c.blockedBy >= 0 && s.t - c.blockedSince > 200 && c.queue.length) {
       const by = s.cranes[c.blockedBy]; s.command({ c: 'place', crane: by.id, bay: c.queue[0], index: by.queue.length });
