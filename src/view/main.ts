@@ -560,6 +560,22 @@ window.addEventListener('pagehide', doAutosave);
 function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
 const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)', toQueue: 'yard queue', inQueue: 'yard queue (first)' };
 
+/**
+ * Text in the UI is always selectable (owner rule). Panels re-render often, so a part is not redrawn while the
+ * pointer is pressed in it or while a text selection sits in it; it catches up as soon as the selection goes.
+ */
+let pressed: HTMLElement | null = null;
+addEventListener('pointerdown', (e) => { pressed = e.target as HTMLElement; }, true);
+addEventListener('pointerup', () => { setTimeout(() => { pressed = null; }, 0); }, true);
+addEventListener('pointercancel', () => { pressed = null; }, true);
+function held(el: Element): boolean {
+  if (pressed && el.contains(pressed)) return true;
+  const s = getSelection();
+  return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
+}
+/** Write text only when it changed and the player isn't selecting in it. */
+function putText(el: HTMLElement, t: string): void { if (el.textContent !== t && !held(el)) el.textContent = t; }
+
 let panelHtml = { c: '', i: '' };
 let tickerCache = '';
 let infoHtml = '';
@@ -568,7 +584,7 @@ function renderInfo(): void {
   const html = info && game ? inspectHtml(game.sim, info, TSTATE) : null;
   if (!html) { if (info) info = null; el.hidden = true; infoHtml = ''; return; }
   const full = `<button class="x" data-action="view.infoClose" aria-label="Close">×</button>${html}`;
-  if (full !== infoHtml) { el.innerHTML = full; infoHtml = full; }
+  if (full !== infoHtml && !held(el)) { el.innerHTML = full; infoHtml = full; }
   el.hidden = false;
 }
 
@@ -582,20 +598,20 @@ const TSTATE: Record<string, string> = {
 function renderPanel(force = false): void {
   if (!game) return;
   const sim = game.sim;
-  $('clock').textContent = hhmmss(sim.t);
+  putText($('clock'), hhmmss(sim.t));
   renderInfo();
   if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; }
   const role = sim.scenario.stint?.role;
   let c = '';
   const hud = sim.scenario.stint ? stintHud() : '';
-  if (hud !== hudHtml) { $('hud').innerHTML = hud; hudHtml = hud; }
+  if (hud !== hudHtml && !held($('hud'))) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
   else if (role === 'yard') { yardUi.paused = game.paused; c += yardConsoleHtml(sim, yardUi, renderer.hl); }
   const pb = pulseHtml(sim, pulseOpen);
-  if (pb !== pulseCache) { $('pulse').innerHTML = pb; pulseCache = pb; }
+  if (pb !== pulseCache && (force || !held($('pulse')))) { $('pulse').innerHTML = pb; pulseCache = pb; }
   const i = radioHtml(sim) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml() : vesselInfo() + (sim.landside ? truckTable() : '') + logHtml());
   const tk = tickerHtml(sim);
-  if (tk !== tickerCache) { $('ticker').innerHTML = tk; tickerCache = tk; }
+  if (tk !== tickerCache && !held($('ticker'))) { $('ticker').innerHTML = tk; tickerCache = tk; }
   const pc = $('pc'), pi = $('pi');
   if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; }
   if (role === 'gate') {
@@ -606,7 +622,7 @@ function renderPanel(force = false): void {
       if (card) { card.classList.add('fresh'); requestAnimationFrame(() => captureCard('first')); }
     }
   }
-  if (i !== panelHtml.i) {
+  if (i !== panelHtml.i && (force || !held(pi))) {
     const scrollWi = pi.querySelector('.wis')?.scrollTop ?? null;
     pi.innerHTML = i; panelHtml.i = i;
     const wis = pi.querySelector('.wis') as HTMLElement | null;
@@ -633,11 +649,9 @@ function patchChildren(el: HTMLElement, html: string, force = false): void {
     el.replaceChildren(...next);
   } else {
     // Leave a part alone while the player has text selected in it (copying a box number); it catches up after.
-    const sel = window.getSelection();
-    const held = sel && !sel.isCollapsed && sel.anchorNode ? sel.anchorNode : null;
     nextHtml.forEach((h, i) => {
       if (h === old[i]) return;
-      if (held && el.children[i].contains(held)) { nextHtml[i] = old[i]; return; }
+      if (held(el.children[i])) { nextHtml[i] = old[i]; return; }
       el.children[i].replaceWith(next[i]);
     });
   }
