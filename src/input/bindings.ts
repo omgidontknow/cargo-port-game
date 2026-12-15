@@ -12,11 +12,18 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
     return el && !(el as HTMLButtonElement).disabled ? el : null;
   };
   let down: { attr: string; x: number; y: number } | null = null;
+  // A tap on nothing in particular (panel background, empty space) deselects: "click away".
+  const BLANK_SKIP = 'button, input, select, textarea, a, label, [role="button"], [data-term], canvas, #info, #tip, #dev, #sheet, dialog';
+  let blank: { x: number; y: number } | null = null;
   root.addEventListener('pointerdown', (e) => {
     const el = actionAt(e.target);
     down = el ? { attr: el.dataset.action!, x: e.clientX, y: e.clientY } : null;
+    blank = !el && !(e.target as HTMLElement | null)?.closest?.(BLANK_SKIP) ? { x: e.clientX, y: e.clientY } : null;
   });
   root.addEventListener('pointerup', (e) => {
+    const b = blank;
+    blank = null;
+    if (b && Math.hypot(e.clientX - b.x, e.clientY - b.y) <= 12 && window.getSelection()?.isCollapsed !== false) actions.trigger('ui.deselect', {}, e.pointerType || 'pointer');
     const d = down;
     down = null;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;

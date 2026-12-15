@@ -410,4 +410,8 @@ body.isPaused #pausePill { display: block; }
   .ptiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pt.k-ship { grid-column: span 2; }
 }
-.q.qnow { padding-right: 6px; min-height: 28px; box-sizing: border-box; }
+.q { min-height: 30px; box-sizing: border-box; }
+.q.qnow { padding-right: 6px; }
+/* Now and Queued share a label column, so the now chip and the first queued chip start at the same x. */
+.nowcard .orow { display: grid; grid-template-columns: 72px 1fr; align-items: baseline; }
+.nowcard .orow > b { line-height: 34px; }

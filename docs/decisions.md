@@ -275,3 +275,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - **Blocked cranes**: a crane blocked for 3 min says so on the radio, naming the crane in the way and the fix. The game never re-splits by itself.
 - **Every call that pauses gets a card** (owner: paused on the slow-yard call, "not clear what I'm supposed to do"). The card says what the call means for the ship, gives the options as buttons (slow yard: work those bays later or leave the plan; blocked crane: give the bay to the crane in the way; late box: wait or sail without it), and offers "Carry on". Cards show the yard's guessed end time, not the true one.
 - Tags: REAL for the shared rail and no passing, the slowest crane deciding the finish, deck/hatch/hold order, restows and short-shipping. SIMPLIFIED for the tractor cycle and the even-split dispatcher. UNVERIFIED for one bay between working cranes. INVENTED for all times. Shown on the brief.
+
+## 2026-12-15 · Click away deselects (owner request)
+- A new action, `ui.deselect`, fires on a tap that starts and ends on nothing interactive (not a button, input, link, role="button" row, term, canvas, the info card or a sheet), with no text selected. It clears the yard console's picks (job, source stack, order, trace). The map keeps its own tap handling, and the gate console always shows one lane's truck, so neither changes.
