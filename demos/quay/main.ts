@@ -209,7 +209,7 @@ function lanes(): void {
   for (const c of sim.cranes) {
     const away = c.state === 'away';
     if (away && !sim.sts3Called && sim.t < START + 90 * 60 && c.id === 2) {
-      h += `<div class="lane" style="--c:${CRANE_COL[2]}"><div class="lhead"><span class="nm">STS3</span><span class="st">on berth 2 · free from 23:30</span></div><div class="track" style="opacity:.5"></div></div>`;
+      h += `<div class="lane" style="--c:${CRANE_COL[2]}"><div class="lhead"><span class="nm">STS3</span><span class="st">on berth 2</span><span class="st">free from 23:30</span></div><div class="track" style="opacity:.5"></div></div>`;
       continue;
     }
     const plan = sim.plan(c), fc = sim.forecast(c);
