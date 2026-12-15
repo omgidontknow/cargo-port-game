@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Text is always selectable (owner rule)
+- The clock, terminal bar, pulse, ticker, inspector and radio/log panel no longer redraw while you press in them or while text is selected in them, and the clock only rewrites when it changes. Console parts already skipped redraws under a selection; they now also hold while the pointer is down and when the selection ends inside them. Added to the polish bar in CLAUDE.md.
+
 ### Yard console: orders and tooltips (owner requests)
 - New "RS1 orders · now and queued" heading over the Now and Queued box. Codex: Orders (the moves you give your machine; TP jobs are what vehicles ask for).
 - Tap the Now line to show the move in progress on the block plan, like a queued order.

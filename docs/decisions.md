@@ -267,3 +267,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-15 · Phase 2 becomes "running the ship" (owner: likes the quay demo's mechanic; proceed with that part of the plan, don't merge the demo)
 - The crane demo (`demos/crane/`) was binned and replaced on the branch preview by a quay supervisor demo (`demos/quay/`): the player splits and orders bays between cranes on crane lanes (a timeline per crane against the berth window), picks which crane is fed first, and answers calls (slow yard, late reefer, restow request, breakdown with an overtime crane on offer) with cards that pause the game; the debrief says where the time went.
 - Phase 2 builds that live crane-split control into the game on the real map and sim, in place of the crane driver and hand-dispatcher stints. Planning the split before arrival stays in Phase 5. This reorders `05_BUILD_PLAN`, flagged in the plan (§1) for the owner. The old Q1–Q6 are superseded by Q1–Q4 in `docs/plans/PHASE2_PLAN.md`.
+
+## 2026-12-15 · Selectable text is a standing rule (owner request)
+- Added to CLAUDE.md's polish bar. In the main game: a held() check (pointer down in the element, or the selection's anchor or focus inside it) on every periodic panel write; text writes only when changed. Renders forced by the player's own action still redraw. Checked by drag-selecting in each panel of the gate and yard stints while the game runs: the selection survives 2 s of redraws.
+
