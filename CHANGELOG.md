@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Shift manager: boom fix, re-split on breakdown, the 20 min before sailing shaded (owner reports)
+- Fixed: a crossing crane held up on the way (blocked, or no bay yet) kept lowering and raising its boom ("boom up" over and over). The boom now goes up once per crossing.
+- When a crane breaks down, the berth supervisor re-splits on the engineer's guess. A broken crane can't move out of the way, so the cranes either side can only take bays they can reach: in a case like STS4 broken at K10, STS3 can't take K10 or K12 (cranes can't pass).
+- The ~20 min between a ship's last box and her sailing (lashing checks, pilot, lines off) is shaded amber on her lanes, so a forecast ending inside it reads as late even when it's before the tide line.
+
 ### Shift manager: clearer crane options (owner request)
 - Every crane option names the crane and where it goes: "Move STS2 across to berth 2 (Kestrel)", "Park STS2 (off the Star)", "Man STS4 on berth 2 (Kestrel)", "Call the overtime gang to man STS4 on berth 2 (Kestrel)".
 - Lane heads read "on S02 · done by ~03:10"; slightly wider on desktop so it fits.

@@ -115,6 +115,7 @@
   .prio { display: inline-flex; }
   /* After the tide: the berth can't sail for ~12½ h. Blue stripes from the tide line to the end of the view. */
   .tidegone { position: absolute; top: 0; bottom: 0; right: 0; z-index: 0; border-left: 2px solid #5aa9e6; background: repeating-linear-gradient(135deg, rgba(90,169,230,.20) 0 6px, transparent 6px 12px); color: #a9d4f5; font-size: 11px; font-weight: 600; padding: 2px 5px; overflow: hidden; white-space: nowrap; cursor: help; pointer-events: auto; }
+  .prepzone { position: absolute; top: 0; bottom: 0; z-index: 0; background: repeating-linear-gradient(90deg, rgba(240,184,74,.16) 0 2px, transparent 2px 6px), rgba(240,184,74,.07); border-left: 2px dashed #e8643c; cursor: help; pointer-events: auto; }
   .axis em.tl { color: #8cc8f2; font-style: normal; font-weight: 600; }
   /* Four lanes and three headings must fit above the quay: slimmer lanes than the one-ship demo. */
   #lanes { max-height: 60%; } .lane { height: 50px; margin: 4px 0; } .lane.parked { height: 40px; } .chip { top: 5px; bottom: 5px; }

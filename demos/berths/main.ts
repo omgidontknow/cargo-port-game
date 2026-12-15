@@ -211,7 +211,7 @@ function draw(): void {
   // Cranes: legs on the rail, boom over the ship (raised while crossing), trolley moving when working.
   for (const c of sim.cranes) {
     const cx = bx(c.pos), col = CRANE_COL[c.id], lw = P * 0.42, sel = c.id === selCrane;
-    const up = c.state === 'boom' || (c.crossing && (c.state === 'gantry' || c.state === 'settle')) || c.state === 'parked' || c.state === 'parking' || c.state === 'manning';
+    const up = c.state === 'boom' || (c.crossing && (c.boomUp || c.state === 'gantry' || c.state === 'settle')) || c.state === 'parked' || c.state === 'parking' || c.state === 'manning';
     ctx.globalAlpha = c.state === 'parked' ? 0.08 : 0.16; ctx.fillStyle = col; ctx.fillRect(cx - lw, (up ? Y.deck : Y.hullTop) - 2, lw * 2, Y.rail - (up ? Y.deck : Y.hullTop) + 8); ctx.globalAlpha = 1;
     ctx.strokeStyle = c.state === 'parked' ? '#5d6a73' : col; ctx.lineWidth = 3;
     const top = up ? Y.deck : Y.hullTop - 6;
@@ -316,6 +316,11 @@ function lanes(): void {
         const f = sim.sailAt(ship.id);
         if (isFinite(f)) h += `<div class="vline done ${f > ship.deadline ? 'bad' : 'ok'}" style="left:${pct(lb(f))}%" title="${ship.name}: last box forecast ~${clock(lb(f))}"></div>`;
         h += `<div class="vline" style="left:${pct(lastBy(ship))}%" title="${ship.name}: last box by ${clock(lastBy(ship))} (${sailWhy(ship)})"></div>`;
+      }
+      // The ~20 min between the last box and sailing (lashing checks, pilot, lines off): no crane work fits here.
+      if (ship && !ship.sailed && pct(lastBy(ship)) < 100) {
+        const tip = `${prepM} min before ${ship.name} ${ship.kind === 'tide' ? 'is off the berth for the tide' : 'sails'} (${clock(ship.deadline)}): lashing checks, pilot aboard, lines off. Her cranes must be finished by ${clock(lastBy(ship))}, before this starts.`;
+        h += `<div class="prepzone" style="left:${pct(lastBy(ship))}%;width:${Math.max(0, pct(ship.deadline) - pct(lastBy(ship)))}%" data-tip="${tip}"></div>`;
       }
       // Tide-bound: once the tide has gone, no sailing until the next one (~12½ h). The closed period is striped blue.
       if (ship && ship.kind === 'tide' && !ship.sailed && pct(ship.deadline) < 100) {

@@ -89,6 +89,8 @@ export interface Crane {
   manAt: number; // 'manning': when its gang arrives
   /** Crossing between berths: the boom goes down again on arrival. */
   crossing: boolean;
+  /** The boom is up for this crossing (raised once, lowered on arrival). */
+  boomUp: boolean;
   parkWest: boolean;
   moves: number;
   waits: Record<Cause, number>;
@@ -167,7 +169,7 @@ export class BerthSim {
     mkShip(1, 'MV Kestrel', 'K', 'Skerry Feeders', 2, 6, 11, START + 5 * 3600, 'tide', 12, 18);
     const mk = (id: number, pos: number, berth: 0 | 1 | 2, factor: number): Crane => ({
       id, name: `STS${id + 1}`, pos, berth, queue: [], state: berth ? 'idle' : 'parked', cause: null, timer: 0, work: null, factor,
-      downUntil: 0, downGuess: 0, manAt: 0, crossing: false, parkWest: false, moves: 0, waits: { tractor: 0, blocked: 0, down: 0 }, blockedBy: -1, blockedSince: 0,
+      downUntil: 0, downGuess: 0, manAt: 0, crossing: false, boomUp: false, parkWest: false, moves: 0, waits: { tractor: 0, blocked: 0, down: 0 }, blockedBy: -1, blockedSince: 0,
     });
     this.cranes.push(mk(0, 1, 1, r.range(0.95, 1.03)), mk(1, 5, 1, r.range(0.97, 1.06)), mk(2, 12, 2, r.range(1.08, 1.15)), mk(3, parkPos(3, false), 0, r.range(0.95, 1.02)));
     for (let k = 0; k < nTractors; k++) {
@@ -215,6 +217,10 @@ export class BerthSim {
     c.state = 'down'; c.downUntil = this.t + forS; c.downGuess = this.t + 30 * 60;
     c.work = null; // the move in hand stops; its tractor waits under the crane
     this.say(c.name, `${c.name}: hoist fault. Engineer says 20 to 40 minutes.`, 'bad', c.id);
+    // The berth supervisor re-splits on the engineer's guess: bays the other cranes can reach may move to them.
+    const before = c.queue.length;
+    if (c.berth) this.resplit(c.berth);
+    if (c.queue.length < before) { this.say('Planner', `Berth ${c.berth} supervisor: ${before - c.queue.length} of ${c.name}'s bays moved to the other crane${this.cranes.filter((o) => o.berth === c.berth).length > 2 ? 's' : ''} while it's fixed.`, 'info', undefined, this.shipOn(c.berth)?.id); this.radio[this.radio.length - 1].fyi = true; }
   }
   private devCall(ev: DevCall): string | null {
     if (ev === 'tide') { if (this.ships[1].sailed) return 'Kestrel has sailed.'; this.evTide(-20); return null; }
@@ -273,6 +279,7 @@ export class BerthSim {
         const from = c.berth as 1 | 2, to = from === 1 ? 2 : 1;
         c.berth = to; this.crossings++;
         // The move in hand finishes first; then boom up, gantry across, boom down.
+        if (!c.crossing) c.boomUp = false;
         c.crossing = true; c.queue = [];
         this.resplit(from); this.resplit(to);
         this.say('Planner', `${c.name} crossing to berth ${to} (${this.shipOn(to)?.name ?? 'empty'}): boom up, gantry, boom down. About ${Math.round((2 * BOOM_S + Math.abs(c.pos - (c.queue.length ? this.bays[c.queue[0]].pos : c.pos)) * GANTRY_S_PER_BAY) / 60)} min.`, 'info', c.id);
@@ -341,7 +348,7 @@ export class BerthSim {
     if (c.state === 'down') t = Math.max(this.t, c.downGuess);
     if (c.work) t += Math.max(0, c.timer);
     if (c.state === 'boom') t += c.timer;
-    if (c.crossing) t += (c.state === 'boom' ? 0 : BOOM_S) + BOOM_S;
+    if (c.crossing) t += (c.state === 'boom' || c.boomUp ? 0 : BOOM_S) + BOOM_S;
     if (c.state === 'settle') t += c.timer;
     return t;
   }
@@ -354,8 +361,16 @@ export class BerthSim {
     const k = specs.length;
     if (!k) return { groups: [], finish: bays.length ? Infinity : this.t, ends: [] };
     const n = bays.length;
+    // A broken-down crane can't move out of the way: the cranes either side can only reach bays up to GAP from it.
+    const reach = specs.map((_, i) => {
+      let lo = -Infinity, hi = Infinity;
+      specs.forEach((o, j) => { if (j === i || o.c.state !== 'down') return; if (j > i) hi = Math.min(hi, o.c.pos - GAP * (j - i)); else lo = Math.max(lo, o.c.pos + GAP * (i - j)); });
+      return [lo, hi];
+    });
     const cost = (s: Spec, from: number, to: number): number => {
       if (from >= to) return s.avail;
+      const [lo, hi] = reach[specs.indexOf(s)];
+      for (let j = from; j < to; j++) if (this.bays[bays[j]].pos < lo - 1e-6 || this.bays[bays[j]].pos > hi + 1e-6) return Infinity;
       let t = s.avail + Math.abs(s.pos - this.bays[bays[from]].pos) * GANTRY_S_PER_BAY + (Math.abs(s.pos - this.bays[bays[from]].pos) > 1e-6 ? SETTLE_S : 0);
       for (let j = from; j < to; j++) {
         if (j > from) t += (this.bays[bays[j]].pos - this.bays[bays[j - 1]].pos) * GANTRY_S_PER_BAY + SETTLE_S;
@@ -644,14 +659,15 @@ export class BerthSim {
       return;
     }
     // Crossing to the other berth: the boom goes up before the long gantry.
-    if (c.crossing && c.state !== 'boom' && c.state !== 'gantry' && c.state !== 'settle' && c.state !== 'wait') { c.state = 'boom'; c.timer = BOOM_S; return; }
-    if (c.state === 'boom') { c.timer -= DT; if (c.timer > 0) return; c.state = 'idle'; }
+    // Raised once per crossing: a crane held up on the way (blocked, no bay yet) keeps its boom up.
+    if (c.crossing && !c.boomUp && c.state !== 'boom') { c.state = 'boom'; c.timer = BOOM_S; return; }
+    if (c.state === 'boom') { c.timer -= DT; if (c.timer > 0) return; c.state = 'idle'; c.boomUp = true; }
     const bay = c.queue.length ? c.queue[0] : -1;
     if (bay < 0) {
       c.state = 'idle'; c.cause = null;
       const to = Math.max(this.wantLo(c), Math.min(c.pos, this.wantHi(c)));
       if (Math.abs(to - c.pos) > 1e-6) this.gantry(c, to, lo, hi);
-      if (c.crossing && Math.abs(to - c.pos) < 1e-6) c.crossing = false;
+      if (c.crossing && Math.abs(to - c.pos) < 1e-6) { c.crossing = false; c.boomUp = false; } // arrived with no bay yet: boom down while it waits (part of the settle on its next bay)
       return;
     }
     const bp = this.bays[bay].pos;
@@ -670,7 +686,7 @@ export class BerthSim {
       }
       return;
     }
-    if (c.state === 'gantry') { c.state = 'settle'; c.timer = SETTLE_S + (c.crossing ? BOOM_S : 0); c.crossing = false; }
+    if (c.state === 'gantry') { c.state = 'settle'; c.timer = SETTLE_S + (c.crossing && c.boomUp ? BOOM_S : 0); c.crossing = false; c.boomUp = false; }
     if (c.state === 'settle') { c.timer -= DT; if (c.timer > 0) return; c.state = 'idle'; }
     const b = this.bays[bay];
     const kind: 'dis' | 'load' = b.dis > 0 ? 'dis' : 'load';
