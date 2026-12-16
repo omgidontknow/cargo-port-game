@@ -13,6 +13,12 @@
   - each failure reported with scenario, seed, game time and violation.
 - **Regression seeds** (`tests/regressions.ts`): every seed that ever failed, run by the quick soak and CI.
 
+## Carried in (2026-12-16 evening): the held batch
+The branch holds #35, #36, #22, #24, the "Why this box?" note, soak in CI and rail fixes, not yet on main. Blocked:
+- convoys off: heavy fuzz still finds 3 h rail blocks (soak-cranes seed 21 at fuzz ×4), and the forecast gate sits at 79% (needs 80%);
+- convoys on: the rail is clean but the forecast gate fails (71%): the forecast doesn't see the end-of-ship yard feed limit (BACKLOG #37).
+Overnight, first: build #37, make the rail clean with convoys on (seed 21 heavy fuzz becomes a regression seed first), switch convoys and fixed-tractor fairness back on, then merge only if everything is green. The sweep then runs on that.
+
 ## After the code word (overnight, in this order)
 1. **Freeze point.** Note `main`'s ref. Everything below runs against it on a new branch.
 2. **Start sweep #1** in CI on that ref.
