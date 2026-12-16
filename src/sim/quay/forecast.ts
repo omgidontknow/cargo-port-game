@@ -63,15 +63,17 @@ function workingNow(sim: Sim): number {
  * finish or break down, the pool spreads over fewer cranes and its waits for tractors shrink; its own cycle doesn't.
  * Gangs of fixed sizes don't move between cranes.
  */
-export function cranePlans(sim: Sim): CranePlan[] {
+export function cranePlans(sim: Sim, preview?: { pos: number; to: number }): CranePlan[] {
   const call = sim.calls[sim.activeCall];
   const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr) }));
   if (!call || call.status !== 'working') return plans;
+  const lists = sim.cranes.map((cr) => remaining(sim, cr));
+  if (preview) movePreview(sim, lists, preview.pos, preview.to);
   // Items per crane, in order.
-  const items: Item[][] = sim.cranes.map((cr) => {
+  const items: Item[][] = sim.cranes.map((cr, k) => {
     const out: Item[] = [];
     let x = cr.x, last = -1;
-    for (const id of remaining(sim, cr)) {
+    for (const id of lists[k]) {
       const w = sim.wis[id], pos = call.bays[w.bay].pos;
       if (pos !== last) {
         const r = posRange(call, pos), px = (r.lo + r.hi) / 2;
@@ -121,6 +123,24 @@ export function cranePlans(sim: Sim): CranePlan[] {
     t += dt;
   }
   return plans;
+}
+
+/** What-if (the drag preview): move a position's instructions to crane `to`, keeping its run west to east. View-safe: copies only. */
+function movePreview(sim: Sim, lists: number[][], pos: number, to: number): void {
+  const call = sim.calls[sim.activeCall];
+  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const from = lists.findIndex((l) => l.some((id) => posOf(id) === pos));
+  if (from < 0 || from === to || !lists[to]) return;
+  const ids = lists[from].filter((id) => posOf(id) === pos);
+  lists[from] = lists[from].filter((id) => posOf(id) !== pos);
+  const dst = lists[to], cr = sim.cranes[to];
+  // The position in hand (if any) stays first; the rest go west to east. Behind a started crane: at the end.
+  const startedAt = (cr.seqIdx > 0 || cr.wi >= 0) && dst.length ? posOf(dst[0]) : -1;
+  if (startedAt >= 0 && pos < startedAt) { lists[to] = dst.concat(ids); return; }
+  const inHand = cr.wi >= 0 && dst.length ? posOf(dst[0]) : -1;
+  const keep = dst.filter((id) => posOf(id) === inHand), rest = dst.filter((id) => posOf(id) !== inHand).concat(ids);
+  const order = [...new Set(rest.map(posOf))].sort((a, b) => a - b);
+  lists[to] = keep.concat(...order.map((p) => rest.filter((id) => posOf(id) === p)));
 }
 
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */

@@ -61,6 +61,12 @@ export type Command =
   | { type: 'DEV_CALL_CRANE'; crane: number }
   /** Dev/testing: hand a whole, untouched bay position to a neighbouring crane. */
   | { type: 'DEV_MOVE_POS'; pos: number; crane: number }
+  /** Player (step B, B7): drag a bay position to the neighbouring crane. The split becomes yours. */
+  | { type: 'MOVE_POS'; pos: number; crane: number }
+  /** Player: hand the split back to the berth supervisor. */
+  | { type: 'SPLIT_AUTO' }
+  /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
+  | { type: 'DEV_SUPERVISOR'; on: boolean }
   /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or gangs (sizes per crane, or even). */
   | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'gangs'; favour?: number; gangs?: number[] };
 
@@ -347,9 +353,20 @@ export class Sim {
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
       this.joinCrane(cr);
     }
-    if (c.type === 'DEV_MOVE_POS') {
-      const err = this.movePosition(c.pos, c.crane);
+    if (c.type === 'DEV_MOVE_POS' || c.type === 'MOVE_POS') {
+      const err = this.movePosition(c.pos, c.crane, c.type === 'MOVE_POS');
       if (err) return this.reject(err);
+    }
+    if (c.type === 'DEV_SUPERVISOR') {
+      this.supervisor = c.on;
+      this.log('ops', `Dev: berth supervisor ${c.on ? 'on' : 'off'}`);
+      if (c.on && !this.splitOverride) this.splitDue.push({ why: 'hand', crane: -1 });
+    }
+    if (c.type === 'SPLIT_AUTO') {
+      if (!this.splitOverride) return this.reject('the supervisor already has the split');
+      this.splitOverride = false;
+      this.log('ops', 'Controller: split handed back to the supervisor');
+      this.splitDue.push({ why: 'hand', crane: -1 });
     }
     if (c.type === 'TRACTOR_MODE') {
       // Into gangs: a tractor busy for a crane joins that crane's gang (changes come only between trips).
@@ -433,7 +450,7 @@ export class Sim {
       id, name: nameBase, voyage: `${String(101 + id).padStart(3, '0')}W`, line, status: 'approaching',
       x: 100 + 520, berthX: 100, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
       holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: big ? FEEDER_700.loa : VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
-      tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt,
+      tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt, deadline: -1,
     };
     this.calls.push(call);
     this.activeCall = this.calls.length - 1;
@@ -553,6 +570,8 @@ export class Sim {
     // The berth supervisor's split (step B): by expected time, not by count of moves.
     if (active.length > 1 && this.supervisor) this.replan();
     this.lastSplitT = this.t; this.nextSplitCheck = this.t + CHECK_EVERY;
+    const by = this.scenario.lastBoxBy;
+    if (by) call.deadline = Math.ceil((this.t + by * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
     if (this.cranes.length > 1) {
       const plan = this.cranes.map((cr) => {
@@ -657,25 +676,42 @@ export class Sim {
   }
 
   /** Move a whole position to a neighbouring crane; both cranes' runs stay contiguous, west to east. */
-  private movePosition(pos: number, to: number): string | null {
+  /** Why a bay position can't go to crane `to` now (null: it can). Pure: the lanes use it to show where a drop lands. */
+  canMovePos(pos: number, to: number): string | null {
     const call = this.calls[this.activeCall];
     const dst = this.cranes[to];
     if (!call || call.status !== 'working') return 'no ship being worked';
     if (!dst) return 'no such crane';
-    const src = this.cranes.find((c) => this.cranePositions(c).includes(pos));
+    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
     if (!src) return `bay position ${pos} is not in any crane's queue`;
     if (src === dst) return `${posLabel(call, pos)} is already ${dst.name}'s`;
-    if (src.seqIdx >= src.seq.length) return `${src.name} has finished`;
     if (Math.abs(src.id - dst.id) !== 1) return 'only to a neighbouring crane';
     if (!dst.active) return `${dst.name} is not working this ship`;
+    if (dst.downUntil >= 0 && this.t < dst.downUntil) return `${dst.name} is broken down`;
+    // The end of its run that faces the other crane (by place on the ship, not by order of work).
     const ps = this.cranePositions(src, src.seqIdx);
-    if (pos !== (dst.id > src.id ? ps[ps.length - 1] : ps[0])) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
+    if (pos !== (dst.id > src.id ? Math.max(...ps) : Math.min(...ps))) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started`;
-    // Cranes work west to east. A bay handed east would send that crane back west, against its neighbour: only
-    // before it has started.
-    if (dst.id > src.id && dst.seq.some((id) => !this.untouched(this.wis[id]))) return `${dst.name} has started; it can't go back west`;
+    // (A bay handed to a started crane behind it goes to the end of its run: it comes back west when done.)
+    // The crane must be able to reach it (a broken neighbour in between blocks the rail).
+    const lo = Math.min(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
+    const hi = Math.max(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
+    for (const o of this.cranes) {
+      if (o === dst || !(o.downUntil >= 0 && this.t < o.downUntil)) continue;
+      if (o.id < dst.id && lo < o.x + CRANE_GAP * (dst.id - o.id)) return `${o.name} is broken down in the way`;
+      if (o.id > dst.id && hi > o.x - CRANE_GAP * (o.id - dst.id)) return `${o.name} is broken down in the way`;
+    }
+    return null;
+  }
+
+  private movePosition(pos: number, to: number, player = false): string | null {
+    const err = this.canMovePos(pos, to);
+    if (err) return err;
+    const call = this.calls[this.activeCall];
+    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos))!, dst = this.cranes[to];
     this.shiftPosition(src, dst, pos);
-    this.log('ops', `Dev: bay ${posLabel(call, pos)} moved from ${src.name} to ${dst.name}`);
+    if (player) this.splitOverride = true;
+    this.log('ops', `${player ? 'Controller' : 'Dev'}: bay ${posLabel(call, pos)} moved from ${src.name} to ${dst.name}`);
     return null;
   }
 
@@ -691,6 +727,8 @@ export class Sim {
     // A position already started stays first.
     const started = head.length ? posOf(head[head.length - 1]) : -1;
     const keep = tail.filter((id) => posOf(id) === started);
+    // Behind a crane that has started (west of where it is working): it comes back for it at the end of its run.
+    if (started >= 0 && pos < started) { dst.seq = head.concat(keep, tail.filter((id) => posOf(id) !== started), ids); this.renumber(src); this.renumber(dst); return; }
     const rest = tail.filter((id) => posOf(id) !== started).concat(ids);
     const order = [...new Set(rest.map(posOf))].sort((a, b) => a - b);
     dst.seq = head.concat(keep, ...order.map((p) => rest.filter((id) => posOf(id) === p)));

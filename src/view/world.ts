@@ -26,7 +26,7 @@ export interface Camera { x: number; y: number; scale: number } // world point a
 export interface VehPose { front: Vec; heading: number; spine: Vec[]; s?: number; r0?: number }
 
 /** Things the UI wants emphasised (selected truck, target stack...). View-only. */
-export interface Highlights { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null }
+export interface Highlights { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null; /** Bay position picked in the crane lanes. */ ship?: number }
 
 const HAULIER_CAB: Record<string, string> = {
   'Brackwater Haulage': '#e8e8e8', 'Ostley & Sons': '#8fb3c9', 'Northgate Carriers': '#b9a3c9', 'Fenmoor Freight': '#a9c99b', 'Saltmarsh Transport': '#d9b38c',
@@ -578,6 +578,15 @@ export class WorldRenderer {
       }
       if (this.cam.scale >= 3) this.label(g, String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1, this.f(bay.size === 20 ? 1.8 : 2.2));
     });
+    // The bay position picked in the crane lanes: an accent outline across the ship.
+    if (this.hl.ship !== undefined) {
+      const bs = call.bays.filter((b) => b.pos === this.hl.ship);
+      if (bs.length) {
+        const lo = Math.min(...bs.map((b) => call.x + b.dx - (b.size === 20 ? 3.25 : 6.3))), hi = Math.max(...bs.map((b) => call.x + b.dx + (b.size === 20 ? 3.25 : 6.3)));
+        g.strokeStyle = '#56b4e9'; g.lineWidth = Math.max(0.5, 1.6 / this.cam.scale); g.setLineDash([]);
+        g.strokeRect(lo - 0.8, cy - hb + 0.4, hi - lo + 1.6, call.beam - 0.8);
+      }
+    }
     // Accommodation aft (white superstructure, shadow) and funnel.
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x1 - 15 + 2.5, cy - 7 + 2.5, 9, 14);
     g.fillStyle = '#ece6da'; g.fillRect(x1 - 15, cy - 7, 9, 14);

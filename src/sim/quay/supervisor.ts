@@ -17,7 +17,7 @@ export const CHECK_EVERY = 15 * 60;
 /** Drift: the long crane forecast this much later than the next (s). */
 export const DRIFT = 10 * 60;
 
-export type SplitWhy = 'down' | 'repair' | 'join' | 'drift';
+export type SplitWhy = 'down' | 'repair' | 'join' | 'drift' | 'hand';
 
 /** Time of day "03:25". */
 export function hhmm(t: number): string {
@@ -29,7 +29,7 @@ export function supervise(sim: Sim): void {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') { sim.splitDue.length = 0; return; }
   if (sim.splitDue.length) {
-    for (const due of sim.splitDue.splice(0)) consider(sim, due.why, sim.cranes[due.crane]);
+    for (const due of sim.splitDue.splice(0)) consider(sim, due.why, sim.cranes[due.crane] ?? null);
     return;
   }
   if (sim.t < sim.nextSplitCheck) return;
@@ -49,10 +49,12 @@ function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
   const head = why === 'down' && cr ? `${cr.name} down, engineer says ~${Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5)} min.`
     : why === 'repair' && cr ? `${cr.name} back in service.`
     : why === 'join' && cr ? `${cr.name} on.`
+    : why === 'hand' ? 'Split back with me.'
     : (() => { const pl = cranePlans(sim).filter((p) => Number.isFinite(p.end)).sort((a, b) => b.end - a.end); return `${sim.cranes[pl[0].crane].name} running long (~${hhmm(pl[0].end)}).`; })();
-  const worth = Number.isFinite(result.finish) && (why === 'join' || saving >= MIN_SAVING);
+  // Handed back: any saving at all is taken (the player asked for the supervisor's split).
+  const worth = Number.isFinite(result.finish) && (why === 'join' || saving >= (why === 'hand' ? 1 : MIN_SAVING));
   if (!worth) {
-    if (why === 'down' || why === 'join') sim.radio.announce('Supervisor', `${head} Split stays: ship ~${hhmm(before)}.`, why === 'down' ? 'warn' : 'info', cr);
+    if (why === 'down' || why === 'join' || why === 'hand') sim.radio.announce('Supervisor', `${head} Split stays: ship ~${hhmm(before)}.`, why === 'down' ? 'warn' : 'info', cr);
     return;
   }
   // What would move, and to whom (a plan to say out loud).
@@ -62,6 +64,7 @@ function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
   cranes.forEach((c, i) => { for (const p of result.groups[i]) if (owner.get(p) !== c.id) { if (!gets.has(c.id)) gets.set(c.id, []); gets.get(c.id)!.push(p); } });
   if (!gets.size) {
     if (why === 'join' && cr) sim.radio.announce('Supervisor', `${head} No bays free for ${cr.name} to take: ship ~${hhmm(before)}.`, 'info', cr);
+    if (why === 'hand') sim.radio.announce('Supervisor', `${head} Split stays: ship ~${hhmm(before)}.`, 'info', null);
     return;
   }
   const what = [...gets.entries()].map(([to, ps]) => `${ps.map((p) => posLabel(call, p)).join(', ')} to ${sim.cranes[to].name}`).join('; ');

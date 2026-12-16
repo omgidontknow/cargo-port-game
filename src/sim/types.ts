@@ -107,6 +107,8 @@ export interface VesselCall {
   tDeparted: number;
   moves: number;
   statusSince: number;
+  /** Berth window: the last box by this sim time (-1 none). Clock time rounded up to 5 min. */
+  deadline: number;
 }
 
 export type TractorLeg =
