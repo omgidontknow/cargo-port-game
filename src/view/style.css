@@ -78,6 +78,7 @@ button { min-height: 30px; }
   #bar { flex-direction: column; }
   #barL, #barR { gap: 6px; padding: 6px 8px; }
   #barR, body[data-role="gate"] #barR, body[data-role="yard"] #barR { width: 100%; border-left: none; border-top: 1px solid var(--line); }
+  #scenario { max-width: 175px; }
   #bar label { font-size: 12px; }
   #bar .sep, #bar .title .dim { display: none; }
   main { flex-direction: column; height: auto; }
@@ -322,12 +323,17 @@ body.bigMap #barR { display: none; }
 /* Keep each half of the title bar on one row on desktop */
 @media (min-width: 901px) {
   #barL, #barR { flex-wrap: nowrap; gap: 6px; padding: 7px 10px; }
+  /* Speeds sit on the right now (owner): that half grows to fit them; the left half gives way. */
+  #barR, body[data-role="gate"] #barR, body[data-role="yard"] #barR { width: auto; min-width: 440px; flex: none; }
   #bar .title .dim { display: none; }
   #barL button, #barR button, #scenario { white-space: nowrap; }
-  #scenario { max-width: 200px; min-width: 150px; }
+  #scenario { max-width: 200px; min-width: 130px; }
   #bar .title, .buildTag, .clock { white-space: nowrap; }
   #speeds { display: inline-flex; flex-wrap: nowrap; }
   #hud { white-space: nowrap; }
+  /* The bar is one row here, so Menu opens as a drop-down under the bar (inline, it ran off the right edge). */
+  #barR { position: relative; }
+  body.menuOpen #bar .more { display: flex; position: absolute; top: 100%; right: 8px; z-index: 30; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
 }
 @media (min-width: 1500px) { #bar .title .dim { display: inline; } #scenario { max-width: 260px; } }
 

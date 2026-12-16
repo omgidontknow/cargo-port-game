@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Top bar and menus (owner requests)
+- Speed buttons (with Pause) now sit on the right, the scenario picker on the left.
+- Menu works on desktop: it opens as a drop-down under the bar (its items used to appear off the right edge).
+- Dev menu: the "Jump to rung" list is gone (it repeated the scenario picker). Saved states stay.
+
 ### Step A: several ship cranes on the real map (watch-only)
 - Ships now have mixed 20 ft and 40 ft bays with real bay numbers (odd for 20 ft, even for a 40 ft spanning two).
 - Up to three ship cranes share the quay rail, each in its own colour with its own lane underneath. They keep their gap, work west to east, and wait (and say so) when a neighbour is in the way. Idle cranes move aside.
@@ -10,6 +15,11 @@
 - Inspector, pulse Ship tile and crane status tags show every crane. Test scenarios: "Three-crane feeder (watch)", "Crowded rail", "Breakdown". `?dev=1` dev menu: "Cranes and tractors (step A)" (break a crane, call STS3 now, move a boundary bay, tractor mode).
 - One-crane scenarios play exactly as before.
 - Schematic on a tall screen (a phone): the wide shape turned a quarter, so the ship runs down the right edge, the yard sits in the middle and the gate on the left. Ship, yard, gate keep their order in every schematic (owner rule). Labels stay upright.
+
+### Changed: the yard queue moved off the crane lanes into a buffer (owner report)
+- In the multi-crane scenarios STS2 and STS3 parked over the yard queue, which sat at the east end of the crane lanes. The queue now has its own place: a buffer of four bays (Q1–Q4) on the road from the quay down to the yard, past the end of the crane rail. Queued tractors park side by side; other traffic passes on a through lane. Cranes use the whole rail again.
+- Every scenario's timings change a little (laden tractors take the new road to the yard). Plan and schematic draw the bays amber dashed with "Yard queue n/4" beside them.
+- Fixed: the map's crane wait bubble read "STS STS1 waiting".
 
 ### Several cranes: work list, radio and due-out cues cover every crane
 - Work list (debug panel): every crane's work instructions, under a heading per crane with how many are left.

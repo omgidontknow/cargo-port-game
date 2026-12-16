@@ -379,3 +379,22 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Due-out: interleave the working cranes' next loads one move each for "soon" (the yard sees demand from all of them), but label a box by the crane that wants its class first, counted in that crane's own moves: a number the player can check on the map.
 - Work list: grouped by crane, each in its own work order. Alternative: one list in time order; rejected, no single order exists before the moves happen.
 - Fingerprints unchanged for every scenario (radio and due are read-only).
+
+## 2026-12-15 · Yard queue moved into a buffer off the quay (owner bug report: "the sts cranes run over the yard queue")
+- Cause: the yard queue's four places sat on every crane lane from x ~335 to 410, and the extra cranes parked at the rail's east end, over them. Tractors may drive under a portal, so no vehicle check fired and no invariant compared cranes with the queue.
+- First fix (ending the rail short of the queue) was dropped at the owner's call: the queue should not sit on the rail at all. Now: a buffer station (4 parallel 24 m bays plus a through lane, 8 m merge boxes) on the east connector between the quay and the yard road, x 440, y 45–85, where laden tractors already pass on their way to the yard. Distances are not kept: every scenario's timings change.
+- Queued tractors book a bay like a stand; serving the queue frees the bay and books a TP. A tractor still driving into its bay with space held ahead parks first (reroutes are only safe within the current link; new `Traffic.canReroute`).
+- The schematic's east margin grew (26 m) so the buffer clears the map badge on a phone. Alternatives: west of the cranes (rejected: the wrong side for the yard road); under the yard road by the TPs (rejected: no room between the TP stations).
+
+## 2026-12-15 · Top bar: speeds right, scenario left; Menu as a drop-down; dev menu without the rung list (owner)
+- Owner: "swap the position of the scenario drop down and the gameplay speed buttons". Pause moved with the speeds (one group). On desktop the right half now grows to fit (min 440 px) instead of matching the console column exactly; the left half gives way. Alternative: keep the fixed width and shrink the buttons; rejected, the Dev button was already clipped.
+- Owner: "menu button doesn't seem to do anything". On desktop the bar is one row, so the opened items were placed off the right edge. Menu now opens as a drop-down under the bar on desktop; on a phone it still opens inline.
+- Owner: "dev menu duplicates the scenario drop down". The "Jump to rung" list started the same scenarios as the top-bar picker (and listed two Phase 2 seats the Phase 2 plan dropped). Removed with its action and `src/data/rungs.ts`; the dev menu keeps the saved states, renamed so they aren't mistaken for scenarios.
+
+## 2026-12-16 · Rail check: an idle crane counts from when it was first seen idle
+- The soak (three cranes, seed 2, day 7) flagged "STS2 waiting 101 min for idle STS3". Traced: STS2 was moving aside for STS1 and rightly waited while STS3 worked the bays beside it; STS3 finished its last move on the very tick the checker ran, before STS2 could re-check the rail. Not a stuck crane: a checker that judged one tick too early.
+- Fix: the checker notes when it first sees each crane idle, and flags a rail wait only after the blocker has been idle a minute. Kept in the checker (a WeakMap per sim), so the sim's state and saves don't change. The same seed now runs 7 days clean.
+
+## 2026-12-16 · Step B answered: dragging comes into step B
+- Owner: "some dragging would be nice" (Q1). Step B gets one control: drag a whole bay at a run's end to the neighbouring crane, with an override (the supervisor keeps your split) and Hand back. While on override the supervisor says what it would do instead of doing it. Calls, cards and grades stay in step C.
+- "Uneven ship" is uneven in time (hold and hatch-cover work at one end), because step A already splits by move count; the gain is measured before it is claimed.

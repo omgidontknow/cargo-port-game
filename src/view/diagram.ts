@@ -54,8 +54,9 @@ export class Diagram {
       const f = custom[l.name];
       this.lines[l.id] = new Polyline(f ? f() : /^ingate\./.test(l.name) ? l.line.pts.map(INGATE) : l.line.pts.map(QUAY));
     }
+    // East margin is wider: the yard-queue buffer sits at that edge, and turned it is the bottom, under the map badge.
     let x0 = -42, x1 = 0, y1 = 0;
-    for (const ln of this.lines) for (const p of ln.pts) { x0 = Math.min(x0, p.x - 12); x1 = Math.max(x1, p.x + 14); y1 = Math.max(y1, p.y + 8); }
+    for (const ln of this.lines) for (const p of ln.pts) { x0 = Math.min(x0, p.x - 12); x1 = Math.max(x1, p.x + 26); y1 = Math.max(y1, p.y + 8); }
     this.fb = [x0, -42, x1, y1];
   }
 

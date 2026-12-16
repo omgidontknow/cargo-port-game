@@ -2,8 +2,8 @@
 import type { Crane, Sim } from '../sim/sim';
 import { posLabel } from '../sim/vessel';
 
-/** Half the portal width along the quay (A-035: drawn 19 m so cranes can work every other 40 ft position). */
-export const PORTAL_HALF = 9.5;
+/** Half the portal width along the quay (A-035): the sim's value, so the drawing matches the rail limits. */
+export { PORTAL_HALF } from '../sim/sim';
 /** Each crane's own colour band when there are several (never a status colour). */
 export const CRANE_TINT = ['#b9a3e3', '#d8c38a', '#8fc1b9', '#e3a3c8'];
 

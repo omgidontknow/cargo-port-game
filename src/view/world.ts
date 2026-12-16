@@ -220,7 +220,7 @@ export class WorldRenderer {
       g.beginPath(); g.arc(q.x, q.y, 9 + (s.level === 'bad' ? 3 * pulse : 0), 0, Math.PI * 2); g.stroke();
       g.globalAlpha = 1;
       // Badge above, nudged up past any badge already drawn.
-      const icon = s.kind === 'crane' ? '⏱ STS ' : s.kind === 'tp' ? '⏱ ' : s.kind === 'outside' ? '⚠ ' : '⚠ ';
+      const icon = s.kind === 'crane' ? (s.text.startsWith('STS') ? '⏱ ' : '⏱ STS ') : s.kind === 'tp' ? '⏱ ' : s.kind === 'outside' ? '⚠ ' : '⚠ ';
       const text = icon + s.text;
       const tw = g.measureText(text).width + 14, th = 22;
       let x = Math.max(4, Math.min(w - tw - 4, q.x - tw / 2)), y = q.y - 16 - th;
@@ -349,24 +349,17 @@ export class WorldRenderer {
     for (const st of net.stands) {
       const link = net.links[st.link];
       const a = link.line.pts[0], b = link.line.pts[link.line.pts.length - 1];
-      g.strokeStyle = st.kind === 'gate' ? 'rgba(240,200,60,0.9)' : st.kind === 'trouble' ? 'rgba(230,150,90,0.9)' : PLAN.marking; g.lineWidth = 0.22;
+      // Yard queue (A-033) bays: amber dashed, in the buffer off the quay.
+      g.strokeStyle = st.kind === 'gate' ? 'rgba(240,200,60,0.9)' : st.kind === 'trouble' ? 'rgba(230,150,90,0.9)' : st.kind === 'buffer' ? 'rgba(242,177,52,0.8)' : PLAN.marking; g.lineWidth = 0.22;
+      if (st.kind === 'buffer') g.setLineDash([1.2, 0.9]);
       const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
       if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.8, Math.abs(b.x - a.x), 3.6);
       else g.strokeRect(a.x - 1.8, Math.min(a.y, b.y), 3.6, Math.abs(b.y - a.y));
+      g.setLineDash([]);
       if (st.kind === 'gate' || s < 2.5) continue;
       g.fillStyle = 'rgba(232,234,228,0.55)'; g.font = this.f(1.8, true, 0);
       if (horiz) g.fillText(st.name, Math.min(a.x, b.x) + 0.8, a.y + 0.65);
       else { g.save(); g.translate(a.x + 0.65, Math.max(a.y, b.y) - 0.8); g.rotate(-Math.PI / 2); g.fillText(st.name, 0, 0); g.restore(); }
-    }
-    // Yard queue (A-033): marked places at the east end of the crane lane where laden tractors wait for a TP.
-    {
-      const len = 17.5;
-      g.setLineDash([1.2, 0.9]); g.strokeStyle = 'rgba(242,177,52,0.75)'; g.lineWidth = 0.22;
-      for (const lane of sim.layout.craneLanes) for (const c of sim.yardQueueSpots()) {
-        const L = net.links[lane].line, a = L.at(c - len / 2).p, b = L.at(c + len / 2).p;
-        g.strokeRect(Math.min(a.x, b.x), a.y - 1.8, Math.abs(b.x - a.x), 3.6);
-      }
-      g.setLineDash([]);
     }
     if (F) this.drawLandside(g, sim);
 
@@ -494,7 +487,11 @@ export class WorldRenderer {
       else this.label(g, sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 22, 15.6, this.f(2.4));
       if (sim.cranes.length === 1 || s >= 3.5) this.label(g, 'Through lane', 22, ly.through - 1.4, this.f(2.4));
     }
-    { const sp = sim.yardQueueSpots(), L = sim.layout.net.links[sim.layout.serviceLink].line; const p = L.at(sp[sp.length - 1] - 8.75).p; this.label(g, `Yard queue ${sim.yardQueue.length}/${sp.length}`, p.x, p.y - 2.4, this.f(2.4, true), '#f2b134'); }
+    { // Left of the buffer bays (east of them is the map edge).
+      const q = sim.layout.bufferStands, pts = q.flatMap((id) => sim.layout.net.links[sim.layout.net.stands[id].link].line.pts);
+      const x0 = Math.min(...pts.map((p) => p.x)), ym = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
+      const t = `Yard queue ${sim.yardQueue.length}/${q.length}`, font = this.f(2.4, true); g.font = font;
+      this.label(g, t, x0 - 2.5 - g.measureText(t).width, ym, font, '#f2b134'); }
     this.label(g, 'Block A', 192, 129, lf);
     this.label(g, 'Quay · berth 1', 4, 46, lf);
     if (F) this.drawLandsideLabels(g, sim);

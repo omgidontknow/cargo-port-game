@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSim, CRANE_GAP } from '../src/sim/sim';
+import { createSim, CRANE_GAP, PORTAL_HALF, RAIL_MAX, YARD_QUEUE_CAP } from '../src/sim/sim';
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
 import { dueOut, nextLoads } from '../src/sim/due';
@@ -103,5 +103,14 @@ describe('cranes on one rail', () => {
     const exp = [...sim.containers.values()].find((c) => c.flow !== 'IMP' && c.loc.k === 'yard' && c.boundWi < 0 && loads.includes(c.wclass));
     if (exp) expect(dueOut(sim, exp, loads).label).toMatch(/ on STS\d in /);
     for (const h of sim.radio.health) expect(h.craneWait).toBeLessThanOrEqual(100);
+  });
+
+  it('keeps the yard queue off the crane rail: its buffer stands lie past the rail end (owner report)', () => {
+    for (const sc of SCENARIOS) {
+      const sim = createSim(sc, 1), net = sim.layout.net;
+      expect(sim.layout.bufferStands.length, sc.id).toBe(YARD_QUEUE_CAP);
+      for (const id of sim.layout.bufferStands) for (const p of net.links[net.stands[id].link].line.pts) expect(p.x, `${sc.id} ${net.stands[id].name}`).toBeGreaterThan(RAIL_MAX + PORTAL_HALF);
+      for (const lane of sim.layout.craneLanes) expect(net.stands.some((st) => st.link === lane), sc.id).toBe(false);
+    }
   });
 });
