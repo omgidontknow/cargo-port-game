@@ -39,5 +39,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 31 | Quay | Pooled labour gangs (shift manager stage): one gang row for the quay ("gangs working 3 → 2 → 1", "after 22:00: 1 gang needed"), free gangs move to another crane or ship. Source whether gangs move between cranes mid-shift. |
 | 32 | Words | Rename the tractor "gangs" dispatch mode (e.g. "fixed tractors") so it isn't confused with labour gangs. |
 | 33 | View | Watch view (non-interactive): crane lanes and the yard (block plan, RS orders) updating live side by side, for watching a run. |
+| 34 | Quay | Crane lanes: relax the 'next to the working bay' lock when the bay would go to the end of the receiving crane's run (by then the giving crane has moved on), checking the 20 m gap at the time it is worked, not now. |
 
 ## Closed (most recent first)

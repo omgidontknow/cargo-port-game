@@ -706,7 +706,14 @@ export class Sim {
     // The end of its run that faces the other crane (by place on the ship, not by order of work).
     const ps = this.cranePositions(src, src.seqIdx);
     if (pos !== (dst.id > src.id ? Math.max(...ps) : Math.min(...ps))) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
-    if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started`;
+    if (!this.movable(src, pos)) {
+      // Say which rule holds it: work already under way, or too close to the bay its crane is working.
+      const ids = src.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
+      const begun = ids.some((id) => !this.untouched(this.wis[id]) || src.seq.indexOf(id) < src.seqIdx || id === src.wi);
+      const cur = src.seqIdx < src.seq.length ? posLabel(call, call.bays[this.wis[src.seq[src.seqIdx]].bay].pos) : '';
+      return begun ? `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`
+        : `${posLabel(call, pos)} is next to ${cur}, which ${src.name} is working: ${dst.name} can't work that close (cranes keep ${CRANE_GAP} m apart)`;
+    }
     // (A bay handed to a started crane behind it goes to the end of its run: it comes back west when done.)
     // The crane must be able to reach it (a broken neighbour in between blocks the rail).
     const lo = Math.min(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
