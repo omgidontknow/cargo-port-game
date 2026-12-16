@@ -123,6 +123,8 @@ export interface Crane {
   yieldTo: number;
   /** Following this neighbour along the rail (convoy, BACKLOG #26), or -1. */
   convoy: number;
+  /** When it began waiting on the rail for its next job (-1: not waiting). Kept while it is moved aside, so it keeps its place in the queue. */
+  railAge: number;
   /** When the current work instruction's program started (for the planner's standard times). */
   wiStart: number;
   /** Seconds of that program spent waiting (tractors, yard, rail): the rest is the crane's own cycle. */
@@ -266,7 +268,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railAge: -1, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -904,7 +906,7 @@ export class Sim {
         this.log('crane', `${cr.name} repaired, back in service`);
         if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
-      if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
+      if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; cr.railAge = -1; return; }
       if (cr.held) { this.kpi.craneHeld += DT; cr.waitReason = 'held by controller'; return; }
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
@@ -924,7 +926,7 @@ export class Sim {
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1;
       if (cr.yielding) cr.yielding = false;
-      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail); cr.wi = -1; cr.seqIdx++; }
+      else { cr.railAge = -1; if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail); cr.wi = -1; cr.seqIdx++; }
     }
   }
 
@@ -941,7 +943,7 @@ export class Sim {
     const cl = this.railClaims.get(cr.id), staying = ext && cr.x >= ext.lo - 0.5 && cr.x <= ext.hi + 0.5;
     if (cl && !cr.yielding && !staying && (cl.dir > 0 ? Math.min(x, ext?.lo ?? x) < Math.min(cl.need - 0.5, cr.x - 1e-6) : Math.max(x, ext?.hi ?? x) > Math.max(cl.need + 0.5, cr.x + 1e-6))) {
       // It waits on its neighbour on the claimant's side (the claimant itself may be further along).
-      cr.railWait = { by: cr.id - cl.dir, lo, hi, since: cr.railWait?.since ?? this.t };
+      cr.railWait = { by: cr.id - cl.dir, lo, hi, since: cr.railWait?.since ?? this.railSince(cr) };
       return false;
     }
     // The nearest crane in the way (so a crane beyond a broken-down neighbour waits for that neighbour).
@@ -957,7 +959,7 @@ export class Sim {
       return true;
     }
     if (by) {
-      cr.railWait = { by: by.id, lo, hi, since: cr.railWait?.since ?? this.t }; // keeps its place in the queue
+      cr.railWait = { by: by.id, lo, hi, since: cr.railWait?.since ?? this.railSince(cr) }; // keeps its place in the queue
       return false;
     }
     cr.railWait = null;
@@ -1035,6 +1037,13 @@ export class Sim {
   /** Stretches of rail claimed by the longest waiters (crane id → claim), from the last railYields. */
   private railClaims = new Map<number, { by: number; dir: number; need: number }>();
 
+  /** A waiter's place in the rail queue: when it first waited for its next job, even if moved aside since (no starving). */
+  private railSince(cr: Crane): number {
+    if (cr.yielding) return this.t;
+    if (!(cr.railAge >= 0)) cr.railAge = this.t;
+    return cr.railAge;
+  }
+
   private railYields(): void {
     const waiting = this.cranes.filter((c) => c.railWait && !c.yielding).sort((a, b) => a.railWait!.since - b.railWait!.since || a.id - b.id);
     const claimed = new Set<number>();
@@ -1045,6 +1054,14 @@ export class Sim {
       const side: Crane[] = [];
       for (let j = w.id + dir; j >= 0 && j < this.cranes.length; j += dir) side.push(this.cranes[j]);
       if (side.some((c) => claimed.has(c.id))) continue; // wait: an older claim owns that side
+      // Wait, too, if a crane in the way has waited longer for its own next bay (pushed aside earlier): it goes first.
+      let older = false;
+      for (let k = 1; k <= side.length; k++) {
+        const c = side[k - 1], need = dir > 0 ? rw.hi + k * CRANE_GAP + 0.5 : rw.lo - k * CRANE_GAP - 0.5, span = this.railSpan(c);
+        if (dir > 0 ? span.lo >= need - 0.5 - 1e-6 : span.hi <= need + 0.5 + 1e-6) break;
+        if (c.railAge >= 0 && c.railAge < rw.since && c.program && (c.yielding || c.railWait)) { older = true; break; }
+      }
+      if (older) continue;
       claimed.add(w.id);
       side.forEach((c, i) => { claimed.add(c.id); this.railClaims.set(c.id, { by: w.id, dir, need: dir > 0 ? rw.hi + (i + 1) * CRANE_GAP + 0.5 : rw.lo - (i + 1) * CRANE_GAP - 0.5 }); });
       for (let k = 1; k <= side.length; k++) {
@@ -1061,9 +1078,16 @@ export class Sim {
         const acts: Action[] = [];
         this.gantryActs(c, acts, c.x, dest, `move aside for ${w.name}`, () => `moving aside for ${w.name}`);
         c.program = new Program(acts);
+        // Pushed aside with work still to do: it is waiting for its next bay from now on (keeps its place in the queue).
+        if (!(c.railAge >= 0) && c.active && c.seqIdx < c.seq.length) c.railAge = this.t;
         c.yielding = true; c.yieldTo = dest;
         c.wi = -1;
       }
+    }
+    // A crane moving aside for a claim that has gone (that crane got its turn) stops, and asks for its own bay again.
+    for (const c of this.cranes) {
+      if (!c.yielding || this.railClaims.has(c.id) || c.load !== null || !(c.railAge >= 0)) continue;
+      c.program = null; c.yielding = false; c.railWait = null; c.target = c.x; c.convoy = -1;
     }
   }
 

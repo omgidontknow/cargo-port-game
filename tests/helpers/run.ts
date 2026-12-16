@@ -7,7 +7,7 @@ import { makeBot } from '../../src/game/bots';
 export interface RunResult { sim: Sim; violations: string[]; }
 
 /** Run headless with invariants checked EVERY tick. Stops at the first violation. */
-export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; bot?: 'good' | 'fuzz' } = {}): RunResult {
+export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; bot?: 'good' | 'fuzz'; onTick?: (sim: Sim) => void } = {}): RunResult {
   const sc = typeof scenario === 'string' ? scenarioById(scenario) : scenario;
   const sim = createSim(sc, seed);
   const end = (opts.hours ?? 12) * 3600;
@@ -31,6 +31,7 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
       else sim.dispatch({ type: 'DEV_CALL_CRANE', crane: k });
     }
     try { sim.step(); } catch (e) { violations = [`exception at t=${sim.t}: ${(e as Error).message}`]; break; }
+    opts.onTick?.(sim);
     violations = checkInvariants(sim);
     if (violations.length) break;
     if (opts.untilGone && sim.calls[0]?.status === 'gone') break;
