@@ -475,3 +475,10 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - With convoys off, regression seed soak-cranes 8 showed a false stall: STS1 and STS2 broken down and STS3 not yet on the quay (holding bays under your split, #36); the stall clock ran on through that and fired as STS3 arrived. The stall check now ignores a crane not yet on the quay, and its clock starts only once some crane could move.
 - CI soak then caught a rail starvation (soak-cranes seed 10, now a regression seed): a crane pushed aside the moment it finished a bay never got a place in the queue, and a stale move-aside kept it from claiming, so the cranes either side took turns for 3 h. Fixes: a crane keeps its waiting age (`railAge`) from when it first waited or was pushed aside with work left, until it finishes that job; a newer claimant waits rather than push a crane that has waited longer for its own bay; a move-aside ends once the claim it served is gone. Still SIMPLIFIED turn-taking (A-037 family): longest waiter first.
 
+## 2026-12-16 · Rail rules agreed (docs/plans/RAIL_RULES.md)
+- A working crane finishes its whole position before moving aside.
+- The oldest request gets the rail first. Step C adds a supervisor setting to favour the crane that sets the finish (BACKLOG #39).
+- A crane moves aside just clear of the stretch. No extra rule takes it further: its own request carries it to its next bay.
+- "Convoys" are renamed: they're independent moves that set off behind a crane moving the same way, keeping the gap. They are kept.
+- The rules are written as defined-term conditions with separate test cases, not examples (owner).
+

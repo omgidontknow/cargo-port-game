@@ -56,10 +56,11 @@ Each tick, considering requests in R4 order:
 - When the order disappears, the crane stops where it is.
 - A move-aside is never a request: it reserves nothing.
 - A crane with work that is ordered aside gets *T* set by R3, if it isn't set already.
+- A crane ordered aside whose own next position lies at or beyond its required spot, in the same direction, goes to its own position instead. This is not a separate behaviour: its own request already takes it far enough, and the order only stops it being cut short.
 
 **R7 Finishing a position.** A Working crane is never ordered to move. It moves aside only after it stops being Working. (See §6 Q1.)
 
-**R8 Convoy (optional).** A crane whose move would be refused by R1 only because a neighbour ahead is Moving in the same direction may set off. It must keep at least G behind that neighbour at every tick.
+**R8 Setting off behind a moving crane.** A crane whose move would be refused by R1 only because a neighbour ahead is Moving the same way may set off. It is an independent move to its own destination. It must keep at least G behind that neighbour at every tick, and it reaches its destination once that neighbour has stopped beyond it. (Owner, 2026-12-16: these are not convoys, just independent moves that avoid clashes. The code's `convoy` names are renamed in the rework.)
 
 Turning R8 off may change timing. It must never change which request is granted next.
 
@@ -104,17 +105,10 @@ Plus exhaustive checks of G1 and G2 over every reachable state of 2–4 cranes o
 - In the radio: a crane waiting long on a broken neighbour says so.
 - Drag a bay: the preview shows the rail waits that order causes, by these same rules.
 
-## 6. Questions for the owner
-1. **How long is a working crane's turn (R7)?**
-   - (a) Finish the whole position, both 20 ft bays and the hatch cover. This is today's behaviour and the most realistic. One crane can wait up to an hour or so behind a big position.
-   - (b) Finish the current 20/40 ft bay only. Shorter waits, but a 20 ft pair can be split between visits.
-   - Recommend (a).
-2. **Who goes first (R4)?**
-   - (a) Oldest request.
-   - (b) The long crane (the one that sets the ship's finish) always goes first, as a crane supervisor would favour the critical crane.
-   - Recommend (a) now and (b) as a supervisor setting in step C. Then "who gets the rail" becomes a decision you can make, not a hidden rule.
-3. **How far does a crane move aside (R5, R6)?**
-   - (a) Just a gap clear of the stretch.
-   - (b) Further, e.g. to its own next position if that's on the way.
-   - Recommend (a) plus (b) when it's on the way. That's free time saved, and real drivers would do it.
-4. **Convoys (R8):** keep them as an extra (recommended), or drop them for good?
+## 6. Owner's answers (2026-12-16)
+1. **Turn length (R7):** finish the whole position, both 20 ft bays and the hatch cover.
+2. **Who goes first (R4):** the oldest request. Step C adds a supervisor setting to favour the crane that sets the ship's finish (BACKLOG).
+3. **Moving aside (R5, R6):** just clear of the stretch.
+   - No rule is needed for going further: a crane goes on to its own next position by its own request.
+   - R6 says only that a move-aside never cuts that short.
+4. **Setting off behind a moving crane (R8):** keep. These are independent moves to satisfy requests while avoiding clashes, not convoys.
