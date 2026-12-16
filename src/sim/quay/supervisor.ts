@@ -29,6 +29,7 @@ export function supervise(sim: Sim): void {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') { sim.splitDue.length = 0; return; }
   if (sim.splitDue.length) {
+    sim.refreshPlanTimes();
     for (const due of sim.splitDue.splice(0)) consider(sim, due.why, sim.cranes[due.crane] ?? null);
     return;
   }

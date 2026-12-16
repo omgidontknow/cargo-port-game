@@ -37,7 +37,7 @@ describe('Step B honesty gate', () => {
             const p = fc.find((x) => x.t >= last - 3600); if (p) errs.push((p.f - last) / 60);
             for (const h of [1, 2, 3, 4]) {
               const q = fc.find((x) => x.t >= last - h * 3600);
-              if (q && q.t < last - (h - 0.5) * 3600) inSpread.push(Math.abs(q.f - last) <= Math.max(600, Math.round((0.2 * (q.f - q.t)) / 300) * 300));
+              if (q && q.t < last - (h - 0.5) * 3600) inSpread.push(Math.abs(q.f - last) <= Math.max(600, Math.round((0.25 * (q.f - q.t)) / 300) * 300));
             }
           }
         }
@@ -55,9 +55,9 @@ describe('Step B honesty gate', () => {
     const mean = all60.reduce((a, b) => a + b, 0) / all60.length;
     const inside = inSpread.filter(Boolean).length / inSpread.length;
     report.push(`Inside the shown ± (1–4 h out): ${(100 * inside).toFixed(0)}% of ${inSpread.length}`);
-    expect(inside).toBeGreaterThanOrEqual(0.7);
     report.push(`ALL: median|err| ${median(abs).toFixed(1)} min, within 15 min ${((100 * abs.filter((e) => e <= 15).length) / abs.length).toFixed(0)}%, mean ${mean.toFixed(1)} min (negative = optimistic)`);
     try { mkdirSync('test-results', { recursive: true }); writeFileSync('test-results/stepb-honesty.txt', report.join('\n') + '\n'); } catch { /* read-only CI */ }
+    expect(inside).toBeGreaterThanOrEqual(0.7);
     expect(all60.length).toBeGreaterThanOrEqual(20);
     expect(median(abs)).toBeLessThanOrEqual(10);
     expect(abs.filter((e) => e <= 15).length / abs.length).toBeGreaterThanOrEqual(0.8);

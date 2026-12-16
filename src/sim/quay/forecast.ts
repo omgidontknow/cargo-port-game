@@ -32,7 +32,7 @@ export function remaining(sim: Sim, cr: Crane): number[] {
 
 /** Planner's seconds for one instruction (the one in hand counts only what's left of its standard time). */
 export function wiSeconds(sim: Sim, w: WI, cr?: Crane): number {
-  const std = (cr ? sim.stdTimes.forCrane(w, cr.id) : sim.stdTimes.of(w)) * (1 + ALLOWANCE);
+  const std = (cr ? sim.planTimes.forCrane(w, cr.id) : sim.planTimes.of(w)) * (1 + ALLOWANCE);
   if (cr && cr.wi === w.id && cr.program && !cr.yielding) return Math.max(std * 0.15, std - (sim.t - cr.wiStart));
   return std;
 }
@@ -76,11 +76,25 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number } | nul
   const joining = sim.cranes.some((c) => !c.active && c.joinAt >= 0);
   const down = sim.cranes.some((c) => c.active && c.downUntil >= 0 && sim.t < c.downUntil);
   if (!joining && !down) return plans;
-  const alt = anticipated(sim, lists);
-  if (!alt) return plans;
-  const altPlans = simulate(sim, alt);
-  return joining || lastBox(plans) - lastBox(altPlans) >= MIN_SAVING ? altPlans : plans;
+  // Sticky, as a planner's plan is: keep the split it last expected unless a fresh one is at least MIN_SAVING better.
+  // (Read-only memory per sim, so the sim and its saves are untouched.)
+  const memo = antMemo.get(sim);
+  const fresh = anticipated(sim, lists);
+  const kept = memo ? anticipated(sim, lists, memo.groups) : null;
+  let pick = fresh;
+  if (fresh && kept) pick = lastBox(simulate(sim, fresh.lists)) < lastBox(simulate(sim, kept.lists)) - MIN_SAVING ? fresh : kept;
+  else if (kept) pick = kept;
+  if (!pick) { antMemo.delete(sim); return plans; }
+  const altPlans = simulate(sim, pick.lists);
+  // A repaired crane's re-split: only if it saves enough (as the supervisor decides), with the same stickiness.
+  const gain = lastBox(plans) - lastBox(altPlans);
+  const use = joining || gain >= (memo?.used ? 0 : MIN_SAVING);
+  antMemo.set(sim, { groups: pick.groups, used: use });
+  return use ? altPlans : plans;
 }
+
+/** The split the forecast last expected the supervisor to make, per sim (view-side memory; see cranePlans). */
+const antMemo = new WeakMap<Sim, { groups: Map<number, number[]>; used: boolean }>();
 
 /** The forecast shown to the player: the current split, with the supervisor's expected next re-split. */
 export function forecastPlans(sim: Sim): CranePlan[] {
@@ -104,8 +118,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
         x = px; last = pos;
       }
       const work = wiSeconds(sim, w, cr);
-      const own = sim.stdTimes.ownOf(w) * (1 + ALLOWANCE);
-      out.push({ pos, work, floor: Math.min(work, cr.wi === id ? own * (work / Math.max(1, sim.stdTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : own), move: w.kind === 'DSCH' || w.kind === 'LOAD' });
+      const own = sim.planTimes.ownOf(w) * (1 + ALLOWANCE);
+      out.push({ pos, work, floor: Math.min(work, cr.wi === id ? own * (work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : own), move: w.kind === 'DSCH' || w.kind === 'LOAD' });
     }
     return out;
   });
@@ -172,23 +186,33 @@ function movePreview(sim: Sim, lists: number[][], pos: number, to: number): void
  * crane back in service (so neighbours aren't blocked by it). SIMPLIFIED: as if the bays moved now; their owner may
  * work a few of them first. Null when no split is possible.
  */
-function anticipated(sim: Sim, cur: number[][]): number[][] | null {
+function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): { lists: number[][]; groups: Map<number, number[]> } | null {
   const call = sim.calls[sim.activeCall];
   const lists = cur.map((l) => l.slice());
-  const { cranes, specs, positions } = splitProblem(sim, true, true);
-  const res = splitPositions(specs, positions);
-  if (!Number.isFinite(res.finish)) return null;
   const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
   const byPos = new Map<number, number[]>();
   for (const l of lists) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  let cranes: Crane[], groups: number[][];
+  if (given) {
+    // An earlier plan: still usable if every position with work left is in it (finished ones just drop out).
+    const all = new Set([...given.values()].flat());
+    if ([...byPos.keys()].some((p) => !all.has(p))) return null;
+    cranes = [...given.keys()].map((k) => sim.cranes[k]);
+    groups = cranes.map((c) => given.get(c.id)!.filter((p) => byPos.has(p)));
+  } else {
+    const { cranes: cs, specs, positions } = splitProblem(sim, true, true);
+    const res = splitPositions(specs, positions);
+    if (!Number.isFinite(res.finish)) return null;
+    cranes = cs; groups = res.groups;
+  }
   cranes.forEach((cr, i) => {
-    const mine = new Set(res.groups[i]);
+    const mine = new Set(groups[i]);
     const kept = lists[cr.id].filter((id) => mine.has(posOf(id)));
     const have = new Set(kept.map(posOf));
     const extra = [...mine].filter((p) => !have.has(p)).sort((a, b) => a - b);
     lists[cr.id] = kept.concat(...extra.map((p) => byPos.get(p) ?? []));
   });
-  return lists;
+  return { lists, groups: new Map(cranes.map((c, i) => [c.id, groups[i]])) };
 }
 
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */

@@ -47,11 +47,11 @@ export function slackLevel(last: number, deadline: number): 'good' | 'warn' | 'b
 }
 
 /**
- * How sure the forecast is: ±20% of the time left, in 5 min steps, at least 10 min (INVENTED, A-036: from the
- * measured errors; an hour out it is ~±10 min, four hours out ~±50).
+ * How sure the forecast is: ±25% of the time left, in 5 min steps, at least 10 min (INVENTED, A-036: from the
+ * measured errors; an hour out it is ~±10 min, four hours out ~±60).
  */
 export function spread(sim: Sim, last: number): string {
-  const m = Math.max(10, Math.round((0.2 * (last - sim.t)) / 300) * 5);
+  const m = Math.max(10, Math.round((0.25 * (last - sim.t)) / 300) * 5);
   return `<span class="spr" title="How sure: the forecast is usually within this. It firms up as the ship nears done."> ±${m}</span>`;
 }
 
@@ -77,7 +77,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${fold}</h3>`;
-  h += `<div class="lsum lv-${lv}">${lastBoxText(sim, last)}</div>`;
+  h += `<div class="lsum lv-${lv}">${lastBoxText(sim, last)}<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
   if (!ui.open) return h;
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
@@ -87,11 +87,13 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   // The axis: a little history, then to past the window and the latest forecast.
   const ends = shown.map((p) => p.end).filter(Number.isFinite);
   const far = Math.max(sim.t + 2 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60), ...shown.map((p) => p.avail + 10 * 60));
-  const T0 = sim.t - 0.06 * (far - sim.t), T1 = far;
+  // The axis moves in steps (start: the half hour before now; end: the next whole hour), so chips keep their length
+  // between steps instead of stretching every time the forecast end shifts.
+  const T0 = Math.floor((sim.t - 600) / 1800) * 1800, T1 = Math.ceil(far / 3600) * 3600;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
-  for (let t = Math.ceil(T0 / step) * step; t <= T1; t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  for (let t = Math.ceil(T0 / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
   if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 

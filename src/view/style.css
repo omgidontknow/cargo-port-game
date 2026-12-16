@@ -479,3 +479,5 @@ body.isPaused #pausePill { display: block; }
 @media (max-width: 900px) { .track .chip small { display: none; } .track { height: 34px; } }
 .track .chip.plan { background: transparent; border-style: dotted; color: var(--dim); }
 .spr { color: var(--dim); font-size: .92em; }
+.lsum { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.lsum .rf { margin-left: auto; color: var(--dim); font-size: 11px; }
