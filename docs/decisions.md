@@ -437,3 +437,12 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - The tractor dispatch mode "gangs" is "fixed tractors" in everything the player reads, so it isn't confused with labour gangs (shift changes). Owner then: rename the code too, old saves don't matter. So `tractorMode: 'fixed'`, `TRACTOR_MODE.sizes`, `fixedPlan`, `Tractor.fixedTo`, scenario `soak-fixed`. An old autosave from before is started again (the existing "new version of the game" check).
 - Watch view (#33): Menu → Watch view (or `?watch=1`), outside stints. The crane lanes go read only, and the panel shows a reach stacker's yard panel (tabs per RS) built from the yard console with its controls hidden; actions inside `.watch` are ignored at the input layer, text stays selectable.
 
+
+## 2026-12-16 · Map markers follow vehicles smoothly (owner: "jaggy / jumpy")
+- Markers on vehicles (yard queue head, TP wait timers, held-up rings) used the vehicle's sim position, which moves once per sim step, while the vehicle is drawn between steps. In the schematic they were also snapped to the nearest road, which jumps between parallel lanes. A signal now names its vehicle (`Signal.veh`), and the view places it where it draws that vehicle: the same between-steps route distance, along the diagram's road in the schematic. View-only; the sim just adds the id.
+
+## 2026-12-16 · No shading on chips after a shift change (owner)
+- Owner asked to remove it. The shift line on the lanes, "+1 gang" / "maybe +1 gang" on the crane, and the summary line still show the cost. The grey hatched rail-wait strips stay (they are time, not a label).
+
+## 2026-12-16 · Finished bays in the lanes' past half hour (owner)
+- Owner picked "draw finished faded" over shrinking the space. Built view-only from each work instruction's `tDone`: runs of finished work per position, each starting where the one before ended (gantry counted in the bay, as on forecast chips). The bay still being worked shows its finished part faded, labelled once (on the faded part only if the live chip is too short).

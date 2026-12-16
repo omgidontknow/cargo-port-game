@@ -462,6 +462,8 @@ body.isPaused #pausePill { display: block; }
 .track .chip.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
 .track .chip.pv { outline: 2px solid #f2d08a; outline-offset: -1px; }
 .track .chip.tiny { padding: 0; }
+.track .chip.done { opacity: .55; border-style: solid; filter: saturate(.45); }
+.track .chip.done.cont { border-right: 0; }
 .track .chip.tiny > * { display: none; }
 .track .band { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
   background: repeating-linear-gradient(135deg, #1c252c 0 6px, #141b20 6px 12px); }
@@ -487,8 +489,6 @@ body.isPaused #pausePill { display: block; }
 .laxis span.sh { color: #a9b8ff; }
 .track .vl.sh { border-left: 2px dotted #8fa1ff; opacity: .9; }
 .lhint i.k.sh { border-top: 2px dotted #8fa1ff; }
-.track .spill { position: absolute; top: 3px; bottom: 3px; pointer-events: none; background: repeating-linear-gradient(135deg, rgba(230,159,0,.30) 0 4px, rgba(230,159,0,.08) 4px 8px); border-right: 2px solid rgba(230,159,0,.8); }
-.track .spill.maybe { background: repeating-linear-gradient(135deg, rgba(169,184,255,.22) 0 4px, transparent 4px 8px); border-right-color: rgba(169,184,255,.7); }
 .lane .fc b.og { font-weight: 600; color: var(--warn); }
 .lane .fc b.og.maybe { color: #a9b8ff; font-weight: 500; }
 .sht.lv-warn { color: var(--warn); } .sht.lv-good { color: #5cc98a; } .sht.lv-info { color: #a9b8ff; }

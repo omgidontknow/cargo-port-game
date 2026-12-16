@@ -176,7 +176,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     if (!v.veh.blockedBy) continue;
     const held = sim.t - v.veh.blockedSince;
     if (held < 30) continue;
-    const q = D.routeAt(v.veh, v.veh.s);
+    const p = c.prev.get(v.veh.id);
+    const q = D.routeAt(v.veh, p && p.s !== undefined && p.r0 === v.veh.route[0] ? p.s + (v.veh.s - p.s) * c.alpha : v.veh.s);
     g.strokeStyle = held >= 120 ? '#ff5a4f' : '#f0b442'; g.lineWidth = Math.max(0.4, 2 / s);
     g.beginPath(); g.arc(q.x, q.y, Math.max(3.5, 9 / s), 0, Math.PI * 2); g.stroke();
   }

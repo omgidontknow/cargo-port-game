@@ -1,6 +1,7 @@
 import type { Crane, Sim } from '../sim/sim';
 import type { Container } from '../sim/types';
 import type { Signal } from '../sim/radio';
+import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
@@ -172,7 +173,7 @@ export class WorldRenderer {
     } else this.drawPlan(g, sim, prev, alpha, prevRs, prevCrane);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawHud(g);
-    this.drawSignals(g, sim.radio.signals());
+    this.drawSignals(g, sim, prev, alpha);
   }
 
   /** A "go there" target from the radio: briefly ringed on the map. */
@@ -205,13 +206,18 @@ export class WorldRenderer {
    * Live waits on the map (impact part 2): a marker at the place and a timer badge above it, amber then red.
    * Screen space, so badges stay readable at any zoom; stacked so they never cover each other.
    */
-  private drawSignals(g: CanvasRenderingContext2D, sig: Signal[]): void {
+  private drawSignals(g: CanvasRenderingContext2D, sim: Sim, prev: Map<number, VehPose>, alpha: number): void {
+    const sig: Signal[] = sim.radio.signals();
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     const now = performance.now();
     const placed: [number, number, number, number][] = [];
     g.font = 'bold 12px sans-serif'; g.textBaseline = 'middle';
     for (const s of sig) {
-      const q = this.worldToScreen(s.p);
+      // A marker on a vehicle follows it as drawn (between sim steps), not in steps.
+      const v = s.veh !== undefined ? sim.traffic.vehicles.find((u) => u.id === s.veh) : undefined;
+      // In the schematic, vehicles are drawn along the diagram's roads, so the marker is too.
+      const d = v && this.mode === 'schematic' && this.diagram ? this.diagram.out(this.diagram.routeAt(v, smoothS(v, prev, alpha))) : null;
+      const q = d ? { x: (d.x - this.cam.x) * this.cam.scale, y: (d.y - this.cam.y) * this.cam.scale } : this.worldToScreen(v ? smoothFront(sim, v, prev, alpha) : s.p);
       if (q.x < -20 || q.y < -20 || q.x > w + 20 || q.y > h + 20) continue;
       const col = SIGNAL[s.level];
       const pulse = s.level === 'bad' ? 0.5 + 0.5 * Math.sin(now / 160) : 1;
@@ -423,7 +429,7 @@ export class WorldRenderer {
       if (!v.blockedBy) continue;
       const held = sim.t - v.blockedSince;
       if (held < 30) continue;
-      const p = sim.traffic.pose(v, 2).front;
+      const p = smoothFront(sim, v, prev, alpha);
       g.strokeStyle = held >= 120 ? '#ff5a4f' : '#f0b442'; g.lineWidth = Math.max(0.4, 2 / s);
       g.beginPath(); g.arc(p.x, p.y, Math.max(3.5, 9 / s), 0, Math.PI * 2); g.stroke();
     }
@@ -692,4 +698,13 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 }
 function line(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): void { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
 function poly(g: CanvasRenderingContext2D, pts: Vec[]): void { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); }
+/** Front of a vehicle where it is drawn: between its last two sim steps, along its route. */
+function smoothFront(sim: Sim, v: Vehicle, prev: Map<number, VehPose>, alpha: number): Vec {
+  return sim.traffic.pointAt(v, smoothS(v, prev, alpha)).p;
+}
+/** Route distance of a vehicle where it is drawn (same rule as the schematic). */
+function smoothS(v: Vehicle, prev: Map<number, VehPose>, alpha: number): number {
+  const p = prev.get(v.id);
+  return p && p.s !== undefined && p.r0 === v.route[0] ? p.s + (v.s - p.s) * alpha : v.s;
+}
 function lerpV(a: Vec, b: Vec, t: number): Vec { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; }

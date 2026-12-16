@@ -26,7 +26,7 @@ export interface HealthSample {
   /** Crane moves so far this shift (for a rolling crane rate in the view). */
   moves: number;
 }
-export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' | 'queue' }
+export interface Signal { p: Vec; text: string; level: Level; kind: 'crane' | 'tp' | 'outside' | 'trouble' | 'queue'; /** vehicle it follows (the view draws it where the vehicle is drawn) */ veh?: number }
 
 const SAMPLE = 60; // s between health samples
 const KEEP = 240; // samples kept (4 h)
@@ -84,12 +84,12 @@ export class Radio {
       const lim = c.kind === 'tractor' ? 90 : 240;
       const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
       if (!v) continue;
-      out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: w >= lim * 2 ? 'bad' : w >= lim ? 'warn' : 'info', kind: 'tp' });
+      out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: w >= lim * 2 ? 'bad' : w >= lim ? 'warn' : 'info', kind: 'tp', veh: v.id });
     }
     const nq = sim.yardQueue.length;
     if (nq > 0) {
       const head = sim.tractors[sim.yardQueue[0]];
-      out.push({ p: sim.traffic.pose(head.veh, 2).front, text: `yard queue ${nq}`, level: nq >= YARD_QUEUE_CAP ? 'bad' : nq >= 2 ? 'warn' : 'info', kind: 'queue' });
+      out.push({ p: sim.traffic.pose(head.veh, 2).front, text: `yard queue ${nq}`, level: nq >= YARD_QUEUE_CAP ? 'bad' : nq >= 2 ? 'warn' : 'info', kind: 'queue', veh: head.veh.id });
     }
     const ls = sim.landside, land = sim.layout.land;
     if (ls && land) {
