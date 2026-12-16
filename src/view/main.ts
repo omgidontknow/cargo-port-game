@@ -541,6 +541,7 @@ function attach(g: GameLoop): void {
   $('banner').hidden = true;
   const role = g.sim.scenario.stint?.role;
   document.body.dataset.role = role ?? '';
+  document.body.classList.toggle('cranes', !role && g.sim.cranes.length > 1);
   // Guided first shift (D6): plain-English helper on for this shift (the player's own setting is not changed).
   if (g.sim.scenario.stint?.guided) { gateUi.plain = yardUi.plain = true; syncPlainBtn(); }
   else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }

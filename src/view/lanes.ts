@@ -106,13 +106,17 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const isLong = Number.isFinite(p.end) && p.end === lastBox(shown) && shown.filter((q) => q.chips.length).length > 1;
     const drop = ui.drag?.to === cr.id || (ui.sel !== null && selT.includes(cr.id));
     h += `<div class="lane${drop ? ' drop' : ''}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}">`;
-    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${isLong ? `<b>${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
+    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${ui.sel !== null && selT.includes(cr.id) ? ` data-action="quay.moveBay:${cr.id}" title="Move bay ${posLabel(call, ui.sel)} to ${cr.name}"` : ''}>`;
     let right = 0;
     if (down || (!cr.active && cr.joinAt >= 0)) {
       const l = pct(sim.t), r = Math.max(l + 4, pct(p.avail));
-      const lab = down ? `being fixed · engineer ~${Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5)} min` : `joins ${hhmm(cr.joinAt)}`;
-      h += `<div class="band${down ? ' bad' : ''}" style="left:${l}%;width:${r - l}%" title="${cr.name}: ${lab}"><span>${lab}</span></div>`;
+      const est = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
+      const lab = down ? `being fixed · engineer ~${est} min` : `joins ${hhmm(cr.joinAt)}`;
+      // The strip may be short: the longest wording that fits (the full one stays in the tooltip).
+      const w = r - l;
+      const shown = !down ? (w >= 9 ? lab : hhmm(cr.joinAt)) : w >= 30 ? lab : w >= 14 ? `fixing ~${est} min` : w >= 7 ? `~${est}m` : '';
+      h += `<div class="band${down ? ' bad' : ''}" style="left:${l}%;width:${w}%" title="${cr.name}: ${lab}"><span>${shown}</span></div>`;
       right = r;
     }
     p.chips.forEach((c, k) => {

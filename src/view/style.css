@@ -259,6 +259,8 @@ body.menuOpen #bar .more { display: contents; }
 body.mapOff #mapArea { display: none; }
 /* In a shift the console is the main area; the map is the overview. */
 body[data-role="gate"] #panel, body[data-role="yard"] #panel { width: clamp(440px, 50%, 780px); font-size: 15px; padding: 12px 16px; }
+/* Several cranes: the crane lanes get the same room as the yard and gate consoles (owner, 2026-12-16). */
+body.cranes #panel { width: clamp(440px, 50%, 780px); }
 body[data-role="gate"] #panel table, body[data-role="yard"] #panel table { font-size: 14px; }
 body[data-role="gate"] .tw, body[data-role="yard"] .q { font-size: 13px; }
 body[data-role="gate"] .decide .lbl { font-size: 13px; }
@@ -271,6 +273,7 @@ body[data-role="gate"] .decide .lbl { font-size: 13px; }
   body { display: block; }
   #mapBtn { display: inline-block; }
   body[data-role="gate"] #panel, body[data-role="yard"] #panel { width: 100%; font-size: 15px; padding: 10px; }
+  body.cranes #panel { width: 100%; }
   body.mapOff #mapArea { display: none; }
 }
 /* Gate card groups (C1): what the camera read vs what the system knows */
@@ -445,7 +448,7 @@ body.isPaused #pausePill { display: block; }
 .lane .nm { color: var(--c); }
 .lane .st { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .lane .fc { color: var(--dim); font-variant-numeric: tabular-nums; }
-.lane .fc.long b { color: #f2b134; font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+.lane .fc b.lg { color: #f2b134; font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
 .lane .dd { color: var(--accent); }
 .track { position: relative; height: 30px; background: #10171c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 4px; overflow: hidden; }
 .lane.drop .track { border-color: var(--accent); background: #13222d; box-shadow: inset 0 0 0 1px #56b4e955; cursor: pointer; }
