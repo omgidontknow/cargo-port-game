@@ -9,6 +9,7 @@
 - Your split: drag a bay at the end of a crane's run onto the next crane's lane (or tap it, then pick "To STS2: last box ~05:32 (−8 min)"). While dragging, the lanes show what would happen. The split is then yours: the supervisor only suggests ("I'd move 22 to STS2… Hand back the split?"). Hand back returns it.
 - A bay handed to a crane that has started further east goes to the end of its run: it comes back for it.
 - A crane due to join shows the bays it will take, dotted.
+- Bay chips on the crane lanes have square corners (owner).
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.
 - New test scenario "Uneven ship (two cranes, slow end)". Berth windows on the multi-crane test ships. `?dev=1`: supervisor on/off and the last re-splits.
 
