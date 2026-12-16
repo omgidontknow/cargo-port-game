@@ -16,6 +16,7 @@
 - Crane lanes show shift changes (04:00, 12:00, 20:00): work after one is hatched with "+1 gang" on that crane, and the lanes and the Ship tile say "shift 04:00: STS2 runs over · +1 gang". Dragging a bay previews the change in gangs. Bays you can drag have a ⠿ grip (owner).
 - Crane lanes: a bay right next to the one its crane is working can now be dragged too. The cranes wait for each other on the rail (they keep 20 m apart), and the lanes show it as a grey "waits STS1" strip, counted in the drag preview (owner).
 - Fixed: crane lanes drew every bay at least an eighth of the time line wide, so a bay with one box left looked like 20 min and pushed the next bay late. Bays now sit at their true times; a very short one is a thin sliver (tap or hover for its name) (owner).
+- Fixed: the marker following a tractor to the yard queue (and the wait timers and amber/red held-up rings on vehicles) jumped along in steps; it now moves smoothly with the vehicle, in both map views (owner).
 - Watch view (Menu → Watch view, or `?watch=1`): the crane lanes and a reach stacker's yard panel side by side, updating live, with nothing to click (tabs RS1–RS4) (owner).
 - The tractor mode "gangs" is now called "fixed tractors", so it isn't confused with dockworker gangs (owner).
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.
