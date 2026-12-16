@@ -65,6 +65,9 @@ export function lastBoxText(sim: Sim, last = lastBox(plansNow(sim))): string {
   return `${lb} · by ${hhmm(call.deadline)} <span class="slk">${s >= 0 ? `${s} min spare` : `${-s} min late`}</span>`;
 }
 
+/** Each ship's time-line span, s (see lanesHtml). */
+const spans = new WeakMap<object, number>();
+
 export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const call = sim.calls[sim.activeCall];
   if (!call) return '';
@@ -87,9 +90,13 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   // The axis: a little history, then to past the window and the latest forecast.
   const ends = shown.map((p) => p.end).filter(Number.isFinite);
   const far = Math.max(sim.t + 2 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60), ...shown.map((p) => p.avail + 10 * 60));
-  // The axis moves in steps (start: the half hour before now; end: the next whole hour), so chips keep their length
-  // between steps instead of stretching every time the forecast end shifts.
-  const T0 = Math.floor((sim.t - 600) / 1800) * 1800, T1 = Math.ceil(far / 3600) * 3600;
+  // A fixed scale per ship (owner): set when the lanes first show it, wide enough for the window and the forecast,
+  // then the time line slides left as time passes. It only widens (in whole hours) if the work runs past its end.
+  const T0 = sim.t - 1800;
+  let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
+  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
+  if (!pv) spans.set(call, span);
+  const T1 = T0 + span;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
