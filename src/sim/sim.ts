@@ -1363,7 +1363,10 @@ export class Sim {
   private pickCrane(skip: Set<number>): Crane | null {
     const cands = this.cranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c) && this.holding(c) < this.tractorCap(c));
     if (!cands.length) return null;
-    if (this.tractorMode === 'fixed') return cands[0];
+    // Fixed: each crane has its own tractors, but cranes still share yard transfer points and boxes. Ask first for the
+    // crane with fewest tractors on its work (the one about to stand idle), not always the lowest-numbered one, which
+    // starved the end crane when one transfer point served all the remaining loads (soak, honesty gate 2026-12-16).
+    if (this.tractorMode === 'fixed') return cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a));
     const fav = this.favour >= 0 ? this.favour : this.longCrane()?.id ?? -1;
     let best: Crane | null = null, bs = Infinity;
     for (const c of cands) {
