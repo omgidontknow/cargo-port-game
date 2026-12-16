@@ -468,3 +468,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - `tests/regressions.ts` keeps every run that ever failed (scenario, seed, fuzz, what broke); the quick soak and CI replay them all. A failure is added there before it is fixed.
 - **Deep sweep** (`.github/workflows/sweep.yml`): 200 runs × 7 days over the soak scenarios with fuzz ×4 (`fuzzRate`), 20 shards; by hand or weekly. Results per shard in the job summary and as artifacts. It drives the overnight plan (`docs/plans/OVERNIGHT.md`).
 - Nothing is checked less often than before: invariants still run every tick.
+
+## 2026-12-16 · Convoys and fixed-tractor fairness switched off until the forecast sees the yard feed limit
+- The CI soak's honesty gate failed with convoys on (71–75% of hour-out forecasts within 15 min; needs 80%). Cause: near the end of a ship the remaining exports often sit in one yard zone with one TP, so cranes crawl at the yard's pace, which the forecast doesn't model; convoys moved more runs' endings onto it. Also found: with fixed tractors the shared TP always went to the lowest-numbered crane (end crane idle 22 min); fixed by serving the crane with fewest tractors on its work, which also moved the gate.
+- Owner chose option B: merge with both off (`CONVOY`, `FAIR_FIXED` in sim.ts), switch them back on with BACKLOG #37 (forecast knows the yard feed limit). Gate with both off: 83% within 15 min, median 8.8 min.

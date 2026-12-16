@@ -19,6 +19,10 @@ const V = <T>(x: { value: T }) => x.value;
 const DT = V(EQ.sim.tickSeconds);
 /** Wait reason while a crane in convoy closes up to its spot behind the one ahead. */
 const CLOSE_UP = 'closing up behind the crane ahead';
+/** Cranes travel in convoy (BACKLOG #26). Off until the forecast models the yard feed limit (owner, 2026-12-16). */
+export const CONVOY = false;
+/** Fixed tractors: serve the crane with fewest tractors on its work first. Off with CONVOY, for the same reason. */
+export const FAIR_FIXED = false;
 const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 const Z_CHASSIS = 1.5; // box bottom on a chassis
 const Z_HATCH_SHIP = 1.0;
@@ -969,7 +973,7 @@ export class Sim {
    */
   private canFollow(cr: Crane, o: Crane, x: number, lo: number, hi: number): boolean {
     const dir = Math.sign(x - cr.x);
-    if (!dir || cr.yielding || o.yielding || o.railWait || o.downUntil >= 0) return false;
+    if (!CONVOY || !dir || cr.yielding || o.yielding || o.railWait || o.downUntil >= 0) return false;
     if (Math.sign(o.x - cr.x) !== dir || Math.abs(o.x - cr.x) < CRANE_GAP - 1e-6) return false;
     if (!o.program?.current?.label.startsWith('gantry to bay') || Math.sign(o.target - o.x) !== dir || Math.abs(o.target - o.x) < 0.5) return false;
     const e = o.wi >= 0 ? this.posExtent(this.wis[o.wi]) : { lo: o.target, hi: o.target };
@@ -1366,7 +1370,7 @@ export class Sim {
     // Fixed: each crane has its own tractors, but cranes still share yard transfer points and boxes. Ask first for the
     // crane with fewest tractors on its work (the one about to stand idle), not always the lowest-numbered one, which
     // starved the end crane when one transfer point served all the remaining loads (soak, honesty gate 2026-12-16).
-    if (this.tractorMode === 'fixed') return cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a));
+    if (this.tractorMode === 'fixed') return FAIR_FIXED ? cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a)) : cands[0];
     const fav = this.favour >= 0 ? this.favour : this.longCrane()?.id ?? -1;
     let best: Crane | null = null, bs = Infinity;
     for (const c of cands) {
