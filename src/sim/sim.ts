@@ -1,3 +1,4 @@
+import { stuckPair } from './quay/order';
 import EQ from '../data/equipment.json';
 import { fnv1a, Rng } from './rng';
 import { makeContainerNumber, formatContainerNumber } from './iso6346';
@@ -63,8 +64,11 @@ export type Command =
   | { type: 'DEV_CALL_CRANE'; crane: number }
   /** Dev/testing: hand a whole, untouched bay position to a neighbouring crane. */
   | { type: 'DEV_MOVE_POS'; pos: number; crane: number }
-  /** Player (step B, B7): drag a bay position to the neighbouring crane. The split becomes yours. */
-  | { type: 'MOVE_POS'; pos: number; crane: number }
+  /**
+   * Player (step B, B7): drag a bay position to a crane's lane (its own, to reorder, or another's). `at`: where in that
+   * crane's bays left it goes (0 = first; omitted = in place west to east). The split becomes yours.
+   */
+  | { type: 'MOVE_POS'; pos: number; crane: number; at?: number }
   /** Player: hand the split back to the berth supervisor. */
   | { type: 'SPLIT_AUTO' }
   /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
@@ -368,7 +372,7 @@ export class Sim {
       this.joinCrane(cr);
     }
     if (c.type === 'DEV_MOVE_POS' || c.type === 'MOVE_POS') {
-      const err = this.movePosition(c.pos, c.crane, c.type === 'MOVE_POS');
+      const err = this.movePosition(c.pos, c.crane, c.type === 'MOVE_POS', c.type === 'MOVE_POS' ? c.at : undefined);
       if (err) return this.reject(err);
     }
     if (c.type === 'DEV_SUPERVISOR') {
@@ -689,65 +693,109 @@ export class Sim {
     return moved;
   }
 
-  /** Move a whole position to a neighbouring crane; both cranes' runs stay contiguous, west to east. */
-  /** Why a bay position can't go to crane `to` now (null: it can). Pure: the lanes use it to show where a drop lands. */
-  canMovePos(pos: number, to: number): string | null {
+  /** Why bay position `pos` can't go to crane `to` (at `at` in its bays left) now; null: it can. Pure (the lanes use it). */
+  canMovePos(pos: number, to: number, at?: number): string | null {
     const call = this.calls[this.activeCall];
     const dst = this.cranes[to];
     if (!call || call.status !== 'working') return 'no ship being worked';
     if (!dst) return 'no such crane';
     const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
     if (!src) return `bay position ${pos} is not in any crane's queue`;
-    if (src === dst) return `${posLabel(call, pos)} is already ${dst.name}'s`;
-    if (Math.abs(src.id - dst.id) !== 1) return 'only to a neighbouring crane';
+    if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
     if (!dst.active) return `${dst.name} is not working this ship`;
-    if (dst.downUntil >= 0 && this.t < dst.downUntil) return `${dst.name} is broken down`;
-    // The end of its run that faces the other crane (by place on the ship, not by order of work).
-    const ps = this.cranePositions(src, src.seqIdx);
-    if (pos !== (dst.id > src.id ? Math.max(...ps) : Math.min(...ps))) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
-    // (A bay handed to a started crane behind it goes to the end of its run: it comes back west when done.)
-    // The crane must be able to reach it (a broken neighbour in between blocks the rail).
-    const lo = Math.min(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
-    const hi = Math.max(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
-    for (const o of this.cranes) {
-      if (o === dst || !(o.downUntil >= 0 && this.t < o.downUntil)) continue;
-      if (o.id < dst.id && lo < o.x + CRANE_GAP * (dst.id - o.id)) return `${o.name} is broken down in the way`;
-      if (o.id > dst.id && hi > o.x - CRANE_GAP * (o.id - dst.id)) return `${o.name} is broken down in the way`;
-    }
+    // Anywhere (owner, 2026-12-16: "move wherever, with impact visible"), except where two cranes could end up
+    // waiting for each other on the rail for good.
+    const k = this.planMove(src, dst, pos, at).stuck;
+    if (k >= 0) return `${posLabel(call, pos)} there could leave ${this.cranes[k].name} and ${this.cranes[k + 1].name} waiting for each other on the rail for good (they can't pass)`;
     return null;
   }
 
-  private movePosition(pos: number, to: number, player = false): string | null {
-    const err = this.canMovePos(pos, to);
+  private movePosition(pos: number, to: number, player = false, at?: number): string | null {
+    const err = this.canMovePos(pos, to, at);
     if (err) return err;
     const call = this.calls[this.activeCall];
     const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos))!, dst = this.cranes[to];
-    this.shiftPosition(src, dst, pos);
+    this.shiftPosition(src, dst, pos, at);
     if (player) this.splitOverride = true;
-    this.log('ops', `${player ? 'Controller' : 'Dev'}: bay ${posLabel(call, pos)} moved from ${src.name} to ${dst.name}`);
+    this.log('ops', `${player ? 'Controller' : 'Dev'}: bay ${posLabel(call, pos)} ${src === dst ? `moved in ${dst.name}'s order` : `moved from ${src.name} to ${dst.name}`}`);
     return null;
   }
 
-  private shiftPosition(src: Crane, dst: Crane, pos: number): void {
+  /** What a move would do to each crane's bays left (instruction ids, in order), for the forecast's preview. Pure. */
+  previewMove(pos: number, to: number, at?: number): number[][] | null {
+    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos)), dst = this.cranes[to];
+    if (!src || !dst || this.canMovePos(pos, to, at)) return null;
+    const m = this.planMove(src, dst, pos, at);
+    return this.cranes.map((cr) => (cr === dst ? m.d : cr === src ? m.s : cr.seq).slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE'));
+  }
+
+  /**
+   * The two queues after moving position `pos` from src to dst. With `at`: before dst's at-th bay left (never ahead
+   * of bays it has started). Without: in place among dst's untouched bays, west to east (behind a crane that has
+   * started: at the end), else at the very end. Null if two cranes could then end up waiting for each other (and
+   * didn't already: then `stuck` names the west crane of the pair). Pure.
+   */
+  private planMove(src: Crane, dst: Crane, pos: number, at?: number, force = false): { s: number[]; d: number[]; stuck: number } {
     const call = this.calls[this.activeCall];
     const posOf = (id: number) => call.bays[this.wis[id].bay].pos;
     const ids = src.seq.filter((id) => posOf(id) === pos);
-    src.seq = src.seq.filter((id) => posOf(id) !== pos);
-    // Insert into the untouched tail of the destination, keeping positions west to east.
-    let cut = dst.seq.length;
-    while (cut > dst.seqIdx && this.untouched(this.wis[dst.seq[cut - 1]]) && dst.seq[cut - 1] !== dst.wi) cut--;
-    const head = dst.seq.slice(0, cut), tail = dst.seq.slice(cut);
+    const s = src.seq.filter((id) => posOf(id) !== pos);
+    const base = dst === src ? s : dst.seq;
+    let cut = base.length;
+    while (cut > dst.seqIdx && this.untouched(this.wis[base[cut - 1]]) && base[cut - 1] !== dst.wi) cut--;
+    const head = base.slice(0, cut), tail = base.slice(cut);
     // A position already started stays first.
     const started = head.length ? posOf(head[head.length - 1]) : -1;
     const keep = tail.filter((id) => posOf(id) === started);
-    // Behind a crane that has started (west of where it is working): it comes back for it at the end of its run.
-    if (started >= 0 && pos < started) { dst.seq = head.concat(keep, tail.filter((id) => posOf(id) !== started), ids); this.renumber(src); this.renumber(dst); return; }
-    const rest = tail.filter((id) => posOf(id) !== started).concat(ids);
-    const order = [...new Set(rest.map(posOf))].sort((a, b) => a - b);
-    dst.seq = head.concat(keep, ...order.map((p) => rest.filter((id) => posOf(id) === p)));
+    const rest = tail.filter((id) => posOf(id) !== started);
+    const groups = (xs: number[]) => [...new Set(xs.map(posOf))].map((p) => xs.filter((id) => posOf(id) === p));
+    const cands: number[][] = [];
+    if (at !== undefined) {
+      const before = new Set(base.slice(dst.seqIdx).filter((id) => this.wis[id].status !== 'DONE').map(posOf)).size - new Set(rest.map(posOf)).size;
+      const g = groups(rest), k = Math.max(0, Math.min(g.length, at - before));
+      cands.push(head.concat(keep, ...g.slice(0, k), ids, ...g.slice(k)));
+    } else {
+      // Behind a crane that has started (west of where it is working): it comes back for it at the end of its run.
+      if (started >= 0 && pos < started) cands.push(head.concat(keep, rest, ids));
+      else {
+        const all = rest.concat(ids);
+        const order = [...new Set(all.map(posOf))].sort((a, b) => a - b);
+        cands.push(head.concat(keep, ...order.map((p) => all.filter((id) => posOf(id) === p))));
+      }
+      cands.push(base.concat(ids));
+    }
+    const was = force ? 0 : this.stuck();
+    let first = -1;
+    for (const d of cands) {
+      const over = new Map<number, number[]>([[src.id, dst === src ? d : s], [dst.id, d]]);
+      const k = was >= 0 ? -1 : this.stuck(over);
+      if (k < 0) return { s: dst === src ? d : s, d, stuck: -1 };
+      if (first < 0) first = k;
+    }
+    return { s: [], d: [], stuck: first };
+  }
+
+  /** West crane of a pair that could end up waiting for each other with these queues (`over` replacing some), or -1. */
+  stuck(over = new Map<number, number[]>()): number {
+    const call = this.calls[this.activeCall];
+    if (!call) return -1;
+    const range = (p: number) => { const xs = baysAt(call, p).map((b) => call.berthX + call.bays[b].dx); return { lo: Math.min(...xs), hi: Math.max(...xs) }; };
+    const k = stuckPair(this.cranes.map((cr) => {
+      const seq = over.get(cr.id) ?? cr.seq;
+      const ps = [...new Set(seq.slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE').map((id) => call.bays[this.wis[id].bay].pos))];
+      return ps.length ? [{ lo: cr.x, hi: cr.x }, ...ps.map(range)] : [];
+    }), CRANE_GAP);
+    return k;
+  }
+
+  /** Apply a move (checked by canMovePos, or the supervisor-off join's own end-bay rule: `force`). */
+  private shiftPosition(src: Crane, dst: Crane, pos: number, at?: number, force = false): void {
+    const m = this.planMove(src, dst, pos, at, force);
+    if (m.stuck >= 0) return;
+    src.seq = m.s; dst.seq = m.d;
     this.renumber(src);
-    this.renumber(dst);
+    if (dst !== src) this.renumber(dst);
   }
 
   /** A crane joins the ship: the supervisor re-splits, so it takes untouched positions from its neighbours. */
@@ -768,7 +816,7 @@ export class Sim {
       const { c, pos } = opts[0];
       const pm = this.wis.filter((w) => w.call === call.id && w.crane === c.id && call.bays[w.bay].pos === pos && w.order >= 0).length;
       if (this.movesLeft(j) + pm > this.movesLeft(c)) break;
-      this.shiftPosition(c, j, pos);
+      this.shiftPosition(c, j, pos, undefined, true);
     }
     const ps = this.cranePositions(j);
     this.log('ops', `${j.name} joins ${call.name}${ps.length ? `: takes bays ${ps.map((p) => posLabel(call, p)).join(' ')}` : ' (no bays free to take)'}`);

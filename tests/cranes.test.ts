@@ -39,13 +39,13 @@ describe('cranes on one rail', () => {
     expect(new Set(flat).size).toBe(flat.length);
   });
 
-  it('moves a bay only to a neighbour, from the end of a run', () => {
+  it('moves a bay to any crane unless started or it could jam the rail; orders stay consecutive', () => {
     const sim = createSim(scenarioById('crowded-rail'), 1);
     sim.run(40 * 60);
     const [a, b, c] = sim.cranes.map((cr) => sim.cranePositions(cr));
-    sim.dispatch({ type: 'DEV_MOVE_POS', pos: a[0], crane: 2 });
-    sim.step();
-    expect(sim.lastReject?.msg).toMatch(/neighbouring/);
+    // STS1's first bay to STS3, past STS2 (owner, 2026-12-16: anywhere): refused only if started or it could jam.
+    const why = sim.canMovePos(a[0], 2);
+    if (why !== null) expect(why).toMatch(/started|waiting for each other/);
     // STS3's first bay to STS2 (west): allowed while untouched.
     const before = sim.cranePositions(sim.cranes[1]).length;
     sim.dispatch({ type: 'DEV_MOVE_POS', pos: c[0], crane: 1 });

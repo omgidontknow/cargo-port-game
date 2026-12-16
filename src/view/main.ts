@@ -17,7 +17,7 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { lanesHtml, lanesWanted, LaneUi, targets } from './lanes';
+import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
 import { buriedDue } from '../sim/due';
 import { craneStatus } from './cranes';
 import { posLabel } from '../sim/vessel';
@@ -111,16 +111,18 @@ actions.on('quay.selectBay', (a) => {
   renderer.hl.ship = laneUi.sel ?? undefined;
   renderLanes(true);
 });
-actions.on('quay.moveBay', (a) => {
-  const pos = a.m ?? laneUi.sel;
-  if (pos === null || a.n === undefined) return;
+actions.on('quay.moveBay', (a) => moveBay(a.m ?? laneUi.sel, a.n, a.x));
+/** The selected bay, next in its own crane's order. */
+actions.on('quay.nextBay', (a) => moveBay(laneUi.sel, a.n, 0));
+function moveBay(pos: number | null, crane: number | undefined, at: number | undefined): void {
+  if (pos === null || crane === undefined) return;
   laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined;
   const before = game.sim.lastReject;
-  send({ type: 'MOVE_POS', pos, crane: a.n });
+  send(at === undefined ? { type: 'MOVE_POS', pos, crane } : { type: 'MOVE_POS', pos, crane, at });
   const r = game.sim.lastReject;
   if (r && r !== before) toast(`Not possible: ${r.msg}`);
   renderLanes(true);
-});
+}
 actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
 actions.on('ui.pulse', () => { pulseOpen = !pulseOpen; renderPanel(); requestAnimationFrame(() => renderer.clamp()); });
 actions.on('ui.bigMap', () => {
@@ -693,7 +695,7 @@ function laneDragEnd(drop: boolean): void {
   d?.ghost?.remove();
   const to = laneUi.drag;
   laneUi.drag = null;
-  if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos }, 'drag');
+  if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos, x: to.at }, 'drag');
   else renderLanes(true);
 }
 function wireLaneDrag(): void {
@@ -720,8 +722,14 @@ function wireLaneDrag(): void {
     d.ghost!.style.left = `${e.clientX - 28}px`; d.ghost!.style.top = `${e.clientY - 16}px`;
     const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
     const k = tr ? Number(tr.dataset.crane) : -1;
-    const next = k >= 0 && targets(game.sim, d.pos).includes(k) ? { pos: d.pos, to: k } : null;
-    if (next?.to !== laneUi.drag?.to) { laneUi.drag = next; renderLanes(true); }
+    // Where along that lane: the drop point picks the place in that crane's order (its own lane: a reorder).
+    let next: { pos: number; to: number; at: number } | null = null;
+    if (k >= 0) {
+      const rc = tr!.getBoundingClientRect();
+      const at = dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width)));
+      if (game.sim.canMovePos(d.pos, k, at) === null) next = { pos: d.pos, to: k, at };
+    }
+    if (next?.to !== laneUi.drag?.to || next?.at !== laneUi.drag?.at) { laneUi.drag = next; renderLanes(true); }
   }, { passive: false });
   addEventListener('pointerup', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(true); });
   addEventListener('pointercancel', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(false); });

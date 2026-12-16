@@ -23,7 +23,8 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
     if (fuzz && sim.cranes.length > 1 && fuzz.next() < 0.0005) {
       const r = fuzz.next(), k = fuzz.int(0, sim.cranes.length - 1);
       if (r < 0.3) sim.dispatch({ type: 'DEV_MOVE_POS', pos: fuzz.int(0, 9), crane: k });
-      else if (r < 0.45) sim.dispatch({ type: 'MOVE_POS', pos: fuzz.int(0, 9), crane: k });
+      // Player moves anywhere (owner, 2026-12-16): often to a point in the crane's order, or a reorder in its own lane.
+      else if (r < 0.45) { const pos = fuzz.int(0, 9); sim.dispatch(fuzz.next() < 0.7 ? { type: 'MOVE_POS', pos, crane: k, at: fuzz.int(0, 5) } : { type: 'MOVE_POS', pos, crane: k }); }
       else if (r < 0.5) sim.dispatch(fuzz.next() < 0.8 ? { type: 'SPLIT_AUTO' } : { type: 'DEV_SUPERVISOR', on: fuzz.next() < 0.7 });
       else if (r < 0.7) sim.dispatch({ type: 'TRACTOR_MODE', mode: fuzz.next() < 0.5 ? 'pooled' : 'fixed', favour: fuzz.int(-1, sim.cranes.length - 1), sizes: fuzz.next() < 0.5 ? [] : sim.cranes.map(() => fuzz.int(1, 5)) });
       else if (r < 0.8) sim.dispatch({ type: 'DEV_BREAK', crane: k, minutes: fuzz.int(5, 40) });

@@ -446,3 +446,11 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-16 · Finished bays in the lanes' past half hour (owner)
 - Owner picked "draw finished faded" over shrinking the space. Built view-only from each work instruction's `tDone`: runs of finished work per position, each starting where the one before ended (gantry counted in the bay, as on forecast chips). The bay still being worked shows its finished part faded, labelled once (on the faded part only if the live chip is too short).
+
+## 2026-12-16 · Move bays anywhere, with the cost shown (owner)
+- Owner: "should be able to move wherever, with impact visible". Before: only the end bay of a run, to the next crane. Now: any untouched bay to any crane's lane, at the drop point in its order (`MOVE_POS.at`), including a reorder within its own crane; tap offers "STSn next".
+- Why it is safe: cranes can't pass (REAL), so the sim and the forecast make a crane wait while its next bay is within 20 m of a neighbour. Waiting is fine; the only failure is two neighbours each waiting for the other. `quay/order.ts` (`stuckPair`) explores every interleaving of each neighbouring pair's remaining bays (from where they stand now) and refuses a move only if a stuck state is reachable. Pairs suffice: a stuck state of three cranes always contains two neighbours waiting for each other. A move is refused only if it creates that risk (not if the supervisor's own split already had it).
+- The forecast's drag preview uses the sim's own move (`Sim.previewMove`), so the preview and the result can't differ in order.
+- The split invariant "each crane's bays west of its neighbour's" is gone (bays can now interleave); the rail invariant (two cranes waiting for each other > 2 min) is the guard, and the soak runs moves.
+- Compared with the quay demo (`demos/quay`): the demo also let you move anything; when a crane couldn't reach its bay it raised a "blocked" card (give the bay away, or let it wait). The main game keeps that radio call out for now and refuses only orders that could jam for good.
+- Found on the way, backlogged: the supervisor's split ignores rail waits; a crane joining under your split gets no bays.
