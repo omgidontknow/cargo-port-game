@@ -8,3 +8,4 @@ coverage/
 .env.*
 tmp/
 site/
+test-results/
