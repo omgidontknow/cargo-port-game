@@ -19,7 +19,7 @@ describe('headless sim check: 8 h x seeds x scenarios', () => {
 
 /** Step A: several cranes on one rail (watch-only scenarios). */
 describe('headless multi-crane check: 8 h x seeds', () => {
-  for (const scenario of ['three-crane', 'crowded-rail', 'breakdown']) {
+  for (const scenario of ['three-crane', 'crowded-rail', 'breakdown', 'uneven-ship']) {
     for (const seed of [1, 2]) {
       test(`${scenario} seed ${seed}`, () => {
         const { sim, violations } = runChecked(scenario, seed, { hours: 8, fuzz: seed === 2 });

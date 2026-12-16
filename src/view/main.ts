@@ -17,6 +17,7 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
+import { lanesHtml, lanesWanted, LaneUi, targets } from './lanes';
 import { buriedDue } from '../sim/due';
 import { craneStatus } from './cranes';
 import { posLabel } from '../sim/vessel';
@@ -89,6 +90,25 @@ actions.on('ui.map', () => {
 // Terminal bar over the map: open on desktop, folded to chips on a phone until tapped.
 let pulseOpen = !window.matchMedia('(max-width: 900px)').matches;
 let pulseCache = '';
+// ---- crane lanes (step B): drag or tap a bay to the next crane; hand the split back.
+const laneUi: LaneUi = { open: matchMedia('(min-width: 901px)').matches, sel: null, drag: null };
+actions.on('quay.lanes', () => { laneUi.open = !laneUi.open; renderLanes(true); });
+actions.on('quay.selectBay', (a) => {
+  laneUi.sel = a.n === undefined || laneUi.sel === a.n ? null : a.n;
+  renderer.hl.ship = laneUi.sel ?? undefined;
+  renderLanes(true);
+});
+actions.on('quay.moveBay', (a) => {
+  const pos = a.m ?? laneUi.sel;
+  if (pos === null || a.n === undefined) return;
+  laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined;
+  const before = game.sim.lastReject;
+  send({ type: 'MOVE_POS', pos, crane: a.n });
+  const r = game.sim.lastReject;
+  if (r && r !== before) toast(`Not possible: ${r.msg}`);
+  renderLanes(true);
+});
+actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
 actions.on('ui.pulse', () => { pulseOpen = !pulseOpen; renderPanel(); requestAnimationFrame(() => renderer.clamp()); });
 actions.on('ui.bigMap', () => {
   const on = document.body.classList.toggle('bigMap');
@@ -176,6 +196,7 @@ actions.on('dev.crane', (a) => {
   if (k === 'move') send({ type: 'DEV_MOVE_POS', pos: Number(x), crane: Number(y) });
   if (k === 'pooled') send({ type: 'TRACTOR_MODE', mode: 'pooled', favour: Number(x) });
   if (k === 'gangs') send({ type: 'TRACTOR_MODE', mode: 'gangs', gangs: [] });
+  if (k === 'sup') send({ type: 'DEV_SUPERVISOR', on: x === '1' });
   setTimeout(renderDev, 50);
 });
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
@@ -288,6 +309,7 @@ actions.on('yard.dig', (a) => {
   renderPanel(true);
 });
 actions.on('ui.deselect', () => {
+  if (laneUi.sel !== null) { laneUi.sel = null; renderer.hl.ship = undefined; renderLanes(true); }
   if (yardUi.job === null && !yardUi.src && !yardUi.qsel && !yardUi.focus) return;
   yardUi.job = null; yardUi.src = null; yardUi.qsel = null; yardUi.focus = null; renderPanel(true);
 });
@@ -460,7 +482,10 @@ function devCranes(): string {
   return `<h4>Cranes and tractors (step A)</h4>${cr}
     ${moves.length ? `<div class="row">${moves.join('')}</div>` : ''}
     <div class="row"><button data-action="dev.crane:pooled/-1" class="${m === 'pooled' && sim.favour < 0 ? 'on' : ''}">Pooled (favour the long crane)</button>${sim.cranes.map((c) => `<button data-action="dev.crane:pooled/${c.id}" class="${m === 'pooled' && sim.favour === c.id ? 'on' : ''}">Favour ${c.name}</button>`).join('')}<button data-action="dev.crane:gangs" class="${m === 'gangs' ? 'on' : ''}">Gangs (even)</button></div>
-    <div class="dim small">A breakdown starts after the crane's current move. A bay can move only if nobody has started it.</div>`;
+    <div class="dim small">A breakdown starts after the crane's current move. A bay can move only if nobody has started it.</div>
+    <h4>Berth supervisor (step B)</h4>
+    <div class="row"><button data-action="dev.crane:sup/1" class="${sim.supervisor ? 'on' : ''}">Supervisor on</button><button data-action="dev.crane:sup/0" class="${sim.supervisor ? '' : 'on'}">Off (step A: even split, no re-splits)</button></div>
+    <div class="dim small">${sim.splits.length ? sim.splits.slice(-5).map((x) => `${hhmm(x.t)} ${x.why}: ${x.what}`).join('<br>') : 'No re-splits yet.'}${sim.splitOverride ? '<br>The player has the split.' : ''}</div>`;
 }
 
 function renderDev(): void {
@@ -520,6 +545,7 @@ function attach(g: GameLoop): void {
   if (g.sim.scenario.stint?.guided) { gateUi.plain = yardUi.plain = true; syncPlainBtn(); }
   else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
+  laneUi.sel = null; laneUi.drag = null;
   const L = g.sim.layout, land = L.land;
   renderer.bounds = L.bounds;
   renderer.setLayout(L);
@@ -628,13 +654,73 @@ const TSTATE: Record<string, string> = {
   atHold: 'holding: waiting for a TP', toTP: '→ TP', atTP: 'at TP', toOutGate: '→ out-gate', atOutGate: 'out-gate', leaving: 'leaving',
 };
 
+let lanesCache = '';
+/** Crane lanes: their own box at the top of the panel (several cranes only). Held while pressed, except mid-drag. */
+function renderLanes(force = false): void {
+  const el = document.getElementById('lanes');
+  if (!el || !game) return;
+  const sim = game.sim;
+  if (!lanesWanted(sim)) {
+    if (lanesCache) { el.innerHTML = ''; lanesCache = ''; el.hidden = true; laneUi.sel = null; renderer.hl.ship = undefined; }
+    return;
+  }
+  // A selected bay that has gone (done, or moved by the supervisor to a crane it can't leave) drops out.
+  if (laneUi.sel !== null && !sim.cranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))) { laneUi.sel = null; renderer.hl.ship = undefined; }
+  const h = lanesHtml(sim, laneUi);
+  if (h !== lanesCache && (force || laneDrag?.on || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
+}
+
+/** Dragging a bay chip to the neighbouring crane's lane (mouse and touch; a short press is a tap, handled as an action). */
+let laneDrag: { pos: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; id: number } | null = null;
+function laneDragEnd(drop: boolean): void {
+  const d = laneDrag;
+  laneDrag = null;
+  d?.ghost?.remove();
+  const to = laneUi.drag;
+  laneUi.drag = null;
+  if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos }, 'drag');
+  else renderLanes(true);
+}
+function wireLaneDrag(): void {
+  const host = document.getElementById('panel')!;
+  host.addEventListener('pointerdown', (e) => {
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('#lanes .chip.mv');
+    if (!chip || e.button > 0) return;
+    laneDrag = { pos: Number(chip.dataset.pos), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
+  });
+  addEventListener('pointermove', (e) => {
+    const d = laneDrag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 10) return;
+      d.on = true;
+      const src = document.querySelector<HTMLElement>(`#lanes .chip[data-pos="${d.pos}"]`);
+      const g = (src?.cloneNode(true) as HTMLElement | undefined) ?? document.createElement('div');
+      g.className = 'chip ghost'; g.removeAttribute('data-action'); g.removeAttribute('style'); g.removeAttribute('title');
+      if (src) g.style.setProperty('--c', getComputedStyle(src).getPropertyValue('--c'));
+      document.body.appendChild(g); d.ghost = g;
+      laneUi.sel = null;
+    }
+    e.preventDefault();
+    d.ghost!.style.left = `${e.clientX - 28}px`; d.ghost!.style.top = `${e.clientY - 16}px`;
+    const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
+    const k = tr ? Number(tr.dataset.crane) : -1;
+    const next = k >= 0 && targets(game.sim, d.pos).includes(k) ? { pos: d.pos, to: k } : null;
+    if (next?.to !== laneUi.drag?.to) { laneUi.drag = next; renderLanes(true); }
+  }, { passive: false });
+  addEventListener('pointerup', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(true); });
+  addEventListener('pointercancel', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(false); });
+}
+wireLaneDrag();
+
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */
 function renderPanel(force = false): void {
   if (!game) return;
   const sim = game.sim;
   putText($('clock'), hhmmss(sim.t));
   renderInfo();
-  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; }
+  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="lanes"></div><div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; lanesCache = ''; }
+  renderLanes(force);
   const role = sim.scenario.stint?.role;
   let c = '';
   const hud = sim.scenario.stint ? stintHud() : '';

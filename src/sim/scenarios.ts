@@ -61,6 +61,10 @@ export interface Scenario {
   tractorMode?: 'pooled' | 'gangs';
   /** Test: a crane breaks down `after` seconds into the work, for `minutes` (the engineer guesses ±30%). */
   craneBreaks?: { crane: number; after: number; minutes: number }[];
+  /** Share of each bay's boxes in the hold, west end to east end (default ~0.6 everywhere). */
+  holdShare?: [number, number];
+  /** Berth window: the last box must be off/on this many minutes after work starts (INVENTED targets, from measured runs). */
+  lastBoxBy?: number;
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -99,21 +103,28 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'A 170 m feeder with mixed 20 ft and 40 ft bays. STS1 and STS2 work her from the start; STS3 joins two hours in. Tractors pooled.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
-    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 315,
   },
   {
     id: 'crowded-rail', name: 'Test: Crowded rail (three cranes, seven bays)',
     blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
     tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
-    cranes: 3, tractorMode: 'pooled',
+    cranes: 3, tractorMode: 'pooled', lastBoxBy: 225,
   },
   {
     id: 'breakdown', name: 'Test: Breakdown (STS2 down 30 min in)',
     blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors in gangs.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
-    cranes: 3, tractorMode: 'gangs', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }],
+    cranes: 3, tractorMode: 'gangs', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }], lastBoxBy: 315,
+  },
+  {
+    id: 'uneven-ship', name: 'Test: Uneven ship (two cranes, slow end)',
+    blurb: 'Two cranes on the Feeder 700. The west end is all hold work under hatch covers; the east end all deck boxes. Same box count each end, not the same time.',
+    tractors: 10, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 2, tractorMode: 'pooled', holdShare: [1, 0], lastBoxBy: 315,
   },
   {
     id: 'soak-cranes', name: 'Soak: three cranes, ships back to back (pooled)',

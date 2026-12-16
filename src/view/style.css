@@ -424,3 +424,55 @@ body.isPaused #pausePill { display: block; }
 /* Now and Queued share a label column, so the now chip and the first queued chip start at the same x. */
 .nowcard .orow { display: grid; grid-template-columns: 72px 1fr; align-items: baseline; }
 .nowcard .orow > b { line-height: 34px; }
+
+/* ---- Crane lanes (step B): bays on a time line per crane, against the berth window. */
+#lanes { margin-bottom: 14px; }
+#lanes[hidden] { display: none; }
+#lanes h3.lnh { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+#lanes .grow { flex: 1; }
+#lanes .who { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text); font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #1f2b34; }
+#lanes .who.mine { background: #3d3216; color: #f2d08a; }
+#lanes button.small, #lanes .lsel button { padding: 3px 8px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+#lanes .lfold { padding: 2px 9px; min-width: 32px; }
+.lsum { font-size: 13px; padding: 5px 8px; border-left: 3px solid var(--lv); background: #121a20; border-radius: 3px; margin-bottom: 6px; }
+.lsum .slk, .lbx .slk { color: var(--lv); font-weight: 600; }
+.lbx { color: var(--text); }
+.laxis { position: relative; height: 16px; margin-left: 0; font-size: 11px; color: var(--dim); }
+.laxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.laxis span.dl { color: #ffb79f; font-weight: 600; }
+.lane { margin-bottom: 6px; }
+.lane .lhd { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 2px; white-space: nowrap; }
+.lane .nm { color: var(--c); }
+.lane .st { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.lane .fc { color: var(--dim); font-variant-numeric: tabular-nums; }
+.lane .fc.long b { color: #f2b134; font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+.lane .dd { color: var(--accent); }
+.track { position: relative; height: 30px; background: #10171c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 4px; overflow: hidden; }
+.lane.drop .track { border-color: var(--accent); background: #13222d; box-shadow: inset 0 0 0 1px #56b4e955; cursor: pointer; }
+.track .chip { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap;
+  background: color-mix(in srgb, var(--c) 28%, #161d23); border: 1px solid color-mix(in srgb, var(--c) 60%, #161d23); border-radius: 3px; font-size: 11px; color: var(--text); }
+.track .chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.track .chip small { color: var(--dim); font-size: 10px; }
+.track .chip.cur { background: color-mix(in srgb, var(--c) 48%, #161d23); }
+/* Movable chips are drag handles (they opt out of text selection; the owner rule allows it). */
+.track .chip.mv { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; border-style: dashed; }
+.track .chip.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.track .chip.pv { outline: 2px solid #f2d08a; outline-offset: -1px; }
+.track .band { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
+  background: repeating-linear-gradient(135deg, #1c252c 0 6px, #141b20 6px 12px); }
+.track .band.bad { color: #ffb0a8; background: repeating-linear-gradient(135deg, #3a1e1c 0 6px, #24171a 6px 12px); }
+.track .vl { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid; pointer-events: none; }
+.track .vl.now { border-color: #d9e2ea; opacity: .7; }
+.track .vl.dl { border-left: 2px dashed #ff8f75; }
+.track .vl.lb { border-color: var(--lv); border-left-width: 2px; }
+.chip.ghost { position: fixed; z-index: 60; width: 56px; height: 26px; pointer-events: none; display: flex; align-items: center; gap: 4px; padding: 0 6px; font-size: 11px; border-radius: 3px;
+  background: color-mix(in srgb, var(--c, #56b4e9) 45%, #161d23); border: 1px solid var(--accent); box-shadow: 0 4px 14px rgba(0,0,0,.5); color: var(--text); }
+.lsel, .lhint { font-size: 12px; color: var(--dim); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lsel { color: var(--text); }
+.lsel button.gain { border-color: #5cc98a; }
+.lsel button.loss { border-color: #f2b134; }
+.lhint i.k { display: inline-block; width: 10px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 2px 0 6px; }
+.lhint i.k.now { border-color: #d9e2ea; } .lhint i.k.lb { border-color: #5cc98a; } .lhint i.k.dl { border-top: 2px dashed #ff8f75; }
+@media (max-width: 900px) { .track .chip small { display: none; } .track { height: 34px; } }
+.track .chip.plan { background: transparent; border-style: dotted; color: var(--dim); }
+.spr { color: var(--dim); font-size: .92em; }

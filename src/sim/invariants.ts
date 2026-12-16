@@ -1,7 +1,8 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP } from './sim';
+import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from './sim';
+import { posRange } from './quay/forecast';
 
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
@@ -103,6 +104,22 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     const idleFor = idle.has(b.id) ? sim.t - idle.get(b.id)! : -1;
     if (b.railWait?.by === cr.id && waited > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
+  }
+  // Split (step B): each crane's bays left form one run, west of its eastern neighbour's (whatever order it works
+  // them in), and every bay is within the crane's reach on the rail.
+  const sc = sim.calls[sim.activeCall];
+  if (sc && sc.status === 'working' && sim.cranes.length > 1 && sim.tick % 20 === 0) {
+    const n = sim.cranes.length;
+    let westMax = -Infinity, westName = '';
+    for (const cr of sim.cranes) {
+      const ps = sim.cranePositions(cr, cr.seqIdx).filter((p) => cr.seq.slice(cr.seqIdx).some((id) => sim.wis[id].status !== 'DONE' && sc.bays[sim.wis[id].bay].pos === p));
+      if (!ps.length) continue;
+      const lo = Math.min(...ps), hi = Math.max(...ps);
+      if (lo <= westMax) errs.push(`split: ${cr.name}'s bays reach west of ${westName}'s`);
+      westMax = hi; westName = cr.name;
+      const reachLo = RAIL_MIN + cr.id * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - cr.id) * CRANE_GAP;
+      for (const p of ps) { const r = posRange(sc, p); if (r.lo < reachLo - 0.01 || r.hi > reachHi + 0.01) errs.push(`split: ${cr.name} can't reach position ${p}`); }
+    }
   }
   for (const r of sim.rs) if (r.load) mark(r.load, r.name);
   if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
