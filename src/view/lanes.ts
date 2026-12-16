@@ -93,7 +93,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
-  for (let t = Math.ceil(T0 / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
   if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 
