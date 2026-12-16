@@ -17,6 +17,8 @@ import { Radio } from './radio';
 
 const V = <T>(x: { value: T }) => x.value;
 const DT = V(EQ.sim.tickSeconds);
+/** Wait reason while a crane in convoy closes up to its spot behind the one ahead. */
+const CLOSE_UP = 'closing up behind the crane ahead';
 const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 const Z_CHASSIS = 1.5; // box bottom on a chassis
 const Z_HATCH_SHIP = 1.0;
@@ -115,6 +117,8 @@ export interface Crane {
   railWait: { by: number; lo: number; hi: number; since: number } | null;
   /** Where a crane moving aside is going (see railYields). */
   yieldTo: number;
+  /** Following this neighbour along the rail (convoy, BACKLOG #26), or -1. */
+  convoy: number;
   /** When the current work instruction's program started (for the planner's standard times). */
   wiStart: number;
   /** Seconds of that program spent waiting (tractors, yard, rail): the rest is the crane's own cycle. */
@@ -258,7 +262,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -778,6 +782,18 @@ export class Sim {
     if (dst !== src) this.renumber(dst);
   }
 
+  /** The supervisor gives positions to a crane (a crane joining under the player's split); untouched ones only. */
+  giveBays(j: Crane, positions: number[]): number[] {
+    const given: number[] = [];
+    for (const pos of [...positions].sort((a, b) => a - b)) {
+      const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
+      if (!src || src === j || !this.movable(src, pos)) continue;
+      this.shiftPosition(src, j, pos);
+      given.push(pos);
+    }
+    return given;
+  }
+
   /** A crane joins the ship: the supervisor re-splits, so it takes untouched positions from its neighbours. */
   private joinCrane(j: Crane): void {
     const call = this.calls[this.activeCall];
@@ -896,13 +912,13 @@ export class Sim {
     cr.waitReason = r.reason;
     if (r.waited > 0) {
       if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
-      if (cr.yielding) { /* moving aside: not a wait of the ship's */ }
+      if (cr.yielding || r.reason === CLOSE_UP) { /* moving aside, or closing up in a convoy: not a wait of the ship's */ }
       else if (r.reason === YARD_WAIT) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
       else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
       else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; }
     } else this.lastProgressT = this.t;
     if (cr.program.done) {
-      cr.program = null; cr.target = cr.x; cr.railWait = null;
+      cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1;
       if (cr.yielding) cr.yielding = false;
       else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail); cr.wi = -1; cr.seqIdx++; }
     }
@@ -925,11 +941,16 @@ export class Sim {
       return false;
     }
     // The nearest crane in the way (so a crane beyond a broken-down neighbour waits for that neighbour).
-    let by: Crane | null = null;
+    let by: Crane | null = null, n = 0;
     for (const o of this.cranes) {
       if (o === cr) continue;
       const os = this.railSpan(o);
-      if (os.lo < hi + CRANE_GAP - 1e-6 && os.hi > lo - CRANE_GAP + 1e-6 && (!by || Math.abs(o.id - cr.id) < Math.abs(by.id - cr.id))) by = o;
+      if (os.lo < hi + CRANE_GAP - 1e-6 && os.hi > lo - CRANE_GAP + 1e-6) { n++; if (!by || Math.abs(o.id - cr.id) < Math.abs(by.id - cr.id)) by = o; }
+    }
+    // Convoy (BACKLOG #26): the only crane in the way is already rolling the same way and stops far enough ahead.
+    if (by && n === 1 && wi && this.canFollow(cr, by, x, lo, hi)) {
+      cr.convoy = by.id; cr.railWait = null; cr.target = x;
+      return true;
     }
     if (by) {
       cr.railWait = { by: by.id, lo, hi, since: cr.railWait?.since ?? this.t }; // keeps its place in the queue
@@ -938,6 +959,21 @@ export class Sim {
     cr.railWait = null;
     cr.target = x;
     return true;
+  }
+
+  /**
+   * Can `cr` set off for x behind `o`? REAL: anti-collision sensors keep the gap, so cranes can travel in convoy.
+   * Only behind a crane on its way to a bay (its move can't be replaced mid-way), already a gap ahead, moving the same
+   * way, that will stop (with the bay it works) a gap beyond everything `cr` needs. `cr` never closes inside the gap on
+   * the way (its move is held back if it would).
+   */
+  private canFollow(cr: Crane, o: Crane, x: number, lo: number, hi: number): boolean {
+    const dir = Math.sign(x - cr.x);
+    if (!dir || cr.yielding || o.yielding || o.railWait || o.downUntil >= 0) return false;
+    if (Math.sign(o.x - cr.x) !== dir || Math.abs(o.x - cr.x) < CRANE_GAP - 1e-6) return false;
+    if (!o.program?.current?.label.startsWith('gantry to bay') || Math.sign(o.target - o.x) !== dir || Math.abs(o.target - o.x) < 0.5) return false;
+    const e = o.wi >= 0 ? this.posExtent(this.wis[o.wi]) : { lo: o.target, hi: o.target };
+    return dir > 0 ? Math.min(o.target, e.lo) >= hi + CRANE_GAP : Math.max(o.target, e.hi) <= lo - CRANE_GAP;
   }
 
   /** Between two moves of the same bay: its next move is where it stands. */
@@ -976,7 +1012,14 @@ export class Sim {
       acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return why(); }, until: () => this.railClear(cr, to, wi) });
     }
     const d = to - from, v = V(EQ.sts.gantrySpeed);
-    acts.push({ label, dur: trapTime(d, v, 0.2), update: (f) => { cr.x = from + d * trapFrac(f, d, v, 0.2); } });
+    // In convoy, never closer than a gap to the crane ahead; then close up to the spot once it has stopped.
+    const behind = (nx: number) => { if (cr.convoy < 0) return nx; const l = this.cranes[cr.convoy]; return d > 0 ? Math.min(nx, l.x - CRANE_GAP) : Math.max(nx, l.x + CRANE_GAP); };
+    acts.push({ label, dur: trapTime(d, v, 0.2), update: (f) => { cr.x = behind(from + d * trapFrac(f, d, v, 0.2)); } });
+    if (this.cranes.length > 1) acts.push({ label: 'close up', dur: 0, waitReason: CLOSE_UP, until: () => {
+      if (cr.convoy >= 0 && Math.abs(cr.x - to) > 1e-6) { cr.x = behind(cr.x + Math.sign(to - cr.x) * Math.min(Math.abs(to - cr.x), v * DT)); if (Math.abs(cr.x - to) > 1e-6) return false; }
+      cr.x = to; cr.convoy = -1;
+      return true;
+    } });
   }
 
   /**

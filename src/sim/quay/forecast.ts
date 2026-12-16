@@ -8,7 +8,7 @@ import type { Crane, Sim } from '../sim';
 import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from '../sim';
 import type { VesselCall, WI } from '../types';
 import { baysAt, posLabel } from '../vessel';
-import { gantrySeconds, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
+import { gantrySeconds, runCost, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
 import { MIN_SAVING } from './supervisor';
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
@@ -133,9 +133,11 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   // The rail (as the sim does it, REAL): a crane starting a new position needs its sweep and that position clear of
   // every neighbour's held stretch by CRANE_GAP; otherwise it waits. A crane with no work left moves aside.
   const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
-  const held = sim.cranes.map((cr, k) => (cr.wi >= 0 && lists[k].length ? posRange(call, posOf(lists[k][0])) : { lo: cr.x, hi: cr.x }));
+  // A crane waiting on the rail for its next bay isn't there yet: it holds only where it stands.
+  const atBay = (cr: Crane, k: number) => cr.wi >= 0 && !cr.railWait && lists[k].length > 0;
+  const held = sim.cranes.map((cr, k) => (atBay(cr, k) ? posRange(call, posOf(lists[k][0])) : { lo: cr.x, hi: cr.x }));
   const xAt = sim.cranes.map((cr) => cr.x);
-  const curPos = sim.cranes.map((cr, k) => (cr.wi >= 0 && lists[k].length ? posOf(lists[k][0]) : -1));
+  const curPos = sim.cranes.map((cr, k) => (atBay(cr, k) ? posOf(lists[k][0]) : -1));
   const waitFrom = sim.cranes.map(() => -1), waitBy = sim.cranes.map(() => -1);
   const blocker = (k: number, at: number): number => {
     const it = items[k][idx[k]];
@@ -238,7 +240,7 @@ function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): 
     groups = cranes.map((c) => given.get(c.id)!.filter((p) => byPos.has(p)));
   } else {
     const { cranes: cs, specs, positions } = splitProblem(sim, true, true);
-    const res = splitPositions(specs, positions);
+    const res = waitAwareSplit(sim, cur, cs, specs, positions);
     if (!Number.isFinite(res.finish)) return null;
     cranes = cs; groups = res.groups;
   }
@@ -276,7 +278,10 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
     // (A crane that has finished its run may go back west to help: nobody is working towards it.)
     const rest = remaining(sim, cr);
     const started = cr.seqIdx > 0 || cr.wi >= 0;
-    const minPos = started && rest.length ? call.bays[sim.wis[rest[0]].bay].pos : -Infinity;
+    // (Only while it works west to east: a run given east to west, to keep clear of a neighbour, has no such limit.)
+    const ps = rest.map((id) => call.bays[sim.wis[id].bay].pos);
+    const eastward = ps.every((p, i) => i === 0 || p >= ps[i - 1]);
+    const minPos = started && rest.length && eastward ? ps[0] : -Infinity;
     return { id: cr.id, x: cr.x, avail: availAt(sim, cr), reachLo, reachHi, minPos };
   });
   const work = new Map<number, { secs: number; owner: number }>();
@@ -296,8 +301,58 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
   return { cranes, specs, positions };
 }
 
-/** A fresh best split for the working cranes. */
+/** A fresh best split for the working cranes (rail waits counted). */
 export function bestSplit(sim: Sim): { cranes: Crane[]; result: SplitResult } {
   const { cranes, specs, positions } = splitProblem(sim);
-  return { cranes, result: splitPositions(specs, positions) };
+  return { cranes, result: waitAwareSplit(sim, sim.cranes.map((cr) => remaining(sim, cr)), cranes, specs, positions) };
+}
+
+/** Each crane's instructions if `groups` were given out now, ordered as Sim.applySplit orders them. */
+function splitLists(sim: Sim, cur: number[][], cranes: Crane[], groups: number[][]): number[][] {
+  const call = sim.calls[sim.activeCall];
+  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const byPos = new Map<number, number[]>();
+  for (const l of cur) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  const lists = cur.map((l) => l.slice());
+  cranes.forEach((cr, i) => {
+    const old = cur[cr.id], mine = new Set(groups[i].flatMap((p) => byPos.get(p) ?? []));
+    const untouched = (id: number) => sim.wis[id].tractor === -1 && sim.wis[id].status === 'PLANNED';
+    let cut = old.length;
+    while (cut > 0 && (!mine.has(old[cut - 1]) || untouched(old[cut - 1])) && old[cut - 1] !== cr.wi) cut--;
+    const head = old.slice(0, cut).filter((id) => mine.has(id)), inHead = new Set(head);
+    lists[cr.id] = head.concat(groups[i].flatMap((p) => byPos.get(p) ?? []).filter((id) => !inHead.has(id)));
+  });
+  return lists;
+}
+
+/**
+ * The split engine plans each crane's run on its own; neighbours working bays next to each other then wait on the
+ * rail (BACKLOG #35). So the planner also tries each cut point one position either way, and each crane working its
+ * run east to west, and keeps the split whose
+ * forecast (rail waits included) finishes first. The result's finish is that forecast, so it compares like for like
+ * with the lanes.
+ */
+function waitAwareSplit(sim: Sim, cur: number[][], cranes: Crane[], specs: SplitCrane[], positions: SplitPos[]): SplitResult {
+  const base = splitPositions(specs, positions);
+  if (!Number.isFinite(base.finish) || cranes.length < 2) return base;
+  const byPos = new Map(positions.map((p) => [p.pos, p]));
+  // Validity and the engine's own estimate, whatever the order a crane works its run in.
+  const cost = (gs: number[][]) => gs.map((g, i) => runCost(specs[i], i, [...g].sort((a, b) => a - b).map((p) => byPos.get(p)!)));
+  const cuts: number[][][] = [base.groups];
+  for (let i = 0; i + 1 < cranes.length; i++) {
+    const a = base.groups[i], b = base.groups[i + 1];
+    if (a.length) cuts.push(base.groups.map((g, k) => (k === i ? a.slice(0, -1) : k === i + 1 ? [a[a.length - 1], ...b] : g)));
+    if (b.length) cuts.push(base.groups.map((g, k) => (k === i ? [...a, b[0]] : k === i + 1 ? b.slice(1) : g)));
+  }
+  // Each with one crane working its run east to west instead (away from its east neighbour, say).
+  const cands: number[][][] = [];
+  for (const gs of cuts) { cands.push(gs); gs.forEach((g, i) => { if (g.length > 1) cands.push(gs.map((h, k) => (k === i ? [...h].reverse() : h))); }); }
+  let best = base.groups, bestEnd = Infinity;
+  cands.forEach((gs, n) => {
+    if (n > 0 && cost(gs).some((c) => c === Infinity)) return;
+    const end = lastBox(simulate(sim, splitLists(sim, cur, cranes, gs)));
+    // Keep the engine's own split unless another is clearly better (forecasts are estimates).
+    if (n === 0 ? end < bestEnd : end < bestEnd - MIN_SAVING) { best = gs; bestEnd = end; }
+  });
+  return { groups: best, ends: cost(best), finish: bestEnd };
 }

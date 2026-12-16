@@ -272,6 +272,7 @@ Tag: REAL (cranes on one rail can't pass; a crane whose next bay is too close to
 Real world: crane drivers and the controller agree by radio who goes first; anti-collision systems stop cranes closing within a set distance. How the turn is decided varies by terminal (unverified).
 Game: any untouched bay can go to any crane at any point in its order; the lanes and the forecast show the rail waits it causes.
 Confidence: medium for the shape, low for the rule details
+Update 2026-12-16: cranes may travel in convoy behind a neighbour heading the same way to a bay, held a gap behind (REAL in principle: anti-collision keeps the distance; SIMPLIFIED: no speed matching beyond holding back). The supervisor's split weighs rail waits through the forecast (SIMPLIFIED: a few candidate splits, not a full search).
 Status: open
 
 ## A-037 Shift changes and crane gangs (crane lanes)

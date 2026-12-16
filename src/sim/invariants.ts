@@ -87,7 +87,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   for (let k = 1; k < sim.cranes.length; k++) {
     const a = sim.cranes[k - 1], b = sim.cranes[k];
     if (b.x - a.x < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} only ${(b.x - a.x).toFixed(1)} m apart`);
-    if (Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
+    // In convoy (BACKLOG #26) the follower's move overlaps where the leader is now; where they stop must not.
+    const convoy = a.convoy === b.id && b.target > b.x || b.convoy === a.id && a.target < a.x;
+    if (convoy ? b.target - a.target < CRANE_GAP - 0.01 : Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
   }
   // A rail wait is real while the other crane works or is broken down; waiting on an idle crane, or on each other, is a bug.
   // "Idle" counts from when the checker first saw the blocker idle: the waiting crane re-checks the rail on its next
