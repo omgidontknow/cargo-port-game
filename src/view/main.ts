@@ -555,7 +555,8 @@ function attach(g: GameLoop): void {
     : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
   $('myAreaBtn').hidden = !role;
   info = null; renderInfo();
-  panelHtml = { c: '', i: '' };
+  // A new game starts the panel from scratch (the old scenario's console must not linger).
+  panel.innerHTML = '';
   legend();
   renderer.fitAll();
   syncButtons();
