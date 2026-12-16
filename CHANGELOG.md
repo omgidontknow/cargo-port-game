@@ -13,6 +13,7 @@
 - Steadier crane lanes (owner): the planner re-forecasts every 10 min and on a breakdown, repair or join ("re-forecast 01:20" in the lanes), not after every move, so chips no longer jump with each slow lift. The ± is a little wider and now holds about 8 times in 10.
 - Fixed: switching scenario from the yard stint left its console (block plan, RS orders) on screen, frozen, until a click (owner).
 - Crane lanes time line keeps one scale per ship and slides left as time passes, instead of rescaling (owner). It widens only if the work runs past its right edge.
+- Crane lanes show shift changes (04:00, 12:00, 20:00): work after one is hatched with "+1 gang" on that crane, and the lanes and the Ship tile say "shift 04:00: STS2 runs over · +1 gang". Dragging a bay previews the change in gangs. Bays you can drag have a ⠿ grip (owner).
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.
 - New test scenario "Uneven ship (two cranes, slow end)". Berth windows on the multi-crane test ships. `?dev=1`: supervisor on/off and the last re-splits.
 

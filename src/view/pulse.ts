@@ -1,7 +1,7 @@
 import type { Sim } from '../sim/sim';
 import type { HealthSample, Level } from '../sim/radio';
 import { CRANE_TINT, craneStatus } from './cranes';
-import { lanesWanted, lastBoxText, plansNow, slackLevel } from './lanes';
+import { lanesWanted, lastBoxText, plansNow, shiftText, shiftView, slackLevel } from './lanes';
 import { lastBox } from '../sim/quay/forecast';
 
 /**
@@ -93,7 +93,7 @@ function tiles(sim: Sim): Tile[] {
       title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
       level: working ? lvl(now.craneWait, 25, 50) : 'info',
       spark: spark(rates, 30),
-      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`, ...craneLines(sim)],
+      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`, ...[shiftText(sim, shiftView(sim, plansNow(sim)))].filter(Boolean).map((x) => `<span class="lbx">${x}</span>`)] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`, ...craneLines(sim)],
     });
   }
   if (sim.landside) {

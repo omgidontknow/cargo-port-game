@@ -266,3 +266,8 @@ Real world: crane split and sequence planning is a vessel planner's job; on the 
 Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · by hh:mm", Supervisor calls on the radio, drag or tap a bay to the next crane ("Your split", Hand back). Forecast an hour out over 24 test runs: median error 10 min, 83% within 15 min, mean 3 min optimistic; 1–4 h out, 83% of forecasts land inside the ± shown (hours out around a breakdown it can be an hour off). The supervisor's split ties step A's even split on the test ships (within 2 min).
 Confidence: medium for the shape, low for every number
 Status: open
+
+## A-037 Shift changes and crane gangs (crane lanes)
+Tag: REAL (dockworkers are ordered per shift and paid for the whole shift, so a crane still working after a shift change needs a gang from the next shift: 02_DOMAIN_REFERENCE, [33]), SIMPLIFIED (each crane keeps its own gang; no pooling, overtime or ordering deadline yet: BACKLOG #30, #31; the cost is shown as gang shifts, not money), INVENTED (8 h shifts changing at 04:00, 12:00 and 20:00; "maybe" when the crane's forecast ± straddles the change).
+Game: the crane lanes draw each shift change; work after it is hatched amber with "+1 gang" on the crane (blue "maybe +1 gang" when within the ±); the lanes' summary and the Ship tile say "shift 04:00: STS2 runs over · +1 gang", and a drag preview shows the change in gangs. Display only: nothing in the sim pays for gangs yet.
+

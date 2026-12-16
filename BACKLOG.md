@@ -32,5 +32,12 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 24 | Yard | TP jobs: make drop vs collect readable at a glance. Style drop-offs alike (imports and exports) and collects alike, instead of the current import/export colouring; flow stays as secondary detail (owner, 2026-12-15). Also give terminal tractors an icon, as road trucks have 🚚 (owner). |
 | 25 | Yard | Export collects: let the yard give any box of the load's weight class (and ship/port), not only the one the computer named, e.g. an H already on top instead of a buried H. Real terminals do this as a planner's swap within the category, not the machine driver's free choice (unverified detail): tag SIMPLIFIED. Links with #22 (owner, 2026-12-15). |
 | 26 | Quay | Cranes travel in convoy: a crane may follow a neighbour moving the same way, keeping the gap as they go (REAL: anti-collision sensors keep the distance), instead of waiting until the neighbour's whole trip is over. Today each move books its whole stretch of rail first, so a crane following another sets off only when the first has arrived (SIMPLIFIED, A-035; owner noticed in the soak scenarios, 2026-12-16). Touches crane movement: needs a full soak. |
+| 27 | Quay | Crane lanes: drag any bay, taking the whole block from it to the end of the run with it (e.g. "18, 22 and 25·27 to STS3"). Same realism as today; mostly UI. |
+| 28 | Quay | Crane lanes: hand over a started bay; its remaining moves go to the neighbour once the current lift ends (sim + soak; source how terminals do it, e.g. deck by one crane, hold by another). |
+| 29 | Quay | Crane lanes: let the player plan the bays a joining crane takes (today the supervisor's dotted plan). |
+| 30 | Quay | Gang shifts, calls and cost: "STS2 runs ~25 min into next shift, gang orders close 20:00" (order a gang / overtime if the port allows / move bays), each option previewed; a Labour tile (gang shifts, idle gang hours); a debrief line. Numbers to source (A-037). |
+| 31 | Quay | Pooled labour gangs (shift manager stage): one gang row for the quay ("gangs working 3 → 2 → 1", "after 22:00: 1 gang needed"), free gangs move to another crane or ship. Source whether gangs move between cranes mid-shift. |
+| 32 | Words | Rename the tractor "gangs" dispatch mode (e.g. "fixed tractors") so it isn't confused with labour gangs. |
+| 33 | View | Watch view (non-interactive): crane lanes and the yard (block plan, RS orders) updating live side by side, for watching a run. |
 
 ## Closed (most recent first)
