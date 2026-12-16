@@ -8,6 +8,7 @@ import { cranePlans, forecastPlans, lastBox, type CranePlan } from '../sim/quay/
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
+import { nextShiftChange, shiftChanges } from '../data/shifts';
 
 export interface LaneUi {
   /** Unfolded (desktop default) or one summary line (phone default). */
@@ -50,8 +51,11 @@ export function slackLevel(last: number, deadline: number): 'good' | 'warn' | 'b
  * How sure the forecast is: ±25% of the time left, in 5 min steps, at least 10 min (INVENTED, A-036: from the
  * measured errors; an hour out it is ~±10 min, four hours out ~±60).
  */
+/** The forecast's ± for a time, s: 25% of the time left in 5 min steps, at least 10 min. */
+export function spreadSecs(sim: Sim, t: number): number { return Math.max(600, Math.round((0.25 * (t - sim.t)) / 300) * 300); }
+
 export function spread(sim: Sim, last: number): string {
-  const m = Math.max(10, Math.round((0.25 * (last - sim.t)) / 300) * 5);
+  const m = mins(spreadSecs(sim, last));
   return `<span class="spr" title="How sure: the forecast is usually within this. It firms up as the ship nears done."> ±${m}</span>`;
 }
 
@@ -63,6 +67,46 @@ export function lastBoxText(sim: Sim, last = lastBox(plansNow(sim))): string {
   if (call.deadline < 0 || !Number.isFinite(last)) return lb;
   const s = mins(call.deadline - last);
   return `${lb} · by ${hhmm(call.deadline)} <span class="slk">${s >= 0 ? `${s} min spare` : `${-s} min late`}</span>`;
+}
+
+/**
+ * The shift change the lanes talk about (each crane keeps its own gang, A-037). Ahead: the next change, and which
+ * cranes would still be working after it (each needs a gang from the next shift); "maybe" when the forecast's ±
+ * straddles it. Passed: the last change during this ship, and the cranes that carried on past it.
+ */
+export interface ShiftView { at: number; past: boolean; over: number[]; maybe: number[] }
+export function shiftView(sim: Sim, plans: CranePlan[]): ShiftView | null {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return null;
+  const next = nextShiftChange(sim.t);
+  const working = plans.filter((p) => p.chips.length && Number.isFinite(p.end));
+  const over: number[] = [], maybe: number[] = [];
+  for (const p of working) {
+    const sp = spreadSecs(sim, p.end);
+    if (p.end > next + sp) over.push(p.crane); else if (p.end > next - sp) maybe.push(p.crane);
+  }
+  const start = call.tFirstMove > 0 ? call.tFirstMove : sim.t;
+  const passed = shiftChanges(start, sim.t).pop();
+  if (over.length || maybe.length || passed === undefined) return { at: next, past: false, over, maybe };
+  // Already past a change: who carried on after it (still working, or finished moves after it).
+  const after = new Set(working.map((p) => p.crane));
+  for (const w of sim.wis) if (w.call === call.id && w.status === 'DONE' && w.tDone > passed && w.crane >= 0) after.add(w.crane);
+  return { at: passed, past: true, over: [...after].sort((a, b) => a - b), maybe: [] };
+}
+
+const gangs = (n: number) => `${n} gang${n === 1 ? '' : 's'}`;
+
+/** "shift 04:00: STS2 runs over · +1 gang" for the lanes' summary and the Ship tile. */
+export function shiftText(sim: Sim, v: ShiftView | null, base?: ShiftView | null): string {
+  if (!v) return '';
+  const t = hhmm(v.at), sh = term('Shift', `shift ${t}`);
+  if (v.past) return v.over.length ? `<span class="sht">${sh}: ${gangs(v.over.length)} carried over</span>` : '';
+  const names = (ids: number[]) => ids.map((k) => sim.cranes[k].name).join(', ');
+  const d = base ? v.over.length - base.over.length : 0;
+  const delta = d ? ` <b class="dd">${d > 0 ? '+' : '−'}${gangs(Math.abs(d))}</b>` : '';
+  if (!v.over.length && !v.maybe.length) return `<span class="sht lv-good">${sh}: all cranes done before it</span>${delta}`;
+  const bits = [v.over.length ? `${names(v.over)} run${v.over.length === 1 ? 's' : ''} over · +${gangs(v.over.length)}` : '', v.maybe.length ? `${names(v.maybe)} maybe` : ''].filter(Boolean);
+  return `<span class="sht lv-${v.over.length ? 'warn' : 'info'}" title="Gangs are ordered and paid per shift: a crane still working after ${t} needs a gang from the next shift">${sh}: ${bits.join(' · ')}</span>${delta}`;
 }
 
 /** Each ship's time-line span, s (see lanesHtml). */
@@ -80,13 +124,16 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${fold}</h3>`;
-  h += `<div class="lsum lv-${lv}">${lastBoxText(sim, last)}<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
-  if (!ui.open) return h;
+  const sv0 = shiftView(sim, plans);
+  h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
+  if (!ui.open) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
   const pv = ui.drag ? cranePlans(sim, ui.drag) : null;
   const shown = pv ?? plans;
   const pvLast = pv ? lastBox(pv) : last;
+  const sv = pv ? shiftView(sim, pv) : sv0;
+  h = h.replace('%%SHIFT%%', shiftText(sim, sv, pv ? sv0 : null));
   // The axis: a little history, then to past the window and the latest forecast.
   const ends = shown.map((p) => p.end).filter(Number.isFinite);
   const far = Math.max(sim.t + 2 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60), ...shown.map((p) => p.avail + 10 * 60));
@@ -100,7 +147,10 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
-  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  const shs = shiftChanges(T0, T1);
+  const near = (t: number, u: number, f: number) => Math.abs(t - u) <= f * (T1 - T0);
+  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09))) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  for (const u of shs) if (call.deadline < 0 || !near(u, call.deadline, 0.12)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
   if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 
@@ -113,9 +163,11 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const done = !p.chips.length ? (cr.active ? 'no bays left' : '') : `done ~${hhmm(p.end)}`;
     const d = pv && Number.isFinite(plans[cr.id].end) && Number.isFinite(p.end) ? mins(p.end - plans[cr.id].end) : 0;
     const isLong = Number.isFinite(p.end) && p.end === lastBox(shown) && shown.filter((q) => q.chips.length).length > 1;
+    const gang = sv && !sv.past ? (sv.over.includes(cr.id) ? 'over' : sv.maybe.includes(cr.id) ? 'maybe' : '') : '';
+    const gtag = gang ? `<b class="og ${gang}" title="Still working after the ${hhmm(sv!.at)} shift change${gang === 'maybe' ? ' (within the forecast\'s ±)' : ''}: needs a gang from the next shift">${gang === 'maybe' ? 'maybe ' : ''}+1 gang</b> ` : '';
     const drop = ui.drag?.to === cr.id || (ui.sel !== null && selT.includes(cr.id));
     h += `<div class="lane${drop ? ' drop' : ''}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}">`;
-    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
+    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${gtag}${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${ui.sel !== null && selT.includes(cr.id) ? ` data-action="quay.moveBay:${cr.id}" title="Move bay ${posLabel(call, ui.sel)} to ${cr.name}"` : ''}>`;
     let right = 0;
     if (down || (!cr.active && cr.joinAt >= 0)) {
@@ -138,8 +190,11 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const cur = k === 0 && cr.wi >= 0 && !down;
       const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${tg.length ? ` · drag to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}`;
       if (planned) { h += `<div class="chip plan" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}"><b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${tg.length ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
+    // Work after the shift change: needs a gang from the next shift.
+    if (gang && Number.isFinite(p.end) && p.end > sv!.at) h += `<i class="spill ${gang}" style="left:${pct(sv!.at)}%;width:${Math.max(0, pct(p.end) - pct(sv!.at))}%"></i>`;
+    for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
     if (Number.isFinite(pvLast)) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
     h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
@@ -166,7 +221,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
     const any = shown.some((p) => p.chips.some((c) => targets(sim, c.pos).length));
-    h += `<div class="lhint">${any ? 'Drag an end bay to the next crane, or tap it for options. ' : ''}Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}</div>`;
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> bays can move to the next crane: drag or tap. Tap any bay to see why it stays.' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
 }

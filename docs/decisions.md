@@ -423,3 +423,7 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-16 · Crane lanes: fixed time scale that slides (owner)
 - Owner: the rescaling timeline was unconvincing; keep a fixed scale and move left. Each ship's span is set when the lanes first show it (half an hour of history to past the window and the forecast, whole hours) and kept; the axis starts 30 min before now and slides continuously. It widens by whole hours only if the forecast runs past the right edge (never from a drag preview), and never shrinks: near the end of a ship the right side is simply empty.
 
+## 2026-12-16 · Gang shifts on the crane lanes; clearer draggable bays (owner)
+- Owner: show that finishing by a shift change saves money, with each crane keeping its own gang. Built as display only (A-037): shift lines, hatched work after the change, "+1 gang" per crane, a summary line on the lanes and the Ship tile, gang change in the drag preview. Counted in gang shifts, not money, until the rules are sourced. Shift times are a data table (`src/data/shifts.ts`), not a scenario field, so every multi-crane scenario shows them.
+- Draggable bays: a ⠿ grip and a solid left edge on bays that can move, and a hint that tapping any bay says why it stays (that panel already existed). Drag any bay / started bays / plan a joining crane: BACKLOG #27–29. Calls, cost and pooled gangs: #30–31.
+
