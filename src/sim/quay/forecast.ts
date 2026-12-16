@@ -146,6 +146,9 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       const o = sim.cranes[j];
       const down = o.active && plans[j].avail > at + 1e-9 && o.downUntil >= 0;
       if (!down && (idx[j] >= items[j].length || !o.active && plans[j].avail > at + 1e-9)) continue; // done (moves aside) or not here yet
+      // Only a neighbour on the side it travels towards can hold it up: moving away never waits.
+      const east = (held[j].lo + held[j].hi) / 2 > xAt[k];
+      if (east !== (r.lo + r.hi) / 2 > xAt[k]) continue;
       if (held[j].lo < hi + CRANE_GAP && held[j].hi > lo - CRANE_GAP) return j;
     }
     return -1;

@@ -760,8 +760,9 @@ export class Sim {
       const west = [...this.cranes].reverse().find((c) => c.id < j.id && c.active);
       const east = this.cranes.find((c) => c.id > j.id && c.active);
       const opts: { c: Crane; pos: number }[] = [];
-      if (west) { const ps = this.cranePositions(west, west.seqIdx); if (ps.length > 1 && this.movable(west, ps[ps.length - 1])) opts.push({ c: west, pos: ps[ps.length - 1] }); }
-      if (east) { const ps = this.cranePositions(east, east.seqIdx); if (ps.length > 1 && this.movable(east, ps[0])) opts.push({ c: east, pos: ps[0] }); }
+      // The ends that face the joining crane, by place on the ship (a bay handed back west sits last in work order).
+      if (west) { const ps = this.cranePositions(west, west.seqIdx), e = Math.max(...ps); if (ps.length > 1 && this.movable(west, e)) opts.push({ c: west, pos: e }); }
+      if (east) { const ps = this.cranePositions(east, east.seqIdx), w = Math.min(...ps); if (ps.length > 1 && this.movable(east, w)) opts.push({ c: east, pos: w }); }
       if (!opts.length) break;
       opts.sort((a, b) => this.movesLeft(b.c) - this.movesLeft(a.c) || a.c.id - b.c.id);
       const { c, pos } = opts[0];
@@ -939,7 +940,10 @@ export class Sim {
       if (!w.railWait) continue;
       const b = this.cranes[w.railWait.by];
       const idle = !b.program && b.downUntil < 0 && b.breakPending === 0 && !b.held && (!b.active || b.seqIdx >= b.seq.length);
-      if (!idle) continue;
+      // Squeezed: b is already moving aside for someone else, but is stuck waiting for w, and w waits for b. Step
+      // aside from w instead (w is the one with work in hand); the other crane waits until w moves on.
+      const squeezed = b.yielding && b.railWait?.by === w.id && !w.yielding;
+      if (!idle && !squeezed) continue;
       const east = b.x > w.x;
       const dest = Math.max(RAIL_MIN, Math.min(RAIL_MAX, east ? Math.max(b.x, w.railWait.hi + CRANE_GAP + 0.5) : Math.min(b.x, w.railWait.lo - CRANE_GAP - 0.5)));
       if (Math.abs(dest - b.x) < 0.01) continue;
