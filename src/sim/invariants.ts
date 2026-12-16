@@ -102,7 +102,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (!cr.railWait) continue;
     const b = sim.cranes[cr.railWait.by], waited = sim.t - cr.railWait.since;
     const idleFor = idle.has(b.id) ? sim.t - idle.get(b.id)! : -1;
-    if (b.railWait?.by === cr.id && waited > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
+    if (b.railWait?.by === cr.id && waited > 120 && sim.t - b.railWait.since > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
   }
   // Split (step B): each crane's bays left form one run, west of its eastern neighbour's (whatever order it works

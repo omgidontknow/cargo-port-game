@@ -69,8 +69,8 @@ export type Command =
   | { type: 'SPLIT_AUTO' }
   /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
   | { type: 'DEV_SUPERVISOR'; on: boolean }
-  /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or gangs (sizes per crane, or even). */
-  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'gangs'; favour?: number; gangs?: number[] };
+  /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or fixed (numbers per crane, or even). */
+  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[] };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -183,8 +183,8 @@ export class Sim {
   /** STS1's work queue (one-crane views). */
   get craneSeq(): number[] { return this.cranes[0].seq; }
   get seqIdx(): number { return this.cranes[0].seqIdx; }
-  /** Tractor dispatch (A4): pooled with a favoured crane (-1: the long crane), or gangs. */
-  tractorMode: 'pooled' | 'gangs';
+  /** Tractor dispatch (A4): pooled with a favoured crane (-1: the long crane), or fixed to cranes. */
+  tractorMode: 'pooled' | 'fixed';
   favour = -1;
   /** Berth supervisor on (step B: splits by expected time and re-splits on events) or off (step A's even split). */
   supervisor = true;
@@ -207,8 +207,8 @@ export class Sim {
   /** When planTimes was last refreshed (sim time). */
   planTimesAt = 0;
   refreshPlanTimes(): void { this.planTimes = this.stdTimes.clone(); this.planTimesAt = this.t; }
-  /** Gangs: tractors wanted per crane (null: even among the cranes with work). */
-  gangPlan: number[] | null = null;
+  /** Fixed: tractors wanted per crane (null: even among the cranes with work). */
+  fixedPlan: number[] | null = null;
   rs: RS[] = [];
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
@@ -270,7 +270,7 @@ export class Sim {
       const st = pool[i];
       const veh = this.traffic.spawn(i, `T${i + 1}`, V(EQ.tractor.length), V(EQ.tractor.width), V(EQ.tractor.maxSpeed), st.link, st.stopS);
       st.bookedBy = i;
-      this.tractors.push({ id: i, name: `T${i + 1}`, veh, load: null, wi: -1, leg: 'inPool', stand: st.id, decided: -1, legSince: 0, waitReason: null, gang: -1 });
+      this.tractors.push({ id: i, name: `T${i + 1}`, veh, load: null, wi: -1, leg: 'inPool', stand: st.id, decided: -1, legSince: 0, waitReason: null, fixedTo: -1 });
     }
 
     this.seedYard();
@@ -383,12 +383,12 @@ export class Sim {
       this.splitDue.push({ why: 'hand', crane: -1 });
     }
     if (c.type === 'TRACTOR_MODE') {
-      // Into gangs: a tractor busy for a crane joins that crane's gang (changes come only between trips).
-      if (c.mode === 'gangs' && this.tractorMode !== 'gangs') for (const t of this.tractors) t.gang = t.wi >= 0 ? this.wis[t.wi].crane : -1;
+      // Into fixed: a tractor busy for a crane stays with that crane (changes come only between trips).
+      if (c.mode === 'fixed' && this.tractorMode !== 'fixed') for (const t of this.tractors) t.fixedTo = t.wi >= 0 ? this.wis[t.wi].crane : -1;
       this.tractorMode = c.mode;
       if (c.favour !== undefined) this.favour = c.favour;
-      if (c.gangs !== undefined) this.gangPlan = c.gangs.length ? c.gangs.slice(0, this.cranes.length) : null;
-      this.log('ops', `Controller: tractors ${c.mode === 'pooled' ? `pooled${this.favour >= 0 ? `, favouring ${this.cranes[this.favour]?.name}` : ''}` : `in gangs${this.gangPlan ? ` (${this.gangPlan.join('/')})` : ''}`}`);
+      if (c.sizes !== undefined) this.fixedPlan = c.sizes.length ? c.sizes.slice(0, this.cranes.length) : null;
+      this.log('ops', `Controller: tractors ${c.mode === 'pooled' ? `pooled${this.favour >= 0 ? `, favouring ${this.cranes[this.favour]?.name}` : ''}` : `fixed to cranes${this.fixedPlan ? ` (${this.fixedPlan.join('/')})` : ''}`}`);
     }
     if (c.type === 'DEV_TRUCKS') {
       if (!this.landside) { this.reject('no gate in this scenario'); return; }
@@ -638,13 +638,12 @@ export class Sim {
     return best;
   }
 
-  /** Whole positions a crane hasn't touched, at least two positions clear of the one it is working (planner's rule). */
+  /** Whole positions a crane hasn't touched (no tractor sent, not in hand): these can change crane. */
   movable(cr: Crane, pos: number): boolean {
     const call = this.calls[this.activeCall];
     const ids = cr.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
-    if (!ids.length || ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi)) return false;
-    const cur = cr.seqIdx < cr.seq.length ? call.bays[this.wis[cr.seq[cr.seqIdx]].bay].pos : -99;
-    return Math.abs(pos - cur) >= 2 || (cr.seqIdx === 0 && cr.wi < 0);
+    // Next to the bay a crane is working is fine (owner, 2026-12-16): the cranes wait for each other on the rail.
+    return ids.length > 0 && !ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi);
   }
 
   /**
@@ -706,7 +705,7 @@ export class Sim {
     // The end of its run that faces the other crane (by place on the ship, not by order of work).
     const ps = this.cranePositions(src, src.seqIdx);
     if (pos !== (dst.id > src.id ? Math.max(...ps) : Math.min(...ps))) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
-    if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started`;
+    if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
     // (A bay handed to a started crane behind it goes to the end of its run: it comes back west when done.)
     // The crane must be able to reach it (a broken neighbour in between blocks the rail).
     const lo = Math.min(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));
@@ -761,8 +760,9 @@ export class Sim {
       const west = [...this.cranes].reverse().find((c) => c.id < j.id && c.active);
       const east = this.cranes.find((c) => c.id > j.id && c.active);
       const opts: { c: Crane; pos: number }[] = [];
-      if (west) { const ps = this.cranePositions(west, west.seqIdx); if (ps.length > 1 && this.movable(west, ps[ps.length - 1])) opts.push({ c: west, pos: ps[ps.length - 1] }); }
-      if (east) { const ps = this.cranePositions(east, east.seqIdx); if (ps.length > 1 && this.movable(east, ps[0])) opts.push({ c: east, pos: ps[0] }); }
+      // The ends that face the joining crane, by place on the ship (a bay handed back west sits last in work order).
+      if (west) { const ps = this.cranePositions(west, west.seqIdx), e = Math.max(...ps); if (ps.length > 1 && this.movable(west, e)) opts.push({ c: west, pos: e }); }
+      if (east) { const ps = this.cranePositions(east, east.seqIdx), w = Math.min(...ps); if (ps.length > 1 && this.movable(east, w)) opts.push({ c: east, pos: w }); }
       if (!opts.length) break;
       opts.sort((a, b) => this.movesLeft(b.c) - this.movesLeft(a.c) || a.c.id - b.c.id);
       const { c, pos } = opts[0];
@@ -940,7 +940,10 @@ export class Sim {
       if (!w.railWait) continue;
       const b = this.cranes[w.railWait.by];
       const idle = !b.program && b.downUntil < 0 && b.breakPending === 0 && !b.held && (!b.active || b.seqIdx >= b.seq.length);
-      if (!idle) continue;
+      // Squeezed: b is already moving aside for someone else, but is stuck waiting for w, and w waits for b. Step
+      // aside from w instead (w is the one with work in hand); the other crane waits until w moves on.
+      const squeezed = b.yielding && b.railWait?.by === w.id && !w.yielding;
+      if (!idle && !squeezed) continue;
       const east = b.x > w.x;
       const dest = Math.max(RAIL_MIN, Math.min(RAIL_MAX, east ? Math.max(b.x, w.railWait.hi + CRANE_GAP + 0.5) : Math.min(b.x, w.railWait.lo - CRANE_GAP - 0.5)));
       if (Math.abs(dest - b.x) < 0.01) continue;
@@ -1169,7 +1172,7 @@ export class Sim {
   private dispatchTractors(): void {
     this.serveYardQueue();
     const multi = this.cranes.length > 1;
-    if (multi && this.tractorMode === 'gangs') this.updateGangs();
+    if (multi && this.tractorMode === 'fixed') this.updateFixed();
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
@@ -1177,7 +1180,7 @@ export class Sim {
       const wi = cr ? this.nextUnassigned(cr) : null;
       if (!cr || !wi) break;
       const giveUp = () => { if (!multi) return true; skip.add(cr.id); return false; };
-      const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'gangs' || t.gang === cr.id));
+      const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
       if (wi.kind === 'LOAD') {
         const pick = this.chooseLoadBox(wi);
@@ -1252,7 +1255,7 @@ export class Sim {
   private pickCrane(skip: Set<number>): Crane | null {
     const cands = this.cranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c) && this.holding(c) < this.tractorCap(c));
     if (!cands.length) return null;
-    if (this.tractorMode === 'gangs') return cands[0];
+    if (this.tractorMode === 'fixed') return cands[0];
     const fav = this.favour >= 0 ? this.favour : this.longCrane()?.id ?? -1;
     let best: Crane | null = null, bs = Infinity;
     for (const c of cands) {
@@ -1265,33 +1268,33 @@ export class Sim {
   }
 
   /**
-   * Gangs: tractors dedicated to one crane. A tractor changes gang only when it is free (between trips, never
-   * mid-trip). A crane with no tractor work left hands its gang to the long crane.
+   * Fixed tractors: dedicated to one crane. A tractor changes crane only when it is free (between trips, never
+   * mid-trip). A crane with no tractor work left hands its tractors to the long crane.
    */
-  private updateGangs(): void {
+  private updateFixed(): void {
     const working = this.cranes.filter((c) => c.active && this.nextUnassigned(c));
     if (!working.length) return;
     const want = this.cranes.map(() => 0);
     const n = this.tractors.length;
-    if (this.gangPlan) {
-      this.gangPlan.forEach((g, i) => { want[i] = Math.max(0, g); });
+    if (this.fixedPlan) {
+      this.fixedPlan.forEach((g, i) => { want[i] = Math.max(0, g); });
       const long = this.longCrane();
       this.cranes.forEach((c, i) => { if (want[i] && !working.includes(c) && long && working.includes(long)) { want[long.id] += want[i]; want[i] = 0; } });
     } else {
       const d = distribute(n, working.length);
       working.forEach((c, i) => { want[c.id] = d[i]; });
     }
-    const have = this.cranes.map((c) => this.tractors.filter((t) => t.gang === c.id).length);
+    const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
     for (const t of this.tractors) {
       if (!this.isFree(t)) continue;
-      const g = t.gang;
+      const g = t.fixedTo;
       if (g >= 0 && have[g] <= want[g]) continue;
       let to = -1;
       for (let i = 0; i < want.length; i++) if (have[i] < want[i] && (to < 0 || want[i] - have[i] > want[to] - have[to])) to = i;
       if (to < 0) continue;
       if (g >= 0) have[g]--;
       have[to]++;
-      t.gang = to;
+      t.fixedTo = to;
     }
   }
 

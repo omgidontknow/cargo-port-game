@@ -127,8 +127,8 @@ export interface Tractor {
   decided: number;
   legSince: number;
   waitReason: string | null;
-  /** Gangs mode: the crane this tractor is dedicated to (-1: pooled). */
-  gang: number;
+  /** Fixed tractors: the crane this tractor is dedicated to (-1: pooled). */
+  fixedTo: number;
 }
 
 export interface LogEvent { t: number; kind: string; msg: string }

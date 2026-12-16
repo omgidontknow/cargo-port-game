@@ -92,6 +92,19 @@ let pulseOpen = !window.matchMedia('(max-width: 900px)').matches;
 let pulseCache = '';
 // ---- crane lanes (step B): drag or tap a bay to the next crane; hand the split back.
 const laneUi: LaneUi = { open: matchMedia('(min-width: 901px)').matches, sel: null, drag: null };
+// ---- watch view (#33): crane lanes and a reach stacker's yard panel, live and read only (not in a stint).
+const watch = { on: params.get('watch') === '1', rs: 0 };
+const watchUi: YardUi = { job: null, src: null, hint: false, plain: false, slots: false, focus: null };
+actions.on('view.watch', () => { watch.on = !watch.on; syncWatch(); renderPanel(true); });
+actions.on('view.watchRs', (a) => { watch.rs = a.n ?? 0; renderPanel(true); });
+function syncWatch(): void {
+  const can = !!game && !game.sim.scenario.stint;
+  $('watchBtn').hidden = !can;
+  $('watchBtn').textContent = `Watch view: ${watch.on && can ? 'on' : 'off'}`;
+  laneUi.watch = watch.on && can;
+  if (laneUi.watch) { laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined; }
+  document.getElementById('lanes')?.classList.toggle('watch', !!laneUi.watch);
+}
 actions.on('quay.lanes', () => { laneUi.open = !laneUi.open; renderLanes(true); });
 actions.on('quay.selectBay', (a) => {
   laneUi.sel = a.n === undefined || laneUi.sel === a.n ? null : a.n;
@@ -195,7 +208,7 @@ actions.on('dev.crane', (a) => {
   if (k === 'call') send({ type: 'DEV_CALL_CRANE', crane: Number(x) });
   if (k === 'move') send({ type: 'DEV_MOVE_POS', pos: Number(x), crane: Number(y) });
   if (k === 'pooled') send({ type: 'TRACTOR_MODE', mode: 'pooled', favour: Number(x) });
-  if (k === 'gangs') send({ type: 'TRACTOR_MODE', mode: 'gangs', gangs: [] });
+  if (k === 'fixed') send({ type: 'TRACTOR_MODE', mode: 'fixed', sizes: [] });
   if (k === 'sup') send({ type: 'DEV_SUPERVISOR', on: x === '1' });
   setTimeout(renderDev, 50);
 });
@@ -481,7 +494,7 @@ function devCranes(): string {
   const m = sim.tractorMode;
   return `<h4>Cranes and tractors (step A)</h4>${cr}
     ${moves.length ? `<div class="row">${moves.join('')}</div>` : ''}
-    <div class="row"><button data-action="dev.crane:pooled/-1" class="${m === 'pooled' && sim.favour < 0 ? 'on' : ''}">Pooled (favour the long crane)</button>${sim.cranes.map((c) => `<button data-action="dev.crane:pooled/${c.id}" class="${m === 'pooled' && sim.favour === c.id ? 'on' : ''}">Favour ${c.name}</button>`).join('')}<button data-action="dev.crane:gangs" class="${m === 'gangs' ? 'on' : ''}">Gangs (even)</button></div>
+    <div class="row"><button data-action="dev.crane:pooled/-1" class="${m === 'pooled' && sim.favour < 0 ? 'on' : ''}">Pooled (favour the long crane)</button>${sim.cranes.map((c) => `<button data-action="dev.crane:pooled/${c.id}" class="${m === 'pooled' && sim.favour === c.id ? 'on' : ''}">Favour ${c.name}</button>`).join('')}<button data-action="dev.crane:fixed" class="${m === 'fixed' ? 'on' : ''}">Fixed tractors (even)</button></div>
     <div class="dim small">A breakdown starts after the crane's current move. A bay can move only if nobody has started it.</div>
     <h4>Berth supervisor (step B)</h4>
     <div class="row"><button data-action="dev.crane:sup/1" class="${sim.supervisor ? 'on' : ''}">Supervisor on</button><button data-action="dev.crane:sup/0" class="${sim.supervisor ? '' : 'on'}">Off (step A: even split, no re-splits)</button></div>
@@ -721,7 +734,7 @@ function renderPanel(force = false): void {
   const sim = game.sim;
   putText($('clock'), hhmmss(sim.t));
   renderInfo();
-  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="lanes"></div><div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; lanesCache = ''; }
+  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="lanes"></div><div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; lanesCache = ''; syncWatch(); }
   renderLanes(force);
   const role = sim.scenario.stint?.role;
   let c = '';
@@ -729,6 +742,11 @@ function renderPanel(force = false): void {
   if (hud !== hudHtml && !held($('hud'))) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
   else if (role === 'yard') { yardUi.paused = game.paused; c += yardConsoleHtml(sim, yardUi, renderer.hl); }
+  else if (laneUi.watch && sim.rs.length) {
+    const rs = Math.min(watch.rs, sim.rs.length - 1);
+    c += `<div class="wtabs"><span class="dim">Watch · yard:</span>${sim.rs.map((r, i) => `<button class="small ${i === rs ? 'on' : ''}" data-action="view.watchRs:${i}">${r.name}</button>`).join('')}</div>`;
+    c += `<div class="watch">${yardConsoleHtml(sim, watchUi, renderer.hl, rs)}</div>`;
+  }
   const pb = pulseHtml(sim, pulseOpen);
   if (pb !== pulseCache && (force || !held($('pulse')))) { $('pulse').innerHTML = pb; pulseCache = pb; }
   const i = radioHtml(sim) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml() : vesselInfo() + (sim.landside ? truckTable() : '') + logHtml());

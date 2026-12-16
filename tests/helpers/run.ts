@@ -25,7 +25,7 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
       if (r < 0.3) sim.dispatch({ type: 'DEV_MOVE_POS', pos: fuzz.int(0, 9), crane: k });
       else if (r < 0.45) sim.dispatch({ type: 'MOVE_POS', pos: fuzz.int(0, 9), crane: k });
       else if (r < 0.5) sim.dispatch(fuzz.next() < 0.8 ? { type: 'SPLIT_AUTO' } : { type: 'DEV_SUPERVISOR', on: fuzz.next() < 0.7 });
-      else if (r < 0.7) sim.dispatch({ type: 'TRACTOR_MODE', mode: fuzz.next() < 0.5 ? 'pooled' : 'gangs', favour: fuzz.int(-1, sim.cranes.length - 1), gangs: fuzz.next() < 0.5 ? [] : sim.cranes.map(() => fuzz.int(1, 5)) });
+      else if (r < 0.7) sim.dispatch({ type: 'TRACTOR_MODE', mode: fuzz.next() < 0.5 ? 'pooled' : 'fixed', favour: fuzz.int(-1, sim.cranes.length - 1), sizes: fuzz.next() < 0.5 ? [] : sim.cranes.map(() => fuzz.int(1, 5)) });
       else if (r < 0.8) sim.dispatch({ type: 'DEV_BREAK', crane: k, minutes: fuzz.int(5, 40) });
       else sim.dispatch({ type: 'DEV_CALL_CRANE', crane: k });
     }

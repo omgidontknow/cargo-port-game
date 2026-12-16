@@ -461,6 +461,8 @@ body.isPaused #pausePill { display: block; }
 .track .chip.mv { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; border-style: dashed; }
 .track .chip.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
 .track .chip.pv { outline: 2px solid #f2d08a; outline-offset: -1px; }
+.track .chip.tiny { padding: 0; }
+.track .chip.tiny > * { display: none; }
 .track .band { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
   background: repeating-linear-gradient(135deg, #1c252c 0 6px, #141b20 6px 12px); }
 .track .band.bad { color: #ffb0a8; background: repeating-linear-gradient(135deg, #3a1e1c 0 6px, #24171a 6px 12px); }
@@ -493,3 +495,10 @@ body.isPaused #pausePill { display: block; }
 .track .chip .grip { font-style: normal; opacity: .75; margin-right: 3px; font-size: 11px; }
 .lhint b.grip { font-weight: 400; color: var(--text, #d9e2ea); }
 .track .chip.mv { border-width: 1px 1px 1px 3px; border-left-style: solid; }
+.track .band.wt { background: repeating-linear-gradient(135deg, rgba(160,170,185,.28) 0 4px, transparent 4px 8px); border: 1px dashed rgba(160,170,185,.5); color: var(--dim); z-index: 0; }
+/* Watch view (#33): read only. */
+.wtabs { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.wtabs button.on { border-color: var(--accent); color: var(--accent); }
+.watch .rsbtns, .watch .qm, .watch .qx, .watch h3 button, .watch .orow button { display: none; }
+.watch [data-action] { cursor: default; }
+.watch .stk { pointer-events: none; }

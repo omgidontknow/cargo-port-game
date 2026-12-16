@@ -9,7 +9,8 @@ export function bindDom(actions: Actions, root: HTMLElement, canvas: HTMLCanvasE
   // panel that re-renders between the two (the TOS panels refresh several times a second) never eats a tap.
   const actionAt = (target: EventTarget | null): HTMLElement | null => {
     const el = (target as HTMLElement | null)?.closest?.('[data-action]') as HTMLElement | null;
-    return el && !(el as HTMLButtonElement).disabled ? el : null;
+    // Watch view: look, don't touch (its own tabs sit outside the .watch box).
+    return el && !(el as HTMLButtonElement).disabled && !el.closest('.watch') ? el : null;
   };
   let down: { attr: string; x: number; y: number } | null = null;
   // A tap on nothing in particular (panel background, empty space) deselects: "click away".
