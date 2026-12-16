@@ -3,63 +3,100 @@
 > Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Owner to read and answer §6 before any code.
 > These rules replace everything the sim's rail code does today, and the forecast plays exactly the same rules.
 
-## 1. Words used here
-- **Rail**: the crane track along the quay, about 20–395 m. Every crane is a point on it: its centre (`x`).
-- **Gap**: 20 m between crane centres, never less (REAL: legs and booms can't overlap; anti-collision systems hold the distance).
-- **Position**: one hatch section of the ship: a 40 ft bay, or two 20 ft bays under one hatch cover (e.g. "25·27"). A crane works a position from anywhere inside its few metres.
-- **Next position**: the position of the crane's next job in its queue.
-- A crane's **state** is exactly one of:
-  - **Working**: at a position, with jobs left there. It is lifting, or waiting for a tractor at that position.
-  - **Free**: not working a position. It is idle, between positions, or waiting on the rail.
-  - **Moving**: gantrying to a spot it has been granted.
-  - **Can't move**: broken down, held by you, or not on the quay yet.
+## 1. Definitions
+- **Rail**: the line 20–395 m along the quay. Each crane *c* has a position *x(c)* on it (its centre).
+- **Order**: cranes are numbered west to east, STS1, STS2, … That order never changes.
+- **G** (the gap): 20 m. REAL: legs and booms can't overlap; anti-collision systems hold the distance.
+- **Ship position *p***: one hatch section (a 40 ft bay, or two 20 ft bays under one cover, e.g. "25·27"). It covers the rail interval [*lo(p)*, *hi(p)*].
+- **Next position *p(c)***: the position of the first job in *c*'s queue. It is undefined when the queue is empty.
+- **States.** Every crane is in exactly one state at each tick:
+  - **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working until its next job is at another position or its queue is empty.
+  - **Moving**: gantrying to a spot it is allowed to go to (its own next position, or a move-aside spot).
+  - **Stopped**: broken down, held by the player, or not yet on the quay. It cannot move.
+  - **Free**: any other case (idle, waiting).
+- **Span *s(c)***: the rail a crane occupies.
+  - Moving: from *x(c)* to its destination.
+  - Working: [*lo*, *hi*] of *p(c)*.
+  - Otherwise: just *x(c)*.
 
-## 2. The rules
+## 2. Rules
 
-**Rule 1: Never pass, never too close.**
-Cranes keep their order on the rail and never come within the gap of each other. This holds at every moment, mid-move included. The rail code enforces it directly and nothing may override it. (REAL)
+**R1 Safety.** For every two cranes *a* < *b* (west to east), at every tick: *x(b)* − *x(a)* ≥ G. A crane starts a move only if its span, once moving, stays at least G from every other crane's span. Nothing else may override this. (REAL)
 
-**Rule 2: A crane with work asks for its stretch.**
-When a crane is free and has a next position, it asks for its stretch: from where it stands to that position. The request carries a time: when it first asked. That time stays fixed until the crane starts working the position. Being moved aside doesn't reset it; neither does a re-split that changes its next position, or any other crane's event. If its queue empties, the request ends.
+**R2 Request.** A crane *c* has a **request** exactly when:
+- *p(c)* is defined,
+- *c* is not Working, and
+- *c* is not Stopped.
 
-**Rule 3: Oldest request goes first.**
-The oldest request is granted as soon as the cranes in its way are free.
-- Cranes in its stretch, and those beyond them on the same side, are told to **move aside** just far enough: a gap apart, towards the rail end.
-- Once granted, nobody else may enter that stretch until the crane is working its position.
-- Newer requests are granted only if they need nothing the older ones need. They may use the rest of the rail freely.
+Its **stretch** is the interval from *x(c)* to *p(c)*.
 
-(SIMPLIFIED: real berths sort this out by radio, the crane supervisor and the terminal system's work sequence. "First come, first served" is a stand-in you can learn and plan around.)
+**R3 Request time.** Each request has a time *T(c)*.
+- *T(c)* is set to the current time when *c* first has a request (or is ordered to move aside while its queue is not empty, R6).
+- *T(c)* is cleared only when *c* becomes Working, or its queue becomes empty.
+- No other event changes *T(c)*: not being moved aside, not a change of *p(c)* (re-split), and not anything another crane does.
 
-**Rule 4: A working crane finishes its position first.**
-A crane in the way that is working its position finishes all its jobs there, then moves aside. Its turn is the position, not one box, so two cranes can't swap after every box. (REAL in spirit: a crane doesn't leave a hatch half done to let a neighbour by, partly because the hatch cover has to be back on.) See §6, question 1.
+This is the only thing the rail rules remember from one tick to the next. Everything else is worked out afresh each tick.
 
-**Rule 5: A crane that can't move is an obstacle.**
-A broken-down, held or not-yet-arrived crane stays where it is.
-- A request that needs it to move waits, and says so: "waiting for STS2: broken down".
-- A waiting request like that doesn't block anyone else. Other cranes may use any rail it doesn't need.
-- When the obstacle clears, that request keeps its original time, so it is usually first.
+**R4 Priority.** Requests are considered in order of *T*, earliest first. Ties go to the lower crane number. (SIMPLIFIED: see §6 Q2.)
 
-**Rule 6: Moving aside is not a request.**
-A crane moving aside doesn't ask for rail of its own and doesn't hold anyone up. If the request it moved for is granted and that crane starts working, the move-aside ends where it stands. If the moved crane has work, it then asks for its own stretch with the time it first asked (rule 2).
+**R5 Cranes in the way.** For a request by *c* going east, the cranes in the way are the cranes east of *c* that must move for *c* to work *p(c)*.
+- The *k*-th one east must end up at or beyond *hi(p(c))* + *k*·G.
+- The same holds going west, mirrored.
 
-**Rule 7: Convoy (an extra, not a rule others depend on).**
-A crane may set off behind a neighbour already moving the same way, held a gap behind it. It closes up only when that neighbour has stopped. Switching convoys off changes timing only, never who gets a turn.
+Each tick, considering requests in R4 order:
+1. If any crane in the way is **Stopped**, the request is **blocked**: it reserves nothing and orders nothing.
+2. Otherwise, if any crane in the way is already reserved by an earlier request this tick, the request **waits** and reserves nothing.
+3. Otherwise the request **reserves** every crane in the way:
+   - each **Free** one is ordered to move aside to its required spot (R6);
+   - each **Working** one keeps working its position (R7);
+   - each **Moving** one finishes its move.
+4. The requesting crane may start its move as soon as R1 allows it.
 
-## 3. The promise these rules make
-- **Safety:** rule 1 holds every tick, whatever the player does (bays moved anywhere, any order, breakdowns, holds, cranes joining).
-- **Everyone gets a turn:** if no crane is broken, held or absent, every request is granted. The wait is at most each older request's work: the positions the cranes in the way are finishing (rule 4) plus the moves aside. No crane can be starved, because its time never resets (rule 2) and older requests always go first (rule 3).
-- **Waits are honest:** every wait names its cause, a crane and why, and the forecast plays the same rules, so the lanes show it before it happens.
+**R6 Move aside.** A move-aside order exists only while the request that reserved the crane exists and reserves it this tick.
+- When the order disappears, the crane stops where it is.
+- A move-aside is never a request: it reserves nothing.
+- A crane with work that is ordered aside gets *T* set by R3, if it isn't set already.
 
-## 4. The bugs we've had, under these rules
-| Soak failure | What happened | Rule that prevents it |
-|---|---|---|
-| Two cranes waiting on each other after a bay moved (soak-cranes 4) | Each waited for the other to move first | 3: one request is oldest and goes; the other crane moves aside |
-| Three-crane inversion (soak-cranes 8) | Outer cranes each needed a bay beyond the middle one | 3 + 4: the oldest goes, the middle one moves aside when free |
-| Crane due to break down never moved aside (soak-fixed 10) | It was treated as not free | §1 states: a crane is free until it actually breaks down |
-| Pushed aside before it asked, then starved for 3 h (soak-cranes 10) | Its wait time kept resetting; neighbours kept winning | 2: the time is set when it is first in need, and kept |
-| Stale move-aside blocked a crane's own request | It kept moving aside for a claim already served | 6: a move-aside ends when the claim is served |
-| An idle crane with an old wait time blocked others | Its wait time outlived its work | 2: the request ends when the queue empties |
-| False stall: cranes broken or not yet arrived | The check didn't know they can't move | 5: obstacles are real waits; the check uses the same states |
+**R7 Finishing a position.** A Working crane is never ordered to move. It moves aside only after it stops being Working. (See §6 Q1.)
+
+**R8 Convoy (optional).** A crane whose move would be refused by R1 only because a neighbour ahead is Moving in the same direction may set off. It must keep at least G behind that neighbour at every tick.
+
+Turning R8 off may change timing. It must never change which request is granted next.
+
+**R9 Reasons.** Every crane that is not moving or working has a reason, derived from the rules above:
+- "waiting for STS*n* (broken down / held / not here)" (R5 blocked);
+- "waiting for STS*n* to clear bay *b*" (R5 waits, or R1);
+- "moving aside for STS*n*" (R6).
+
+The forecast uses this same module and these same rules.
+
+## 3. What these rules guarantee (to be proven by tests)
+- **G1 Safety.** R1 holds at every tick, for any player input: bays moved anywhere, any order, breakdowns, holds, cranes joining.
+- **G2 No starvation.** If no crane is Stopped, every request is granted within a bounded time. Why:
+  - its *T* never resets (R3);
+  - older requests go first (R4);
+  - each crane in the way either is Free (it moves at once) or is Working (it finishes one position, R7).
+- **G3 Blocked waits are real.** A request blocked by a Stopped crane reserves nothing (R5.1), so it never delays a request that doesn't need that crane.
+- **G4 Determinism.** The same state gives the same orders.
+
+## 4. Test cases (each becomes an automated test of the rail module)
+Given → when → then:
+- **TC1** (soak-cranes 4): STS1 and STS2 each need a position beyond the other.
+  - The earlier *T* is granted.
+  - The other crane moves aside and is granted next.
+- **TC2** (soak-cranes 8): STS1 and STS3 both need positions beyond STS2, which is Free.
+  - The earlier *T* goes first, then the other.
+  - Neither waits forever.
+- **TC3** (soak-fixed 10): a crane due to break down is Free until it actually breaks down. Until then it can be ordered aside.
+- **TC4** (soak-cranes 10): STS2 finishes a position at time 10:00 with work left, and is ordered aside at once for STS3.
+  - *T*(STS2) = 10:00.
+  - After STS3 is Working, STS2's request is the earliest and is granted before any later request by STS1.
+- **TC5:** a move-aside order whose request has been granted (the crane is now Working) disappears the same tick. The moved crane stops.
+- **TC6:** a crane with an empty queue has no request and no *T*, and never blocks another request.
+- **TC7:** STS1 is Stopped. STS2 needs to pass STS1, so STS2's request is blocked and reserves nothing. STS3's request, which doesn't need STS1, is granted.
+- **TC8:** a crane is not yet on the quay (joining). It is Stopped, so it can't be ordered aside. Requests needing it are blocked with reason "not here".
+
+Plus exhaustive checks of G1 and G2 over every reachable state of 2–4 cranes on a small rail.
 
 ## 5. What the player sees (unchanged, now always true)
 - On the quay: cranes moving aside, labelled "moving aside for STS3".
@@ -68,16 +105,16 @@ A crane may set off behind a neighbour already moving the same way, held a gap b
 - Drag a bay: the preview shows the rail waits that order causes, by these same rules.
 
 ## 6. Questions for the owner
-1. **How long is a working crane's turn (rule 4)?**
+1. **How long is a working crane's turn (R7)?**
    - (a) Finish the whole position, both 20 ft bays and the hatch cover. This is today's behaviour and the most realistic. One crane can wait up to an hour or so behind a big position.
    - (b) Finish the current 20/40 ft bay only. Shorter waits, but a 20 ft pair can be split between visits.
    - Recommend (a).
-2. **Who goes first (rule 3)?**
+2. **Who goes first (R4)?**
    - (a) Oldest request.
    - (b) The long crane (the one that sets the ship's finish) always goes first, as a crane supervisor would favour the critical crane.
    - Recommend (a) now and (b) as a supervisor setting in step C. Then "who gets the rail" becomes a decision you can make, not a hidden rule.
-3. **How far does a crane move aside (rule 3)?**
+3. **How far does a crane move aside (R5, R6)?**
    - (a) Just a gap clear of the stretch.
    - (b) Further, e.g. to its own next position if that's on the way.
    - Recommend (a) plus (b) when it's on the way. That's free time saved, and real drivers would do it.
-4. **Convoys (rule 7):** keep them as an extra (recommended), or drop them for good?
+4. **Convoys (R8):** keep them as an extra (recommended), or drop them for good?
