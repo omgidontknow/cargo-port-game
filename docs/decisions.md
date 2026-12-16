@@ -433,6 +433,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Started bays (with a handover time cost): BACKLOG #28. Drag any bay with the block behind it: #27.
 
 ## 2026-12-16 · "Fixed tractors" and the Watch view (owner)
-- The tractor dispatch mode "gangs" is "fixed tractors" in everything the player reads, so it isn't confused with labour gangs (shift changes). Internal ids stay `gangs`: saves are command logs and must replay.
+- The tractor dispatch mode "gangs" is "fixed tractors" in everything the player reads, so it isn't confused with labour gangs (shift changes). Owner then: rename the code too, old saves don't matter. So `tractorMode: 'fixed'`, `TRACTOR_MODE.sizes`, `fixedPlan`, `Tractor.fixedTo`, scenario `soak-fixed`. An old autosave from before is started again (the existing "new version of the game" check).
 - Watch view (#33): Menu → Watch view (or `?watch=1`), outside stints. The crane lanes go read only, and the panel shows a reach stacker's yard panel (tabs per RS) built from the yard console with its controls hidden; actions inside `.watch` are ignored at the input layer, text stays selectable.
 

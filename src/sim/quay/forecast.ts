@@ -64,7 +64,7 @@ function workingNow(sim: Sim): number {
  * Each crane's lane as it stands (the supervisor's or your split), position by position.
  * Tractor-aware (SIMPLIFIED, A-036): a crane's recent pace reflects today's share of the tractors; as other cranes
  * finish or break down, the pool spreads over fewer cranes and its waits for tractors shrink; its own cycle doesn't.
- * Gangs of fixed sizes don't move between cranes.
+ * Fixed tractors with set numbers per crane don't move between cranes.
  */
 export function cranePlans(sim: Sim, preview?: { pos: number; to: number } | null, anticipate = false): CranePlan[] {
   const call = sim.calls[sim.activeCall];
@@ -125,10 +125,10 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     }
     return out;
   });
-  // Pooled: a crane that is down or not here yet takes no tractors. Gangs: a crane keeps its gang while it has work
-  // (down included); gangs are shared again only as cranes finish. Fixed gang sizes: no sharing at all.
-  const gangs = sim.tractorMode === 'gangs', fixedGangs = gangs && !!sim.gangPlan;
-  const nNow = Math.max(1, gangs ? sim.cranes.filter((c) => c.active && lists[c.id].length > 0).length : workingNow(sim));
+  // Pooled: a crane that is down or not here yet takes no tractors. Fixed: a crane keeps its tractors while it has work
+  // (down included); they are shared again only as cranes finish. Fixed with set numbers: no sharing at all.
+  const fixed = sim.tractorMode === 'fixed', fixedSizes = fixed && !!sim.fixedPlan;
+  const nNow = Math.max(1, fixed ? sim.cranes.filter((c) => c.active && lists[c.id].length > 0).length : workingNow(sim));
   const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
   // The rail (as the sim does it, REAL): a crane starting a new position needs its sweep and that position clear of
   // every neighbour's held stretch by CRANE_GAP; otherwise it waits. A crane with no work left moves aside.
@@ -168,10 +168,10 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       if (by[k] < 0 && waitFrom[k] >= 0) { if (t > waitFrom[k] + 1) plans[k].waits.push({ start: waitFrom[k], end: t, by: waitBy[k] }); waitFrom[k] = -1; }
       if (working[k] && frac[k] === 0) { const it = items[k][idx[k]]; if (it.pos !== curPos[k]) { const r = posRange(call, it.pos); held[k] = r; xAt[k] = (r.lo + r.hi) / 2; curPos[k] = it.pos; } }
     });
-    const nw = gangs ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
+    const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
     const waiting = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail > t + 1e-9 ? plans[k].avail : Infinity);
     if (!nw && waiting.every((x) => x === Infinity)) break;
-    const speed = fixedGangs ? 1 : nNow / Math.max(1, nw);
+    const speed = fixedSizes ? 1 : nNow / Math.max(1, nw);
     // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't.
     const dur = (it: Item) => it.floor + Math.max(0, it.work - it.floor) / speed;
     let dt = Math.min(...waiting) - t;

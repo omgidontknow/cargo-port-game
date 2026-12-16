@@ -37,7 +37,7 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 29 | Quay | Crane lanes: let the player plan the bays a joining crane takes (today the supervisor's dotted plan). |
 | 30 | Quay | Gang shifts, calls and cost: "STS2 runs ~25 min into next shift, gang orders close 20:00" (order a gang / overtime if the port allows / move bays), each option previewed; a Labour tile (gang shifts, idle gang hours); a debrief line. Numbers to source (A-037). |
 | 31 | Quay | Pooled labour gangs (shift manager stage): one gang row for the quay ("gangs working 3 → 2 → 1", "after 22:00: 1 gang needed"), free gangs move to another crane or ship. Source whether gangs move between cranes mid-shift. |
-| 32 | Words | ✅ Built 2026-12-16: the tractor dispatch mode is called "fixed tractors" in the game (code keeps `gangs` so saves still load). |
+| 32 | Words | ✅ Built 2026-12-16: the tractor dispatch mode is called "fixed tractors" in the game (code renamed too: `fixed`). |
 | 33 | View | ✅ Built 2026-12-16: Watch view (Menu, or `?watch=1`): crane lanes read only and any reach stacker's yard panel (tabs RS1–RS4), live. |
 | 34 | Quay | ✅ Superseded 2026-12-16: bays next to the working bay can move; the cranes wait on the rail and the lanes show the wait. |
 

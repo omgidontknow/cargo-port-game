@@ -82,11 +82,11 @@ describe('cranes on one rail', () => {
     expect(sim.t - downAt).toBeLessThan(21 * 60);
   });
 
-  it('in gangs, a tractor only ever works for its own crane', () => {
+  it('fixed tractors: a tractor only ever works for its own crane', () => {
     const sim = createSim(scenarioById('breakdown'), 1);
     while (sim.t < 4 * 3600) {
       sim.step();
-      for (const t of sim.tractors) if (t.wi >= 0 && sim.wis[t.wi].call === sim.activeCall) expect(sim.wis[t.wi].crane, t.name).toBe(t.gang);
+      for (const t of sim.tractors) if (t.wi >= 0 && sim.wis[t.wi].call === sim.activeCall) expect(sim.wis[t.wi].crane, t.name).toBe(t.fixedTo);
     }
   });
 
