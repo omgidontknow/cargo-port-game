@@ -420,3 +420,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Tried and dropped: a median pace and capping slow moves (steadier, but 10 min optimistic an hour out: slow moves happen); a 15 min refresh (failed the 10 min median error gate).
 - Measured, 2 seeds × 3 ships: minutes with a ≥3 min chip jump fell from ~80–95 to ~37–54 per ~300 min ship. Honesty gate: median error an hour out 9.8 min, 83% within 15, mean 3 min optimistic. The ± is now 25% of time left (was 20%): 83% of forecasts 1–4 h out land inside it.
 
+## 2026-12-16 · Crane lanes: fixed time scale that slides (owner)
+- Owner: the rescaling timeline was unconvincing; keep a fixed scale and move left. Each ship's span is set when the lanes first show it (half an hour of history to past the window and the forecast, whole hours) and kept; the axis starts 30 min before now and slides continuously. It widens by whole hours only if the forecast runs past the right edge (never from a drag preview), and never shrinks: near the end of a ship the right side is simply empty.
+
