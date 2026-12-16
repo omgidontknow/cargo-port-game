@@ -172,6 +172,15 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${gtag}${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${ui.sel !== null && selT.includes(cr.id) ? ` data-action="quay.moveBay:${cr.id}" title="Move bay ${posLabel(call, ui.sel)} to ${cr.name}"` : ''}>`;
     let right = 0;
+    // Bays this crane has finished (owner: draw them faded in the half hour before now). View-only, from WI tDone.
+    for (const g of doneRuns(sim, cr.id, p.chips[0]?.pos)) {
+      if (g.end <= T0) continue;
+      const l = pct(g.start), r = Math.max(l + 0.8, pct(g.end));
+      // The bay it is still working: the faded part is its finished boxes, labelled once on the live chip.
+      // (Unless the live chip is too short for its label: then the faded part carries it.)
+      const c0 = p.chips[0], cont = g.end === sim.t && !!c0 && pct(c0.end) - pct(c0.start) >= 7;
+      h += `<div class="chip done${r - l < 7 || cont ? ' tiny' : ''}${g.end === sim.t ? ' cont' : ''}" style="left:${l}%;width:${r - l}%" title="Bay ${g.label} · ${g.moves} move${g.moves === 1 ? '' : 's'} done · ${hhmm(g.start)}–${hhmm(g.lastBox)}"><b>${g.label}</b><small>${g.moves}</small></div>`;
+    }
     if (down || (!cr.active && cr.joinAt >= 0)) {
       const l = pct(sim.t), r = Math.max(l + 4, pct(p.avail));
       const est = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
@@ -204,8 +213,6 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
       h += `<div class="chip${tiny}${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${tg.length ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
-    // Work after the shift change: needs a gang from the next shift.
-    if (gang && Number.isFinite(p.end) && p.end > sv!.at) h += `<i class="spill ${gang}" style="left:${pct(sv!.at)}%;width:${Math.max(0, pct(p.end) - pct(sv!.at))}%"></i>`;
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
     if (Number.isFinite(pvLast)) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
@@ -236,4 +243,24 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> bays can move to the next crane: drag or tap. Tap any bay to see why it stays.' : ui.watch ? '' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
+}
+
+/**
+ * A crane's finished work on the active ship, position by position, in the order it did it. Each run starts where the
+ * one before ended (so the gantry counts in the bay, as on forecast chips); the run it is still working reaches now.
+ */
+function doneRuns(sim: Sim, crane: number, working?: number): { pos: number; label: string; start: number; end: number; lastBox: number; moves: number }[] {
+  const call = sim.calls[sim.activeCall];
+  if (!call) return [];
+  const wis = sim.wis.filter((w) => w.call === sim.activeCall && w.crane === crane && w.status === 'DONE' && w.tDone >= 0).sort((a, b) => a.tDone - b.tDone);
+  const out: { pos: number; label: string; start: number; end: number; lastBox: number; moves: number }[] = [];
+  for (const w of wis) {
+    const pos = call.bays[w.bay].pos, mv = w.kind === 'DSCH' || w.kind === 'LOAD' ? 1 : 0;
+    const g = out[out.length - 1];
+    if (g && g.pos === pos) { g.end = g.lastBox = w.tDone; g.moves += mv; continue; }
+    out.push({ pos, label: posLabel(call, pos), start: g ? g.end : w.tDone, end: w.tDone, lastBox: w.tDone, moves: mv });
+  }
+  const last = out[out.length - 1];
+  if (last && last.pos === working) last.end = sim.t;
+  return out;
 }
