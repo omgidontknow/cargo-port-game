@@ -1,6 +1,6 @@
 # Step B plan: the crane split and honest forecasts
 
-> Status: **draft for the owner** (2026-12-15). Nothing here is built.
+> Status: **answered, ready to build** (2026-12-16). Owner answers: Q1 "some dragging would be nice" (so step B includes dragging a bay, B7); Q2 yes; Q3 yes; Q4 yes.
 > Context: `DEMOS_INTO_GAME.md` §5.2 sets the steps:
 > - **A**: several cranes on the real map (built, watch-only);
 > - **B**: the split and the forecasts (this plan);
@@ -15,21 +15,21 @@ I told you earlier that step B is "you in the quay seat", and `progress.md` said
 1. A **berth supervisor** (an NPC) who splits the bays between cranes properly and re-splits when something happens.
 2. A **planner's forecast** of when each crane and the ship will finish, which has to stay honest on the real roads and the real yard.
 
-If you'd rather your next playtest has controls, see Q1: B and the first part of C can ship together.
+Your answer to Q1 adds one control to step B: **drag a bay to another crane** (B7). The calls, cards and grades stay in step C.
 
 ## 0. The goal in one line
 The ship's work is split well and re-split on events by a supervisor you can watch and learn, and every crane shows a "done by ~03:10" you can trust, because the harness proves it.
 
 ## 1. What you'll be able to playtest
-- **Crane lanes in the role panel (read-only).** One lane per crane, with:
+- **Crane lanes in the role panel**, where you can drag a bay to the next crane (B7). One lane per crane, with:
   - its bays as chips that abut;
   - a fixed "now" line;
   - hatched bands while the crane is broken down, waiting to join, or held by a neighbour;
   - "STS2 · bays 14–22 · done by ~03:10" at the end of each lane.
 
-  A ship-wide **last box ~03:40** line is drawn against the ship's **last box by 04:00** deadline. Tap a chip to see the bay on the ship and on the map. This is the demo's lane view, ported; dragging comes in step C.
+  A ship-wide **last box ~03:40** line is drawn against the ship's **last box by 04:00** deadline. Tap a chip to see the bay on the ship and on the map. This is the demo's lane view, ported.
 - **The supervisor at work, on the radio.** For example: "STS2 down, engineer says ~30 min. Moving bay 14 to STS1, done by ~03:25." Or: "STS3 on at 23:00: takes 26–34." Each re-split shows on the lanes as it happens.
-- **Scenarios:** today's "Three-crane feeder" and "Breakdown", now with a deadline. A new "Uneven ship" has heavy bays at one end, so an even split is visibly wrong and the supervisor's split visibly better.
+- **Scenarios:** today's "Three-crane feeder" and "Breakdown", now with a deadline. A new "Uneven ship" is lopsided in **time**: hold work under hatch covers (with a few restows) at the west end, quick deck boxes at the east end. Step A's split gives each crane the same number of moves, so the west crane runs long; the supervisor splits by expected time instead. How big the gain is gets measured before it's claimed (it could be small).
 - **Dev menu:**
   - turn the supervisor off, to compare against the step A even split;
   - "forecast vs actual" for the current ship;
@@ -89,9 +89,21 @@ The ship's work is split well and re-split on events by a supervisor you can wat
 - **The supervisor must matter:** "Uneven ship" and "Breakdown" finish earlier with it on than with the step A even split, over 20 seeds.
 - **No churn:** at most 4 re-splits an hour.
 
+### B7. Drag a bay (owner Q1: "some dragging would be nice")
+- **The supervisor's split is on by default.** Drag a chip to the neighbouring crane's lane, and the lanes switch to **Your split**: the supervisor keeps your split and stops re-splitting until you press **Hand back**. These are your answers from the demos (an override, per the pillars: automation is overridable).
+- **While you drag, the lanes preview the result** with `whatIf`: "Ship ~03:25 (was ~03:40)". It's the honest forecast from B3, so it can be wrong for real reasons (the yard, a jam).
+- **What you may move** (the step A rules, now player rules):
+  - whole bays at the end of a crane's run, to the neighbouring crane;
+  - not a bay already started;
+  - not behind a crane that has started.
+
+  A drop that breaks a rule snaps back, with the reason in words ("STS2 has started; it can't go back west"). On a phone: tap a chip, then tap the target lane (the tap-then-tap rule).
+- **Through named actions:** `quay.moveBay` sends a logged sim command `MOVE_POS`, the dev command made a player command, and `quay.handBack` sends `SPLIT_AUTO`. Replays and saves match.
+- **Your split while on override:** if something happens (a breakdown, STS3 joining), the supervisor doesn't move bays. Instead the radio says what it would do ("STS2 down ~30 min. I'd move 14 to STS1: ship ~03:25. Hand back?"). Answering it is step C's card; in B the Hand back button is enough.
+
 ## 3. What does NOT change in step B
 - Tractor dispatch (pooled or gangs), traffic, the yard queue, one berth.
-- No player controls on the quay (step C). No grades for the ship (step C).
+- No calls, cards or grades for the ship (step C). Your only control is dragging bays (B7), plus Hand back.
 - The gate and yard stints and one-crane scenarios play as now. With one crane, the split is trivial, so their fingerprints stay identical; a check proves it.
 
 ## 4. Checks (the gate before step C)
@@ -119,7 +131,7 @@ The ship's work is split well and re-split on events by a supervisor you can wat
    - P3: see it go wrong (lanes, slack colour);
    - P10: teaches the long crane, rail reach and why splits aren't even by bay count;
    - P11: the supervisor is a learnable NPC.
-2. **Decisions and trade-offs:** none for you yet. They're proved to exist: "Uneven ship" shows a good and a bad split. Step C hands them over: move a bay, feed first, call STS3.
+2. **Decisions and trade-offs:** move a bay (and take the split off the supervisor) or trust it. A move that helps on paper can hurt for real (the yard, a jam), and overriding means the supervisor won't react to a breakdown for you. Step C adds feed first, calling STS3 and the calls.
 3. **On the map:** the lanes are a timeline control tied to the map. Tap a chip and the bay lights up on the ship. Re-splits show on the map as cranes change course.
 4. **Soft information:** the forecast is an estimate with an allowance; the engineer's repair time is a guess; the supervisor plans on averages.
 5. **Seeing it go wrong:** the slack colour on the Ship tile, the last-box line crossing the deadline, a crane's lane running long.
@@ -128,7 +140,7 @@ The ship's work is split well and re-split on events by a supervisor you can wat
    - rule-based: the split engine plus the supervisor's rules;
    - configurable and overridable: dev now, you in step C;
    - imperfect in a learnable way: blind to the yard, trusts the engineer.
-8. **Decision density:** n/a (no player role in B). Step C targets one weighty call every few minutes, with fast-forward between.
+8. **Decision density:** low on purpose: a few drags a shift, with fast-forward between. Step C targets one weighty call every few minutes.
 9. **Calm to pressure:** two cranes and slack; STS3 joins; a breakdown eats the slack.
 10. **Realism:** §7.
 11. **Polish:** §4 is the gate.
@@ -146,16 +158,14 @@ The ship's work is split well and re-split on events by a supervisor you can wat
 
 These go into `ASSUMPTIONS.md` as a new entry (A-036) when built.
 
-## 8. Questions for you
-- **Q1. Playtest shape.**
-  - **(a) Recommended:** step B on `main` on its own: watch the supervisor and the lanes, and judge whether the times are believable. It's short, and it's the honesty gate the cards in step C depend on.
-  - **(b)** Step B together with the first slice of step C (drag a bay, with the override button), so your next playtest on `main` has a control. Bigger, and later.
-- **Q2. Deadlines.** One fixed "last box by" per scenario, from the berth window: OK? The tide comes with the second berth (step E).
-- **Q3. Radio volume.** Should the supervisor announce every re-split, or only ones that move the finish by 10 min or more (with the rest in the log)? I recommend every one at first; we can quieten it after your playtest.
-- **Q4. "Uneven ship".** Is a new test scenario with heavy bays at one end fine? It's the clearest way to show a split matters.
+## 8. Your answers (2026-12-16)
+1. **Playtest shape:** "some dragging would be nice". Step B includes dragging a bay with the override and Hand back (B7). Calls, cards and grades stay in step C.
+2. **Deadlines:** yes, one fixed "last box by" per scenario.
+3. **Radio:** yes, the supervisor announces every re-split.
+4. **"Uneven ship":** yes (uneven in time, not box count; see §1).
 
 ## 9. Rough size
-About 2–3 sessions:
+About 3 sessions (dragging adds most of one):
 - B1–B3, the sim side, are mostly ports with tests;
 - B5, the lanes, is a port plus phone work;
 - B6, the honesty gate, may need a round of tuning.

@@ -390,3 +390,11 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Owner: "swap the position of the scenario drop down and the gameplay speed buttons". Pause moved with the speeds (one group). On desktop the right half now grows to fit (min 440 px) instead of matching the console column exactly; the left half gives way. Alternative: keep the fixed width and shrink the buttons; rejected, the Dev button was already clipped.
 - Owner: "menu button doesn't seem to do anything". On desktop the bar is one row, so the opened items were placed off the right edge. Menu now opens as a drop-down under the bar on desktop; on a phone it still opens inline.
 - Owner: "dev menu duplicates the scenario drop down". The "Jump to rung" list started the same scenarios as the top-bar picker (and listed two Phase 2 seats the Phase 2 plan dropped). Removed with its action and `src/data/rungs.ts`; the dev menu keeps the saved states, renamed so they aren't mistaken for scenarios.
+
+## 2026-12-16 · Rail check: an idle crane counts from when it was first seen idle
+- The soak (three cranes, seed 2, day 7) flagged "STS2 waiting 101 min for idle STS3". Traced: STS2 was moving aside for STS1 and rightly waited while STS3 worked the bays beside it; STS3 finished its last move on the very tick the checker ran, before STS2 could re-check the rail. Not a stuck crane: a checker that judged one tick too early.
+- Fix: the checker notes when it first sees each crane idle, and flags a rail wait only after the blocker has been idle a minute. Kept in the checker (a WeakMap per sim), so the sim's state and saves don't change. The same seed now runs 7 days clean.
+
+## 2026-12-16 · Step B answered: dragging comes into step B
+- Owner: "some dragging would be nice" (Q1). Step B gets one control: drag a whole bay at a run's end to the neighbouring crane, with an override (the supervisor keeps your split) and Hand back. While on override the supervisor says what it would do instead of doing it. Calls, cards and grades stay in step C.
+- "Uneven ship" is uneven in time (hold and hatch-cover work at one end), because step A already splits by move count; the gain is measured before it is claimed.

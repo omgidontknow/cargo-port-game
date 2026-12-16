@@ -16,6 +16,9 @@ export interface InvariantOptions {
 
 export const DEFAULT_INVARIANTS: InvariantOptions = { maxTrafficWait: 10 * 60, maxStall: 15 * 60, geometry: true };
 
+/** When the checker first saw each crane idle, per sim (for the rail-wait check). */
+const idleSeen = new WeakMap<object, Map<number, number>>();
+
 export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARIANTS): string[] {
   const errs: string[] = [];
   const net = sim.layout.net;
@@ -86,11 +89,20 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
   }
   // A rail wait is real while the other crane works or is broken down; waiting on an idle crane, or on each other, is a bug.
+  // "Idle" counts from when the checker first saw the blocker idle: the waiting crane re-checks the rail on its next
+  // tick, so a blocker that finishes its last move this tick is not yet a bug.
+  let idle = idleSeen.get(sim);
+  if (!idle) { idle = new Map(); idleSeen.set(sim, idle); }
+  for (const b of sim.cranes) {
+    const isIdle = !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length;
+    if (!isIdle) idle.delete(b.id); else if (!idle.has(b.id)) idle.set(b.id, sim.t);
+  }
   for (const cr of sim.cranes) {
     if (!cr.railWait) continue;
     const b = sim.cranes[cr.railWait.by], waited = sim.t - cr.railWait.since;
+    const idleFor = idle.has(b.id) ? sim.t - idle.get(b.id)! : -1;
     if (b.railWait?.by === cr.id && waited > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
-    else if (waited > 120 && !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for idle ${b.name}`);
+    else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
   }
   for (const r of sim.rs) if (r.load) mark(r.load, r.name);
   if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
