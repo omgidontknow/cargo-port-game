@@ -66,11 +66,11 @@ function workingNow(sim: Sim): number {
  * finish or break down, the pool spreads over fewer cranes and its waits for tractors shrink; its own cycle doesn't.
  * Fixed tractors with set numbers per crane don't move between cranes.
  */
-export function cranePlans(sim: Sim, preview?: { pos: number; to: number } | null, anticipate = false): CranePlan[] {
+export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: number } | null, anticipate = false): CranePlan[] {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') return sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [] }));
   const lists = sim.cranes.map((cr) => remaining(sim, cr));
-  if (preview) movePreview(sim, lists, preview.pos, preview.to);
+  if (preview) movePreview(sim, lists, preview.pos, preview.to, preview.at);
   const plans = simulate(sim, lists);
   if (preview || !anticipate || !sim.supervisor || sim.splitOverride) return plans;
   // The supervisor's next move, as the planner expects it: a joining crane takes bays when it arrives; a broken
@@ -141,6 +141,20 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     const it = items[k][idx[k]];
     if (!it || it.pos === curPos[k] || frac[k] > 0) return -1;
     const r = posRange(call, it.pos), lo = Math.min(xAt[k], r.lo), hi = Math.max(xAt[k], r.hi);
+    // Turn-taking as the sim does it (Sim.railYields): a crane that has waited longer, on whose side this one is, gets
+    // its stretch first; this one steps aside (to the edge of that stretch) and waits for it.
+    const myAge = waitFrom[k] < 0 ? Infinity : waitFrom[k];
+    for (let w = 0; w < sim.cranes.length; w++) {
+      if (w === k || waitFrom[w] < 0 || waitBy[w] < 0 || waitFrom[w] > myAge || (waitFrom[w] === myAge && w > k)) continue;
+      const dir = Math.sign(waitBy[w] - w);
+      if (Math.sign(k - w) !== dir || idx[w] >= items[w].length) continue;
+      const wr = posRange(call, items[w][idx[w]].pos), n = Math.abs(k - w);
+      const need = dir > 0 ? Math.max(wr.hi, xAt[w]) + n * CRANE_GAP : Math.min(wr.lo, xAt[w]) - n * CRANE_GAP;
+      if (dir > 0 ? lo < need : hi > need) {
+        if (dir > 0 ? xAt[k] < need : xAt[k] > need) { held[k] = { lo: need, hi: need }; xAt[k] = need; curPos[k] = -1; }
+        return w;
+      }
+    }
     for (let j = 0; j < sim.cranes.length; j++) {
       if (j === k) continue;
       const o = sim.cranes[j];
@@ -198,21 +212,10 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
 }
 
 /** What-if (the drag preview): move a position's instructions to crane `to`, keeping its run west to east. View-safe: copies only. */
-function movePreview(sim: Sim, lists: number[][], pos: number, to: number): void {
-  const call = sim.calls[sim.activeCall];
-  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
-  const from = lists.findIndex((l) => l.some((id) => posOf(id) === pos));
-  if (from < 0 || from === to || !lists[to]) return;
-  const ids = lists[from].filter((id) => posOf(id) === pos);
-  lists[from] = lists[from].filter((id) => posOf(id) !== pos);
-  const dst = lists[to], cr = sim.cranes[to];
-  // The position in hand (if any) stays first; the rest go west to east. Behind a started crane: at the end.
-  const startedAt = (cr.seqIdx > 0 || cr.wi >= 0) && dst.length ? posOf(dst[0]) : -1;
-  if (startedAt >= 0 && pos < startedAt) { lists[to] = dst.concat(ids); return; }
-  const inHand = cr.wi >= 0 && dst.length ? posOf(dst[0]) : -1;
-  const keep = dst.filter((id) => posOf(id) === inHand), rest = dst.filter((id) => posOf(id) !== inHand).concat(ids);
-  const order = [...new Set(rest.map(posOf))].sort((a, b) => a - b);
-  lists[to] = keep.concat(...order.map((p) => rest.filter((id) => posOf(id) === p)));
+function movePreview(sim: Sim, lists: number[][], pos: number, to: number, at?: number): void {
+  // Exactly as the sim would do it (Sim.previewMove).
+  const m = sim.previewMove(pos, to, at);
+  if (m) m.forEach((l, k) => { lists[k] = l; });
 }
 
 /**

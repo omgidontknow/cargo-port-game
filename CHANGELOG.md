@@ -19,6 +19,7 @@
 - Fixed: the marker following a tractor to the yard queue (and the wait timers and amber/red held-up rings on vehicles) jumped along in steps; it now moves smoothly with the vehicle, in both map views (owner).
 - Crane lanes: no more hatching on bay chips after a shift change; the dotted shift line and "+1 gang" on the crane say it (owner).
 - Crane lanes: the half hour before now shows each crane's finished bays, faded (owner).
+- Crane lanes: move bays anywhere (owner). Drag any bay that hasn't started along its own lane to reorder, or onto another crane's lane at the point you want it, even into the middle of that crane's run. The preview shows the new last box, the rail waits (cranes can't pass, so one waits for the other to clear) and the gang change before you let go. Tapping a bay also offers "STS1 next". No order is refused: cranes take turns on the rail (the one that has waited longest goes first; the others finish the bay they are on and move aside), and the forecast plays the same rule. Crane lane strips are taller.
 - Watch view (Menu → Watch view, or `?watch=1`): the crane lanes and a reach stacker's yard panel side by side, updating live, with nothing to click (tabs RS1–RS4) (owner).
 - The tractor mode "gangs" is now called "fixed tractors", so it isn't confused with dockworker gangs (owner).
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.

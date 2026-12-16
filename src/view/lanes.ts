@@ -1,6 +1,6 @@
 /**
  * Crane lanes (step B, B5 + B7): each crane's bays on a time line, as the planner's forecast sees them, against the
- * berth window. Read-only HTML over sim state. Taps go through named actions (`quay.selectBay`, `quay.moveBay`,
+ * berth window. Read-only HTML over sim state. Taps go through named actions (`quay.selectBay`, `quay.moveBay`, `quay.nextBay`,
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import { CRANE_GAP, type Sim } from '../sim/sim';
@@ -17,8 +17,8 @@ export interface LaneUi {
   open: boolean;
   /** Selected bay position (tap-then-tap; also outlined on the map). */
   sel: number | null;
-  /** While dragging over a lane that takes the bay: the what-if. */
-  drag: { pos: number; to: number } | null;
+  /** While dragging over a lane that takes the bay: the what-if (`at`: where in that crane's bays left). */
+  drag: { pos: number; to: number; at?: number } | null;
 }
 
 /** The forecast for this tick (the lanes and the Ship tile share it). */
@@ -33,9 +33,27 @@ export function lanesWanted(sim: Sim): boolean {
   return !sim.scenario.stint && sim.cranes.length > 1 && sim.calls[sim.activeCall]?.status === 'working';
 }
 
-/** Neighbouring cranes a bay position may go to now. */
+/** Other cranes a bay position may go to now (in place, west to east). */
 export function targets(sim: Sim, pos: number): number[] {
   return sim.cranes.filter((c) => sim.canMovePos(pos, c.id) === null).map((c) => c.id);
+}
+
+/** Can this bay be dragged at all: to another crane, or along its own crane's lane (reorder)? */
+export function draggable(sim: Sim, pos: number): boolean {
+  const own = sim.cranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos));
+  return !!own && (targets(sim, pos).length > 0 || sim.canMovePos(pos, own.id, 0) === null);
+}
+
+/**
+ * Where a drop at `frac` (0..1 across a crane's track) puts bay `pos` in that crane's bays left: before the first bay
+ * whose middle (on the current forecast, without the drag) is right of the pointer.
+ */
+export function dropAt(sim: Sim, crane: number, pos: number, frac: number): number {
+  const call = sim.calls[sim.activeCall];
+  const span = call ? spans.get(call) : undefined;
+  if (!span) return Number.MAX_SAFE_INTEGER;
+  const t = sim.t - 1800 + frac * span;
+  return plansNow(sim)[crane].chips.filter((c) => c.pos !== pos && (c.start + c.end) / 2 < t).length;
 }
 
 const mins = (s: number) => Math.round(s / 60);
@@ -207,11 +225,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
       const planned = !cr.active;
       const tg = planned || ui.watch ? [] : targets(sim, c.pos);
+      const dr = !planned && !ui.watch && (tg.length > 0 || draggable(sim, c.pos));
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
-      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${tg.length ? ` · drag to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}`;
+      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : ''}`;
       if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tiny}${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${tg.length ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
@@ -224,11 +243,17 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const owner = sim.cranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(ui.sel!));
     const lab = posLabel(call, ui.sel);
     if (!owner) h += `<div class="lsel">Bay ${lab} is done.</div>`;
-    else if (!selT.length) {
-      const why = [owner.id - 1, owner.id + 1].filter((k) => sim.cranes[k]).map((k) => sim.canMovePos(ui.sel!, k)).filter(Boolean)[0] ?? 'no neighbouring crane';
+    else if (!selT.length && sim.canMovePos(ui.sel, owner.id, 0) !== null) {
+      const why = sim.cranes.filter((k) => k !== owner).map((k) => sim.canMovePos(ui.sel!, k.id)).filter(Boolean)[0] ?? sim.canMovePos(ui.sel, owner.id, 0) ?? 'no other crane';
       h += `<div class="lsel">Bay ${lab} (${owner.name}) stays: ${why}.</div>`;
     } else {
-      const btns = selT.map((k) => {
+      // Next in its own crane's order (the first bay it hasn't started), then each other crane.
+      const nextOwn = sim.canMovePos(ui.sel, owner.id, 0) === null && sim.cranePositions(owner, owner.seqIdx).indexOf(ui.sel) > 0 ? (() => {
+        const f = lastBox(cranePlans(sim, { pos: ui.sel!, to: owner.id, at: 0 }));
+        const d = Number.isFinite(f) && Number.isFinite(last) ? mins(f - last) : 0;
+        return `<button data-action="quay.nextBay:${owner.id}" class="${d < 0 ? 'gain' : d > 0 ? 'loss' : ''}">${owner.name} next: last box ~${Number.isFinite(f) ? hhmm(f) : '–'} (${signed(d)} min)</button>`;
+      })() : '';
+      const btns = nextOwn + selT.map((k) => {
         const f = lastBox(cranePlans(sim, { pos: ui.sel!, to: k }));
         const d = Number.isFinite(f) && Number.isFinite(last) ? mins(f - last) : 0;
         return `<button data-action="quay.moveBay:${k}" class="${d < 0 ? 'gain' : d > 0 ? 'loss' : ''}">To ${sim.cranes[k].name}: last box ~${Number.isFinite(f) ? hhmm(f) : '–'} (${signed(d)} min)</button>`;
@@ -239,8 +264,8 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const d = Number.isFinite(pvLast) && Number.isFinite(last) ? mins(pvLast - last) : 0;
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
-    const any = !ui.watch && shown.some((p) => p.chips.some((c) => targets(sim, c.pos).length));
-    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> bays can move to the next crane: drag or tap. Tap any bay to see why it stays.' : ui.watch ? '' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    const any = !ui.watch && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays.' : ui.watch ? '' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
 }
