@@ -5,6 +5,8 @@ import { buildLayout, Layout } from './layout';
 import { Traffic, Vehicle } from './traffic';
 import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
+import { StdTimes } from './quay/stdtimes';
+import { bestSplit } from './quay/forecast';
 import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
@@ -99,6 +101,8 @@ export interface Crane {
   yielding: boolean;
   /** Waiting on another crane along the rail: who, the stretch needed, since when. */
   railWait: { by: number; lo: number; hi: number; since: number } | null;
+  /** When the current work instruction's program started (for the planner's standard times). */
+  wiStart: number;
   stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number };
 }
 
@@ -169,6 +173,10 @@ export class Sim {
   /** Tractor dispatch (A4): pooled with a favoured crane (-1: the long crane), or gangs. */
   tractorMode: 'pooled' | 'gangs';
   favour = -1;
+  /** Berth supervisor on (step B: splits by expected time and re-splits on events) or off (step A's even split). */
+  supervisor = true;
+  /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
+  stdTimes = new StdTimes();
   /** Gangs: tractors wanted per crane (null: even among the cranes with work). */
   gangPlan: number[] | null = null;
   rs: RS[] = [];
@@ -215,7 +223,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -520,6 +528,8 @@ export class Sim {
       active[k].seq.push(...list.map((w) => w.id));
     });
     for (const cr of this.cranes) this.renumber(cr);
+    // The berth supervisor's split (step B): by expected time, not by count of moves.
+    if (active.length > 1 && this.supervisor) this.replan();
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
     if (this.cranes.length > 1) {
       const plan = this.cranes.map((cr) => {
@@ -572,12 +582,55 @@ export class Sim {
   }
 
   /** Whole positions a crane hasn't touched, at least two positions clear of the one it is working (planner's rule). */
-  private movable(cr: Crane, pos: number): boolean {
+  movable(cr: Crane, pos: number): boolean {
     const call = this.calls[this.activeCall];
     const ids = cr.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
     if (!ids.length || ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi)) return false;
     const cur = cr.seqIdx < cr.seq.length ? call.bays[this.wis[cr.seq[cr.seqIdx]].bay].pos : -99;
     return Math.abs(pos - cur) >= 2 || (cr.seqIdx === 0 && cr.wi < 0);
+  }
+
+  /**
+   * Give each crane the positions in `groups` (same order as `cranes`), keeping the work in hand where it is.
+   * Every position with work left must be in exactly one group. Returns whether anything moved.
+   */
+  applySplit(cranes: Crane[], groups: number[][]): boolean {
+    const call = this.calls[this.activeCall];
+    const posOf = (id: number) => call.bays[this.wis[id].bay].pos;
+    const byPos = new Map<number, number[]>();
+    for (const cr of this.cranes) for (const id of cr.seq.slice(cr.seqIdx)) {
+      const p = posOf(id);
+      if (!byPos.has(p)) byPos.set(p, []);
+      byPos.get(p)!.push(id);
+    }
+    const given = groups.flat();
+    if (given.length !== byPos.size || new Set(given).size !== given.length || given.some((p) => !byPos.has(p))) throw new Error('split: positions missing or given twice');
+    if (this.cranes.some((cr) => !cranes.includes(cr) && cr.seqIdx < cr.seq.length)) throw new Error('split: a crane left out still has work');
+    let changed = false;
+    cranes.forEach((cr, i) => {
+      const tail = groups[i].flatMap((p) => byPos.get(p)!);
+      const old = cr.seq.slice(cr.seqIdx);
+      if (tail.length === old.length && tail.every((id, k) => id === old[k])) return;
+      if (cr.wi >= 0 && !cr.yielding && tail[0] !== cr.wi) throw new Error(`split: ${cr.name} would lose the move in hand`);
+      cr.seq = cr.seq.slice(0, cr.seqIdx).concat(tail);
+      changed = true;
+    });
+    if (changed) for (const cr of cranes) this.renumber(cr);
+    return changed;
+  }
+
+  /** Re-split the ship between the working cranes (planner's best split). Returns positions that changed crane. */
+  replan(): { pos: number; from: number; to: number }[] {
+    const call = this.calls[this.activeCall];
+    if (!call || call.status !== 'working') return [];
+    const { cranes, result } = bestSplit(this);
+    if (!Number.isFinite(result.finish)) return [];
+    const owner = new Map<number, number>();
+    for (const cr of this.cranes) for (const id of cr.seq.slice(cr.seqIdx)) owner.set(call.bays[this.wis[id].bay].pos, cr.id);
+    if (!this.applySplit(cranes, result.groups)) return [];
+    const moved: { pos: number; from: number; to: number }[] = [];
+    cranes.forEach((cr, i) => { for (const p of result.groups[i]) if (owner.get(p) !== cr.id) moved.push({ pos: p, from: owner.get(p)!, to: cr.id }); });
+    return moved;
   }
 
   /** Move a whole position to a neighbouring crane; both cranes' runs stay contiguous, west to east. */
@@ -622,11 +675,13 @@ export class Sim {
     this.renumber(dst);
   }
 
-  /** A crane joins the ship: it takes untouched positions from its neighbours until the work is about even. */
+  /** A crane joins the ship: the supervisor re-splits, so it takes untouched positions from its neighbours. */
   private joinCrane(j: Crane): void {
     const call = this.calls[this.activeCall];
     j.active = true; j.joinAt = -1;
-    for (let guard = 0; guard < 40; guard++) {
+    if (this.supervisor) this.replan();
+    else for (let guard = 0; guard < 40; guard++) {
+      // Step A's rule (supervisor off): take end positions from the busier neighbour until about even by moves.
       const west = [...this.cranes].reverse().find((c) => c.id < j.id && c.active);
       const east = this.cranes.find((c) => c.id > j.id && c.active);
       const opts: { c: Crane; pos: number }[] = [];
@@ -728,6 +783,7 @@ export class Sim {
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
+      cr.wiStart = this.t;
       cr.program = this.craneProgram(call, wi, cr);
     }
     const r = cr.program.step(DT);
@@ -741,7 +797,7 @@ export class Sim {
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null;
       if (cr.yielding) cr.yielding = false;
-      else { cr.wi = -1; cr.seqIdx++; }
+      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart); cr.wi = -1; cr.seqIdx++; }
     }
   }
 
