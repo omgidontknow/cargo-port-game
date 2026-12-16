@@ -10,6 +10,7 @@
 - A bay handed to a crane that has started further east goes to the end of its run: it comes back for it.
 - A crane due to join shows the bays it will take, dotted.
 - Bay chips on the crane lanes have square corners (owner).
+- Steadier crane lanes (owner): the planner re-forecasts every 10 min and on a breakdown, repair or join ("re-forecast 01:20" in the lanes), not after every move, so chips no longer jump with each slow lift. The ± is a little wider and now holds about 8 times in 10.
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.
 - New test scenario "Uneven ship (two cranes, slow end)". Berth windows on the multi-crane test ships. `?dev=1`: supervisor on/off and the last re-splits.
 

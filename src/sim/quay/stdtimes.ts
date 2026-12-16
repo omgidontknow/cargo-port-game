@@ -55,6 +55,13 @@ export class StdTimes {
     this.mean[c] += (seconds - this.mean[c]) / Math.min(this.n[c] + PRIOR_WEIGHT, 60);
   }
 
+  /** A copy (the planner's snapshot: see Sim.planTimes). */
+  clone(): StdTimes {
+    const c = new StdTimes();
+    c.mean = { ...this.mean }; c.n = { ...this.n }; c.own = { ...this.own }; c.nOwn = { ...this.nOwn }; c.pace = [...this.pace];
+    return c;
+  }
+
   of(w: Pick<WI, 'kind' | 'deck'>): number { return this.mean[moveCat(w)]; }
 
   /** A crane's own cycle for a move (no waiting). */

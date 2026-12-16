@@ -412,3 +412,11 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 ## 2026-12-16 · Crane lanes panel as wide as the yard console (owner)
 - Owner asked to match the yard panel: `body.cranes #panel` uses the same clamp(440px, 50%, 780px). The narrower map then picks the upright schematic, as the yard role does. Phone unchanged (full width).
 - Fixed: the breakdown strip label was cut off ("being fi"): it now picks the longest wording that fits. The "+88 min" change next to a long crane showed in capitals (the LONG tag's style leaked onto it).
+
+## 2026-12-16 · Crane lanes: a steadier forecast (owner: "bay chips jump around")
+- Cause: the forecast re-learnt standard times and each crane's pace after every finished move, so one slow lift moved every chip; the time axis also rescaled each minute.
+- The planner now forecasts from a snapshot of its standard times, refreshed every 10 min and on a breakdown, repair or join (`Sim.planTimes`, `REFORECAST_EVERY`). Between refreshes chips move only as work gets done. The lanes say "re-forecast hh:mm" (tooltip explains). The axis moves in 30 min / 1 h steps.
+- The expected re-split after a repair or join is kept unless a fresh one is 5 min better (as the supervisor decides), so it doesn't flip each minute.
+- Tried and dropped: a median pace and capping slow moves (steadier, but 10 min optimistic an hour out: slow moves happen); a 15 min refresh (failed the 10 min median error gate).
+- Measured, 2 seeds × 3 ships: minutes with a ≥3 min chip jump fell from ~80–95 to ~37–54 per ~300 min ship. Honesty gate: median error an hour out 9.8 min, 83% within 15, mean 3 min optimistic. The ± is now 25% of time left (was 20%): 83% of forecasts 1–4 h out land inside it.
+

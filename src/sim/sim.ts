@@ -33,6 +33,8 @@ export const YARD_QUEUE_CAP = 4;
  * one position between them (REAL rule of thumb, "about one bay"). The portal is drawn 19 m wide to suit (SIMPLIFIED).
  */
 export const CRANE_GAP = 20;
+/** The planner re-forecasts (refreshes planTimes) this often, s (INVENTED, A-036). */
+export const REFORECAST_EVERY = 600;
 /** Rail limits for crane centres along the quay. */
 export const RAIL_MIN = 20, RAIL_MAX = 395;
 /** Half a crane's portal along the quay, m (A-035: 19 m wide, so cranes 20 m apart can work every other 40 ft position). */
@@ -197,6 +199,14 @@ export class Sim {
   splits: { t: number; why: SplitWhy; what: string }[] = [];
   /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
   stdTimes = new StdTimes();
+  /**
+   * The planner's working copy of the standard times: refreshed every REFORECAST_EVERY and on a breakdown, repair or join
+   * (as a planner re-forecasts), not after every move, so the forecast doesn't jump with each odd lift.
+   */
+  planTimes = new StdTimes();
+  /** When planTimes was last refreshed (sim time). */
+  planTimesAt = 0;
+  refreshPlanTimes(): void { this.planTimes = this.stdTimes.clone(); this.planTimesAt = this.t; }
   /** Gangs: tractors wanted per crane (null: even among the cranes with work). */
   gangPlan: number[] | null = null;
   rs: RS[] = [];
@@ -296,6 +306,8 @@ export class Sim {
       if (c && this.clientReady(c) && (this.clientDrop(c) || this.clientWants(c))) this.kpi.tpWait[st.zone] += DT;
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
+    // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
+    if (this.cranes.length > 1 && this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
     if (this.cranes.length > 1 && this.supervisor) supervise(this);
     this.radio.step();
     this.tick++;
@@ -570,6 +582,7 @@ export class Sim {
     });
     for (const cr of this.cranes) this.renumber(cr);
     // The berth supervisor's split (step B): by expected time, not by count of moves.
+    this.refreshPlanTimes();
     if (active.length > 1 && this.supervisor) this.replan();
     this.lastSplitT = this.t; this.nextSplitCheck = this.t + CHECK_EVERY;
     const by = this.scenario.lastBoxBy;
