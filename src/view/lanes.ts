@@ -190,16 +190,19 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name} waits ~${mins(w.end - w.start)} min for ${nm} to clear the rail (cranes keep ${CRANE_GAP} m apart)"><span>${r - l >= 9 ? `waits ${nm}` : ''}</span></div>`;
     }
     p.chips.forEach((c, k) => {
-      const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 12);
+      // True times (owner: a 1-box bay drawn 12% wide looked like 20 min and pushed the next bay late). A sliver too
+      // narrow for its label hides it; the tooltip and tap still say which bay.
+      const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 0.8);
       right = r;
+      const tiny = r - l < 7 ? ' tiny' : '';
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
       const planned = !cr.active;
       const tg = planned || ui.watch ? [] : targets(sim, c.pos);
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
       const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${tg.length ? ` · drag to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}`;
-      if (planned) { h += `<div class="chip plan" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${tg.length ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
+      if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
+      h += `<div class="chip${tiny}${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${tg.length ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     // Work after the shift change: needs a gang from the next shift.
     if (gang && Number.isFinite(p.end) && p.end > sv!.at) h += `<i class="spill ${gang}" style="left:${pct(sv!.at)}%;width:${Math.max(0, pct(p.end) - pct(sv!.at))}%"></i>`;

@@ -461,6 +461,8 @@ body.isPaused #pausePill { display: block; }
 .track .chip.mv { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; border-style: dashed; }
 .track .chip.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
 .track .chip.pv { outline: 2px solid #f2d08a; outline-offset: -1px; }
+.track .chip.tiny { padding: 0; }
+.track .chip.tiny > * { display: none; }
 .track .band { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
   background: repeating-linear-gradient(135deg, #1c252c 0 6px, #141b20 6px 12px); }
 .track .band.bad { color: #ffb0a8; background: repeating-linear-gradient(135deg, #3a1e1c 0 6px, #24171a 6px 12px); }
