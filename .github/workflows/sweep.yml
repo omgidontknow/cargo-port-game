@@ -1,0 +1,49 @@
+name: Deep sweep
+# Many seeds × 7 days with heavy fuzz, sharded (owner, 2026-12-16). Run by hand (Actions → Deep sweep → Run) or weekly.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'Total runs (seeds × scenarios)'
+        default: '200'
+      ref:
+        description: 'Branch or commit to sweep'
+        default: 'main'
+  schedule:
+    - cron: '17 2 * * 0'
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || 'main' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: sweep shard ${{ matrix.shard }}
+        env:
+          SWEEP_SHARD: ${{ matrix.shard }}
+          SWEEP_SHARDS: 20
+          SWEEP_RUNS: ${{ github.event.inputs.runs || '200' }}
+        run: npm run sweep
+      - name: results
+        if: always()
+        run: |
+          echo '### Shard ${{ matrix.shard }}' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat sweep-results/shard-${{ matrix.shard }}.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo 'no results (crashed?)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sweep-shard-${{ matrix.shard }}
+          path: sweep-results/
+          if-no-files-found: ignore

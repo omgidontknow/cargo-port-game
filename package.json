@@ -10,7 +10,9 @@
     "test": "vitest run",
     "soak": "vitest run --config vitest.soak.config.ts",
     "check": "tsc --noEmit && vitest run && vite build",
-    "check:full": "npm run check && vitest run --config vitest.soak.config.ts"
+    "check:full": "npm run check && vitest run --config vitest.soak.config.ts",
+    "soak:quick": "vitest run --config vitest.quick.config.ts",
+    "sweep": "vitest run --config vitest.sweep.config.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

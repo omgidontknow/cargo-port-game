@@ -7,7 +7,7 @@ import { makeBot } from '../../src/game/bots';
 export interface RunResult { sim: Sim; violations: string[]; }
 
 /** Run headless with invariants checked EVERY tick. Stops at the first violation. */
-export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; bot?: 'good' | 'fuzz' } = {}): RunResult {
+export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; bot?: 'good' | 'fuzz' } = {}): RunResult {
   const sc = typeof scenario === 'string' ? scenarioById(scenario) : scenario;
   const sim = createSim(sc, seed);
   const end = (opts.hours ?? 12) * 3600;
@@ -20,7 +20,7 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
     if (fuzz && fuzz.next() < 0.002) sim.dispatch(fuzz.next() < 0.5 ? { type: 'HOLD_CRANE' } : { type: 'RELEASE_CRANE' });
     if (fuzz && sim.crane.held && fuzz.next() < 0.01) sim.dispatch({ type: 'RELEASE_CRANE' });
     // Several cranes (step A): poke the dev controls at random, as a tester would.
-    if (fuzz && sim.cranes.length > 1 && fuzz.next() < 0.0005) {
+    if (fuzz && sim.cranes.length > 1 && fuzz.next() < 0.0005 * (opts.fuzzRate ?? 1)) {
       const r = fuzz.next(), k = fuzz.int(0, sim.cranes.length - 1);
       if (r < 0.3) sim.dispatch({ type: 'DEV_MOVE_POS', pos: fuzz.int(0, 9), crane: k });
       // Player moves anywhere (owner, 2026-12-16): often to a point in the crane's order, or a reorder in its own lane.

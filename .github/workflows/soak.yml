@@ -1,0 +1,28 @@
+name: Soak
+# Separate from Checks so the Pages deploy doesn't wait for it; a src/sim change merges only when this is green.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+jobs:
+  # Full soak (20 seeds × 7 days, stress, honesty gate, regression seeds), one file per job in parallel (owner,
+  # 2026-12-16: soak in CI). A change to src/sim merges only when this is green.
+  soak:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8, stepb, stress, regress0, regress1, regress2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: soak ${{ matrix.file }}
+        run: |
+          case "${{ matrix.file }}" in
+            regress*) npx vitest run --config vitest.quick.config.ts tests/${{ matrix.file }}.quick.test.ts ;;
+            *) npx vitest run --config vitest.soak.config.ts tests/${{ matrix.file }}.soak.test.ts ;;
+          esac
