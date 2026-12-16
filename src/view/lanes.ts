@@ -3,7 +3,7 @@
  * berth window. Read-only HTML over sim state. Taps go through named actions (`quay.selectBay`, `quay.moveBay`,
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
-import type { Sim } from '../sim/sim';
+import { CRANE_GAP, type Sim } from '../sim/sim';
 import { cranePlans, forecastPlans, lastBox, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
@@ -11,6 +11,8 @@ import { CRANE_TINT, craneStatus } from './cranes';
 import { nextShiftChange, shiftChanges } from '../data/shifts';
 
 export interface LaneUi {
+  /** Watch view: read only (no drag, no taps, no hand back). */
+  watch?: boolean;
   /** Unfolded (desktop default) or one summary line (phone default). */
   open: boolean;
   /** Selected bay position (tap-then-tap; also outlined on the map). */
@@ -117,16 +119,16 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   if (!call) return '';
   const plans = plansNow(sim), last = lastBox(plans);
   const mine = sim.splitOverride;
-  const fold = `<button class="lfold" data-action="quay.lanes" aria-label="${ui.open ? 'Fold' : 'Show'} the crane lanes" title="${ui.open ? 'Fold' : 'Show'} the crane lanes">${ui.open ? '▴' : '▾'}</button>`;
+  const fold = ui.watch ? '' : `<button class="lfold" data-action="quay.lanes" aria-label="${ui.open ? 'Fold' : 'Show'} the crane lanes" title="${ui.open ? 'Fold' : 'Show'} the crane lanes">${ui.open ? '▴' : '▾'}</button>`;
   const who = mine
-    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span><button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>`
+    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span>${ui.watch ? '' : '<button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>'}`
     : !sim.supervisor ? '<span class="who" title="Dev: the berth supervisor is off; the ship is split evenly by moves (step A)">Even split</span>'
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
   h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
-  if (!ui.open) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
+  if (!ui.open && !ui.watch) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
   const pv = ui.drag ? cranePlans(sim, ui.drag) : null;
@@ -180,12 +182,19 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       h += `<div class="band${down ? ' bad' : ''}" style="left:${l}%;width:${w}%" title="${cr.name}: ${lab}"><span>${shown}</span></div>`;
       right = r;
     }
+    // Waits for a neighbour to clear the rail (cranes keep 20 m apart): the cost of bays next to each other.
+    for (const w of p.waits) {
+      const l = pct(w.start), r = pct(w.end);
+      if (r - l < 0.5) continue;
+      const nm = sim.cranes[w.by]?.name ?? '';
+      h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name} waits ~${mins(w.end - w.start)} min for ${nm} to clear the rail (cranes keep ${CRANE_GAP} m apart)"><span>${r - l >= 9 ? `waits ${nm}` : ''}</span></div>`;
+    }
     p.chips.forEach((c, k) => {
       const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 12);
       right = r;
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
       const planned = !cr.active;
-      const tg = planned ? [] : targets(sim, c.pos);
+      const tg = planned || ui.watch ? [] : targets(sim, c.pos);
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
       const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${tg.length ? ` · drag to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}`;
@@ -220,8 +229,8 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const d = Number.isFinite(pvLast) && Number.isFinite(last) ? mins(pvLast - last) : 0;
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
-    const any = shown.some((p) => p.chips.some((c) => targets(sim, c.pos).length));
-    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> bays can move to the next crane: drag or tap. Tap any bay to see why it stays.' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    const any = !ui.watch && shown.some((p) => p.chips.some((c) => targets(sim, c.pos).length));
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> bays can move to the next crane: drag or tap. Tap any bay to see why it stays.' : ui.watch ? '' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
 }

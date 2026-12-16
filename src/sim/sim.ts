@@ -388,7 +388,7 @@ export class Sim {
       this.tractorMode = c.mode;
       if (c.favour !== undefined) this.favour = c.favour;
       if (c.gangs !== undefined) this.gangPlan = c.gangs.length ? c.gangs.slice(0, this.cranes.length) : null;
-      this.log('ops', `Controller: tractors ${c.mode === 'pooled' ? `pooled${this.favour >= 0 ? `, favouring ${this.cranes[this.favour]?.name}` : ''}` : `in gangs${this.gangPlan ? ` (${this.gangPlan.join('/')})` : ''}`}`);
+      this.log('ops', `Controller: tractors ${c.mode === 'pooled' ? `pooled${this.favour >= 0 ? `, favouring ${this.cranes[this.favour]?.name}` : ''}` : `fixed to cranes${this.gangPlan ? ` (${this.gangPlan.join('/')})` : ''}`}`);
     }
     if (c.type === 'DEV_TRUCKS') {
       if (!this.landside) { this.reject('no gate in this scenario'); return; }
@@ -638,13 +638,12 @@ export class Sim {
     return best;
   }
 
-  /** Whole positions a crane hasn't touched, at least two positions clear of the one it is working (planner's rule). */
+  /** Whole positions a crane hasn't touched (no tractor sent, not in hand): these can change crane. */
   movable(cr: Crane, pos: number): boolean {
     const call = this.calls[this.activeCall];
     const ids = cr.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
-    if (!ids.length || ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi)) return false;
-    const cur = cr.seqIdx < cr.seq.length ? call.bays[this.wis[cr.seq[cr.seqIdx]].bay].pos : -99;
-    return Math.abs(pos - cur) >= 2 || (cr.seqIdx === 0 && cr.wi < 0);
+    // Next to the bay a crane is working is fine (owner, 2026-12-16): the cranes wait for each other on the rail.
+    return ids.length > 0 && !ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi);
   }
 
   /**
@@ -706,14 +705,7 @@ export class Sim {
     // The end of its run that faces the other crane (by place on the ship, not by order of work).
     const ps = this.cranePositions(src, src.seqIdx);
     if (pos !== (dst.id > src.id ? Math.max(...ps) : Math.min(...ps))) return `${posLabel(call, pos)} is not at the end of ${src.name}'s run`;
-    if (!this.movable(src, pos)) {
-      // Say which rule holds it: work already under way, or too close to the bay its crane is working.
-      const ids = src.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
-      const begun = ids.some((id) => !this.untouched(this.wis[id]) || src.seq.indexOf(id) < src.seqIdx || id === src.wi);
-      const cur = src.seqIdx < src.seq.length ? posLabel(call, call.bays[this.wis[src.seq[src.seqIdx]].bay].pos) : '';
-      return begun ? `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`
-        : `${posLabel(call, pos)} is next to ${cur}, which ${src.name} is working: ${dst.name} can't work that close (cranes keep ${CRANE_GAP} m apart)`;
-    }
+    if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
     // (A bay handed to a started crane behind it goes to the end of its run: it comes back west when done.)
     // The crane must be able to reach it (a broken neighbour in between blocks the rail).
     const lo = Math.min(...baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx));

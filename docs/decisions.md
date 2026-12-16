@@ -427,3 +427,12 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - Owner: show that finishing by a shift change saves money, with each crane keeping its own gang. Built as display only (A-037): shift lines, hatched work after the change, "+1 gang" per crane, a summary line on the lanes and the Ship tile, gang change in the drag preview. Counted in gang shifts, not money, until the rules are sourced. Shift times are a data table (`src/data/shifts.ts`), not a scenario field, so every multi-crane scenario shows them.
 - Draggable bays: a ⠿ grip and a solid left edge on bays that can move, and a hint that tapping any bay says why it stays (that panel already existed). Drag any bay / started bays / plan a joining crane: BACKLOG #27–29. Calls, cost and pooled gangs: #30–31.
 
+## 2026-12-16 · Bay chips: flexibility first, with the cost shown (owner)
+- Owner: "aim for flexibility in moving the bay chips as long as the impact is clear to the player". First step: the "two positions clear of the working bay" lock is gone (it was a planner's rule, not physics). The sim already keeps cranes 20 m apart (rail check, idle cranes move aside), so a crane now waits for its neighbour instead; tested by the harness fuzz and the soak.
+- The forecast now models that rail rule (a crane starting a new position waits while a neighbour holds the rail within CRANE_GAP; a crane with no work left moves aside), so the drag preview counts the wait, and the lanes draw it as a grey hatched "waits STS1" strip.
+- Started bays (with a handover time cost): BACKLOG #28. Drag any bay with the block behind it: #27.
+
+## 2026-12-16 · "Fixed tractors" and the Watch view (owner)
+- The tractor dispatch mode "gangs" is "fixed tractors" in everything the player reads, so it isn't confused with labour gangs (shift changes). Internal ids stay `gangs`: saves are command logs and must replay.
+- Watch view (#33): Menu → Watch view (or `?watch=1`), outside stints. The crane lanes go read only, and the panel shows a reach stacker's yard panel (tabs per RS) built from the yard console with its controls hidden; actions inside `.watch` are ignored at the input layer, text stays selectable.
+

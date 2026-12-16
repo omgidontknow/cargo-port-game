@@ -6,7 +6,7 @@ export type ActionId =
   | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
   | 'crane.toggleHold'
   | 'ui.menu' | 'ui.deselect' | 'ui.map' | 'ui.pulse' | 'ui.bigMap' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.mode' | 'view.tap' | 'view.infoClose' | 'radio.go'
-  | 'quay.lanes' | 'quay.selectBay' | 'quay.moveBay' | 'quay.handBack'
+  | 'view.watch' | 'view.watchRs' | 'quay.lanes' | 'quay.selectBay' | 'quay.moveBay' | 'quay.handBack'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.grant' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks' | 'dev.crane'

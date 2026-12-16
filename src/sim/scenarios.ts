@@ -57,7 +57,7 @@ export interface Scenario {
   cranes?: number;
   /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */
   craneJoins?: { crane: number; after: number }[];
-  /** Tractor dispatch: pooled (share by weight, the long crane favoured) or gangs (dedicated per crane). */
+  /** Tractor dispatch: pooled (share by weight, the long crane favoured) or fixed ("gangs" in code: dedicated per crane; called fixed tractors in the game, so as not to be confused with labour gangs). */
   tractorMode?: 'pooled' | 'gangs';
   /** Test: a crane breaks down `after` seconds into the work, for `minutes` (the engineer guesses ±30%). */
   craneBreaks?: { crane: number; after: number; minutes: number }[];
@@ -114,7 +114,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'breakdown', name: 'Test: Breakdown (STS2 down 30 min in)',
-    blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors in gangs.',
+    blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors fixed to cranes.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, tractorMode: 'gangs', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }], lastBoxBy: 315,
@@ -134,8 +134,8 @@ export const SCENARIOS: Scenario[] = [
     cranes: 3, craneJoins: [{ crane: 2, after: 3600 }], craneBreaks: [{ crane: 1, after: 40 * 60, minutes: 30 }], tractorMode: 'pooled',
   },
   {
-    id: 'soak-gangs', name: 'Soak: crowded rail, ships back to back (gangs)',
-    blurb: 'Test harness: three cranes on a Feeder 500, tractors in gangs, calls one after another.',
+    id: 'soak-gangs', name: 'Soak: crowded rail, ships back to back (fixed tractors)',
+    blurb: 'Test harness: three cranes on a Feeder 500, tractors fixed to cranes, calls one after another.',
     tractors: 10, reachStackers: 4, discharge: 45, load: 45, calls: Infinity, callGapMinutes: 45,
     transhipLoop: true, instantLandside: false, backgroundImports: 10,
     cranes: 3, tractorMode: 'gangs',

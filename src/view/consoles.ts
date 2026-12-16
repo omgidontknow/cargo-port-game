@@ -443,8 +443,10 @@ function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Sl
   return { st, leave, moves };
 }
 
-export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
-  const rsId = sim.scenario.stint?.rs ?? 0;
+export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number): string {
+  // Watch view: any reach stacker, read only, and the map's highlights left alone.
+  const rsId = watch ?? sim.scenario.stint?.rs ?? 0;
+  if (watch !== undefined) hl = {} as Highlights;
   const r = sim.rs[rsId];
   const jobs = yardJobs(sim, rsId);
   if (ui.job !== null && !jobs.some((j) => j.stand === ui.job)) ui.job = null;
@@ -597,8 +599,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
   const traceRows = traces.length
     ? traces.map(({ tr, i }) => `<div role="button" tabindex="0" class="trace selrow ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</div>`).join('')
     : '<div class="dim">Nothing yet. When a vehicle waits because its box was buried, the cause shows here.</div>';
-  return `
-    <h3>${term('RS', 'Reach stacker')} ${r.name} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
+  const out = `
+    <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
     <h3 class="jobsh"><span>Jobs at your ${term('TP', 'transfer points')}</span><span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span></h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
@@ -620,6 +622,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights): string {
     <div class="traces">${traceRows}</div>
     ${plainLine(ui.plain, 'A bird\'s-eye map of your stacks. Each square is one stack seen from the side: the bottom box went down first. To reach a box you must first move every box on top of it: each such move is a rehandle, which is wasted time. Tap a stack to put a box there, or to move its top box somewhere else.')}
     ${plainLine(ui.plain, 'Blue = imports: they leave by truck. Once a haulier books a collection in the appointment system, the box shows the hour of its slot (01 = 01:00–02:00); before that nobody knows when it goes. A pink edge = due soon, red = a vehicle is waiting for it now (or on its way). Exports get the pink edge only when the crane needs their weight class soon and none is on top elsewhere. Orange = exports for the ship that is working now; pale striped orange = exports for the next ship, which leave later. H/M/L = heavy/medium/light. Heavy boxes are loaded onto the ship first, so they should sit on top. Try not to put imports on exports or the other way round.')}`;
+  if (watch === undefined) return out;
+  // Watch view: the same panel, minus the controls and the player's own "what cost you time".
+  return out.slice(0, out.indexOf('<h3>What cost you time</h3>')).replace('Jobs at your', 'Jobs at its').replace(/vehicles? waiting for your orders/, (m) => m.replace(' for your orders', ''));
 }
 
 /** Turn a tap on a stack into reach-stacker orders. Returns the order to send, or null (selection changed). */

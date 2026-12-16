@@ -14,7 +14,9 @@
 - Fixed: switching scenario from the yard stint left its console (block plan, RS orders) on screen, frozen, until a click (owner).
 - Crane lanes time line keeps one scale per ship and slides left as time passes, instead of rescaling (owner). It widens only if the work runs past its right edge.
 - Crane lanes show shift changes (04:00, 12:00, 20:00): work after one is hatched with "+1 gang" on that crane, and the lanes and the Ship tile say "shift 04:00: STS2 runs over · +1 gang". Dragging a bay previews the change in gangs. Bays you can drag have a ⠿ grip (owner).
-- Fixed: a bay right next to the one its crane is working said "already started" when tapped. It now gives the real reason: cranes keep 20 m apart, so the neighbour can't work that close (owner).
+- Crane lanes: a bay right next to the one its crane is working can now be dragged too. The cranes wait for each other on the rail (they keep 20 m apart), and the lanes show it as a grey "waits STS1" strip, counted in the drag preview (owner).
+- Watch view (Menu → Watch view, or `?watch=1`): the crane lanes and a reach stacker's yard panel side by side, updating live, with nothing to click (tabs RS1–RS4) (owner).
+- The tractor mode "gangs" is now called "fixed tractors", so it isn't confused with dockworker gangs (owner).
 - Desktop: with several cranes the side panel is as wide as the yard and gate consoles (half the screen, 440–780 px), so the lanes have room. A short breakdown strip shortens its label ("fixing ~35 min", "~35m"); the full text is in its tooltip.
 - New test scenario "Uneven ship (two cranes, slow end)". Berth windows on the multi-crane test ships. `?dev=1`: supervisor on/off and the last re-splits.
 
