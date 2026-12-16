@@ -1,6 +1,6 @@
 # Step C plan: the quay supervisor stint ("Night shift, berth 1")
 
-> Status: **draft for the owner** (2026-12-16). Nothing here is built.
+> Status: **answered, ready to build** (2026-12-16). Nothing here is built yet.
 > Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `PHASE2_PLAN.md` §2–§6, `STEP_B_PLAN.md` (built: split engine, berth supervisor, honest forecast, lanes, drag a bay anywhere, Watch view).
 > Sources: pillars (00) §2, §3.6, §7, §8; domain (02) §3 (the operations controller handles exceptions live), §6.2–6.4, §13 (misconceptions 2 and 5); the quay demo (`demos/quay/`: calls, cards, previews, debrief); BACKLOG #28–#31, #35, #36.
 
@@ -93,11 +93,11 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 | Call thresholds and all timings | INVENTED, logged in `ASSUMPTIONS.md` |
 | Role title "quay supervisor" | unverified (varies by terminal) |
 
-## 8. Questions for you
-1. **Pause on call**: pause the game on every call (demo), or only on weighty ones (breakdown, reefer, restow) and let the others queue?
-2. **Gang shift call (#30)** in C, or later with the shift manager (step E)?
-3. **Fixed tractors**: keep them as a choice in the stint (then feed first is hidden), or stint is pooled only?
-4. **Bot check**: OK to add a "best preview" bot to the soak (adds a few minutes)?
+## 8. Your answers (2026-12-16)
+1. **Pause on call**: weighty calls only (breakdown, late reefer, restow), "or maybe only just slow down to 1x". Proposal: weighty calls pause; the others drop the speed to ×1 and wait on the card. A setting lets you pick pause / slow / neither per kind.
+2. **Gang shift call (#30)**: a simple version in C (owner agreed): one call ("STS2 runs ~25 min past 23:00") with order a gang / overtime / move bays, each previewed, and a cost line in the debrief. Shift times and costs INVENTED until sourced. Pooled gangs wait for step E (#31).
+3. **Tractors**: both pooled and fixed. Pooled offers *feed first*; fixed offers moving a tractor from one crane's gang to another (the demo's − / +).
+4. **"Best preview" bot in the soak**: yes (owner agreed). It checks the previews don't mislead and that answering calls beats "leave it" on most seeds.
 
 ## 9. Rough size
 About 3–4 sessions: C1–C2 sim (1–1.5), C3 cards and phone (1), C4–C5 stint and debrief (1), tuning (0.5).

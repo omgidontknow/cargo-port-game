@@ -1,4 +1,3 @@
-import { stuckPair } from './quay/order';
 import EQ from '../data/equipment.json';
 import { fnv1a, Rng } from './rng';
 import { makeContainerNumber, formatContainerNumber } from './iso6346';
@@ -114,6 +113,8 @@ export interface Crane {
   yielding: boolean;
   /** Waiting on another crane along the rail: who, the stretch needed, since when. */
   railWait: { by: number; lo: number; hi: number; since: number } | null;
+  /** Where a crane moving aside is going (see railYields). */
+  yieldTo: number;
   /** When the current work instruction's program started (for the planner's standard times). */
   wiStart: number;
   /** Seconds of that program spent waiting (tractors, yard, rail): the rest is the crane's own cycle. */
@@ -257,7 +258,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -668,8 +669,13 @@ export class Sim {
     if (this.cranes.some((cr) => !cranes.includes(cr) && cr.seqIdx < cr.seq.length)) throw new Error('split: a crane left out still has work');
     let changed = false;
     cranes.forEach((cr, i) => {
-      const tail = groups[i].flatMap((p) => byPos.get(p)!);
       const old = cr.seq.slice(cr.seqIdx);
+      // Moves already given to tractors keep their place at the front: the lane under the crane takes them in order.
+      const mine = new Set(groups[i].flatMap((p) => byPos.get(p)!));
+      let cut = old.length;
+      while (cut > 0 && (!mine.has(old[cut - 1]) || this.untouched(this.wis[old[cut - 1]])) && old[cut - 1] !== cr.wi) cut--;
+      const head = old.slice(0, cut).filter((id) => mine.has(id)), inHead = new Set(head);
+      const tail = head.concat(groups[i].flatMap((p) => byPos.get(p)!).filter((id) => !inHead.has(id)));
       if (tail.length === old.length && tail.every((id, k) => id === old[k])) return;
       if (cr.wi >= 0 && !cr.yielding && tail[0] !== cr.wi) throw new Error(`split: ${cr.name} would lose the move in hand`);
       cr.seq = cr.seq.slice(0, cr.seqIdx).concat(tail);
@@ -704,10 +710,8 @@ export class Sim {
     if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
     if (!dst.active) return `${dst.name} is not working this ship`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
-    // Anywhere (owner, 2026-12-16: "move wherever, with impact visible"), except where two cranes could end up
-    // waiting for each other on the rail for good.
-    const k = this.planMove(src, dst, pos, at).stuck;
-    if (k >= 0) return `${posLabel(call, pos)} there could leave ${this.cranes[k].name} and ${this.cranes[k + 1].name} waiting for each other on the rail for good (they can't pass)`;
+    // Anywhere (owner, 2026-12-16: "move wherever, with impact visible"): cranes that need the same stretch of rail
+    // take turns (railYields), so any order can be worked; the forecast shows the waits.
     return null;
   }
 
@@ -733,10 +737,9 @@ export class Sim {
   /**
    * The two queues after moving position `pos` from src to dst. With `at`: before dst's at-th bay left (never ahead
    * of bays it has started). Without: in place among dst's untouched bays, west to east (behind a crane that has
-   * started: at the end), else at the very end. Null if two cranes could then end up waiting for each other (and
-   * didn't already: then `stuck` names the west crane of the pair). Pure.
+   * started: at the end). Pure.
    */
-  private planMove(src: Crane, dst: Crane, pos: number, at?: number, force = false): { s: number[]; d: number[]; stuck: number } {
+  private planMove(src: Crane, dst: Crane, pos: number, at?: number): { s: number[]; d: number[] } {
     const call = this.calls[this.activeCall];
     const posOf = (id: number) => call.bays[this.wis[id].bay].pos;
     const ids = src.seq.filter((id) => posOf(id) === pos);
@@ -763,36 +766,13 @@ export class Sim {
         const order = [...new Set(all.map(posOf))].sort((a, b) => a - b);
         cands.push(head.concat(keep, ...order.map((p) => all.filter((id) => posOf(id) === p))));
       }
-      cands.push(base.concat(ids));
     }
-    const was = force ? 0 : this.stuck();
-    let first = -1;
-    for (const d of cands) {
-      const over = new Map<number, number[]>([[src.id, dst === src ? d : s], [dst.id, d]]);
-      const k = was >= 0 ? -1 : this.stuck(over);
-      if (k < 0) return { s: dst === src ? d : s, d, stuck: -1 };
-      if (first < 0) first = k;
-    }
-    return { s: [], d: [], stuck: first };
+    return { s: dst === src ? cands[0] : s, d: cands[0] };
   }
 
-  /** West crane of a pair that could end up waiting for each other with these queues (`over` replacing some), or -1. */
-  stuck(over = new Map<number, number[]>()): number {
-    const call = this.calls[this.activeCall];
-    if (!call) return -1;
-    const range = (p: number) => { const xs = baysAt(call, p).map((b) => call.berthX + call.bays[b].dx); return { lo: Math.min(...xs), hi: Math.max(...xs) }; };
-    const k = stuckPair(this.cranes.map((cr) => {
-      const seq = over.get(cr.id) ?? cr.seq;
-      const ps = [...new Set(seq.slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE').map((id) => call.bays[this.wis[id].bay].pos))];
-      return ps.length ? [{ lo: cr.x, hi: cr.x }, ...ps.map(range)] : [];
-    }), CRANE_GAP);
-    return k;
-  }
-
-  /** Apply a move (checked by canMovePos, or the supervisor-off join's own end-bay rule: `force`). */
-  private shiftPosition(src: Crane, dst: Crane, pos: number, at?: number, force = false): void {
-    const m = this.planMove(src, dst, pos, at, force);
-    if (m.stuck >= 0) return;
+  /** Apply a move (checked by canMovePos, or the supervisor-off join's own end-bay rule). */
+  private shiftPosition(src: Crane, dst: Crane, pos: number, at?: number): void {
+    const m = this.planMove(src, dst, pos, at);
     src.seq = m.s; dst.seq = m.d;
     this.renumber(src);
     if (dst !== src) this.renumber(dst);
@@ -816,7 +796,7 @@ export class Sim {
       const { c, pos } = opts[0];
       const pm = this.wis.filter((w) => w.call === call.id && w.crane === c.id && call.bays[w.bay].pos === pos && w.order >= 0).length;
       if (this.movesLeft(j) + pm > this.movesLeft(c)) break;
-      this.shiftPosition(c, j, pos, undefined, true);
+      this.shiftPosition(c, j, pos);
     }
     const ps = this.cranePositions(j);
     this.log('ops', `${j.name} joins ${call.name}${ps.length ? `: takes bays ${ps.map((p) => posLabel(call, p)).join(' ')}` : ' (no bays free to take)'}`);
@@ -838,7 +818,7 @@ export class Sim {
         break;
       }
       case 'alongside':
-        if (since >= 10 * 60) { this.startWork(call); set('working'); this.log('vessel', `${call.name}: operations started`); }
+        if (since >= 10 * 60) { this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
         if (this.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {
@@ -936,18 +916,35 @@ export class Sim {
     // What the move needs: the sweep, plus the whole bay position it is going to work (two 20' bays share one).
     const ext = wi ? this.posExtent(wi) : null;
     const lo = Math.min(cr.x, x, ext?.lo ?? x), hi = Math.max(cr.x, x, ext?.hi ?? x);
+    // An older waiter has claimed this side of the rail: don't head (further) into the stretch it needs (a crane already
+    // working a bay finishes it first; moving aside is always allowed).
+    const cl = this.railClaims.get(cr.id), staying = ext && cr.x >= ext.lo - 0.5 && cr.x <= ext.hi + 0.5;
+    if (cl && !cr.yielding && !staying && (cl.dir > 0 ? Math.min(x, ext?.lo ?? x) < Math.min(cl.need - 0.5, cr.x - 1e-6) : Math.max(x, ext?.hi ?? x) > Math.max(cl.need + 0.5, cr.x + 1e-6))) {
+      // It waits on its neighbour on the claimant's side (the claimant itself may be further along).
+      cr.railWait = { by: cr.id - cl.dir, lo, hi, since: cr.railWait?.since ?? this.t };
+      return false;
+    }
+    // The nearest crane in the way (so a crane beyond a broken-down neighbour waits for that neighbour).
+    let by: Crane | null = null;
     for (const o of this.cranes) {
       if (o === cr) continue;
       const os = this.railSpan(o);
-      const olo = os.lo, ohi = os.hi;
-      if (olo < hi + CRANE_GAP && ohi > lo - CRANE_GAP) {
-        if (!cr.railWait || cr.railWait.by !== o.id) cr.railWait = { by: o.id, lo, hi, since: this.t };
-        return false;
-      }
+      if (os.lo < hi + CRANE_GAP - 1e-6 && os.hi > lo - CRANE_GAP + 1e-6 && (!by || Math.abs(o.id - cr.id) < Math.abs(by.id - cr.id))) by = o;
+    }
+    if (by) {
+      cr.railWait = { by: by.id, lo, hi, since: cr.railWait?.since ?? this.t }; // keeps its place in the queue
+      return false;
     }
     cr.railWait = null;
     cr.target = x;
     return true;
+  }
+
+  /** Between two moves of the same bay: its next move is where it stands. */
+  private moreHere(c: Crane): boolean {
+    if (c.seqIdx >= c.seq.length) return false;
+    const e = this.posExtent(this.wis[c.seq[c.seqIdx]]);
+    return c.x >= e.lo - 0.5 && c.x <= e.hi + 0.5;
   }
 
   /** Along-quay extent of the bay position a work instruction is in (both bays of a 20' pair). */
@@ -982,24 +979,44 @@ export class Sim {
     acts.push({ label, dur: trapTime(d, v, 0.2), update: (f) => { cr.x = from + d * trapFrac(f, d, v, 0.2); } });
   }
 
-  /** A crane with nothing to do that stands in a waiting crane's way moves aside (never through anyone). */
+  /**
+   * Cranes on one rail take turns (SIMPLIFIED): the crane that has waited longest gets its space first. Every free crane
+   * on that side (idle, waiting, or already moving aside) backs off towards the rail end, and nobody else may push the
+   * cranes on that side or the waiter itself, so the oldest claim always clears. A later waiter may only push cranes
+   * nobody older has claimed. Busy cranes finish their current move first.
+   */
+  /** Stretches of rail claimed by the longest waiters (crane id → claim), from the last railYields. */
+  private railClaims = new Map<number, { by: number; dir: number; need: number }>();
+
   private railYields(): void {
-    for (const w of this.cranes) {
-      if (!w.railWait) continue;
-      const b = this.cranes[w.railWait.by];
-      const idle = !b.program && b.downUntil < 0 && b.breakPending === 0 && !b.held && (!b.active || b.seqIdx >= b.seq.length);
-      // Squeezed: b is already moving aside for someone else, but is stuck waiting for w, and w waits for b. Step
-      // aside from w instead (w is the one with work in hand); the other crane waits until w moves on.
-      const squeezed = b.yielding && b.railWait?.by === w.id && !w.yielding;
-      if (!idle && !squeezed) continue;
-      const east = b.x > w.x;
-      const dest = Math.max(RAIL_MIN, Math.min(RAIL_MAX, east ? Math.max(b.x, w.railWait.hi + CRANE_GAP + 0.5) : Math.min(b.x, w.railWait.lo - CRANE_GAP - 0.5)));
-      if (Math.abs(dest - b.x) < 0.01) continue;
-      const acts: Action[] = [];
-      this.gantryActs(b, acts, b.x, dest, `move aside for ${w.name}`, () => `moving aside for ${w.name}`);
-      b.program = new Program(acts);
-      b.yielding = true;
-      b.wi = -1;
+    const waiting = this.cranes.filter((c) => c.railWait && !c.yielding).sort((a, b) => a.railWait!.since - b.railWait!.since || a.id - b.id);
+    const claimed = new Set<number>();
+    this.railClaims.clear();
+    for (const w of waiting) {
+      if (claimed.has(w.id)) continue; // an older claim may push it aside
+      const rw = w.railWait!, dir = this.cranes[rw.by].x > w.x ? 1 : -1;
+      const side: Crane[] = [];
+      for (let j = w.id + dir; j >= 0 && j < this.cranes.length; j += dir) side.push(this.cranes[j]);
+      if (side.some((c) => claimed.has(c.id))) continue; // wait: an older claim owns that side
+      claimed.add(w.id);
+      side.forEach((c, i) => { claimed.add(c.id); this.railClaims.set(c.id, { by: w.id, dir, need: dir > 0 ? rw.hi + (i + 1) * CRANE_GAP + 0.5 : rw.lo - (i + 1) * CRANE_GAP - 0.5 }); });
+      for (let k = 1; k <= side.length; k++) {
+        const c = side[k - 1];
+        const need = dir > 0 ? rw.hi + k * CRANE_GAP + 0.5 : rw.lo - k * CRANE_GAP - 0.5;
+        const span = this.railSpan(c);
+        if (dir > 0 ? span.lo >= need - 0.5 - 1e-6 : span.hi <= need + 0.5 + 1e-6) break; // clear, and so is everyone beyond
+        // Free: holding nothing and not working a bay (its turn lasts until it leaves the bay, not one box). A crane
+        // due to break down can still roll aside first.
+        const free = c.downUntil < 0 && !c.held && c.load === null && (c.yielding || !!c.railWait || (!c.program && !this.moreHere(c)));
+        if (!free) break; // it finishes its move first
+        const dest = Math.max(RAIL_MIN, Math.min(RAIL_MAX, need));
+        if (c.yielding && c.program && Math.abs(c.yieldTo - dest) < 0.5) continue; // already on its way there
+        const acts: Action[] = [];
+        this.gantryActs(c, acts, c.x, dest, `move aside for ${w.name}`, () => `moving aside for ${w.name}`);
+        c.program = new Program(acts);
+        c.yielding = true; c.yieldTo = dest;
+        c.wi = -1;
+      }
     }
   }
 

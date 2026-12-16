@@ -450,10 +450,10 @@ body.isPaused #pausePill { display: block; }
 .lane .fc { color: var(--dim); font-variant-numeric: tabular-nums; }
 .lane .fc b.lg { color: #f2b134; font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
 .lane .dd { color: var(--accent); }
-.track { position: relative; height: 30px; background: #10171c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 4px; overflow: hidden; }
+.track { position: relative; height: 40px; background: #10171c; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 4px; overflow: hidden; }
 .lane.drop .track { border-color: var(--accent); background: #13222d; box-shadow: inset 0 0 0 1px #56b4e955; cursor: pointer; }
-.track .chip { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap;
-  background: color-mix(in srgb, var(--c) 28%, #161d23); border: 1px solid color-mix(in srgb, var(--c) 60%, #161d23); border-radius: 0; font-size: 11px; color: var(--text); }
+.track .chip { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap;
+  background: color-mix(in srgb, var(--c) 28%, #161d23); border: 1px solid color-mix(in srgb, var(--c) 60%, #161d23); border-radius: 0; font-size: 12px; color: var(--text); }
 .track .chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .track .chip small { color: var(--dim); font-size: 10px; }
 .track .chip.cur { background: color-mix(in srgb, var(--c) 48%, #161d23); }
@@ -465,7 +465,7 @@ body.isPaused #pausePill { display: block; }
 .track .chip.done { opacity: .55; border-style: solid; filter: saturate(.45); }
 .track .chip.done.cont { border-right: 0; }
 .track .chip.tiny > * { display: none; }
-.track .band { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
+.track .band { position: absolute; top: 4px; bottom: 4px; border-radius: 3px; font-size: 10.5px; color: var(--dim); display: flex; align-items: center; padding: 0 5px; overflow: hidden; white-space: nowrap;
   background: repeating-linear-gradient(135deg, #1c252c 0 6px, #141b20 6px 12px); }
 .track .band.bad { color: #ffb0a8; background: repeating-linear-gradient(135deg, #3a1e1c 0 6px, #24171a 6px 12px); }
 .track .vl { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid; pointer-events: none; }
@@ -480,7 +480,7 @@ body.isPaused #pausePill { display: block; }
 .lsel button.loss { border-color: #f2b134; }
 .lhint i.k { display: inline-block; width: 10px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 2px 0 6px; }
 .lhint i.k.now { border-color: #d9e2ea; } .lhint i.k.lb { border-color: #5cc98a; } .lhint i.k.dl { border-top: 2px dashed #ff8f75; }
-@media (max-width: 900px) { .track .chip small { display: none; } .track { height: 34px; } }
+@media (max-width: 900px) { .track .chip small { display: none; } .track { height: 44px; } }
 .track .chip.plan { background: transparent; border-style: dotted; color: var(--dim); }
 .spr { color: var(--dim); font-size: .92em; }
 .lsum { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }

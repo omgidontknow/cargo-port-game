@@ -141,6 +141,20 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     const it = items[k][idx[k]];
     if (!it || it.pos === curPos[k] || frac[k] > 0) return -1;
     const r = posRange(call, it.pos), lo = Math.min(xAt[k], r.lo), hi = Math.max(xAt[k], r.hi);
+    // Turn-taking as the sim does it (Sim.railYields): a crane that has waited longer, on whose side this one is, gets
+    // its stretch first; this one steps aside (to the edge of that stretch) and waits for it.
+    const myAge = waitFrom[k] < 0 ? Infinity : waitFrom[k];
+    for (let w = 0; w < sim.cranes.length; w++) {
+      if (w === k || waitFrom[w] < 0 || waitBy[w] < 0 || waitFrom[w] > myAge || (waitFrom[w] === myAge && w > k)) continue;
+      const dir = Math.sign(waitBy[w] - w);
+      if (Math.sign(k - w) !== dir || idx[w] >= items[w].length) continue;
+      const wr = posRange(call, items[w][idx[w]].pos), n = Math.abs(k - w);
+      const need = dir > 0 ? Math.max(wr.hi, xAt[w]) + n * CRANE_GAP : Math.min(wr.lo, xAt[w]) - n * CRANE_GAP;
+      if (dir > 0 ? lo < need : hi > need) {
+        if (dir > 0 ? xAt[k] < need : xAt[k] > need) { held[k] = { lo: need, hi: need }; xAt[k] = need; curPos[k] = -1; }
+        return w;
+      }
+    }
     for (let j = 0; j < sim.cranes.length; j++) {
       if (j === k) continue;
       const o = sim.cranes[j];

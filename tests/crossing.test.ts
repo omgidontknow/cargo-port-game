@@ -2,10 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createSim, Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
-import { stuckPair } from '../src/sim/quay/order';
 import { cranePlans, lastBox } from '../src/sim/quay/forecast';
-
-const r = (...xs: number[]) => xs.map((x) => ({ lo: x, hi: x }));
 
 /** Run a ship to the end with invariants on; returns the last box time. */
 function finish(s: Sim, label: string): number {
@@ -19,14 +16,6 @@ function finish(s: Sim, label: string): number {
 }
 
 describe('bays go anywhere, with the cost shown (owner, 2026-12-16)', () => {
-  test('the rule: only orders where two cranes could wait for each other for good are refused', () => {
-    expect(stuckPair([r(100, 50), r(200, 250)], 20)).toBe(-1); // apart
-    expect(stuckPair([r(100, 190, 50), r(200, 110, 300)], 20)).toBe(0); // each wants where the other stands
-    expect(stuckPair([r(100, 300), r(400, 200)], 20)).toBe(-1); // one finishes and moves aside
-    expect(stuckPair([r(100, 300, 50), r(400, 350, 500)], 20)).toBe(-1); // STS1 into STS2's run, then back: waits only
-    expect(stuckPair([r(0), r(100, 190, 50), r(200, 110, 300)], 20)).toBe(1); // middle pair
-  });
-
   test('a bay dropped inside a neighbour\'s run: done there, ship finishes, preview honest', () => {
     let done = 0;
     for (const [id, seed] of [['uneven-ship', 1], ['three-crane', 2], ['uneven-ship', 3], ['three-crane', 4]] as const) {

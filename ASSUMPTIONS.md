@@ -267,6 +267,13 @@ Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · b
 Confidence: medium for the shape, low for every number
 Status: open
 
+## A-038 Cranes take turns on the rail (bays move anywhere)
+Tag: REAL (cranes on one rail can't pass; a crane whose next bay is too close to a neighbour waits or the neighbour moves aside), SIMPLIFIED (first come, first served: the crane that has waited longest gets its stretch; the others finish the bay they are on and back off towards the rail end; moving aside costs only gantry time), INVENTED (no rule against any order of bays: a real controller would rarely send a crane across two others)
+Real world: crane drivers and the controller agree by radio who goes first; anti-collision systems stop cranes closing within a set distance. How the turn is decided varies by terminal (unverified).
+Game: any untouched bay can go to any crane at any point in its order; the lanes and the forecast show the rail waits it causes.
+Confidence: medium for the shape, low for the rule details
+Status: open
+
 ## A-037 Shift changes and crane gangs (crane lanes)
 Tag: REAL (dockworkers are ordered per shift and paid for the whole shift, so a crane still working after a shift change needs a gang from the next shift: 02_DOMAIN_REFERENCE, [33]), SIMPLIFIED (each crane keeps its own gang; no pooling, overtime or ordering deadline yet: BACKLOG #30, #31; the cost is shown as gang shifts, not money), INVENTED (8 h shifts changing at 04:00, 12:00 and 20:00; "maybe" when the crane's forecast ± straddles the change).
 Game: the crane lanes draw each shift change; work after it is hatched amber with "+1 gang" on the crane (blue "maybe +1 gang" when within the ±); the lanes' summary and the Ship tile say "shift 04:00: STS2 runs over · +1 gang", and a drag preview shows the change in gangs. Display only: nothing in the sim pays for gangs yet.
