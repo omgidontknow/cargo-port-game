@@ -4,6 +4,9 @@ import type { Sim } from './sim';
 import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from './sim';
 import { posRange } from './quay/forecast';
 
+/** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
+const stoppedAt = new WeakMap<object, number>();
+
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
  */
@@ -160,10 +163,15 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     }
   }
   const call = sim.calls[sim.activeCall];
-  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too.
+  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
+  // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
-  if (call && call.status === 'working' && !sim.cranes.every((c) => stopped(c)) && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
+    !c.active || c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+  // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
+  const allStopped = sim.cranes.every((c) => stopped(c));
+  if (allStopped) stoppedAt.set(sim, sim.t);
+  const since = Math.max(sim.lastProgressT, stoppedAt.get(sim) ?? -Infinity);
+  if (call && call.status === 'working' && !allStopped && sim.t - since > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - since).toFixed(0)}s`);
 
   // 5. Stands: a booked stand is booked by a tractor that is there or going there.
   for (const st of net.stands) {
