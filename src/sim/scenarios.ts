@@ -61,6 +61,8 @@ export interface Scenario {
   tractorMode?: 'pooled' | 'gangs';
   /** Test: a crane breaks down `after` seconds into the work, for `minutes` (the engineer guesses ±30%). */
   craneBreaks?: { crane: number; after: number; minutes: number }[];
+  /** Share of each bay's boxes in the hold, west end to east end (default ~0.6 everywhere). */
+  holdShare?: [number, number];
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -114,6 +116,13 @@ export const SCENARIOS: Scenario[] = [
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, tractorMode: 'gangs', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }],
+  },
+  {
+    id: 'uneven-ship', name: 'Test: Uneven ship (two cranes, slow end)',
+    blurb: 'Two cranes on the Feeder 700. The west end is all hold work under hatch covers; the east end all deck boxes. Same box count each end, not the same time.',
+    tractors: 10, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 2, tractorMode: 'pooled', holdShare: [1, 0],
   },
   {
     id: 'soak-cranes', name: 'Soak: three cranes, ships back to back (pooled)',

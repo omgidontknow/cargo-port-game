@@ -11,7 +11,7 @@ import { baysAt, posLabel } from '../vessel';
 import { gantrySeconds, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
-export const ALLOWANCE = 0.07;
+export const ALLOWANCE = 0.15;
 
 /** One bay position on a crane's lane: when the planner expects it to start (gantry included) and finish. */
 export interface Chip { pos: number; label: string; start: number; end: number; moves: number }
@@ -31,7 +31,7 @@ export function remaining(sim: Sim, cr: Crane): number[] {
 
 /** Planner's seconds for one instruction (the one in hand counts only what's left of its standard time). */
 export function wiSeconds(sim: Sim, w: WI, cr?: Crane): number {
-  const std = sim.stdTimes.of(w) * (1 + ALLOWANCE);
+  const std = (cr ? sim.stdTimes.forCrane(w, cr.id) : sim.stdTimes.of(w)) * (1 + ALLOWANCE);
   if (cr && cr.wi === w.id && cr.program && !cr.yielding) return Math.max(std * 0.15, std - (sim.t - cr.wiStart));
   return std;
 }
@@ -49,32 +49,78 @@ export function availAt(sim: Sim, cr: Crane): number {
   return sim.t;
 }
 
-/** Each crane's lane as it stands (the supervisor's or your split), position by position. */
+/** One step of a crane's plan: a move, or the gantry to a position. */
+interface Item { pos: number; work: number; floor: number; move: boolean }
+
+/** Cranes taking tractors now: working, not broken down, with work left. */
+function workingNow(sim: Sim): number {
+  return sim.cranes.filter((c) => c.active && !(c.downUntil >= 0 && sim.t < c.downUntil) && remaining(sim, c).length > 0).length;
+}
+
+/**
+ * Each crane's lane as it stands (the supervisor's or your split), position by position.
+ * Tractor-aware (SIMPLIFIED, A-036): a crane's recent pace reflects today's share of the tractors; as other cranes
+ * finish or break down, the pool spreads over fewer cranes and its waits for tractors shrink; its own cycle doesn't.
+ * Gangs of fixed sizes don't move between cranes.
+ */
 export function cranePlans(sim: Sim): CranePlan[] {
   const call = sim.calls[sim.activeCall];
-  return sim.cranes.map((cr) => {
-    const avail = availAt(sim, cr);
-    const chips: Chip[] = [];
-    if (!call || call.status !== 'working') return { crane: cr.id, chips, end: -Infinity, avail };
-    let t = avail, x = cr.x;
+  const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr) }));
+  if (!call || call.status !== 'working') return plans;
+  // Items per crane, in order.
+  const items: Item[][] = sim.cranes.map((cr) => {
+    const out: Item[] = [];
+    let x = cr.x, last = -1;
     for (const id of remaining(sim, cr)) {
-      const w = sim.wis[id];
-      const pos = call.bays[w.bay].pos;
-      let chip = chips[chips.length - 1];
-      if (!chip || chip.pos !== pos) {
+      const w = sim.wis[id], pos = call.bays[w.bay].pos;
+      if (pos !== last) {
         const r = posRange(call, pos), px = (r.lo + r.hi) / 2;
-        chip = { pos, label: posLabel(call, pos), start: t, end: t, moves: 0 };
-        chips.push(chip);
-        // A crane already at its position (or mid-move) doesn't gantry again.
-        if (!(cr.wi === id)) t += gantrySeconds(Math.abs(px - x));
-        x = px;
+        // A crane already at its position (mid-move) doesn't gantry again.
+        if (cr.wi !== id) { const g = gantrySeconds(Math.abs(px - x)); if (g > 0) out.push({ pos, work: g, floor: g, move: false }); }
+        x = px; last = pos;
       }
-      t += wiSeconds(sim, w, cr);
-      chip.end = t;
-      if (w.kind === 'DSCH' || w.kind === 'LOAD') chip.moves++;
+      const work = wiSeconds(sim, w, cr);
+      const own = sim.stdTimes.ownOf(w) * (1 + ALLOWANCE);
+      out.push({ pos, work, floor: Math.min(work, cr.wi === id ? own * (work / Math.max(1, sim.stdTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : own), move: w.kind === 'DSCH' || w.kind === 'LOAD' });
     }
-    return { crane: cr.id, chips, end: chips.length ? t : -Infinity, avail };
+    return out;
   });
+  const fixedGangs = sim.tractorMode === 'gangs' && !!sim.gangPlan;
+  const nNow = Math.max(1, workingNow(sim));
+  const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
+  let t = sim.t;
+  const startOf = (k: number, it: Item, at: number) => {
+    const p = plans[k];
+    let chip = p.chips[p.chips.length - 1];
+    if (!chip || chip.pos !== it.pos) { chip = { pos: it.pos, label: posLabel(call, it.pos), start: at, end: at, moves: 0 }; p.chips.push(chip); }
+    return chip;
+  };
+  for (let guard = 0; guard < 20000; guard++) {
+    const working = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail <= t + 1e-9);
+    const nw = working.filter(Boolean).length;
+    const waiting = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail > t + 1e-9 ? plans[k].avail : Infinity);
+    if (!nw && waiting.every((x) => x === Infinity)) break;
+    const speed = fixedGangs ? 1 : nNow / Math.max(1, nw);
+    // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't.
+    const dur = (it: Item) => it.floor + Math.max(0, it.work - it.floor) / speed;
+    let dt = Math.min(...waiting) - t;
+    sim.cranes.forEach((_, k) => { if (working[k]) dt = Math.min(dt, (1 - frac[k]) * dur(items[k][idx[k]])); });
+    if (!Number.isFinite(dt)) break;
+    sim.cranes.forEach((_, k) => {
+      if (!working[k]) return;
+      const it = items[k][idx[k]];
+      const chip = startOf(k, it, t);
+      frac[k] += dt / dur(it);
+      if (frac[k] >= 1 - 1e-9) {
+        chip.end = t + dt;
+        if (it.move) chip.moves++;
+        idx[k]++; frac[k] = 0;
+        plans[k].end = t + dt;
+      }
+    });
+    t += dt;
+  }
+  return plans;
 }
 
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */

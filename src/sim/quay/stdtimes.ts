@@ -21,16 +21,41 @@ export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, 
  * (SIMPLIFIED, A-036: real planners use the terminal's historical productivity per crane and move type).
  * The mean runs over the first 60 moves of a kind, then follows the last ~60.
  */
+/** Prior own-cycle seconds per move, no waiting (INVENTED, A-036: about the sim's crane-only cycle). */
+export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 105, LOAD_DECK: 95, LOAD_HOLD: 110, HATCH: 120 };
+
+/** Weight of the newest move in a crane's pace (INVENTED, A-036). */
+export const PACE_RATE = 0.1;
+
 export class StdTimes {
   mean: Record<MoveCat, number> = { ...PRIOR };
   n: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
 
-  observe(w: Pick<WI, 'kind' | 'deck'>, seconds: number): void {
+  /** Each crane's recent pace against the standard (1 = standard; 1.2 = taking 20% longer), last ~10 moves. */
+  pace: number[] = [];
+
+  /** The crane's own cycle per kind of move, waits taken out: how fast it goes once tractors are plentiful. */
+  own: Record<MoveCat, number> = { ...OWN_PRIOR };
+  nOwn: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
+
+  observe(w: Pick<WI, 'kind' | 'deck'>, seconds: number, crane = -1, waited = 0): void {
     if (!(seconds > 0) || !Number.isFinite(seconds)) return;
     const c = moveCat(w);
+    const own = seconds - waited;
+    if (own > 0) { this.nOwn[c]++; this.own[c] += (own - this.own[c]) / Math.min(this.nOwn[c], 60); }
+    if (crane >= 0) {
+      const r = Math.max(0.5, Math.min(3, seconds / this.mean[c]));
+      this.pace[crane] = (this.pace[crane] ?? 1) + (r - (this.pace[crane] ?? 1)) * PACE_RATE;
+    }
     this.n[c]++;
     this.mean[c] += (seconds - this.mean[c]) / Math.min(this.n[c], 60);
   }
 
   of(w: Pick<WI, 'kind' | 'deck'>): number { return this.mean[moveCat(w)]; }
+
+  /** A crane's own cycle for a move (no waiting). */
+  ownOf(w: Pick<WI, 'kind' | 'deck'>): number { return this.own[moveCat(w)]; }
+
+  /** A crane's expected seconds for a move: the standard time at its recent pace. */
+  forCrane(w: Pick<WI, 'kind' | 'deck'>, crane: number): number { return this.mean[moveCat(w)] * (this.pace[crane] ?? 1); }
 }

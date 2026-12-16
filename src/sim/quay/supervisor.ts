@@ -1,0 +1,77 @@
+/**
+ * The berth supervisor (step B): an NPC who re-splits the ship between the cranes when something happens, and says
+ * so on the radio. Plans on the planner's forecast, so it is blind to what a planner can't see (the yard, a jam, the
+ * true repair time): imperfect in a learnable way (pillars §3.6). REAL: the shift / operations controller re-splits
+ * live after a breakdown or a crane joining (domain §3). Thresholds INVENTED (A-036).
+ */
+import type { Crane, Sim } from '../sim';
+import { posLabel } from '../vessel';
+import { bestSplit, cranePlans, lastBox } from './forecast';
+
+/** A re-split must bring the ship's last box forward by at least this much (s). */
+export const MIN_SAVING = 5 * 60;
+/** After a re-split, drift checks wait this long (events don't). */
+export const HOLD_OFF = 10 * 60;
+/** How often the supervisor looks at the lanes for drift (s). */
+export const CHECK_EVERY = 15 * 60;
+/** Drift: the long crane forecast this much later than the next (s). */
+export const DRIFT = 10 * 60;
+
+export type SplitWhy = 'down' | 'repair' | 'join' | 'drift';
+
+/** Time of day "03:25". */
+export function hhmm(t: number): string {
+  return `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+}
+
+/** Called every tick (several cranes only). */
+export function supervise(sim: Sim): void {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') { sim.splitDue.length = 0; return; }
+  if (sim.splitDue.length) {
+    for (const due of sim.splitDue.splice(0)) consider(sim, due.why, sim.cranes[due.crane]);
+    return;
+  }
+  if (sim.t < sim.nextSplitCheck) return;
+  sim.nextSplitCheck = sim.t + CHECK_EVERY;
+  if (sim.t - sim.lastSplitT < HOLD_OFF) return;
+  const ends = cranePlans(sim).filter((p) => Number.isFinite(p.end)).map((p) => p.end).sort((a, b) => b - a);
+  if (ends.length >= 2 && ends[0] - ends[1] > DRIFT) consider(sim, 'drift', null);
+}
+
+/** Look at a fresh split; apply it if it saves enough (unless the player has the split), and say what happened. */
+function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
+  if (!sim.supervisor) return;
+  const call = sim.calls[sim.activeCall];
+  const before = lastBox(cranePlans(sim));
+  const { cranes, result } = bestSplit(sim);
+  const saving = before - result.finish;
+  const head = why === 'down' && cr ? `${cr.name} down, engineer says ~${Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5)} min.`
+    : why === 'repair' && cr ? `${cr.name} back in service.`
+    : why === 'join' && cr ? `${cr.name} on.`
+    : (() => { const pl = cranePlans(sim).filter((p) => Number.isFinite(p.end)).sort((a, b) => b.end - a.end); return `${sim.cranes[pl[0].crane].name} running long (~${hhmm(pl[0].end)}).`; })();
+  const worth = Number.isFinite(result.finish) && (why === 'join' || saving >= MIN_SAVING);
+  if (!worth) {
+    if (why === 'down' || why === 'join') sim.radio.announce('Supervisor', `${head} Split stays: ship ~${hhmm(before)}.`, why === 'down' ? 'warn' : 'info', cr);
+    return;
+  }
+  // What would move, and to whom (a plan to say out loud).
+  const owner = new Map<number, number>();
+  for (const c of sim.cranes) for (const id of c.seq.slice(c.seqIdx)) owner.set(call.bays[sim.wis[id].bay].pos, c.id);
+  const gets = new Map<number, number[]>();
+  cranes.forEach((c, i) => { for (const p of result.groups[i]) if (owner.get(p) !== c.id) { if (!gets.has(c.id)) gets.set(c.id, []); gets.get(c.id)!.push(p); } });
+  if (!gets.size) {
+    if (why === 'join' && cr) sim.radio.announce('Supervisor', `${head} No bays free for ${cr.name} to take: ship ~${hhmm(before)}.`, 'info', cr);
+    return;
+  }
+  const what = [...gets.entries()].map(([to, ps]) => `${ps.map((p) => posLabel(call, p)).join(', ')} to ${sim.cranes[to].name}`).join('; ');
+  if (sim.splitOverride) {
+    sim.radio.announce('Supervisor', `${head} I'd move ${what}: ship ~${hhmm(result.finish)}. Hand back the split?`, 'warn', cr);
+    return;
+  }
+  sim.replan();
+  sim.lastSplitT = sim.t;
+  sim.splits.push({ t: sim.t, why, what });
+  sim.log('ops', `Supervisor re-split (${why}): ${what}`);
+  sim.radio.announce('Supervisor', `${head} Moving ${what}: ship ~${hhmm(lastBox(cranePlans(sim)))}.`, why === 'down' ? 'warn' : 'info', cr);
+}

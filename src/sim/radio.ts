@@ -103,6 +103,9 @@ export class Radio {
   }
 
   // ------------------------------------------------------------------ calls
+  /** A call from someone outside the radio's own watching (the berth supervisor), pinned to a crane if given. */
+  announce(who: string, msg: string, level: Level, cr: Crane | null): void { this.say(who, msg, level, cr ? this.cranePos(cr) : null); }
+
   private say(who: string, msg: string, level: Level, at: Vec | null): void {
     this.calls.push({ id: this.nextId++, t: this.sim.t, who, msg, level, at: at ? { x: at.x, y: at.y } : null });
     if (this.calls.length > MAX_CALLS) this.calls.splice(0, this.calls.length - MAX_CALLS);

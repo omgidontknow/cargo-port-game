@@ -7,6 +7,7 @@ import { Program, Action, trapTime, trapFrac } from './program';
 import { YardBlock } from './yard';
 import { StdTimes } from './quay/stdtimes';
 import { bestSplit } from './quay/forecast';
+import { CHECK_EVERY, supervise, SplitWhy } from './quay/supervisor';
 import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, TractorLeg, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
@@ -103,6 +104,8 @@ export interface Crane {
   railWait: { by: number; lo: number; hi: number; since: number } | null;
   /** When the current work instruction's program started (for the planner's standard times). */
   wiStart: number;
+  /** Seconds of that program spent waiting (tractors, yard, rail): the rest is the crane's own cycle. */
+  wiWait: number;
   stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number };
 }
 
@@ -175,6 +178,15 @@ export class Sim {
   favour = -1;
   /** Berth supervisor on (step B: splits by expected time and re-splits on events) or off (step A's even split). */
   supervisor = true;
+  /** Events for the supervisor to look at this tick (a crane down, repaired, joining). */
+  splitDue: { why: SplitWhy; crane: number }[] = [];
+  /** Last re-split, and the next drift check (sim time). */
+  lastSplitT = -Infinity;
+  nextSplitCheck = 0;
+  /** The player has the split (step B, B7): the supervisor suggests instead of moving bays. */
+  splitOverride = false;
+  /** Re-splits so far (for tests, the debrief and the dev panel). */
+  splits: { t: number; why: SplitWhy; what: string }[] = [];
   /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
   stdTimes = new StdTimes();
   /** Gangs: tractors wanted per crane (null: even among the cranes with work). */
@@ -223,7 +235,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1, wiWait: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -276,6 +288,7 @@ export class Sim {
       if (c && this.clientReady(c) && (this.clientDrop(c) || this.clientWants(c))) this.kpi.tpWait[st.zone] += DT;
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
+    if (this.cranes.length > 1 && this.supervisor) supervise(this);
     this.radio.step();
     this.tick++;
     this.t = this.tick * DT;
@@ -429,7 +442,7 @@ export class Sim {
     const perBay = distribute(sc.discharge, worked.length);
     worked.forEach((b, i) => {
       const n = perBay[i];
-      const nHold = Math.min(Math.ceil(n * 0.6), call.holdRows.length * call.holdTiers);
+      const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), call.holdRows.length * call.holdTiers);
       const nDeck = Math.min(n - nHold, call.deckRows.length * call.deckTiers);
       for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
       for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
@@ -449,6 +462,15 @@ export class Sim {
     this.pending = null;
     call.statusSince = arriveAt;
     this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
+  }
+
+  /** Share of a bay's boxes stowed in the hold: the scenario's west-to-east ramp, else the usual share. */
+  private holdShare(call: VesselCall, bay: number, usual: number): number {
+    const hs = this.scenario.holdShare;
+    if (!hs) return usual;
+    const last = Math.max(1, Math.max(...call.bays.map((b) => b.pos)));
+    const f = call.bays[bay].pos / last;
+    return hs[0] + (hs[1] - hs[0]) * f;
   }
 
   /** Bays with cargo to work this call (Feeder 500 with one crane: the first four; otherwise all of them). */
@@ -486,7 +508,7 @@ export class Sim {
     const slots: LoadSlot[] = [];
     worked.forEach((b, i) => {
       const boxes = byBay[i];
-      const nHold = Math.min(Math.ceil(boxes.length * 0.65), call.holdRows.length * call.holdTiers);
+      const nHold = Math.min(Math.ceil(boxes.length * this.holdShare(call, b, 0.65)), call.holdRows.length * call.holdTiers);
       const hold = fillOrder(call.holdRows.length, call.holdTiers, nHold);
       const deck = fillOrder(call.deckRows.length, call.deckTiers, boxes.length - nHold);
       let k = 0;
@@ -530,6 +552,7 @@ export class Sim {
     for (const cr of this.cranes) this.renumber(cr);
     // The berth supervisor's split (step B): by expected time, not by count of moves.
     if (active.length > 1 && this.supervisor) this.replan();
+    this.lastSplitT = this.t; this.nextSplitCheck = this.t + CHECK_EVERY;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
     if (this.cranes.length > 1) {
       const plan = this.cranes.map((cr) => {
@@ -679,8 +702,8 @@ export class Sim {
   private joinCrane(j: Crane): void {
     const call = this.calls[this.activeCall];
     j.active = true; j.joinAt = -1;
-    if (this.supervisor) this.replan();
-    else for (let guard = 0; guard < 40; guard++) {
+    if (this.supervisor) { this.splitDue.push({ why: 'join', crane: j.id }); return; }
+    for (let guard = 0; guard < 40; guard++) {
       // Step A's rule (supervisor off): take end positions from the busier neighbour until about even by moves.
       const west = [...this.cranes].reverse().find((c) => c.id < j.id && c.active);
       const east = this.cranes.find((c) => c.id > j.id && c.active);
@@ -772,23 +795,26 @@ export class Sim {
         cr.downGuess = this.t + cr.breakPending * 60 * (0.7 + 0.6 * this.rngOps.next());
         cr.breakPending = 0;
         this.log('crane', `${cr.name} broken down: engineer expects about ${Math.max(5, Math.round((cr.downGuess - this.t) / 300) * 5)} min`);
+        if (this.cranes.length > 1) this.splitDue.push({ why: 'down', crane: cr.id });
       }
       if (cr.downUntil >= 0) {
         if (this.t < cr.downUntil - 1e-9) { cr.waitReason = 'broken down'; this.kpi.craneDown += DT; cr.stats.down += DT; return; }
         cr.downUntil = -1; cr.downGuess = -1;
         this.log('crane', `${cr.name} repaired, back in service`);
+        if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
       if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
       if (cr.held) { this.kpi.craneHeld += DT; cr.waitReason = 'held by controller'; return; }
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
-      cr.wiStart = this.t;
+      cr.wiStart = this.t; cr.wiWait = 0;
       cr.program = this.craneProgram(call, wi, cr);
     }
     const r = cr.program.step(DT);
     cr.waitReason = r.reason;
     if (r.waited > 0) {
+      if (!cr.yielding) cr.wiWait += r.waited;
       if (cr.yielding) { /* moving aside: not a wait of the ship's */ }
       else if (r.reason === YARD_WAIT) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
       else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
@@ -797,7 +823,7 @@ export class Sim {
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null;
       if (cr.yielding) cr.yielding = false;
-      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart); cr.wi = -1; cr.seqIdx++; }
+      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart, cr.id, cr.wiWait); cr.wi = -1; cr.seqIdx++; }
     }
   }
 
