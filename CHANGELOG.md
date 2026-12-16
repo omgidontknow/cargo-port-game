@@ -23,7 +23,7 @@
 - The berth supervisor now counts rail waits when it splits (BACKLOG #35): it also tries moving each cut one bay and having a crane work its bays east to west, and keeps whichever the forecast says finishes first (only if it saves 5 min or more). The forecast no longer treats a crane waiting on the rail as already at its next bay.
 - A crane joining while you have the split takes its share of bays; the rest of your split stays, and the radio says so (BACKLOG #36).
 - Cranes travel in convoy (BACKLOG #26): a crane can set off behind a neighbour already moving the same way, keeping the gap, instead of waiting for it to arrive.
-- Yard: under the crane's next loads, "Each load takes any box of its class for this ship: H 8 on top · 5 buried"; boxes on top that can fill a next load have a green edge on the block plan (BACKLOG #22).
+- Yard: under the crane's next loads, "Each load takes any box of its class for this ship: H 8 on top · 5 buried"; picking a tractor's export collect explains "Why this box?": the load takes any box of its class, but the yard system books one when the tractor is sent, and from then on only that box will do (BACKLOG #22).
 - Yard: transfer-point jobs read DROP (green) or COLLECT (yellow) at a glance; terminal tractors show 🚜 as road trucks show 🚚; the box's import/export is a small square (BACKLOG #24).
 - Watch view (Menu → Watch view, or `?watch=1`): the crane lanes and a reach stacker's yard panel side by side, updating live, with nothing to click (tabs RS1–RS4) (owner).
 - The tractor mode "gangs" is now called "fixed tractors", so it isn't confused with dockworker gangs (owner).
