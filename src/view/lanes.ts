@@ -36,6 +36,7 @@ export function targets(sim: Sim, pos: number): number[] {
 }
 
 const mins = (s: number) => Math.round(s / 60);
+const term = (key: string, label: string) => `<span class="term" data-term="${key}" title="">${label}</span>`;
 const signed = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `−${-m}` : '±0');
 
 /** Slack against the window: good (15 min or more spare), warn (under 15), bad (late). */
@@ -66,7 +67,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     : !sim.supervisor ? '<span class="who" title="Dev: the berth supervisor is off; the ship is split evenly by moves (step A)">Even split</span>'
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
-  let h = `<h3 class="lnh">Crane lanes ${who}<span class="grow"></span>${fold}</h3>`;
+  let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${fold}</h3>`;
   h += `<div class="lsum lv-${lv}">${lastBoxText(sim, last)}</div>`;
   if (!ui.open) return h;
 
@@ -82,7 +83,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
   for (let t = Math.ceil(T0 / step) * step; t <= T1; t += step) if (call.deadline < 0 || Math.abs(t - call.deadline) > 0.11 * (T1 - T0)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
-  if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="Berth window: the last box by ${hhmm(call.deadline)}">by ${hhmm(call.deadline)}</span>`;
+  if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 
   const selT = ui.sel !== null ? targets(sim, ui.sel) : [];
@@ -96,7 +97,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const isLong = Number.isFinite(p.end) && p.end === lastBox(shown) && shown.filter((q) => q.chips.length).length > 1;
     const drop = ui.drag?.to === cr.id || (ui.sel !== null && selT.includes(cr.id));
     h += `<div class="lane${drop ? ' drop' : ''}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}">`;
-    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${isLong ? '<b>long</b> ' : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
+    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${isLong ? `<b>${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${ui.sel !== null && selT.includes(cr.id) ? ` data-action="quay.moveBay:${cr.id}" title="Move bay ${posLabel(call, ui.sel)} to ${cr.name}"` : ''}>`;
     let right = 0;
     if (down || (!cr.active && cr.joinAt >= 0)) {

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Step B: crane lanes, the berth supervisor and an honest forecast
+- Several cranes: a "Crane lanes" box at the top of the panel shows each crane's bays on a time line, with now, the forecast last box and the berth window ("by 05:40"). Folded to one line on a phone; tap ▾ to open.
+- Ship tile: "last box ~05:45 · by 05:40 · 6 min late", green / amber / red by how much time is spare.
+- The berth supervisor (radio "Supervisor") splits the ship between the cranes by expected time and re-splits when a crane breaks down, comes back, joins or runs long. It says what it did, or why the split stays.
+- Your split: drag a bay at the end of a crane's run onto the next crane's lane (or tap it, then pick "To STS2: last box ~05:32 (−8 min)"). While dragging, the lanes show what would happen. The split is then yours: the supervisor only suggests ("I'd move 22 to STS2… Hand back the split?"). Hand back returns it.
+- A bay handed to a crane that has started further east goes to the end of its run: it comes back for it.
+- New test scenario "Uneven ship (two cranes, slow end)". Berth windows on the multi-crane test ships. `?dev=1`: supervisor on/off and the last re-splits.
+
 ### Top bar and menus (owner requests)
 - Speed buttons (with Pause) now sit on the right, the scenario picker on the left.
 - Menu works on desktop: it opens as a drop-down under the bar (its items used to appear off the right edge).
