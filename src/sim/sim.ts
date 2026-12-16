@@ -112,6 +112,8 @@ export interface Crane {
   wiStart: number;
   /** Seconds of that program spent waiting (tractors, yard, rail): the rest is the crane's own cycle. */
   wiWait: number;
+  /** Seconds of the move in hand spent waiting for a neighbour on the rail (not part of a move's standard time). */
+  wiRail: number;
   stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number };
 }
 
@@ -241,7 +243,7 @@ export class Sim {
       this.cranes.push({
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
-        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1, wiWait: 0,
+        active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
       });
     }
@@ -846,13 +848,13 @@ export class Sim {
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
-      cr.wiStart = this.t; cr.wiWait = 0;
+      cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
       cr.program = this.craneProgram(call, wi, cr);
     }
     const r = cr.program.step(DT);
     cr.waitReason = r.reason;
     if (r.waited > 0) {
-      if (!cr.yielding) cr.wiWait += r.waited;
+      if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
       if (cr.yielding) { /* moving aside: not a wait of the ship's */ }
       else if (r.reason === YARD_WAIT) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
       else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
@@ -861,7 +863,7 @@ export class Sim {
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null;
       if (cr.yielding) cr.yielding = false;
-      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart, cr.id, cr.wiWait); cr.wi = -1; cr.seqIdx++; }
+      else { if (cr.wi >= 0) this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail); cr.wi = -1; cr.seqIdx++; }
     }
   }
 

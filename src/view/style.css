@@ -474,3 +474,5 @@ body.isPaused #pausePill { display: block; }
 .lhint i.k { display: inline-block; width: 10px; height: 0; border-top: 2px solid; vertical-align: middle; margin: 0 2px 0 6px; }
 .lhint i.k.now { border-color: #d9e2ea; } .lhint i.k.lb { border-color: #5cc98a; } .lhint i.k.dl { border-top: 2px dashed #ff8f75; }
 @media (max-width: 900px) { .track .chip small { display: none; } .track { height: 34px; } }
+.track .chip.plan { background: transparent; border-style: dotted; color: var(--dim); }
+.spr { color: var(--dim); font-size: .92em; }

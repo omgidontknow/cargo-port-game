@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { writeFileSync, mkdirSync } from 'fs';
 import { createSim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
-import { cranePlans, lastBox } from '../src/sim/quay/forecast';
+import { forecastPlans, lastBox } from '../src/sim/quay/forecast';
 
 /**
  * Step B honesty gate (B6): the planner's "last box" forecast an hour out is close to what happens, and the
@@ -14,6 +14,8 @@ const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return
 describe('Step B honesty gate', () => {
   const report: string[] = [];
   const all60: number[] = [];
+  /** Forecasts 1–4 h out: inside the ± the lanes show? */
+  const inSpread: boolean[] = [];
   for (const id of ['uneven-ship', 'three-crane', 'breakdown']) {
     test(`${id}: forecast an hour out, and supervisor vs even split`, () => {
       const errs: number[] = [], durA: number[] = [], durB: number[] = [];
@@ -26,12 +28,18 @@ describe('Step B honesty gate', () => {
             s.step();
             const call = s.calls[0];
             if (call?.status === 'working' && start < 0) start = s.t;
-            if (sup && call?.status === 'working' && s.tick % 120 === 0) fc.push({ t: s.t, f: lastBox(cranePlans(s)) });
+            if (sup && call?.status === 'working' && s.tick % 120 === 0) fc.push({ t: s.t, f: lastBox(forecastPlans(s)) });
             if (call && call.status !== 'working' && call.tLastMove > 0) break;
           }
           const last = s.calls[0].tLastMove;
           (sup ? durB : durA).push((last - start) / 60);
-          if (sup) { const p = fc.find((x) => x.t >= last - 3600); if (p) errs.push((p.f - last) / 60); }
+          if (sup) {
+            const p = fc.find((x) => x.t >= last - 3600); if (p) errs.push((p.f - last) / 60);
+            for (const h of [1, 2, 3, 4]) {
+              const q = fc.find((x) => x.t >= last - h * 3600);
+              if (q && q.t < last - (h - 0.5) * 3600) inSpread.push(Math.abs(q.f - last) <= Math.max(600, Math.round((0.2 * (q.f - q.t)) / 300) * 300));
+            }
+          }
         }
       }
       all60.push(...errs);
@@ -45,6 +53,9 @@ describe('Step B honesty gate', () => {
   test('forecast bands over all scenarios', () => {
     const abs = all60.map(Math.abs);
     const mean = all60.reduce((a, b) => a + b, 0) / all60.length;
+    const inside = inSpread.filter(Boolean).length / inSpread.length;
+    report.push(`Inside the shown ± (1–4 h out): ${(100 * inside).toFixed(0)}% of ${inSpread.length}`);
+    expect(inside).toBeGreaterThanOrEqual(0.7);
     report.push(`ALL: median|err| ${median(abs).toFixed(1)} min, within 15 min ${((100 * abs.filter((e) => e <= 15).length) / abs.length).toFixed(0)}%, mean ${mean.toFixed(1)} min (negative = optimistic)`);
     try { mkdirSync('test-results', { recursive: true }); writeFileSync('test-results/stepb-honesty.txt', report.join('\n') + '\n'); } catch { /* read-only CI */ }
     expect(all60.length).toBeGreaterThanOrEqual(20);

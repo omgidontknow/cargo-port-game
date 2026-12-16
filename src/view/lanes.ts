@@ -4,7 +4,7 @@
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import type { Sim } from '../sim/sim';
-import { cranePlans, lastBox, type CranePlan } from '../sim/quay/forecast';
+import { cranePlans, forecastPlans, lastBox, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
@@ -21,7 +21,7 @@ export interface LaneUi {
 /** The forecast for this tick (the lanes and the Ship tile share it). */
 let memo: { sim: Sim; tick: number; plans: CranePlan[] } | null = null;
 export function plansNow(sim: Sim): CranePlan[] {
-  if (!memo || memo.sim !== sim || memo.tick !== sim.tick) memo = { sim, tick: sim.tick, plans: cranePlans(sim) };
+  if (!memo || memo.sim !== sim || memo.tick !== sim.tick) memo = { sim, tick: sim.tick, plans: forecastPlans(sim) };
   return memo.plans;
 }
 
@@ -46,11 +46,20 @@ export function slackLevel(last: number, deadline: number): 'good' | 'warn' | 'b
   return s < 0 ? 'bad' : s < 15 * 60 ? 'warn' : 'good';
 }
 
+/**
+ * How sure the forecast is: ±20% of the time left, in 5 min steps, at least 10 min (INVENTED, A-036: from the
+ * measured errors; an hour out it is ~±10 min, four hours out ~±50).
+ */
+export function spread(sim: Sim, last: number): string {
+  const m = Math.max(10, Math.round((0.2 * (last - sim.t)) / 300) * 5);
+  return `<span class="spr" title="How sure: the forecast is usually within this. It firms up as the ship nears done."> ±${m}</span>`;
+}
+
 /** "last box ~03:40 · by 04:00" for the Ship tile and the lanes' summary. */
 export function lastBoxText(sim: Sim, last = lastBox(plansNow(sim))): string {
   const call = sim.calls[sim.activeCall];
   if (!call) return '';
-  const lb = last === Infinity ? 'last box: no crane can reach some bays' : Number.isFinite(last) ? `last box ~${hhmm(last)}` : 'last box done';
+  const lb = last === Infinity ? 'last box: no crane can reach some bays' : Number.isFinite(last) ? `last box ~${hhmm(last)}${spread(sim, last)}` : 'last box done';
   if (call.deadline < 0 || !Number.isFinite(last)) return lb;
   const s = mins(call.deadline - last);
   return `${lb} · by ${hhmm(call.deadline)} <span class="slk">${s >= 0 ? `${s} min spare` : `${-s} min late`}</span>`;
@@ -109,10 +118,13 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     p.chips.forEach((c, k) => {
       const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 12);
       right = r;
-      const tg = targets(sim, c.pos);
+      // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
+      const planned = !cr.active;
+      const tg = planned ? [] : targets(sim, c.pos);
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
       const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${tg.length ? ` · drag to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}`;
+      if (planned) { h += `<div class="chip plan" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
       h += `<div class="chip${tg.length ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}"><b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;

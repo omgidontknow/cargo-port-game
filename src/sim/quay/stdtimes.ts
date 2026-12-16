@@ -24,6 +24,9 @@ export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, 
 /** Prior own-cycle seconds per move, no waiting (INVENTED, A-036: about the sim's crane-only cycle). */
 export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 105, LOAD_DECK: 95, LOAD_HOLD: 110, HATCH: 120 };
 
+/** The prior standard time counts as this many moves (INVENTED, A-036). */
+export const PRIOR_WEIGHT = 10;
+
 /** Weight of the newest move in a crane's pace (INVENTED, A-036). */
 export const PACE_RATE = 0.1;
 
@@ -42,13 +45,14 @@ export class StdTimes {
     if (!(seconds > 0) || !Number.isFinite(seconds)) return;
     const c = moveCat(w);
     const own = seconds - waited;
-    if (own > 0) { this.nOwn[c]++; this.own[c] += (own - this.own[c]) / Math.min(this.nOwn[c], 60); }
+    // The prior counts as PRIOR_WEIGHT moves, so a few slow first moves don't swing the estimate.
+    if (own > 0) { this.nOwn[c]++; this.own[c] += (own - this.own[c]) / Math.min(this.nOwn[c] + PRIOR_WEIGHT, 60); }
     if (crane >= 0) {
       const r = Math.max(0.5, Math.min(3, seconds / this.mean[c]));
       this.pace[crane] = (this.pace[crane] ?? 1) + (r - (this.pace[crane] ?? 1)) * PACE_RATE;
     }
     this.n[c]++;
-    this.mean[c] += (seconds - this.mean[c]) / Math.min(this.n[c], 60);
+    this.mean[c] += (seconds - this.mean[c]) / Math.min(this.n[c] + PRIOR_WEIGHT, 60);
   }
 
   of(w: Pick<WI, 'kind' | 'deck'>): number { return this.mean[moveCat(w)]; }

@@ -9,6 +9,7 @@ import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from '../sim';
 import type { VesselCall, WI } from '../types';
 import { baysAt, posLabel } from '../vessel';
 import { gantrySeconds, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
+import { MIN_SAVING } from './supervisor';
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
@@ -63,12 +64,33 @@ function workingNow(sim: Sim): number {
  * finish or break down, the pool spreads over fewer cranes and its waits for tractors shrink; its own cycle doesn't.
  * Gangs of fixed sizes don't move between cranes.
  */
-export function cranePlans(sim: Sim, preview?: { pos: number; to: number }): CranePlan[] {
+export function cranePlans(sim: Sim, preview?: { pos: number; to: number } | null, anticipate = false): CranePlan[] {
   const call = sim.calls[sim.activeCall];
-  const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr) }));
-  if (!call || call.status !== 'working') return plans;
+  if (!call || call.status !== 'working') return sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr) }));
   const lists = sim.cranes.map((cr) => remaining(sim, cr));
   if (preview) movePreview(sim, lists, preview.pos, preview.to);
+  const plans = simulate(sim, lists);
+  if (preview || !anticipate || !sim.supervisor || sim.splitOverride) return plans;
+  // The supervisor's next move, as the planner expects it: a joining crane takes bays when it arrives; a broken
+  // crane's bays are re-split when it is back (if that saves enough, as the supervisor would decide).
+  const joining = sim.cranes.some((c) => !c.active && c.joinAt >= 0);
+  const down = sim.cranes.some((c) => c.active && c.downUntil >= 0 && sim.t < c.downUntil);
+  if (!joining && !down) return plans;
+  const alt = anticipated(sim, lists);
+  if (!alt) return plans;
+  const altPlans = simulate(sim, alt);
+  return joining || lastBox(plans) - lastBox(altPlans) >= MIN_SAVING ? altPlans : plans;
+}
+
+/** The forecast shown to the player: the current split, with the supervisor's expected next re-split. */
+export function forecastPlans(sim: Sim): CranePlan[] {
+  return cranePlans(sim, null, true);
+}
+
+/** Event simulation of each crane's lists of instructions (see cranePlans). */
+function simulate(sim: Sim, lists: number[][]): CranePlan[] {
+  const call = sim.calls[sim.activeCall];
+  const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr) }));
   // Items per crane, in order.
   const items: Item[][] = sim.cranes.map((cr, k) => {
     const out: Item[] = [];
@@ -87,8 +109,10 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number }): Cra
     }
     return out;
   });
-  const fixedGangs = sim.tractorMode === 'gangs' && !!sim.gangPlan;
-  const nNow = Math.max(1, workingNow(sim));
+  // Pooled: a crane that is down or not here yet takes no tractors. Gangs: a crane keeps its gang while it has work
+  // (down included); gangs are shared again only as cranes finish. Fixed gang sizes: no sharing at all.
+  const gangs = sim.tractorMode === 'gangs', fixedGangs = gangs && !!sim.gangPlan;
+  const nNow = Math.max(1, gangs ? sim.cranes.filter((c) => c.active && lists[c.id].length > 0).length : workingNow(sim));
   const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
   let t = sim.t;
   const startOf = (k: number, it: Item, at: number) => {
@@ -99,7 +123,7 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number }): Cra
   };
   for (let guard = 0; guard < 20000; guard++) {
     const working = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail <= t + 1e-9);
-    const nw = working.filter(Boolean).length;
+    const nw = gangs ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
     const waiting = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail > t + 1e-9 ? plans[k].avail : Infinity);
     if (!nw && waiting.every((x) => x === Infinity)) break;
     const speed = fixedGangs ? 1 : nNow / Math.max(1, nw);
@@ -143,15 +167,39 @@ function movePreview(sim: Sim, lists: number[][], pos: number, to: number): void
   lists[to] = keep.concat(...order.map((p) => rest.filter((id) => posOf(id) === p)));
 }
 
+/**
+ * The split the supervisor is expected to make next: with a joining crane (known to the planner) and with a broken
+ * crane back in service (so neighbours aren't blocked by it). SIMPLIFIED: as if the bays moved now; their owner may
+ * work a few of them first. Null when no split is possible.
+ */
+function anticipated(sim: Sim, cur: number[][]): number[][] | null {
+  const call = sim.calls[sim.activeCall];
+  const lists = cur.map((l) => l.slice());
+  const { cranes, specs, positions } = splitProblem(sim, true, true);
+  const res = splitPositions(specs, positions);
+  if (!Number.isFinite(res.finish)) return null;
+  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const byPos = new Map<number, number[]>();
+  for (const l of lists) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  cranes.forEach((cr, i) => {
+    const mine = new Set(res.groups[i]);
+    const kept = lists[cr.id].filter((id) => mine.has(posOf(id)));
+    const have = new Set(kept.map(posOf));
+    const extra = [...mine].filter((p) => !have.has(p)).sort((a, b) => a - b);
+    lists[cr.id] = kept.concat(...extra.map((p) => byPos.get(p) ?? []));
+  });
+  return lists;
+}
+
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */
 export function lastBox(plans: CranePlan[]): number {
   return Math.max(-Infinity, ...plans.map((p) => p.end));
 }
 
 /** The split problem as a planner sees it now: working cranes, positions with work left, what can't move. */
-export function splitProblem(sim: Sim): { cranes: Crane[]; specs: SplitCrane[]; positions: SplitPos[] } {
+export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false): { cranes: Crane[]; specs: SplitCrane[]; positions: SplitPos[] } {
   const call = sim.calls[sim.activeCall];
-  const cranes = sim.cranes.filter((c) => c.active);
+  const cranes = sim.cranes.filter((c) => c.active || (withJoining && c.joinAt >= 0));
   if (!call) return { cranes, specs: [], positions: [] };
   const n = sim.cranes.length;
   const specs: SplitCrane[] = cranes.map((cr) => {
@@ -159,7 +207,7 @@ export function splitProblem(sim: Sim): { cranes: Crane[]; specs: SplitCrane[]; 
     let reachLo = RAIL_MIN + k * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - k) * CRANE_GAP;
     // A broken crane can't move out of the way: its neighbours can only reach up to a gap from it.
     for (const o of sim.cranes) {
-      if (o === cr || !(o.downUntil >= 0 && sim.t < o.downUntil)) continue;
+      if (ignoreDown || o === cr || !(o.downUntil >= 0 && sim.t < o.downUntil)) continue;
       if (o.id < k) reachLo = Math.max(reachLo, o.x + CRANE_GAP * (k - o.id));
       else reachHi = Math.min(reachHi, o.x - CRANE_GAP * (o.id - k));
     }
