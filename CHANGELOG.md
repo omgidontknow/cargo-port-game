@@ -61,6 +61,9 @@
 ### Schematic: the L is retired (owner request)
 - One-crane scenarios on a phone now use the turned shape too, so every schematic reads ship, yard, gate. The L put the gate beside the yard; it showed a phone ~25% bigger, which the owner traded for consistency.
 
+### Demo: control room (branch preview only; owner: "build demos 1-6, one at a time")
+- `demos/control/`: one day shift (06:00–14:00) as shift controller of the whole small terminal: one ship with two cranes, ten tractors, two yard blocks with three reach stackers, the gate's morning peak. The NPC planner's plan has flaws. Calls ("Needs you") are pinned on the map: a reach stacker breakdown, trouble trucks, a late export, crane waits, gate queues, the planner's suggestion. Tap a crane (tractors), a block (who it serves first, where imports go), a reach stacker then a block (move it), the gate (lanes, overtime clerk). Debrief with grades and crane losses linked to your last decision there. Wide and phone layouts.
+
 ### Shift manager: one deadline, the tide on both berths, tractor favour fixed (owner reports)
 - One deadline per ship: the last-box time. For Kestrel it's the tide cut-off: the blue tide stripes now start there, and the amber 20-min zone and the separate "tide 03:00" marker are gone (the 20 min stays in the hover tips).
 - The tide shows on both berths: strong stripes on Kestrel, faint ones on the Star, whose draught clears the channel at any tide (INVENTED for the demo).

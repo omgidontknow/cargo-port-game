@@ -520,6 +520,10 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - Convoys win the breakdown ship back. Fairness makes the breakdown forecast pessimistic (mean +9 min: the forecast doesn't see how much faster shared fixed tractors finish). The feed limit hardly moves anything.
 - Three-crane is the main miss (median 12.7 min, mostly optimistic, ships 4.4 min slower than main) in every step: something since R4 the forecast doesn't model. The gate stays red (owner's choice) until BACKLOG #40 fixes it.
 
+## 2026-12-17: Demos for later phases, one at a time (owner)
+- Owner: "Build demos 1-6 but one at a time", checking in after each. Order: 1 control room (phase 3), 2 tractor dispatcher (phase 2 stint), 3 berth planner, 4 yard planner (phase 5), 5 grow Coldharbour (phases 6–7), 6 contracts (phase 7). Each is a lab page on the branch preview (`demos/<name>/`), its own tiny deterministic model with REAL / SIMPLIFIED / INVENTED tags on the page, never merged.
+- Control room: tuned so no single setting wins (quay first finishes the ship but truck turn times balloon; moving a reach stacker to block B for the peak helps both). Scores slide with minutes late and truck turn time.
+
 ## 2026-12-17: Step C, a late box, not a late reefer (owner)
 - The "late reefer" call becomes **late box**: any regular export box still on its way to the terminal. No reefer card until reefers are supported (BACKLOG #11): "Let's not do a card for reefers until they're actually supported. Any regular box can be late."
 
