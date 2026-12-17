@@ -509,3 +509,13 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - One-crane proof: 8 one-crane scenarios × 2 seeds × (no bot, good bot, fuzz bot), 8 h each, fingerprint every hour: all 384 identical to main. The rework touches only multi-crane play.
 - Ship-length guard in the gate: each scenario's ship time (supervisor, 20 seeds) against main before the rework (`tests/baselines/ship-durations.json`), paired by seed; fails if clearly more than 2 min slower. Now: uneven +0.5, three-crane +3.9, breakdown +4.9 min per ship (within the allowance at 95%).
 - Gate marks (option a): median ≤ 10.5 min, ≥ 75% within 15, strict. The branch misses 75% by one forecast (44/60); owner: keep 75% and let the gate stay red on the branch until R6 brings it back. BACKLOG #40 raises them back.
+
+## 2026-12-17: R6, switched back on one at a time (quick soak 11/11 after each)
+| Step | Within 15 min | Median | Ships vs main: three-crane / breakdown |
+|---|---|---|---|
+| R4/R5 (all off) | 73% | 10.4 | +3.9 / +4.9 |
+| + convoys | 77% | 11.0 | +4.4 / −1.4 |
+| + fixed-tractor fairness | 72% | 11.0 | +4.4 / +1.4 |
+| + yard feed limit | 72% | 11.0 | +4.4 / +1.4 |
+- Convoys win the breakdown ship back. Fairness makes the breakdown forecast pessimistic (mean +9 min: the forecast doesn't see how much faster shared fixed tractors finish). The feed limit hardly moves anything.
+- Three-crane is the main miss (median 12.7 min, mostly optimistic, ships 4.4 min slower than main) in every step: something since R4 the forecast doesn't model. The gate stays red (owner's choice) until BACKLOG #40 fixes it.

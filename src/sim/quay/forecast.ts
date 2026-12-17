@@ -14,10 +14,10 @@ import { MIN_SAVING } from './supervisor';
 
 /**
  * The yard feed limit (BACKLOG #37): a yard zone's reach stacker hands out at most one export box per FEED_SECONDS, so
- * when the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. Off until
- * RAIL_REWORK_PLAN step R6 switches it on (with convoys and fixed-tractor fairness).
+ * when the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail
+ * rework R6.
  */
-export const FEED_LIMIT = false;
+export const FEED_LIMIT = true;
 /** A reach stacker's standard cycle per export box: dig out, carry, set on a chassis (SIMPLIFIED, A-040: 2 × 55 s manoeuvre, lock/unlock, ~30 s travel and hoist). */
 export const FEED_SECONDS = 150;
 
