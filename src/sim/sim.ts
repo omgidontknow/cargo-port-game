@@ -23,6 +23,8 @@ const ewma = (avg: number, x: number) => avg + 0.2 * (x - avg);
 /** Wait reason while a crane in convoy closes up to its spot behind the one ahead. */
 /** Most tractors out on the quay for one crane (several cranes): one under it, two queued. INVENTED (A-041). */
 const RELEASED = 3;
+/** A crane waiting its turn on the rail this long lets its tractors go (s). INVENTED (A-041). */
+const HOLD_GRACE = 5 * 60;
 const CLOSE_UP = 'closing up behind the crane ahead';
 /** The rail rules' settings (RAIL_RULES.md; R8 "setting off behind" is the CONVOY switch). */
 export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: false };
@@ -1310,6 +1312,41 @@ export class Sim {
     }
   }
 
+  /**
+   * A crane broken down, or waiting its turn on the rail longer than HOLD_GRACE, lets go of the tractors already out on
+   * the quay for it (owner, R6; as a control room would, A-041): empty ones are freed for other cranes, loaded ones go
+   * back to the holding area and wait there. Its release order is rewound so it asks for them again, in order, once
+   * it can work. Its current move's tractor stays. Waits a tick if one is still driving out of the holding area.
+   */
+  private releaseTractors(cr: Crane): void {
+    const heldLong = this.railHeld(cr) && cr.railT !== null && this.t - cr.railT >= HOLD_GRACE;
+    if (cr.downUntil < 0 && !heldLong) return;
+    const out = this.tractors.filter((t) => t.wi >= 0 && t.wi !== cr.wi && (t.leg === 'toCrane' || t.leg === 'atCrane')
+      && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0 && this.wis[t.wi].order <= cr.releasedThrough);
+    if (!out.length || out.some((t) => this.wis[t.wi].order > cr.passedThrough)) return;
+    const loaded = out.filter((t) => this.wis[t.wi].kind !== 'DSCH');
+    const stands = this.layout.net.stands.filter((s) => s.kind === 'pool' && this.standFree(s.id));
+    if (stands.length < loaded.length) return;
+    const first = Math.min(...out.map((t) => this.wis[t.wi].order));
+    for (const t of out) {
+      const wi = this.wis[t.wi];
+      t.decided = -1; t.waitReason = null;
+      if (wi.kind === 'DSCH') {
+        wi.tractor = -1; if (wi.status === 'ASSIGNED') wi.status = 'PLANNED';
+        delete this.held[t.id];
+        t.wi = -1;
+        this.setLeg(t, 'idle');
+      } else {
+        const st = stands.shift()!;
+        this.bookStand(t, st.id);
+        this.routeTo(t, st.link, st.stopS);
+        if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane');
+      }
+    }
+    cr.releasedThrough = cr.passedThrough = first - 1;
+    this.log('crane', `${cr.name} ${cr.downUntil >= 0 ? 'down' : 'waiting for the rail'}: ${out.length - loaded.length} empty tractor(s) freed, ${loaded.length} loaded sent back to holding`);
+  }
+
   private isFree(t: Tractor): boolean { return t.wi === -1 && (t.leg === 'inPool' || t.leg === 'idle'); }
 
   private routeDistance(t: Tractor, link: number): number {
@@ -1324,7 +1361,11 @@ export class Sim {
     this.serveYardQueue();
     const multi = this.cranes.length > 1;
     if (multi && this.tractorMode === 'fixed') this.updateFixed();
-    if (multi) for (const c of this.cranes) if (this.railHeld(c)) this.handBack(c);
+    if (multi) for (const c of this.cranes) {
+      if (!this.railHeld(c) && c.downUntil < 0) continue;
+      this.handBack(c);
+      this.releaseTractors(c);
+    }
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
