@@ -210,14 +210,15 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // A load starting: when can the yard have its box here (its own cycle's second half runs after the box arrives)?
     sim.cranes.forEach((_, k) => { const it = items[k][idx[k]]; if (working[k] && frac[k] === 0 && it.ready === -Infinity) it.ready = feedReady(it, t) + it.floor / 2; });
     const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
-    const speed = fixedSizes ? 1 : nNow / Math.max(1, nw);
-    // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't.
-    const dur = (it: Item) => it.floor + Math.max(0, it.work - it.floor) / speed;
+    // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't. (Tried in R6:
+    // scaling by each crane's measured need, as the sim's cap does. It made the forecast worse; see decisions.md.)
+    const speed = (_k: number) => (fixedSizes ? 1 : nNow / Math.max(1, nw));
+    const dur = (it: Item, k: number) => it.floor + Math.max(0, it.work - it.floor) / speed(k);
     let dt = Infinity;
     sim.cranes.forEach((_, k) => {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);
       if (move[k]) dt = Math.min(dt, Math.abs(move[k]!.to - x[k]) / move[k]!.v);
-      if (working[k]) { const it = items[k][idx[k]]; dt = Math.min(dt, frac[k] < 1 ? (1 - frac[k]) * dur(it) : it.ready - t); }
+      if (working[k]) { const it = items[k][idx[k]]; dt = Math.min(dt, frac[k] < 1 ? (1 - frac[k]) * dur(it, k) : it.ready - t); }
     });
     if (!Number.isFinite(dt)) break;
     sim.cranes.forEach((_, k) => {
@@ -229,7 +230,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       if (!working[k]) return;
       const it = items[k][idx[k]];
       const chip = startOf(k, t);
-      frac[k] = Math.min(1, frac[k] + dt / dur(it));
+      frac[k] = Math.min(1, frac[k] + dt / dur(it, k));
       if (frac[k] >= 1 - 1e-9 && t + dt < it.ready - 1e-6) {
         // Its own work is done but the yard hasn't fed the box yet: a wait on the yard (FEED_LIMIT).
         const f = plans[k].feed[plans[k].feed.length - 1];
