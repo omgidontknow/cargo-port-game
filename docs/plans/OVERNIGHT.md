@@ -3,15 +3,21 @@
 > Code word: **"lights out"**. Say it and I start this plan on whatever `main` is at that moment, so changes made before bed are included.
 > Owner, 2026-12-16: soaks keep finding old bugs; clear out residual problems before step C, without slowing day work.
 
-## Before the code word (done during the evening)
+## Before the code word (built 2026-12-16)
 - **Soak in CI** (agreed option 3):
   - a quick soak locally (a few seeds plus every regression seed), about 3–5 min;
-  - the full soak (20 seeds × 7 days) as a parallel CI job on every push to `main` and on the session branch;
+  - the full soak (20 seeds × 7 days, stress, honesty gate, regression seeds) as the **Soak** workflow, one job per file in parallel, on every push;
   - a merge of a `src/sim` change waits for CI's full soak.
-- **Deep sweep workflow** (`.github/workflows/sweep.yml`, manual and weekly):
+- **Deep sweep workflow** (`.github/workflows/sweep.yml`, manual and weekly; `npm run sweep` runs one shard):
   - about 200 seeds × 7 days over every quay and yard scenario, heavy fuzz (bay moves anywhere, breakdowns, holds), sharded into parallel jobs;
   - each failure reported with scenario, seed, game time and violation.
 - **Regression seeds** (`tests/regressions.ts`): every seed that ever failed, run by the quick soak and CI.
+
+## Carried in (2026-12-16 evening): the held batch
+The branch holds #35, #36, #22, #24, the "Why this box?" note, soak in CI and rail fixes, not yet on main. Blocked:
+- convoys off: heavy fuzz still finds 3 h rail blocks (soak-cranes seed 21 at fuzz ×4), and the forecast gate sits at 79% (needs 80%);
+- convoys on: the rail is clean but the forecast gate fails (71%): the forecast doesn't see the end-of-ship yard feed limit (BACKLOG #37).
+Overnight, first: build #37, make the rail clean with convoys on (seed 21 heavy fuzz becomes a regression seed first), switch convoys and fixed-tractor fairness back on, then merge only if everything is green. The sweep then runs on that.
 
 ## After the code word (overnight, in this order)
 1. **Freeze point.** Note `main`'s ref. Everything below runs against it on a new branch.

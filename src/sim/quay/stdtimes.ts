@@ -24,6 +24,9 @@ export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, 
 /** Prior own-cycle seconds per move, no waiting (INVENTED, A-036: about the sim's crane-only cycle). */
 export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 105, LOAD_DECK: 95, LOAD_HOLD: 110, HATCH: 120 };
 
+/** Prior wait per move per crane working: the standard time's waiting part, as if two cranes were working (INVENTED, A-036). */
+export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_HOLD: 10, LOAD_DECK: 32.5, LOAD_HOLD: 60, HATCH: 7.5 };
+
 /** The prior standard time counts as this many moves (INVENTED, A-036). */
 export const PRIOR_WEIGHT = 10;
 
@@ -41,11 +44,20 @@ export class StdTimes {
   own: Record<MoveCat, number> = { ...OWN_PRIOR };
   nOwn: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
 
-  observe(w: Pick<WI, 'kind' | 'deck'>, seconds: number, crane = -1, waited = 0): void {
+  /**
+   * Waiting per move, per crane working at the time (R6 forecast fix): cranes working together share the tractors and
+   * the yard, so a move's wait grows with how many cranes are working. The forecast multiplies this back up by the
+   * cranes it expects working at that point (SIMPLIFIED, A-036: waits taken as proportional to cranes working).
+   */
+  waitPer: Record<MoveCat, number> = { ...WAIT_PER_PRIOR };
+  nWait: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
+
+  observe(w: Pick<WI, 'kind' | 'deck'>, seconds: number, crane = -1, waited = 0, cranesWorking = 1): void {
     if (!(seconds > 0) || !Number.isFinite(seconds)) return;
     const c = moveCat(w);
     const own = seconds - waited;
     // The prior counts as PRIOR_WEIGHT moves, so a few slow first moves don't swing the estimate.
+    if (waited >= 0 && own > 0) { this.nWait[c]++; this.waitPer[c] += (waited / Math.max(1, cranesWorking) - this.waitPer[c]) / Math.min(this.nWait[c] + PRIOR_WEIGHT, 60); }
     if (own > 0) { this.nOwn[c]++; this.own[c] += (own - this.own[c]) / Math.min(this.nOwn[c] + PRIOR_WEIGHT, 60); }
     if (crane >= 0) {
       const r = Math.max(0.5, Math.min(3, seconds / this.mean[c]));
@@ -58,7 +70,7 @@ export class StdTimes {
   /** A copy (the planner's snapshot: see Sim.planTimes). */
   clone(): StdTimes {
     const c = new StdTimes();
-    c.mean = { ...this.mean }; c.n = { ...this.n }; c.own = { ...this.own }; c.nOwn = { ...this.nOwn }; c.pace = [...this.pace];
+    c.mean = { ...this.mean }; c.n = { ...this.n }; c.own = { ...this.own }; c.nOwn = { ...this.nOwn }; c.pace = [...this.pace]; c.waitPer = { ...this.waitPer }; c.nWait = { ...this.nWait };
     return c;
   }
 
@@ -66,6 +78,9 @@ export class StdTimes {
 
   /** A crane's own cycle for a move (no waiting). */
   ownOf(w: Pick<WI, 'kind' | 'deck'>): number { return this.own[moveCat(w)]; }
+
+  /** Expected waiting per move for each crane working (see waitPer). */
+  waitOf(w: Pick<WI, 'kind' | 'deck'>): number { return this.waitPer[moveCat(w)]; }
 
   /** A crane's expected seconds for a move: the standard time at its recent pace. */
   forCrane(w: Pick<WI, 'kind' | 'deck'>, crane: number): number { return this.mean[moveCat(w)] * (this.pace[crane] ?? 1); }

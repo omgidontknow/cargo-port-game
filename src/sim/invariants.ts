@@ -1,8 +1,13 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from './sim';
+import { CRANE_GAP, RAIL_MAX, RAIL_MIN, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
 import { posRange } from './quay/forecast';
+
+/** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
+const stoppedAt = new WeakMap<object, number>();
+/** When each crane was last seen stopped (broken down or waiting its turn on the rail), per sim. */
+const craneStoppedSeen = new WeakMap<object, number[]>();
 
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
@@ -16,6 +21,9 @@ export interface InvariantOptions {
 }
 
 export const DEFAULT_INVARIANTS: InvariantOptions = { maxTrafficWait: 10 * 60, maxStall: 15 * 60, geometry: true };
+
+/** Since when each crane has waited its turn with no real reason, per sim (the rail early warning). */
+const stuckSeen = new WeakMap<object, Map<number, number>>();
 
 /** When the checker first saw each crane idle, per sim (for the rail-wait check). */
 const idleSeen = new WeakMap<object, Map<number, number>>();
@@ -87,8 +95,20 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   for (let k = 1; k < sim.cranes.length; k++) {
     const a = sim.cranes[k - 1], b = sim.cranes[k];
     if (b.x - a.x < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} only ${(b.x - a.x).toFixed(1)} m apart`);
-    if (Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
+    // In convoy (BACKLOG #26) the follower's move overlaps where the leader is now; where they stop must not.
+    const convoy = a.convoy === b.id && b.target > b.x || b.convoy === a.id && a.target < a.x;
+    if (convoy ? b.target - a.target < CRANE_GAP - 0.01 : Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
   }
+  // Fix 4 (RAIL_RULES §1): a crane that has started Working a position may gantry anywhere in it, so its neighbours keep
+  // G from the whole position (a crane still closing up behind a leader, R8, is exempt: R8 keeps it G back).
+  sim.cranes.forEach((cr, i) => {
+    if (!cr.railPos || cr.railMove?.kind === 'behind') return;
+    const nx = sim.railView(cr).next;
+    if (!nx || `${nx.lo}|${nx.hi}` !== cr.railPos) return;
+    const a = sim.cranes[i - 1], b = sim.cranes[i + 1];
+    if (a && nx.lo - a.x < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} within ${(nx.lo - a.x).toFixed(1)} m of ${cr.name}'s bay position (fix 4)`);
+    if (b && b.x - nx.hi < CRANE_GAP - 0.01) errs.push(`rail: ${b.name} within ${(b.x - nx.hi).toFixed(1)} m of ${cr.name}'s bay position (fix 4)`);
+  });
   // A rail wait is real while the other crane works or is broken down; waiting on an idle crane, or on each other, is a bug.
   // "Idle" counts from when the checker first saw the blocker idle: the waiting crane re-checks the rail on its next
   // tick, so a blocker that finishes its last move this tick is not yet a bug.
@@ -105,8 +125,38 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (b.railWait?.by === cr.id && waited > 120 && sim.t - b.railWait.since > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
   }
+  // Early warning (rail rework R5, owner: "why wait an hour for a crane not broken and with nothing in the way"):
+  // every crane waiting its turn follows the chain of who it waits for. The wait is real only if the chain ends at a
+  // crane that is Stopped (broken, held, not here), Working or Moving. A chain that ends anywhere else (an idle crane,
+  // nobody, a loop) for 15 min means a rule or its wiring is broken: name the crane now, not a tractor 3 h later.
+  let stuckAt = stuckSeen.get(sim);
+  if (!stuckAt) { stuckAt = new Map(); stuckSeen.set(sim, stuckAt); }
+  const orders = sim.railOrders;
+  const realWait = (i: number): boolean => {
+    const seen = new Set<number>([i]);
+    let cur = i;
+    for (;;) {
+      const r = orders[cur]?.reason;
+      const next = !r || r.k === 'impossible' ? -1 : r.k === 'aside' ? r.for : r.by;
+      if (next < 0 || seen.has(next)) return false;
+      const st = orders[next]?.state;
+      if (st === 'stopped' || st === 'working' || st === 'moving') return true;
+      seen.add(next); cur = next;
+    }
+  };
+  for (const cr of sim.cranes) {
+    const o = orders[cr.id];
+    const waitingOnRail = !cr.program || cr.program.current?.label === 'wait for rail';
+    const stuck = !!o && o.T !== null && o.state === 'free' && waitingOnRail && !realWait(cr.id);
+    if (!stuck) { stuckAt.delete(cr.id); continue; }
+    if (!stuckAt.has(cr.id)) stuckAt.set(cr.id, sim.t);
+    const f = sim.t - stuckAt.get(cr.id)!;
+    if (f > 15 * 60) errs.push(`rail: ${cr.name} waiting its turn ${(f / 60).toFixed(0)} min with nothing broken down, working or moving in its way (${o.granted ? 'granted' : 'not granted'}${o.reason ? `, reason ${o.reason.k}` : ''}: R4/R5)`);
+  }
+  // G5 (RAIL_RULES): no crane ever asks for a position the rail can't give it.
+  sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (R5a)`); });
   // Split (step B): every bay is within the crane's reach on the rail. (Any order of bays is allowed; that cranes
-  // never wait for each other for good is the rail check above: cranes take turns, see Sim.railYields.)
+  // never wait for each other for good is the rail check above: cranes take turns, see src/sim/quay/rail.ts.)
   const sc = sim.calls[sim.activeCall];
   if (sc && sc.status === 'working' && sim.cranes.length > 1 && sim.tick % 20 === 0) {
     const n = sim.cranes.length;
@@ -134,10 +184,46 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (h !== undefined && h !== v.id) return h;
     return -2; // the cell was freed later in this same tick (its owner moved on): it is taken on the next tick
   };
+  // Queue room (owner, R6): every bay of the ship alongside leaves room in the lane, before the shared road, for the
+  // queue limit of tractors (computed from the limit, tractor length and gap, so it follows any change to them).
+  if (sim.cranes.length > 1) {
+    const call = sim.calls[sim.activeCall];
+    if (call && call.x === call.berthX) {
+      const need = queueRoomNeeded();
+      for (let b = 0; b < call.bays.length; b++) {
+        const room = call.berthX + call.bays[b].dx - sim.layout.serviceStartX + TRACTOR_LENGTH / 2;
+        if (room < need - 1e-6) { errs.push(`queue room: bay ${b} of ${call.name} leaves ${room.toFixed(1)} m, ${need.toFixed(1)} m needed`); break; }
+      }
+    }
+  }
+  // Safe spot (rail rework R6): with several cranes, no tractor waits on the shared road (outside its crane's lane and
+  // the holding area) behind a tractor bound for the same crane: it was let out with nowhere to wait.
+  if (sim.cranes.length > 1) {
+    const lanes = new Set(sim.cranes.map((c) => c.lane));
+    for (const t of sim.tractors) {
+      const v = t.veh;
+      if (t.leg !== 'toCrane' || !v.blockedBy || v.blockedBy.startsWith('release') || sim.t - v.blockedSince < 120) continue;
+      const cur = tr.currentLink(v);
+      if (lanes.has(cur) || sim.layout.poolStandLinks.has(cur)) continue;
+      const b = blocker(v), bt = b >= 0 ? sim.tractors[b] : undefined;
+      if (bt && bt.wi >= 0 && t.wi >= 0 && sim.wis[bt.wi].crane === sim.wis[t.wi].crane)
+        errs.push(`safe spot: ${t.name} queued on the shared road for ${sim.cranes[sim.wis[t.wi].crane].name} (${v.blockedBy})`);
+    }
+  }
+  const lastStopped = craneStoppedSeen.get(sim) ?? sim.cranes.map(() => -Infinity);
+  craneStoppedSeen.set(sim, lastStopped);
+  sim.cranes.forEach((c, k) => { if (sim.craneStopped(c)) lastStopped[k] = sim.t; });
   for (const v of tr.vehicles) {
     if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
     const waited = sim.t - v.blockedSince;
-    if (waited > opt.maxTrafficWait * 18) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
+    // A tractor queued in its own crane's lane while that crane is stopped (broken down, or waiting its turn on the
+    // rail) waits as long as the crane does: the rail and stall checks watch the crane (rail rework R6).
+    const own = v.id < sim.tractors.length ? sim.tractors[v.id] : undefined;
+    const ownCrane = own && own.wi >= 0 && (own.leg === 'toCrane' || own.leg === 'atCrane') ? sim.cranes[sim.wis[own.wi].crane] : undefined;
+    // Once the crane goes again, the queue's wait counts from then (seed 150: a crane granted the rail after 3 h).
+    const inLane = !!ownCrane && tr.currentLink(v) === ownCrane.lane;
+    const counted = inLane && lastStopped[ownCrane!.id] >= v.blockedSince ? sim.t - lastStopped[ownCrane!.id] : waited;
+    if (counted > opt.maxTrafficWait * 18) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
     const seen = new Set<number>([v.id]);
     let cur = v, cycle = false, end = v, freed = false;
     for (let i = 0; i < 200; i++) {
@@ -158,10 +244,15 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     }
   }
   const call = sim.calls[sim.activeCall];
-  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too.
+  // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
+  // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
-  if (call && call.status === 'working' && !sim.cranes.every((c) => stopped(c)) && sim.t - sim.lastProgressT > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - sim.lastProgressT).toFixed(0)}s`);
+    !c.active || c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+  // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
+  const allStopped = sim.cranes.every((c) => stopped(c));
+  if (allStopped) stoppedAt.set(sim, sim.t);
+  const since = Math.max(sim.lastProgressT, stoppedAt.get(sim) ?? -Infinity);
+  if (call && call.status === 'working' && !allStopped && sim.t - since > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - since).toFixed(0)}s`);
 
   // 5. Stands: a booked stand is booked by a tractor that is there or going there.
   for (const st of net.stands) {

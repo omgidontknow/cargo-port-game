@@ -9,3 +9,4 @@ coverage/
 tmp/
 site/
 test-results/
+sweep-results/

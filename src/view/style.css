@@ -131,6 +131,14 @@ table.tx td { white-space: normal; }
 .jobs .job.f-exp { border-left: 4px solid #e69f00; background: linear-gradient(90deg, rgba(230,159,0,.10), rgba(230,159,0,0) 60%), #1f2830; }
 .jobs .job.done.f-imp, .jobs .job.done.f-exp { border-left-style: solid; }
 .jobs .job.f-imp.on, .jobs .job.f-exp.on { background-color: #24445a; background-image: none; }
+/* Drop vs collect at a glance (owner, BACKLOG #24): what the vehicle needs from you; the box's flow is the small square. */
+.jobs .job.k-drop { border-left: 4px solid #009e73; background: linear-gradient(90deg, rgba(0,158,115,.13), rgba(0,158,115,0) 60%), #1f2830; }
+.jobs .job.k-collect { border-left: 4px solid #f0e442; background: linear-gradient(90deg, rgba(240,228,66,.10), rgba(240,228,66,0) 60%), #1f2830; }
+.jobs .job.k-drop.on, .jobs .job.k-collect.on { background-color: #24445a; background-image: none; }
+.jobs .job .jk { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 0 5px; border-radius: 3px; margin-right: 2px; }
+.jobs .job.k-drop .jk { background: #009e73; color: #08130f; }
+.jobs .job.k-collect .jk { background: #f0e442; color: #1a1800; }
+.jobs .job i.b.fl { width: 10px; height: 10px; margin: 0 4px 0 2px; vertical-align: 0; }
 .jobs i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; vertical-align: -2px; font-size: 11px; font-weight: 700; margin: 0 2px; }
 #panel h3.jobsh { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }
 .yq { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 400; color: var(--dim); padding: 1px 8px; border: 1px dashed #4a4030; border-radius: 4px; }
@@ -372,6 +380,9 @@ i.b.dn { border-right: 5px solid #ff3348; }
 .due-now { color: #ff6b78; font-weight: 600; } .due-soon { color: #e7a6cb; } .due-later, .due-unknown { color: inherit; }
 .loads { margin: 2px 0 6px; font-size: 13px; }
 .loads i.lw { display: inline-block; min-width: 20px; text-align: center; font-style: normal; font-weight: 700; font-size: 12px; padding: 1px 4px; margin-right: 3px; border-radius: 3px; background: #e69f00; color: #111; opacity: .55; }
+.loads.serve span { margin-right: 10px; white-space: nowrap; }
+.loads.serve span.bad { color: #ff8f75; }
+.whybox { margin: 4px 0 2px; padding: 4px 8px; border-left: 3px solid #f0e442; font-size: 12px; line-height: 1.35; }
 .loads i.lw.soon { opacity: 1; box-shadow: inset -4px 0 0 #cc79a7; }
 .dues { display: grid; gap: 4px; }
 .dues .due { text-align: left; line-height: 1.4; font-size: 13px; border-left: 3px solid #cc79a7; }

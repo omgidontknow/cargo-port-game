@@ -5,11 +5,21 @@
  * Estimates use the terminal's standard times per kind of move plus an allowance for tractors bunching.
  */
 import type { Crane, Sim } from '../sim';
-import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from '../sim';
+import { CRANE_GAP, RAIL_CFG, RAIL_MAX, RAIL_MIN } from '../sim';
+import { railDecide, type RailCrane, type RailMove } from './rail';
 import type { VesselCall, WI } from '../types';
-import { baysAt, posLabel } from '../vessel';
-import { gantrySeconds, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
+import { baysAt, boxFeet, posLabel } from '../vessel';
+import { gantrySeconds, runCost, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
 import { MIN_SAVING } from './supervisor';
+
+/**
+ * The yard feed limit (BACKLOG #37): a yard zone's reach stacker hands out at most one export box per FEED_SECONDS, so
+ * when the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail
+ * rework R6.
+ */
+export const FEED_LIMIT = true;
+/** A reach stacker's standard cycle per export box: dig out, carry, set on a chassis (SIMPLIFIED, A-040: 2 × 55 s manoeuvre, lock/unlock, ~30 s travel and hoist). */
+export const FEED_SECONDS = 150;
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
@@ -25,6 +35,8 @@ export interface CranePlan {
   avail: number;
   /** Times it waits for a neighbour to clear the rail (cranes keep CRANE_GAP apart), and who it waits for. */
   waits: { start: number; end: number; by: number }[];
+  /** Times its loads wait on the yard feed (FEED_LIMIT), and which zone they come from. */
+  feed: { start: number; end: number; zone: number }[];
 }
 
 /** Remaining work instructions of a crane, in its order. */
@@ -52,13 +64,8 @@ export function availAt(sim: Sim, cr: Crane): number {
   return sim.t;
 }
 
-/** One step of a crane's plan: a move, or the gantry to a position. */
-interface Item { pos: number; work: number; floor: number; move: boolean }
-
-/** Cranes taking tractors now: working, not broken down, with work left. */
-function workingNow(sim: Sim): number {
-  return sim.cranes.filter((c) => c.active && !(c.downUntil >= 0 && sim.t < c.downUntil) && remaining(sim, c).length > 0).length;
-}
+/** One job of a crane's plan, at its position (bay x). */
+interface Item { pos: number; work: number; floor: number; wait: number; move: boolean; x: number; load: string | null; zone: number; ready: number }
 
 /**
  * Each crane's lane as it stands (the supervisor's or your split), position by position.
@@ -68,7 +75,7 @@ function workingNow(sim: Sim): number {
  */
 export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: number } | null, anticipate = false): CranePlan[] {
   const call = sim.calls[sim.activeCall];
-  if (!call || call.status !== 'working') return sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [] }));
+  if (!call || call.status !== 'working') return sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [], feed: [] }));
   const lists = sim.cranes.map((cr) => remaining(sim, cr));
   if (preview) movePreview(sim, lists, preview.pos, preview.to, preview.at);
   const plans = simulate(sim, lists);
@@ -103,103 +110,131 @@ export function forecastPlans(sim: Sim): CranePlan[] {
   return cranePlans(sim, null, true);
 }
 
-/** Event simulation of each crane's lists of instructions (see cranePlans). */
+/**
+ * Event simulation of each crane's lists of instructions (see cranePlans). The rail is the sim's own rules
+ * (src/sim/quay/rail.ts), applied at each event (a move or a job done, a crane back), not every tick (RAIL_RULES R9).
+ * SIMPLIFIED: gantry moves at the planner's average speed (gantrySeconds); setting off behind (R8) as a plain move.
+ */
 function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const call = sim.calls[sim.activeCall];
-  const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [] }));
-  // Items per crane, in order.
-  const items: Item[][] = sim.cranes.map((cr, k) => {
-    const out: Item[] = [];
-    let x = cr.x, last = -1;
-    for (const id of lists[k]) {
-      const w = sim.wis[id], pos = call.bays[w.bay].pos;
-      if (pos !== last) {
-        const r = posRange(call, pos), px = (r.lo + r.hi) / 2;
-        // A crane already at its position (mid-move) doesn't gantry again.
-        if (cr.wi !== id) { const g = gantrySeconds(Math.abs(px - x)); if (g > 0) out.push({ pos, work: g, floor: g, move: false }); }
-        x = px; last = pos;
-      }
-      const work = wiSeconds(sim, w, cr);
-      const own = sim.planTimes.ownOf(w) * (1 + ALLOWANCE);
-      out.push({ pos, work, floor: Math.min(work, cr.wi === id ? own * (work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : own), move: w.kind === 'DSCH' || w.kind === 'LOAD' });
-    }
-    return out;
-  });
-  // Pooled: a crane that is down or not here yet takes no tractors. Fixed: a crane keeps its tractors while it has work
-  // (down included); they are shared again only as cranes finish. Fixed with set numbers: no sharing at all.
-  const fixed = sim.tractorMode === 'fixed', fixedSizes = fixed && !!sim.fixedPlan;
-  const nNow = Math.max(1, fixed ? sim.cranes.filter((c) => c.active && lists[c.id].length > 0).length : workingNow(sim));
-  const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
-  // The rail (as the sim does it, REAL): a crane starting a new position needs its sweep and that position clear of
-  // every neighbour's held stretch by CRANE_GAP; otherwise it waits. A crane with no work left moves aside.
+  const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [], feed: [] }));
   const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
-  const held = sim.cranes.map((cr, k) => (cr.wi >= 0 && lists[k].length ? posRange(call, posOf(lists[k][0])) : { lo: cr.x, hi: cr.x }));
-  const xAt = sim.cranes.map((cr) => cr.x);
-  const curPos = sim.cranes.map((cr, k) => (cr.wi >= 0 && lists[k].length ? posOf(lists[k][0]) : -1));
-  const waitFrom = sim.cranes.map(() => -1), waitBy = sim.cranes.map(() => -1);
-  const blocker = (k: number, at: number): number => {
-    const it = items[k][idx[k]];
-    if (!it || it.pos === curPos[k] || frac[k] > 0) return -1;
-    const r = posRange(call, it.pos), lo = Math.min(xAt[k], r.lo), hi = Math.max(xAt[k], r.hi);
-    // Turn-taking as the sim does it (Sim.railYields): a crane that has waited longer, on whose side this one is, gets
-    // its stretch first; this one steps aside (to the edge of that stretch) and waits for it.
-    const myAge = waitFrom[k] < 0 ? Infinity : waitFrom[k];
-    for (let w = 0; w < sim.cranes.length; w++) {
-      if (w === k || waitFrom[w] < 0 || waitBy[w] < 0 || waitFrom[w] > myAge || (waitFrom[w] === myAge && w > k)) continue;
-      const dir = Math.sign(waitBy[w] - w);
-      if (Math.sign(k - w) !== dir || idx[w] >= items[w].length) continue;
-      const wr = posRange(call, items[w][idx[w]].pos), n = Math.abs(k - w);
-      const need = dir > 0 ? Math.max(wr.hi, xAt[w]) + n * CRANE_GAP : Math.min(wr.lo, xAt[w]) - n * CRANE_GAP;
-      if (dir > 0 ? lo < need : hi > need) {
-        if (dir > 0 ? xAt[k] < need : xAt[k] > need) { held[k] = { lo: need, hi: need }; xAt[k] = need; curPos[k] = -1; }
-        return w;
-      }
+  // The yard as the planner knows it: export boxes of each kind per zone; a booked box's zone (-1: already off the stack).
+  const stock = new Map<string, number[]>(), boundZone = new Map<number, number>();
+  const zones = sim.layout.block.zones.length;
+  if (FEED_LIMIT) for (const c of sim.containers.values()) {
+    if (c.outCall !== call.id) continue;
+    const z = c.loc.k === 'yard' ? sim.yard.zoneOfBay(c.loc.bay) : -1;
+    if (c.boundWi >= 0) { boundZone.set(c.boundWi, z); continue; }
+    if (z < 0) continue;
+    const key = `${c.wclass}|${boxFeet(c.iso)}`;
+    if (!stock.has(key)) stock.set(key, new Array(zones).fill(0));
+    stock.get(key)![z]++;
+  }
+  const zoneFree = new Array(zones).fill(sim.t);
+  /** The time the yard can have this load's box at the crane: the first zone free with a box of its kind. */
+  const feedReady = (it: Item, now: number): number => {
+    if (!FEED_LIMIT || !it.load) return -Infinity;
+    let z = it.zone;
+    if (z < 0) {
+      const st = stock.get(it.load);
+      if (!st) return -Infinity; // none in the yard: the sim waits for it too, but the planner can't say when
+      for (let k = 0; k < zones; k++) if (st[k] > 0 && (z < 0 || zoneFree[k] < zoneFree[z])) z = k;
+      if (z < 0) return -Infinity;
+      st[z]--; it.zone = z;
     }
-    for (let j = 0; j < sim.cranes.length; j++) {
-      if (j === k) continue;
-      const o = sim.cranes[j];
-      const down = o.active && plans[j].avail > at + 1e-9 && o.downUntil >= 0;
-      if (!down && (idx[j] >= items[j].length || !o.active && plans[j].avail > at + 1e-9)) continue; // done (moves aside) or not here yet
-      // Only a neighbour on the side it travels towards can hold it up: moving away never waits.
-      const east = (held[j].lo + held[j].hi) / 2 > xAt[k];
-      if (east !== (r.lo + r.hi) / 2 > xAt[k]) continue;
-      if (held[j].lo < hi + CRANE_GAP && held[j].hi > lo - CRANE_GAP) return j;
-    }
-    return -1;
+    // Tractors are sent a few moves ahead, so an idle zone can have about two boxes on their way already.
+    zoneFree[z] = Math.max(zoneFree[z], now - 2 * FEED_SECONDS) + FEED_SECONDS;
+    return zoneFree[z];
   };
-  let t = sim.t;
-  const startOf = (k: number, it: Item, at: number) => {
-    const p = plans[k];
+  // Work items per crane, in order (gantry moves come from the rail).
+  const items: Item[][] = sim.cranes.map((cr, k) => lists[k].map((id) => {
+    const w = sim.wis[id];
+    const work = wiSeconds(sim, w, cr);
+    const own = sim.planTimes.ownOf(w) * (1 + ALLOWANCE);
+    // A load not yet fetched draws a box of its kind from the yard (FEED_LIMIT); one already booked comes from its zone.
+    const bound = w.kind === 'LOAD' ? boundZone.get(w.id) : undefined;
+    const load = w.kind === 'LOAD' && bound !== -1 ? `${w.category}|${call.bays[w.bay].size}` : null;
+    // The move in hand: only what's left of it (its share of the standard time still to run).
+    const left = cr.wi === id ? Math.min(1, work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : 1;
+    const wait = w.kind === 'DSCH' || w.kind === 'LOAD' ? sim.planTimes.waitOf(w) * (1 + ALLOWANCE) * left : 0;
+    return { pos: posOf(id), work, floor: Math.min(work, own * left), wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
+  }));
+  // Cranes drawing on the tractors and the yard. Pooled: a crane that is down or not here yet takes none. Fixed: a crane
+  // keeps its tractors while it has work (down included). With set numbers the yard is still shared, so waits scale too.
+  const fixed = sim.tractorMode === 'fixed';
+  const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
+  // The rail state, starting from the sim's own (moves in progress and request times included).
+  const x = sim.cranes.map((cr) => cr.x);
+  const move: (RailMove & { v: number } | null)[] = sim.cranes.map((cr) => (cr.railMove ? { ...cr.railMove, v: speedFor(Math.abs(cr.railMove.to - cr.x)) } : null));
+  const T = sim.cranes.map((cr) => cr.railT);
+  // Fix 4: the position each crane is already Working ("lo|hi"), carried like T.
+  const worked = sim.cranes.map((cr) => cr.railPos?.split('|').map(Number) ?? null);
+  const same = (a: number[] | null, lo: number, hi: number) => !!a && Math.abs(a[0] - lo) < 0.01 && Math.abs(a[1] - hi) < 0.01;
+  const neverHere = sim.cranes.map((cr) => !cr.active && cr.joinAt < 0);
+  const waitFrom = sim.cranes.map(() => -1), waitBy = sim.cranes.map(() => -1);
+  const startOf = (k: number, at: number) => {
+    const p = plans[k], it = items[k][idx[k]];
     let chip = p.chips[p.chips.length - 1];
     if (!chip || chip.pos !== it.pos) { chip = { pos: it.pos, label: posLabel(call, it.pos), start: at, end: at, moves: 0 }; p.chips.push(chip); }
     return chip;
   };
+  let t = sim.t;
   for (let guard = 0; guard < 20000; guard++) {
-    const ready = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail <= t + 1e-9);
-    const by = sim.cranes.map((_, k) => (ready[k] ? blocker(k, t) : -1));
-    // Everyone ready is waiting on someone: a jam the sim's own order of play would break; let the first go.
-    if (ready.some(Boolean) && ready.every((r, k) => !r || by[k] >= 0) && sim.cranes.every((_, k) => ready[k] || idx[k] >= items[k].length || plans[k].avail === Infinity)) by[by.findIndex((b) => b >= 0)] = -1;
-    const working = ready.map((r, k) => r && by[k] < 0);
-    sim.cranes.forEach((_, k) => {
-      if (by[k] >= 0 && waitFrom[k] < 0) { waitFrom[k] = t; waitBy[k] = by[k]; }
-      if (by[k] < 0 && waitFrom[k] >= 0) { if (t > waitFrom[k] + 1) plans[k].waits.push({ start: waitFrom[k], end: t, by: waitBy[k] }); waitFrom[k] = -1; }
-      if (working[k] && frac[k] === 0) { const it = items[k][idx[k]]; if (it.pos !== curPos[k]) { const r = posRange(call, it.pos); held[k] = r; xAt[k] = (r.lo + r.hi) / 2; curPos[k] = it.pos; } }
+    const view: RailCrane[] = sim.cranes.map((cr, k) => {
+      const it = items[k][idx[k]];
+      const r = it ? posRange(call, it.pos) : null;
+      const out = plans[k].avail > t + 1e-9;
+      const stop = neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
+      return { x: x[k], next: r && it ? { lo: r.lo, hi: r.hi, x: it.x } : null, stop, move: move[k], T: T[k], started: !!r && same(worked[k], r.lo, r.hi) };
     });
+    const orders = railDecide(view, t, RAIL_CFG);
+    const working = sim.cranes.map(() => false);
+    sim.cranes.forEach((_, k) => {
+      const o = orders[k], nx = view[k].next;
+      T[k] = o.T;
+      worked[k] = o.state === 'working' && nx ? [nx.lo, nx.hi] : null;
+      if (o.move && !move[k]) {
+        move[k] = { ...o.move, v: speedFor(Math.abs(o.move.to - x[k])) };
+        if (o.move.kind !== 'aside' && items[k][idx[k]]) startOf(k, t); // the chip starts with the gantry to it
+      } else if (!o.move && move[k]) move[k] = null; // a move aside withdrawn (R6): it stops
+      working[k] = o.state === 'working' && !move[k] && idx[k] < items[k].length;
+      const r = o.reason;
+      const waits = !!r && r.k !== 'aside' && r.k !== 'impossible' && !move[k];
+      if (waits && waitFrom[k] < 0) { waitFrom[k] = t; waitBy[k] = r.by; }
+      if (!waits && waitFrom[k] >= 0) { if (t > waitFrom[k] + 1) plans[k].waits.push({ start: waitFrom[k], end: t, by: waitBy[k] }); waitFrom[k] = -1; }
+    });
+    // A load starting: when can the yard have its box here (its own cycle's second half runs after the box arrives)?
+    sim.cranes.forEach((_, k) => { const it = items[k][idx[k]]; if (working[k] && frac[k] === 0 && it.ready === -Infinity) it.ready = feedReady(it, t) + it.floor / 2; });
     const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
-    const waiting = sim.cranes.map((_, k) => idx[k] < items[k].length && plans[k].avail > t + 1e-9 ? plans[k].avail : Infinity);
-    if (!nw && waiting.every((x) => x === Infinity)) break;
-    const speed = fixedSizes ? 1 : nNow / Math.max(1, nw);
-    // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't.
-    const dur = (it: Item) => it.floor + Math.max(0, it.work - it.floor) / speed;
-    let dt = Math.min(...waiting) - t;
-    sim.cranes.forEach((_, k) => { if (working[k]) dt = Math.min(dt, (1 - frac[k]) * dur(items[k][idx[k]])); });
+    // Only the waiting part of a move scales; its own cycle doesn't. (Tried in R6: scaling by each crane's measured
+    // need, as the sim's cap does. It made the forecast worse; see decisions.md.)
+    // R6 forecast fix: a move is the crane's own cycle plus its wait for tractors and the yard, which grows with the
+    // cranes working at that point (StdTimes.waitPer), not the all-cranes average of the busy middle of the ship.
+    const dur = (it: Item, _k: number) => it.floor + it.wait * Math.max(1, nw);
+    let dt = Infinity;
+    sim.cranes.forEach((_, k) => {
+      if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);
+      if (move[k]) dt = Math.min(dt, Math.abs(move[k]!.to - x[k]) / move[k]!.v);
+      if (working[k]) { const it = items[k][idx[k]]; dt = Math.min(dt, frac[k] < 1 ? (1 - frac[k]) * dur(it, k) : it.ready - t); }
+    });
     if (!Number.isFinite(dt)) break;
     sim.cranes.forEach((_, k) => {
+      const m = move[k];
+      if (m) {
+        const d = m.to - x[k], step = m.v * dt;
+        if (Math.abs(d) <= step + 1e-6) { x[k] = m.to; move[k] = null; } else x[k] += Math.sign(d) * step;
+      }
       if (!working[k]) return;
       const it = items[k][idx[k]];
-      const chip = startOf(k, it, t);
-      frac[k] += dt / dur(it);
-      if (frac[k] >= 1 - 1e-9) {
+      const chip = startOf(k, t);
+      frac[k] = Math.min(1, frac[k] + dt / dur(it, k));
+      if (frac[k] >= 1 - 1e-9 && t + dt < it.ready - 1e-6) {
+        // Its own work is done but the yard hasn't fed the box yet: a wait on the yard (FEED_LIMIT).
+        const f = plans[k].feed[plans[k].feed.length - 1];
+        if (f && f.zone === it.zone && Math.abs(f.end - (t + dt)) < 1e-6) f.end = it.ready; else plans[k].feed.push({ start: t + dt, end: it.ready, zone: it.zone });
+      }
+      if (frac[k] >= 1 - 1e-9 && t + dt >= it.ready - 1e-6) {
         chip.end = t + dt;
         if (it.move) chip.moves++;
         idx[k]++; frac[k] = 0;
@@ -207,9 +242,15 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       }
     });
     t += dt;
+    if (sim.cranes.every((_, k) => idx[k] >= items[k].length)) break;
   }
+  // A crane still waiting at the end (blocked for good, or the guard ran out): its work never finishes.
+  sim.cranes.forEach((_, k) => { if (idx[k] < items[k].length) plans[k].end = Infinity; });
   return plans;
 }
+
+/** The planner's average gantry speed over a move of d metres (m/s). */
+function speedFor(d: number): number { return d < 0.01 ? 1 : d / gantrySeconds(d); }
 
 /** What-if (the drag preview): move a position's instructions to crane `to`, keeping its run west to east. View-safe: copies only. */
 function movePreview(sim: Sim, lists: number[][], pos: number, to: number, at?: number): void {
@@ -238,7 +279,7 @@ function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): 
     groups = cranes.map((c) => given.get(c.id)!.filter((p) => byPos.has(p)));
   } else {
     const { cranes: cs, specs, positions } = splitProblem(sim, true, true);
-    const res = splitPositions(specs, positions);
+    const res = waitAwareSplit(sim, cur, cs, specs, positions);
     if (!Number.isFinite(res.finish)) return null;
     cranes = cs; groups = res.groups;
   }
@@ -260,7 +301,8 @@ export function lastBox(plans: CranePlan[]): number {
 /** The split problem as a planner sees it now: working cranes, positions with work left, what can't move. */
 export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false): { cranes: Crane[]; specs: SplitCrane[]; positions: SplitPos[] } {
   const call = sim.calls[sim.activeCall];
-  const cranes = sim.cranes.filter((c) => c.active || (withJoining && c.joinAt >= 0));
+  // A joining crane is in the split when asked for, or when it already holds bays (parked in the way, see Sim.startWork).
+  const cranes = sim.cranes.filter((c) => c.active || (c.joinAt >= 0 && (withJoining || c.seqIdx < c.seq.length)));
   if (!call) return { cranes, specs: [], positions: [] };
   const n = sim.cranes.length;
   const specs: SplitCrane[] = cranes.map((cr) => {
@@ -268,7 +310,8 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
     let reachLo = RAIL_MIN + k * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - k) * CRANE_GAP;
     // A broken crane can't move out of the way: its neighbours can only reach up to a gap from it.
     for (const o of sim.cranes) {
-      if (ignoreDown || o === cr || !(o.downUntil >= 0 && sim.t < o.downUntil)) continue;
+      // So can a crane due to join later (parked where it is till then, RAIL_RULES TC8).
+      if (ignoreDown || o === cr || !(o.downUntil >= 0 && sim.t < o.downUntil || !o.active && o.joinAt >= 0)) continue;
       if (o.id < k) reachLo = Math.max(reachLo, o.x + CRANE_GAP * (k - o.id));
       else reachHi = Math.min(reachHi, o.x - CRANE_GAP * (o.id - k));
     }
@@ -276,7 +319,10 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
     // (A crane that has finished its run may go back west to help: nobody is working towards it.)
     const rest = remaining(sim, cr);
     const started = cr.seqIdx > 0 || cr.wi >= 0;
-    const minPos = started && rest.length ? call.bays[sim.wis[rest[0]].bay].pos : -Infinity;
+    // (Only while it works west to east: a run given east to west, to keep clear of a neighbour, has no such limit.)
+    const ps = rest.map((id) => call.bays[sim.wis[id].bay].pos);
+    const eastward = ps.every((p, i) => i === 0 || p >= ps[i - 1]);
+    const minPos = started && rest.length && eastward ? ps[0] : -Infinity;
     return { id: cr.id, x: cr.x, avail: availAt(sim, cr), reachLo, reachHi, minPos };
   });
   const work = new Map<number, { secs: number; owner: number }>();
@@ -296,8 +342,58 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
   return { cranes, specs, positions };
 }
 
-/** A fresh best split for the working cranes. */
+/** A fresh best split for the working cranes (rail waits counted). */
 export function bestSplit(sim: Sim): { cranes: Crane[]; result: SplitResult } {
   const { cranes, specs, positions } = splitProblem(sim);
-  return { cranes, result: splitPositions(specs, positions) };
+  return { cranes, result: waitAwareSplit(sim, sim.cranes.map((cr) => remaining(sim, cr)), cranes, specs, positions) };
+}
+
+/** Each crane's instructions if `groups` were given out now, ordered as Sim.applySplit orders them. */
+function splitLists(sim: Sim, cur: number[][], cranes: Crane[], groups: number[][]): number[][] {
+  const call = sim.calls[sim.activeCall];
+  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const byPos = new Map<number, number[]>();
+  for (const l of cur) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  const lists = cur.map((l) => l.slice());
+  cranes.forEach((cr, i) => {
+    const old = cur[cr.id], mine = new Set(groups[i].flatMap((p) => byPos.get(p) ?? []));
+    const untouched = (id: number) => sim.wis[id].tractor === -1 && sim.wis[id].status === 'PLANNED';
+    let cut = old.length;
+    while (cut > 0 && (!mine.has(old[cut - 1]) || untouched(old[cut - 1])) && old[cut - 1] !== cr.wi) cut--;
+    const head = old.slice(0, cut).filter((id) => mine.has(id)), inHead = new Set(head);
+    lists[cr.id] = head.concat(groups[i].flatMap((p) => byPos.get(p) ?? []).filter((id) => !inHead.has(id)));
+  });
+  return lists;
+}
+
+/**
+ * The split engine plans each crane's run on its own; neighbours working bays next to each other then wait on the
+ * rail (BACKLOG #35). So the planner also tries each cut point one position either way, and each crane working its
+ * run east to west, and keeps the split whose
+ * forecast (rail waits included) finishes first. The result's finish is that forecast, so it compares like for like
+ * with the lanes.
+ */
+function waitAwareSplit(sim: Sim, cur: number[][], cranes: Crane[], specs: SplitCrane[], positions: SplitPos[]): SplitResult {
+  const base = splitPositions(specs, positions);
+  if (!Number.isFinite(base.finish) || cranes.length < 2) return base;
+  const byPos = new Map(positions.map((p) => [p.pos, p]));
+  // Validity and the engine's own estimate, whatever the order a crane works its run in.
+  const cost = (gs: number[][]) => gs.map((g, i) => runCost(specs[i], i, [...g].sort((a, b) => a - b).map((p) => byPos.get(p)!)));
+  const cuts: number[][][] = [base.groups];
+  for (let i = 0; i + 1 < cranes.length; i++) {
+    const a = base.groups[i], b = base.groups[i + 1];
+    if (a.length) cuts.push(base.groups.map((g, k) => (k === i ? a.slice(0, -1) : k === i + 1 ? [a[a.length - 1], ...b] : g)));
+    if (b.length) cuts.push(base.groups.map((g, k) => (k === i ? [...a, b[0]] : k === i + 1 ? b.slice(1) : g)));
+  }
+  // Each with one crane working its run east to west instead (away from its east neighbour, say).
+  const cands: number[][][] = [];
+  for (const gs of cuts) { cands.push(gs); gs.forEach((g, i) => { if (g.length > 1) cands.push(gs.map((h, k) => (k === i ? [...h].reverse() : h))); }); }
+  let best = base.groups, bestEnd = Infinity;
+  cands.forEach((gs, n) => {
+    if (n > 0 && cost(gs).some((c) => c === Infinity)) return;
+    const end = lastBox(simulate(sim, splitLists(sim, cur, cranes, gs)));
+    // Keep the engine's own split unless another is clearly better (forecasts are estimates).
+    if (n === 0 ? end < bestEnd : end < bestEnd - MIN_SAVING) { best = gs; bestEnd = end; }
+  });
+  return { groups: best, ends: cost(best), finish: bestEnd };
 }

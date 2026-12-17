@@ -70,6 +70,17 @@ function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
   }
   const what = [...gets.entries()].map(([to, ps]) => `${ps.map((p) => posLabel(call, p)).join(', ')} to ${sim.cranes[to].name}`).join('; ');
   if (sim.splitOverride) {
+    // A crane joining under your split isn't left idle (BACKLOG #36): it takes its share; the rest of your split stays.
+    const share = why === 'join' && cr ? gets.get(cr.id) ?? [] : [];
+    const given = share.length ? sim.giveBays(cr!, share) : [];
+    if (given.length) {
+      const bays = given.map((p) => posLabel(call, p)).join(', ');
+      sim.lastSplitT = sim.t;
+      sim.splits.push({ t: sim.t, why, what: `${bays} to ${cr!.name}` });
+      sim.log('ops', `Supervisor: ${cr!.name} joins your split, takes ${bays}`);
+      sim.radio.announce('Supervisor', `${head} Your split stays; ${cr!.name} takes ${bays} so it isn't idle: ship ~${hhmm(lastBox(cranePlans(sim)))}.`, 'info', cr);
+      return;
+    }
     sim.radio.announce('Supervisor', `${head} I'd move ${what}: ship ~${hhmm(result.finish)}. Hand back the split?`, 'warn', cr);
     return;
   }

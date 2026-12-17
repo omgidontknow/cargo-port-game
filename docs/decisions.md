@@ -455,3 +455,86 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - The split invariant "each crane's bays west of its neighbour's" is gone (bays can now interleave); the rail invariant (two cranes waiting for each other > 2 min) is the guard, and the soak runs moves.
 - Compared with the quay demo (`demos/quay`): the demo also let you move anything; when a crane couldn't reach its bay it raised a "blocked" card (give the bay away, or let it wait). The main game keeps that radio call out for now and refuses nothing: the cranes take turns instead.
 - Found on the way, backlogged: the supervisor's split ignores rail waits; a crane joining under your split gets no bays.
+
+## 2026-12-16 · Before step C: split counts rail waits, joining crane under your split, convoy, yard cues (owner: "do 35, 36, 26, 22, 24")
+- **#35 Split counts rail waits.** The split engine (DP over contiguous runs) stays; the planner also tries each cut one position either way, and each crane working its run east to west, and keeps the split whose forecast (rail waits included) finishes first, only if it saves `MIN_SAVING` (5 min): forecasts are estimates, and a 1 min margin made one seed worse. Found on the way: the forecast placed a crane that is waiting on the rail at its next bay already, so it predicted no wait; fixed. A started crane's "west to east only" limit applies only while its run goes west to east. Over Three-crane seeds 1–6: one seed 104 → 1 min of rail waits, none worse.
+- **#36 Joining under your split.** The supervisor gives the joining crane the bays its best split would (untouched ones only) and leaves your other choices alone; the radio says so. Option "ask you by a radio call" left for step C's calls.
+- **#26 Convoy.** A crane may set off behind the one crane in its way if that crane is already on its way to a bay (a normal move, which nothing replaces mid-way), a gap ahead, moving the same way, and stops a gap beyond everything the follower needs. The follower's motion is held a gap behind; a "close up" step finishes the move once the leader stops. Yields never convoy (a yield can be re-targeted mid-way, which could stop the leader in front of its follower). The rail invariant checks where convoy pairs stop rather than their swept spans. REAL in principle (anti-collision keeps the distance); SIMPLIFIED (no acceleration matching).
+- **#22 / #24 Yard cues.** Teach the any-box-of-the-class rule where the player looks (under the strip, and "Why this box?" on a picked export collect), rather than drop the strip. No block-plan outline (owner: too much noise). REAL-ish: the TOS binds a box to the job at dispatch; SIMPLIFIED: our pick rule (fewest on top, nearest free TP, least busy machine). Jobs coloured by what the vehicle needs (drop / collect), not by flow (owner, 2026-12-15); flow stays as a small square. Colours from the Okabe–Ito set (bluish green, yellow).
+
+## 2026-12-16 · Soak in CI, regression seeds, deep sweep (owner: option 3; "don't compromise the effectiveness")
+- The full soak moves to its own CI workflow (**Soak**), one job per soak file in parallel, on every push; a `src/sim` change merges only when it is green. It is separate from **Checks** so the Pages deploy doesn't wait for it.
+- Locally, `npm run soak:quick`: every regression seed plus one 2-day heavy-fuzz run per soak scenario.
+- `tests/regressions.ts` keeps every run that ever failed (scenario, seed, fuzz, what broke); the quick soak and CI replay them all. A failure is added there before it is fixed.
+- **Deep sweep** (`.github/workflows/sweep.yml`): 200 runs × 7 days over the soak scenarios with fuzz ×4 (`fuzzRate`), 20 shards; by hand or weekly. Results per shard in the job summary and as artifacts. It drives the overnight plan (`docs/plans/OVERNIGHT.md`).
+- Nothing is checked less often than before: invariants still run every tick.
+
+## 2026-12-16 · Convoys and fixed-tractor fairness switched off until the forecast sees the yard feed limit
+- The CI soak's honesty gate failed with convoys on (71–75% of hour-out forecasts within 15 min; needs 80%). Cause: near the end of a ship the remaining exports often sit in one yard zone with one TP, so cranes crawl at the yard's pace, which the forecast doesn't model; convoys moved more runs' endings onto it. Also found: with fixed tractors the shared TP always went to the lowest-numbered crane (end crane idle 22 min); fixed by serving the crane with fewest tractors on its work, which also moved the gate.
+- Owner chose option B: merge with both off (`CONVOY`, `FAIR_FIXED` in sim.ts), switch them back on with BACKLOG #37 (forecast knows the yard feed limit). Gate with both off: 83% within 15 min, median 8.8 min.
+- With convoys off, regression seed soak-cranes 8 showed a false stall: STS1 and STS2 broken down and STS3 not yet on the quay (holding bays under your split, #36); the stall clock ran on through that and fired as STS3 arrived. The stall check now ignores a crane not yet on the quay, and its clock starts only once some crane could move.
+- CI soak then caught a rail starvation (soak-cranes seed 10, now a regression seed): a crane pushed aside the moment it finished a bay never got a place in the queue, and a stale move-aside kept it from claiming, so the cranes either side took turns for 3 h. Fixes: a crane keeps its waiting age (`railAge`) from when it first waited or was pushed aside with work left, until it finishes that job; a newer claimant waits rather than push a crane that has waited longer for its own bay; a move-aside ends once the claim it served is gone. Still SIMPLIFIED turn-taking (A-037 family): longest waiter first.
+
+## 2026-12-16 · Rail rules agreed (docs/plans/RAIL_RULES.md)
+- A working crane finishes its whole position before moving aside.
+- The oldest request gets the rail first. Step C adds a supervisor setting to favour the crane that sets the finish (BACKLOG #39).
+- A crane moves aside just clear of the stretch. No extra rule takes it further: its own request carries it to its next bay.
+- "Convoys" are renamed: they're independent moves that set off behind a crane moving the same way, keeping the gap. They are kept.
+- The rules are written as defined-term conditions with separate test cases, not examples (owner).
+
+
+## 2026-12-17: Rail rules amended with three fixes found by the tests
+The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.md deadlocked in 198 of 400 random worlds. Three holes, each with a minimal failing world (RAIL_RULES §8): claims of two granted requests touching (fix 1), the R6 own-position exception sending a crane where it can't go (fix 2), and a crane moving aside losing its order half way (fix 3). The owner agreed all three; they are in the rule text and on by default. `fixes: false` keeps the first text so the tests prove each fix is needed. With the fixes: 400 random worlds with stops and an exhaustive 2–4 crane grid finish with no gap break and no starvation.
+
+## 2026-12-17: R4, the sim and the forecast run on the rail module
+- The sim's own rail code (railClear, canFollow, railYields, railAge, …) is gone. Once a tick `railDecide` (src/sim/quay/rail.ts) says who moves; a crane's gantry waits for its order (railGo), a move-aside order becomes a move-aside program, a withdrawn order stops the crane where it is. The forecast steps the same module from the sim's real state (x, moves in progress, T), so the two can't disagree.
+- How the sim maps onto the rules: a crane's next position is the work item in hand, else the next in its order; a crane due to join is "not here yet" (Stopped); a crane not working this ship is idle (Free, can be moved aside). Broken down and held are Stopped.
+- A position reachable only past a parked joining crane goes to the nearest crane that can reach it (often the joiner); the split treats a joining crane like a down one for its neighbours' reach. Positions a crane can never work (R5a) are refused when a bay is moved.
+- Tractors go only to a crane that will use them soon: no request, or moving to its own bay, or granted and not waiting. Sending them to a crane waiting its turn parked them for hours (soak).
+- Wait reasons follow the chain to the root cause (a reserved crane that can't move aside names who stops it).
+- Rule fix 4 (soak seed 4, then a stricter test check): a crane starts Working a position only once its neighbours are G clear of the whole position. Owner agreed 2026-12-17; written into RAIL_RULES §1 Working and R1b.
+- Yard feed limit in the forecast (BACKLOG #37): one RS per zone feeds about one export box per FEED_SECONDS (150 s, A-040); built behind `FEED_LIMIT = false`, to be switched on with convoys (R6), one at a time.
+- Tractor cap also applies when only one crane is working (its need + 2): CI soak seed 6 (now a regression seed) queued all 12 tractors at the only working crane; it broke down as STS3 joined, and the queue jammed STS3's one tractor.
+- Honesty gate with R4 (convoys and feed limit off): median 9.8 min, 88% within 15 min, mean 2.5 min optimistic, 82% inside the ±. Passes.
+
+## 2026-12-17: R5, checks you can trust
+- Invariant unit tests (`tests/invariants.test.ts`): states that must pass (every crane broken down for 2 h; working cranes down while the third isn't on the quay yet; STS1 held an hour; the gap between ships) and must fail (cranes frozen with work: stall; two cranes 10 m apart; two tractors in one place; two cranes waiting for each other; a crane whose gantry never takes its order).
+- Rail early warning (invariants.ts): the crane with the oldest request, nothing Stopped or Working in its way, waiting on the rail for 15 min is a violation naming the crane. It replaces finding the same bug as a tractor blocked 3 h later.
+- Honesty gate: 20 seeds × 3 ships = 60 samples an hour out (was 24). Thresholds unchanged (median ≤ 10 min, ≥ 80% within 15, mean ≥ −6, ≥ 70% inside the ±; supervisor no more than 2 min slower than the even split). A miss fails only when clearly beyond noise (one-sided 5%: binomial for shares, sign test for the median, mean bound, paired by seed for the supervisor).
+- What the bigger gate shows: with 60 samples the forecast is below the old 24-sample numbers on main too (main: median 9.8, 75% within 15; branch: 10.4, 73%). Both pass as within noise. On the branch, three-crane and breakdown ships run about 2–5 min longer than on main (stricter turn-taking, fix 4); convoys come back in R6.
+
+## 2026-12-17: R5 additions (owner: "build it that way and do 1, 2 & 4"; gate option (a))
+- Rail early warning follows the chain of who each waiting crane waits for. Real only if it ends at a crane that is Stopped, Working or Moving; anything else (an idle crane, nobody, a loop) for 15 min is a violation naming the crane. Every waiting crane is covered, not only the oldest request.
+- Fix 4 checked in the game itself: once a crane has started a bay position, a neighbour within 20 m of the position's ends is a violation (a crane closing up behind a leader, R8, is exempt).
+- One-crane proof: 8 one-crane scenarios × 2 seeds × (no bot, good bot, fuzz bot), 8 h each, fingerprint every hour: all 384 identical to main. The rework touches only multi-crane play.
+- Ship-length guard in the gate: each scenario's ship time (supervisor, 20 seeds) against main before the rework (`tests/baselines/ship-durations.json`), paired by seed; fails if clearly more than 2 min slower. Now: uneven +0.5, three-crane +3.9, breakdown +4.9 min per ship (within the allowance at 95%).
+- Gate marks (option a): median ≤ 10.5 min, ≥ 75% within 15, strict. The branch misses 75% by one forecast (44/60); owner: keep 75% and let the gate stay red on the branch until R6 brings it back. BACKLOG #40 raises them back.
+
+## 2026-12-17: R6, switched back on one at a time (quick soak 11/11 after each)
+| Step | Within 15 min | Median | Ships vs main: three-crane / breakdown |
+|---|---|---|---|
+| R4/R5 (all off) | 73% | 10.4 | +3.9 / +4.9 |
+| + convoys | 77% | 11.0 | +4.4 / −1.4 |
+| + fixed-tractor fairness | 72% | 11.0 | +4.4 / +1.4 |
+| + yard feed limit | 72% | 11.0 | +4.4 / +1.4 |
+- Convoys win the breakdown ship back. Fairness makes the breakdown forecast pessimistic (mean +9 min: the forecast doesn't see how much faster shared fixed tractors finish). The feed limit hardly moves anything.
+- Three-crane is the main miss (median 12.7 min, mostly optimistic, ships 4.4 min slower than main) in every step: something since R4 the forecast doesn't model. The gate stays red (owner's choice) until BACKLOG #40 fixes it.
+
+## 2026-12-17: R6, forecast times a move as own cycle plus a wait per crane working (owner: "build the fix")
+- **Problem** (the gate's breakdown lean, about +12 min on both seed sets): a crane left working alone at the end was forecast far too late (seed 14: +76 min). Its moves were timed with the running average of the busy middle of the ship, when three cranes loaded at once and hold loads waited 5–18 min each for their box and tractor. With fixed tractors the forecast never scaled that wait down.
+- **Fix**: a move = the crane's own cycle (waits taken out, as before) + a wait for tractors and the yard. The wait is learnt per crane working at the time (`StdTimes.waitPer`) and multiplied by the cranes the forecast expects working at that point, in every tractor mode (the yard is shared even with set tractor numbers). Close to how planners work from net productivity plus allowances for delays (general practice; exact method unverified).
+- **Result** (gate, 60 samples each): seeds 1–20 within 15 min 67% → **78%**, median 9.2 → 7.5 min, inside ± 85% → 90%, mean +0.7 → −5.2 min; seeds 21–40 65% → **82%**, median 6.1 min, inside ± 92%, mean −4.3 min. Breakdown lean gone (+13 → −0.5 and +12 → +0.8 min). The forecast now leans a little optimistic (uneven ship −10 / −6.5 min), inside the −6 mark overall. Ship lengths unchanged.
+- Invariant: a tractor queued in its own crane's lane counts its 3 h "blocked" limit from when the crane last stopped, not from when the queue first formed. Found by regression seed 150 after this change: STS1 waited about 3 h for its turn on the rail (allowed), and when it was finally granted the rail, its queue tripped the check at once.
+- The gate can run on a fresh seed set: `GATE_SEEDS_FROM=21` (seeds 21–40; the ship-length guard is skipped then).
+
+## 2026-12-17: R6, tractors and the quay road (owner: measured need, safe spot, release when ready)
+- **Measured tractor need** (owner: "go with measured need for the cap and forecast"): each crane's need = a tractor's measured round trip over the crane's measured cycle (smoothed); cap = need + 2, also with one crane working. Ship lengths back near main (uneven +2.9, three-crane +1.5, breakdown −0.4 min). Using it in the forecast made the forecast worse, so the forecast keeps its old speed rule; the forecast change is parked (owner: industry practice before own ideas).
+- **Safe-spot rule** (zone control from vehicle-traffic practice; owner: "should be in regardless"): a tractor leaves the holding area for a crane only with room for it in that crane's own lane, so no crane's queue backs onto the shared road. Proved on seeds 8 and 10 with the queue limit off: without it the new check flags "queued on the shared road"; with it, seed 10 passes and seed 8's road jam is gone.
+- **At most RELEASED (3) tractors out on the quay per crane**; **queue room**: every bay of a berthed ship must leave room for that queue before the shared road (computed from RELEASED, tractor length and gap; invariant + tests).
+- **Release when ready** (owner: "why was the crane issuing orders if it was not yet ready"): a crane broken down or waiting its turn on the rail gets tractors out of holding only if it is expected back within one drive from holding (engineer's repair estimate; on the rail, what is left of the blocking crane's position at its measured cycle). A stopped crane hands back the empty tractors parked in holding.
+- **Front release on long waits** (owner): while stopped with an expected wait over 1.5 × its round trip, the empty tractor at the front of its queue (the one parked under it straight away, then each next) goes to other work; every tractor behind with a job for that crane moves up one job and only the last job is unassigned (undoing only the back of the release order). Loaded tractors wait (their box belongs to that crane's bay).
+- **Rejected**: pulling all a stopped crane's quay tractors back with the release order rewound (built, four rounds of fixes, reverted: every rewind broke the order).
+- **Rail bug found on the way**: a crane could be sent aside part-way through a move after landing its box, so the job ran twice and the crane waited forever (seed 150). Fixed: never sent aside once the move's box is handled.
+- The "blocked 3 h" check accepts a tractor waiting in its own crane's lane while that crane is stopped; the rail early warning and the stall check watch the crane.
+- 7 deep-sweep seeds (heavy fuzz; also failing on main) added to the regressions; all pass.
+

@@ -478,6 +478,18 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const loads = nextLoads(sim);
   const buried = buriedDue(sim, r.zone);
   const buriedIds = new Set(buried.map((b) => b.c.id));
+  // BACKLOG #22: a load slot takes any export of its weight class for this ship, so say how many could go now (on top
+  // of a stack) and how many are buried, per class the next loads want.
+  const soonCls = [...new Set(loads.slice(0, SOON_LOADS))];
+  const serve = new Map<string, { top: number; under: number }>(soonCls.map((k) => [k, { top: 0, under: 0 }]));
+  sim.yard.stacks.forEach((bay) => bay.forEach((st) => st.forEach((id, t) => {
+    const c = sim.containers.get(id);
+    if (!c || c.flow === 'IMP' || c.outCall !== thisShip || c.boundWi >= 0) return;
+    const e = serve.get(c.wclass);
+    if (!e) return;
+    if (t === st.length - 1) e.top++; else e.under++;
+  })));
+  const serveLine = soonCls.length ? `<div class="loads serve"><span class="dim">Each load takes any box of its class for this ship:</span> ${soonCls.map((k) => { const e = serve.get(k)!; return `<span class="${e.top ? '' : 'bad'}"><b>${k}</b> ${e.top} on top${e.under ? ` · ${e.under} buried` : ''}</span>`; }).join(' ')}</div>` : '';
 
   // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
   // Once the move in progress is past the vehicle (box lifted off it, or landed on it), that vehicle may have gone
@@ -530,9 +542,19 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
   // One fixed row per transfer point, in TP order, so the panel below never jumps as vehicles come and go.
   const flowOf = (j: Job): string => (sim.containers.get(j.box)?.flow === 'IMP' ? 'imp' : 'exp');
-  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow f-${flowOf(j)} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
-      <b>${j.name}</b> <i class="b ${flowOf(j)} fl">${j.kind === 'drop' ? '↓' : '↑'}</i> ${j.truck ? '🚚' : ''}${j.vehicle} · ${j.kind === 'drop' ? 'drop' : 'collect'} ${boxText(sim, j.box)}
+  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow k-${j.kind === 'drop' ? 'drop' : 'collect'} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
+      <b>${j.name}</b> <span class="jk">${j.kind === 'drop' ? '↓ drop' : '↑ collect'}</span> <span title="${j.truck ? 'Road truck from outside' : 'Terminal tractor working the ship'}">${j.truck ? '🚚' : '🚜'}</span>${j.vehicle} · <i class="b ${flowOf(j)} fl" title="${flowOf(j) === 'imp' ? 'import' : 'export'}"></i>${boxText(sim, j.box)}
       <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : cov.startsWith('⚠') ? 'warn2' : ''}">${cov}</span>` : ''}</span></div>`;
+  // A load slot takes any box of its class; this says why the tractor at the picked TP wants this one (BACKLOG #22).
+  const whyBox = (() => {
+    const c = job?.kind === 'collect' ? sim.containers.get(job.box) : undefined;
+    const w = c && c.flow !== 'IMP' && c.boundWi >= 0 ? sim.wis[c.boundWi] : undefined;
+    if (!c || !w || w.kind !== 'LOAD') return '';
+    const call = sim.calls[w.call], cr = sim.cranes[w.crane];
+    const bay = String(call.bays[w.bay].bayNo).padStart(2, '0');
+    const above = c.loc.k === 'yard' ? sim.yard.stacks[c.loc.bay][c.loc.row].length - 1 - c.loc.tier : 0;
+    return `<div class="whybox"><b>Why this box?</b> ${cr ? `${cr.name}'s` : 'The'} next ${c.wclass} load (bay ${bay}) takes any ${c.wclass} box for this ship. When the tractor was sent, the yard system booked this one to it (fewest boxes on top, then nearest a free TP, then least busy yard machine)${above > 0 ? `; ${above} on top of it now: dig it out` : ''}. From then on only this box will do.</div>`;
+  })();
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);
@@ -603,8 +625,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''} · Block A bays ${String(bays[0] + 1).padStart(2, '0')}-${String(bays[bays.length - 1] + 1).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
     <h3 class="jobsh"><span>Jobs at your ${term('TP', 'transfer points')}</span><span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span></h3>
-    ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; the others are terminal tractors working the ship. Every minute they wait counts against you.')}
-    <div class="jobs">${jobRows}</div>
+    ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; 🚜 = a terminal tractor working the ship. The small square is the box: blue import, orange export. Every minute they wait counts against you.')}
+    <div class="jobs">${jobRows}</div>${whyBox}
     <h3>${r.name} ${term('Orders', 'orders')} <span class="dim">· now and queued</span></h3>
     ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. Tap one to see it on the block plan.')}
     <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
@@ -616,6 +638,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
     ${!loads.length ? '' : loads.by ? loads.by.filter((b) => b.k.length).map((b) => `<div class="loads"><span class="dim">${b.crane}'s next loads:</span> ${b.k.slice(0, 8).map((w, i) => `<i class="lw ${i < Math.ceil(SOON_LOADS / loads.by!.length) ? 'soon' : ''}">${w}</i>`).join('')}</div>`).join('')
       : `<div class="loads"><span class="dim">Crane's next loads:</span> ${loads.slice(0, 10).map((w, i) => `<i class="lw ${i < SOON_LOADS ? 'soon' : ''}">${w}</i>`).join('')}</div>`}
+    ${serveLine}
     <div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<div role="button" tabindex="0" class="due selrow ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span>${digState(b)}</div>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>
     <h3>What cost you time</h3>
     ${plainLine(ui.plain, 'Each line traces a wait back to its cause: which vehicle waited, which box was buried, and who put the box on top of it. Tap a line to see the stack.')}
