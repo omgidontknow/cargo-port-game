@@ -22,7 +22,15 @@ const CRANE_S = 110; // INVENTED: one move with a tractor ready (~33 moves/h)
 const MACHINE_S = 95; // INVENTED: a reach stacker hands a box to or takes one from a tractor or truck
 const MACHINE_MOVE_S = 12 * 60; // INVENTED (domain doc: 10–15 min to move a yard machine to another block)
 const GATE_S = 165; // INVENTED: in-gate check for a clean truck
-const TROUBLE_S = 14 * 60; // INVENTED: sorting a trouble truck's paperwork in the lane
+/** Trouble trucks come in three kinds (INVENTED shares and times). The domain doc: about 5% of gate transactions
+ *  become trouble tickets, each adding roughly an hour to the turn time [22]. */
+export type TCase = 'quick' | 'booking' | 'hold';
+const TROUBLE_S: Record<TCase, number> = { quick: 3 * 60, booking: 16 * 60, hold: 20 * 60 }; // in the lane (hold: until they give up)
+const ASIDE_EXTRA = 40 * 60; // INVENTED: park, walk to the trouble window, queue there, walk back (domain: ~1 h per ticket)
+const HOLD_ASIDE_S = 45 * 60; // INVENTED: a truck that can't be sorted today sits in the area this long before leaving
+export const TROUBLE_BAYS = 3; // INVENTED: parking bays in the trouble area
+const WASTED_TRIP_MIN = 120; // INVENTED: a truck sent away with a fixable problem counts as a 2 h turn (it has to come back)
+const LATE_EXTRA = 6 * 60; // INVENTED: re-planning the stowage for a late box, on top of its crane move
 const CLERK_CALLIN_S = 35 * 60; // INVENTED: an extra clerk on overtime arrives after this
 export const CLERK_COST = 180; // INVENTED: £ for an overtime clerk for the rest of the shift
 /** One-way tractor time between a crane and a block. INVENTED. */
@@ -32,7 +40,8 @@ export const REALISM = [
   ['REAL', 'The shift controller runs live operations: moves equipment, sets priorities and handles exceptions; planners hand over the plan.'],
   ['REAL', 'Yard machines serve both the quay (tractors) and the gate (trucks); who goes first is a real trade-off between crane productivity and truck turn time.'],
   ['REAL', 'Moving a yard machine to another block takes it out of work for a while (domain doc: 10–15 min).'],
-  ['REAL', 'Trucks with wrong or missing paperwork ("trouble trucks") hold a gate lane unless sent to a trouble area.'],
+  ['REAL', 'Trucks with wrong or missing paperwork ("trouble trucks") hold a gate lane unless sent to a trouble area; about 5% of gate transactions become trouble tickets, each adding roughly an hour to the turn time (02_DOMAIN_REFERENCE [22]).'],
+  ['SIMPLIFIED', 'Three kinds of trouble: a quick fix, a booking the haulier must reissue, and a box that can\'t move today (customs hold or no booking). The trouble area has 3 bays.'],
   ['REAL', 'Exports arriving after the cut-off can be accepted or refused; accepting means a late load for the crane.'],
   ['SIMPLIFIED', 'Two blocks, three reach stackers, fixed crane positions (no gantry), tractors in fixed numbers per crane.'],
   ['SIMPLIFIED', 'Each tractor carries one box per trip (no dual cycling); trucks drop or collect one box.'],
@@ -49,11 +58,11 @@ class Rng {
 }
 
 export type Prio = 'quay' | 'gate' | 'fifo';
-export interface Job { kind: 'dis' | 'load'; block: number }
+export interface Job { kind: 'dis' | 'load'; block: number; /** extra crane seconds (a late box) */ extra?: number }
 export interface Crane { id: number; name: string; jobs: Job[]; done: number; state: 'work' | 'wait' | 'done' | 'down'; until: number; cause: Cause | null; waitSince: number; downUntil: number; tractors: number; /** seconds left of a move paused by a fault */ left: number }
 export type TState = 'toCrane' | 'atCrane' | 'toBlock' | 'atBlock' | 'idle';
 export interface Tractor { id: number; crane: number; state: TState; job: Job | null; t0: number; t1: number; block: number; loaded: boolean }
-export interface Truck { id: number; kind: 'drop' | 'pick'; block: number; arrive: number; state: 'gateQ' | 'lane' | 'trouble' | 'toBlock' | 'yardQ' | 'served' | 'gone' | 'turned'; trouble: boolean; t1: number; lane: number; late: boolean; fixed: boolean }
+export interface Truck { id: number; kind: 'drop' | 'pick'; block: number; arrive: number; state: 'gateQ' | 'lane' | 'trouble' | 'toBlock' | 'yardQ' | 'served' | 'gone' | 'turned'; trouble: boolean; t1: number; lane: number; late: boolean; fixed: boolean; tcase?: TCase; /** sent away unserved */ away?: boolean }
 export interface Machine { id: number; name: string; block: number; busy: number; serving: { k: 'tractor' | 'truck'; id: number } | null; movingTo: number; downUntil: number; downGuess: number; worked: number }
 export interface Lane { open: boolean; truck: number; until: number }
 export type Cause = 'tractor' | 'yard' | 'down' | 'machineDown';
@@ -106,6 +115,9 @@ export class ControlSim {
   private breakLen: number;
   private craneFaultAt: number;
   refused = 0;
+  /** customers sent away with a problem the terminal could have fixed */
+  complaints = 0;
+  troubleUsed(): number { return this.trucks.filter((k) => k.state === 'trouble').length; }
   turnedAway = 0;
   private flags = new Set<string>();
 
@@ -224,7 +236,9 @@ export class ControlSim {
         if (call.answered) return 'Already answered.';
         if (!call.options.some((o) => o.id === cmd.option)) return 'No such answer.';
         call.answered = cmd.option;
-        return this.onAnswer(call, cmd.option);
+        const err = this.onAnswer(call, cmd.option);
+        if (err) call.answered = null; // the answer couldn't be carried out: the call stays open for another
+        return err;
       }
     }
   }
@@ -239,19 +253,28 @@ export class ControlSim {
     const [kind, arg] = call.id.split(':');
     if (kind === 'trouble') {
       const tk = this.trucks[Number(arg)];
-      if (o === 'aside' && tk.state === 'lane') {
+      const tc = tk.tcase ?? 'booking';
+      if (tk.state !== 'lane') return null;
+      if (o === 'aside') {
+        if (this.troubleUsed() >= TROUBLE_BAYS) return `The trouble area is full (${TROUBLE_BAYS} bays). Sort it in the lane or turn it away.`;
         const l = this.lanes[tk.lane]; l.truck = -1; l.until = 0;
-        tk.state = 'trouble'; tk.t1 = this.t + TROUBLE_S + 10 * 60; // sorted in the trouble area, then on its way
+        tk.state = 'trouble'; tk.t1 = this.t + (tc === 'hold' ? HOLD_ASIDE_S : TROUBLE_S[tc] + ASIDE_EXTRA);
         this.say('Gate', `${this.plate(tk)} parked in the trouble area. Lane ${tk.lane + 1} free.`, 'ok', { k: 'gate', i: 0 });
         this.decide(`sent truck ${this.plate(tk)} to the trouble area`, { k: 'gate', i: 0 });
-      } else this.decide(`kept truck ${this.plate(tk)} in the lane to sort its paperwork`, { k: 'gate', i: 0 });
+      } else if (o === 'away') {
+        const l = this.lanes[tk.lane]; l.truck = -1; l.until = 0;
+        tk.state = 'gone'; tk.away = true;
+        if (tc !== 'hold') { this.complaints++; this.say('Haulier', `${this.plate(tk)} sent away with a problem we could have fixed. The customer is not happy.`, 'warn', { k: 'gate', i: 0 }); }
+        else this.say('Gate', `${this.plate(tk)} sent away: the box can't move today anyway. Lane ${tk.lane + 1} free.`, 'ok', { k: 'gate', i: 0 });
+        this.decide(`turned truck ${this.plate(tk)} away`, { k: 'gate', i: 0 });
+      } else this.decide(`kept truck ${this.plate(tk)} in the lane to sort it`, { k: 'gate', i: 0 });
       return null;
     }
     if (kind === 'late') {
       const tk = this.trucks[Number(arg)];
       if (o === 'accept') {
         const c = this.cranes[1].state !== 'done' ? this.cranes[1] : this.cranes[0];
-        c.jobs.push({ kind: 'load', block: 1 });
+        c.jobs.push({ kind: 'load', block: 1, extra: LATE_EXTRA });
         if (c.state === 'done') { c.state = 'wait'; c.cause = 'tractor'; c.waitSince = this.t; }
         this.say('Planner', `Late box ${this.plate(tk)} accepted: one more load for ${c.name} at the end.`, 'info', { k: 'crane', i: c.id });
         this.decide(`accepted a late export (one more load for ${c.name})`, { k: 'crane', i: c.id });
@@ -324,7 +347,8 @@ export class ControlSim {
     const t = this.t;
     while (this.nextArrival < this.arrivals.length && this.arrivals[this.nextArrival].t <= t) {
       const a = this.arrivals[this.nextArrival++];
-      this.trucks.push({ id: this.trucks.length, kind: a.kind, block: a.block, arrive: t, state: 'gateQ', trouble: a.trouble, t1: 0, lane: -1, late: a.late, fixed: false });
+      const id = this.trucks.length, h = (id * 7919 + this.seed * 31) % 20;
+      this.trucks.push({ id, kind: a.kind, block: a.block, arrive: t, state: 'gateQ', trouble: a.trouble, t1: 0, lane: -1, late: a.late, fixed: false, tcase: a.trouble ? (h < 8 ? 'quick' : h < 17 ? 'booking' : 'hold') : undefined });
     }
     if (t === this.breakAt) {
       const m = this.machines[this.breakMachine];
@@ -354,8 +378,8 @@ export class ControlSim {
       this.raise({ id: 'planner:1', title: 'Planner: suggestion', at: { k: 'block', i: 0 }, weighty: false,
         text: 'Block A is doing most of the ship\'s moves. Suggest moving RS3 from B to A.',
         options: [
-          { id: 'accept', label: 'Move RS3 to A', hint: 'The planner counts tractor moves only; block B also has the gate\'s drops.' },
-          { id: 'reject', label: 'Keep it in B', hint: 'Trust your own read of the yard.' },
+          { id: 'accept', label: 'Move RS3 to A', hint: 'Block A gets two machines; B is left with none for about 12 min, then one fewer.' },
+          { id: 'reject', label: 'Keep it in B', hint: 'The yard stays as it is.' },
         ] });
     }
     if (this.clerkComing >= 0 && t >= this.clerkComing) { this.clerks = 3; this.clerkComing = -1; this.lanes[2].open = true; this.say('Gate', 'Dana\'s here. Lane 3 open.', 'ok', { k: 'gate', i: 0 }); }
@@ -371,13 +395,19 @@ export class ControlSim {
         const tk = this.trucks[l.truck];
         if (t >= l.until) {
           if (tk.trouble && !tk.fixed) {
-            // Trouble found at the check: the call asks what to do; meanwhile it sorts it in the lane.
-            tk.fixed = true; l.until = t + TROUBLE_S;
+            // Trouble found at the check: the call asks what to do; meanwhile the clerk starts sorting it in the lane.
+            const tc: TCase = tk.tcase ?? 'booking';
+            tk.fixed = true; l.until = t + TROUBLE_S[tc];
+            const what = tc === 'quick' ? 'Plate typo on the booking. The clerk can correct it in a few minutes.'
+              : tc === 'booking' ? 'The booking reference doesn\'t match the box. The haulier\'s office has to reissue it: about 15–20 min.'
+              : tk.kind === 'pick' ? 'The box is on a customs hold. It can\'t go out today, whatever we do.' : 'The line has no booking for this export. It can\'t come in today, whatever we do.';
+            const free = TROUBLE_BAYS - this.troubleUsed();
             this.raise({ id: `trouble:${tk.id}`, title: `Gate lane ${i + 1}: trouble truck`, at: { k: 'gate', i: 0 }, weighty: false,
-              text: `${this.plate(tk)}: booking reference doesn't match the box. Sorting it in the lane takes about ${Math.round(TROUBLE_S / 60)} min.`,
+              text: `${this.plate(tk)}: ${what}`,
               options: [
-                { id: 'aside', label: 'Send to the trouble area', hint: 'Frees the lane now; the truck sorts it there and goes in later.' },
-                { id: 'keep', label: 'Sort it in the lane', hint: 'The lane is blocked while they sort it.' },
+                { id: 'keep', label: 'Sort it in the lane', hint: tc === 'hold' ? 'The lane is blocked ~20 min until the driver gives up.' : `The lane is blocked ~${Math.round(TROUBLE_S[tc] / 60)} min.` },
+                { id: 'aside', label: `Send to the trouble area (${free}/${TROUBLE_BAYS} bays free)`, hint: tc === 'hold' ? 'Lane free now; the truck takes a bay for ~45 min, then leaves.' : `Lane free now; the driver parks and walks to the window: about ${Math.round((TROUBLE_S[tc] + ASIDE_EXTRA) / 60)} min on his turn time.` },
+                { id: 'away', label: 'Turn it away', hint: tc === 'hold' ? 'Lane free now.' : 'Lane free now; the customer complains: it was fixable.' },
               ] });
             return;
           }
@@ -386,13 +416,14 @@ export class ControlSim {
             this.raise({ id: `late:${tk.id}`, title: 'Gate: late export', at: { k: 'gate', i: 0 }, weighty: false,
               text: `${this.plate(tk)} has an export for the Arno, after the cut-off. The line wants it on.`,
               options: [
-                { id: 'accept', label: 'Accept it', hint: 'One more load for a crane at the end of the ship.' },
-                { id: 'refuse', label: 'Refuse', hint: 'Box misses the ship; Northline notes it.' },
+                { id: 'accept', label: 'Accept it', hint: `One more load at the end of the ship: about ${Math.round((CRANE_S + LATE_EXTRA) / 60)} min more crane time (the stowage plan is redone for it).` },
+                { id: 'refuse', label: 'Refuse', hint: 'The box misses the ship; Northline complains.' },
               ] });
             return;
           }
           if (tk.late && !this.calls.find((c) => c.id === `late:${tk.id}`)?.answered) { l.until = t + 30; return; }
           if (tk.state === 'turned') { tk.state = 'gone'; l.truck = -1; return; }
+          if (tk.trouble && tk.tcase === 'hold') { tk.state = 'gone'; tk.away = true; l.truck = -1; this.say('Gate', `${this.plate(tk)} gave up and left.`, 'info', { k: 'gate', i: 0 }); return; }
           tk.state = 'toBlock'; tk.t1 = t + 180; l.truck = -1;
         }
       } else if (l.open) {
@@ -400,7 +431,7 @@ export class ControlSim {
         if (next) { next.state = 'lane'; next.lane = i; l.truck = next.id; l.until = t + GATE_S + Math.round(this.rng.range(-20, 40)); }
       }
     });
-    for (const tk of this.trucks) if (tk.state === 'trouble' && t >= tk.t1) { tk.state = 'toBlock'; tk.t1 = t + 180; }
+    for (const tk of this.trucks) if (tk.state === 'trouble' && t >= tk.t1) { if (tk.tcase === 'hold') { tk.state = 'gone'; tk.away = true; } else { tk.state = 'toBlock'; tk.t1 = t + 180; } }
   }
 
   private truckStep(): void {
@@ -497,7 +528,7 @@ export class ControlSim {
       const job = c.jobs[c.done];
       const tr = this.tractors.find((x) => x.crane === c.id && x.state === 'atCrane' && x.job === job);
       if (tr) {
-        c.state = 'work'; c.cause = null; c.until = t + CRANE_S + Math.round(this.rng.range(-15, 25));
+        c.state = 'work'; c.cause = null; c.until = t + CRANE_S + Math.round(this.rng.range(-15, 25)) + (job.extra ?? 0);
         if (job.kind === 'dis') { tr.state = 'toBlock'; tr.loaded = true; tr.t0 = t + 20; tr.t1 = t + 20 + LEG[c.id][job.block]; tr.block = job.block; }
         else { tr.state = 'idle'; tr.loaded = false; tr.job = null; }
         continue;
@@ -564,7 +595,12 @@ export class ControlSim {
   }
 
   // ------------------------------------------------------------------ read-outs
-  turnTimes(): number[] { return this.trucks.filter((k) => k.state === 'served').map((k) => (k.t1 - k.arrive) / 60); }
+  /** Turn times of trucks served, plus a wasted trip for each truck sent away with a fixable problem (it must come back). */
+  turnTimes(): number[] {
+    const served = this.trucks.filter((k) => k.state === 'served').map((k) => (k.t1 - k.arrive) / 60);
+    const wasted = this.trucks.filter((k) => k.away && k.tcase !== 'hold').map(() => WASTED_TRIP_MIN);
+    return [...served, ...wasted];
+  }
   gateQueue(): number { return this.trucks.filter((k) => k.state === 'gateQ').length; }
   movesPerHour(): number { const d = this.cranes.reduce((a, c) => a + c.done, 0); return d / Math.max(0.25, (Math.min(this.t, this.lastBox >= 0 ? this.lastBox : this.t) - START) / 3600); }
   /** The planner's simple estimate of the last box: remaining moves at the cranes' rate so far. */
@@ -585,7 +621,7 @@ export class ControlSim {
       ship: grade(late, 0, 20, 45),
       trucks: grade(avgTurn + unserved * 2, 30, 40, 55),
       cost: grade(this.overtime, 0, CLERK_COST, CLERK_COST * 2),
-      customers: this.refused ? 'C' : 'A',
+      customers: grade(this.refused + this.complaints, 0, 2, 4),
     };
     const pts = { A: 4, B: 3, C: 2, D: 1 } as Record<string, number>;
     // Ship and trucks slide with the minutes (a letter alone would rate 50 and 100 min late the same).
@@ -599,12 +635,12 @@ export class ControlSim {
       const dec = [...this.decisions].reverse().find((d) => d.pin.k === pin.k && d.pin.i === pin.i);
       return { crane: Number(c), cause: cause as Cause, block: Number(blk), min: Math.round(s / 60), decision: dec ? `${clock(dec.t)} you ${dec.text}` : 'no decision of yours: the planner\'s plan' };
     }).filter((l) => l.min >= 3).sort((a, b) => b.min - a.min).slice(0, 5);
-    return { late, avgTurn: Math.round(avgTurn), unserved, mph: Math.round(mph * 10) / 10, overtime: this.overtime, refused: this.refused, grades: g, total, losses };
+    return { late, avgTurn: Math.round(avgTurn), unserved, mph: Math.round(mph * 10) / 10, overtime: this.overtime, refused: this.refused, complaints: this.complaints, grades: g, total, losses };
   }
 }
 
 export interface Score {
-  late: number; avgTurn: number; unserved: number; mph: number; overtime: number; refused: number;
+  late: number; avgTurn: number; unserved: number; mph: number; overtime: number; refused: number; complaints: number;
   grades: { ship: string; trucks: string; cost: string; customers: string };
   total: number;
   losses: { crane: number; cause: Cause; block: number; min: number; decision: string }[];

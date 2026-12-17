@@ -2,7 +2,7 @@
  * Control room demo: page, drawing and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { ControlSim, BLOCK_NAME, START, WINDOW_END, REALISM, CAUSE_TEXT, CLERK_COST, N_TRACTORS, clock, type Cmd, type Pin, type Call } from './sim';
+import { ControlSim, BLOCK_NAME, START, WINDOW_END, REALISM, CAUSE_TEXT, CLERK_COST, N_TRACTORS, TROUBLE_BAYS, clock, type Cmd, type Pin, type Call } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -166,10 +166,10 @@ function draw(): void {
     if (l.truck >= 0) { const tk = sim.trucks[l.truck]; ctx.fillStyle = tk.trouble && tk.fixed ? COL.bad : COL.truck; ctx.fillRect(x + 6, GATE.y + 22, 16, 22); }
   });
   ctx.strokeStyle = COL.line; ctx.lineWidth = 1; ctx.strokeRect(TROUBLE.x, TROUBLE.y, TROUBLE.w, TROUBLE.h);
-  ctx.fillStyle = COL.dim; ctx.font = '11px system-ui'; ctx.fillText('trouble area', TROUBLE.x + 4, TROUBLE.y - 5);
   const tro = sim.trucks.filter((k) => k.state === 'trouble');
-  tro.slice(0, 5).forEach((_, i) => { ctx.fillStyle = COL.bad; ctx.fillRect(TROUBLE.x + 8 + i * 22, TROUBLE.y + 14, 16, 22); });
-  if (tro.length > 5) { ctx.fillStyle = COL.bad; ctx.fillText(`+${tro.length - 5}`, TROUBLE.x + TROUBLE.w + 4, TROUBLE.y + 30); }
+  ctx.fillStyle = tro.length >= TROUBLE_BAYS ? COL.bad : COL.dim; ctx.font = '11px system-ui'; ctx.fillText(`trouble area ${tro.length}/${TROUBLE_BAYS}`, TROUBLE.x + 4, TROUBLE.y - 5);
+  for (let i = 0; i < TROUBLE_BAYS; i++) { ctx.strokeStyle = '#3a464f'; ctx.strokeRect(TROUBLE.x + 8 + i * 36, TROUBLE.y + 12, 26, 28); }
+  tro.slice(0, TROUBLE_BAYS).forEach((_, i) => { ctx.fillStyle = COL.bad; ctx.fillRect(TROUBLE.x + 13 + i * 36, TROUBLE.y + 15, 16, 22); });
   const gq = sim.trucks.filter((k) => k.state === 'gateQ');
   gq.forEach((_, i) => { const x = GATE.x - 26 - i * 24; if (x < 4) return; ctx.fillStyle = COL.truck; ctx.fillRect(x, 566, 20, 16); });
   if (gq.length * 24 > GATE.x - 30) { ctx.fillStyle = COL.bad; ctx.font = 'bold 12px system-ui'; ctx.fillText(`+${gq.length - Math.floor((GATE.x - 30) / 24)} more`, 8, 556); }
@@ -358,7 +358,7 @@ function debrief(): void {
       <tr><th>Ship</th><td>${g(s.grades.ship)}</td><td>Last box ${sim.lastBox >= 0 ? clock(sim.lastBox) : 'not done'}, ${s.late > 0 ? `${s.late} min late` : 'inside the window'} · ${s.mph} moves/h per crane</td></tr>
       <tr><th>Trucks</th><td>${g(s.grades.trucks)}</td><td>Average turn ${s.avgTurn} min${s.unserved ? ` · ${s.unserved} still in the terminal at 14:00` : ''}</td></tr>
       <tr><th>Cost</th><td>${g(s.grades.cost)}</td><td>Overtime £${s.overtime}</td></tr>
-      <tr><th>Customers</th><td>${g(s.grades.customers)}</td><td>${s.refused ? `${s.refused} late export refused` : 'No boxes refused'}</td></tr>
+      <tr><th>Customers</th><td>${g(s.grades.customers)}</td><td>${[s.refused ? `${s.refused} late export refused` : '', s.complaints ? `${s.complaints} truck${s.complaints > 1 ? 's' : ''} turned away with a fixable problem` : ''].filter(Boolean).join(' · ') || 'No complaints'}</td></tr>
     </table>
     <h4>Where the cranes lost time</h4>
     <ul>${s.losses.map((l) => `<li><b>${sim.cranes[l.crane].name}</b> ${l.min} min ${CAUSE_TEXT[l.cause]}${l.block >= 0 ? ` (block ${BLOCK_NAME[l.block]})` : ''} ← ${l.decision}</li>`).join('') || '<li>Hardly any: well run.</li>'}</ul>
