@@ -1314,8 +1314,8 @@ export class Sim {
 
   /**
    * A crane broken down, or waiting its turn on the rail longer than HOLD_GRACE, lets go of the tractors already out on
-   * the quay for it (owner, R6; as a control room would, A-041): empty ones are freed for other cranes, loaded ones go
-   * back to the holding area and wait there. Its release order is rewound so it asks for them again, in order, once
+   * the quay for it (owner, R6; as a control room would, A-041): all drive on to the holding area; empty ones are free
+   * for other cranes from there, loaded ones wait there. Its release order is rewound so it asks for them again, in order, once
    * it can work. Waits a tick while one is still driving out of the holding area or
    * through a junction (it can't turn back there).
    */
@@ -1339,7 +1339,9 @@ export class Sim {
         wi.tractor = -1; if (wi.status === 'ASSIGNED') wi.status = 'PLANNED';
         delete this.held[t.id];
         t.wi = -1;
-        this.setLeg(t, 'idle');
+        // Drives on to the holding area and takes new work from there: given a job while still in the lane it would
+        // reach the crane outside the release order (soak-cranes seed 146).
+        this.goToPool(t);
       } else {
         const st = stands.shift()!;
         this.bookStand(t, st.id);
