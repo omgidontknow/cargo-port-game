@@ -20,6 +20,9 @@ export interface InvariantOptions {
 
 export const DEFAULT_INVARIANTS: InvariantOptions = { maxTrafficWait: 10 * 60, maxStall: 15 * 60, geometry: true };
 
+/** Since when each crane has held the oldest request with nothing in its way, per sim (the rail early warning). */
+const oldestSeen = new WeakMap<object, Map<number, number>>();
+
 /** When the checker first saw each crane idle, per sim (for the rail-wait check). */
 const idleSeen = new WeakMap<object, Map<number, number>>();
 
@@ -109,6 +112,22 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     const idleFor = idle.has(b.id) ? sim.t - idle.get(b.id)! : -1;
     if (b.railWait?.by === cr.id && waited > 120 && sim.t - b.railWait.since > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
+  }
+  // Early warning (rail rework R5): the oldest request goes first (R4). If it has nothing in its way (no Stopped or
+  // Working crane: R5.2, R7) and still hasn't moved for 15 min, a rule or its wiring is broken. Name it now, not as a
+  // blocked tractor 3 h later.
+  let oldest = oldestSeen.get(sim);
+  if (!oldest) { oldest = new Map(); oldestSeen.set(sim, oldest); }
+  const reqs = sim.railOrders.map((o, i) => ({ o, i })).filter(({ o }) => o.T !== null && o.state !== 'working' && o.state !== 'stopped');
+  const first = reqs.reduce<typeof reqs[number] | null>((a, b) => (!a || b.o.T! < a.o.T! ? b : a), null);
+  for (const cr of sim.cranes) {
+    const o = sim.railOrders[cr.id];
+    const waitingOnRail = !cr.program || cr.program.current?.label === 'wait for rail';
+    const stuck = !!o && first?.i === cr.id && o.state === 'free' && o.reason?.k !== 'stopped' && o.reason?.k !== 'finish' && waitingOnRail;
+    if (!stuck) { oldest.delete(cr.id); continue; }
+    if (!oldest.has(cr.id)) oldest.set(cr.id, sim.t);
+    const f = sim.t - oldest.get(cr.id)!;
+    if (f > 15 * 60) errs.push(`rail: ${cr.name} has the oldest request and nothing in its way, but hasn't moved for ${(f / 60).toFixed(0)} min (${o.granted ? 'granted' : 'not granted'}${o.reason ? `, reason ${o.reason.k}` : ''}: R4/R5)`);
   }
   // G5 (RAIL_RULES): no crane ever asks for a position the rail can't give it.
   sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (R5a)`); });
