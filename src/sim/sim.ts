@@ -1471,44 +1471,49 @@ export class Sim {
 
   /**
    * A stopped crane expecting a long wait lets the empty tractor at the front of its queue on the quay go (owner, R6):
-   * checked every tick, so the one already parked under it goes at once and the next when it reaches the front. The
-   * ones behind each move up one job; the last job goes back unassigned (undoing only the back of the release order
-   * keeps it whole). Only when every tractor out for it is empty (a loaded one's box belongs to this crane's bay, so
-   * it waits) and none is still driving out of the holding area.
+   * checked every tick, so the one already parked under it goes at once and the next when it reaches the front. Every
+   * tractor behind with a job for it (on the quay, in holding or on the way) moves up one job; the last job goes back
+   * unassigned (undoing only the back of the order keeps it whole; seed 114 showed a hole at the front deadlocks the
+   * crane's cap). Only when every one is empty (a loaded one's box belongs to this crane's bay, so it waits) and none
+   * is driving out of the holding area or through a junction.
    */
   private releaseFront(cr: Crane): void {
     if (!this.craneStopped(cr) || cr.load !== null) return;
     if (this.expectedWait(cr) <= LONG_WAIT_TRIPS * this.roundTrip(cr)) return;
-    const out = this.tractors.filter((t) => t.wi >= 0 && (t.leg === 'toCrane' || t.leg === 'atCrane')
-      && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0 && this.wis[t.wi].order <= cr.releasedThrough)
+    // Every tractor with a job for this crane, in its order: out on the quay, parked in holding or on the way there.
+    const chain = this.tractors.filter((t) => t.wi >= 0 && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0)
       .sort((a, b) => this.wis[a.wi].order - this.wis[b.wi].order);
-    if (!out.length || out[0].leg !== 'atCrane') return;
-    if (out.some((t) => this.wis[t.wi].kind !== 'DSCH' || this.wis[t.wi].order > cr.passedThrough || !this.traffic.canReroute(t.veh))) return;
-    const ws = out.map((t) => this.wis[t.wi]);
-    // Each one behind must be able to reach the stop of the job it takes (lanes are one way).
-    for (let i = 1; i < out.length; i++) {
-      const v = out[i].veh;
+    if (!chain.length || chain[0].leg !== 'atCrane' || this.wis[chain[0].wi].order > cr.releasedThrough) return;
+    const ws = chain.map((t) => this.wis[t.wi]);
+    if (ws.some((w) => w.kind !== 'DSCH' || (w.order > cr.passedThrough && w.order <= cr.releasedThrough))) return;
+    if (chain.some((t) => t.leg !== 'toCrane' && t.leg !== 'atCrane' || !this.traffic.canReroute(t.veh))) return;
+    const out = chain.filter((t) => this.wis[t.wi].order <= cr.releasedThrough).length;
+    // Each one out on the quay behind must be able to reach the stop of the job it takes (lanes are one way).
+    for (let i = 1; i < out; i++) {
+      const v = chain[i].veh;
       if (this.traffic.currentLink(v) !== cr.lane) continue;
       const li = this.traffic.linkIndexAt(v, v.s);
       if (this.craneStopS(ws[i - 1]) < v.s - v.linkStart[li] - 0.01) return;
     }
-    const front = out[0];
+    const front = chain[0];
     delete this.held[front.id];
     front.wi = -1; front.decided = -1; front.waitReason = null;
     this.goToPool(front);
-    for (let i = 1; i < out.length; i++) {
-      const t = out[i], w = ws[i - 1];
+    for (let i = 1; i < chain.length; i++) {
+      const t = chain[i], w = ws[i - 1];
       t.wi = w.id; w.tractor = t.id;
-      this.routeTo(t, cr.lane, this.craneStopS(w));
-      if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane');
+      if (i < out) { this.routeTo(t, cr.lane, this.craneStopS(w)); if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane'); }
+      else if (t.stand < 0 || this.layout.poolStandLinks.has(this.traffic.currentLink(t.veh))) {
+        this.routeTo(t, cr.lane, this.craneStopS(w), false); // not yet released: still via the holding area
+      } // (driving to a holding stand: routed on from there to its job's stop when it parks)
     }
     const last = ws[ws.length - 1];
-    if (out.length === 1) last.tractor = -1;
-    else if (last.tractor === out[out.length - 1].id) last.tractor = -1;
+    last.tractor = -1;
     if (last.status === 'ASSIGNED') last.status = 'PLANNED';
-    cr.releasedThrough = cr.passedThrough = last.order - 1;
+    cr.releasedThrough = cr.passedThrough = ws[out - 1].order - 1;
     this.log('crane', `${cr.name} expects a long wait: ${front.name} sent to other work`);
   }
+
 
   /**
    * Most tractors one crane may hold (several cranes): its need plus two, and never so many that the other working
