@@ -37,7 +37,9 @@
 5. **Fix** what the sweep, audit and review find. Each sweep failure becomes a regression seed first, then a fix. Every fix passes `npm run check` and CI's soak.
 6. **Sweep #2** on the fixes. Repeat steps 5–6 until a sweep is clean (at most three rounds; anything still open is written up, not forced).
 7. **Split `src/sim/sim.ts`** (2,150 lines) into modules: tractor dispatch and release order, crane programs, breakdowns. Code moves only, no behaviour change. Proven by identical replay fingerprints over every scenario, then one more sweep.
-   During the split, add the cheap guards from the review that change no behaviour: a test that `src/sim` imports no view, DOM, game or wall-clock code, and a file-size report in `npm run check` (warning only).
+   During the split, add the cheap guards from the review that change no behaviour:
+   - a test that `src/sim` imports no view, DOM, game or wall-clock code;
+   - a file-size **review prompt** in `npm run check`: a warning for files over 500 lines, unless `docs/file-size-reviewed.md` lists the file with a reason and it has not grown 20% since. Never fails the check. Each file it flags tonight gets a line in the report: split, or keep, and why.
 8. **Speed check:** frame time at ×300 with three cranes on a phone viewport, before and after.
 9. **Merge** to `main` only if every check passes: check, CI soak, last sweep clean, forecast gate, browser smoke. Otherwise the work stays on its branch.
 
@@ -51,7 +53,7 @@
 - **Tractor and quay road rules** (`TRACTOR_RULES.md`): write and freeze, then a pure module and tests per rule. Before step C.
 - **Forecast spec** (F-numbered rules, cited in the code, a unit test per rule). Covers BACKLOG #40 and #42.
 - Freezing the yard rules after you've reviewed the draft.
-- **Adopting the architecture principles** you agree to after reading the review: config tables, typed events, file-size limits, rewind. None of this is built overnight.
+- **Adopting the architecture principles** you agree to after reading the review: config tables, typed events, rewind. None of this is built overnight.
 
 ## Rules
 - Nothing that changes gameplay or the UI. Anything that would is written up for you instead.

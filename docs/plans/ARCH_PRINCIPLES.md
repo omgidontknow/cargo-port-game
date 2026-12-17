@@ -29,12 +29,12 @@
 | 6 | Greybox vertical slice first | **Already past it** | Phased build; each phase greybox-first | None |
 | 7 | No sprites/shaders/sound until 10 sim days run clean | **Partly, and in tension with `CLAUDE.md`** ("It must look fantastic") | Soak is 7 days; no economy yet | Owner's call. Suggest: no new art assets until a phase's soak is clean; drawn-in-code polish stays. Raise soak to 10 days once money exists |
 | 8 | All balance numbers in config tables | **Yes** | Partly (`equipment.json`) | Medium: move constants to `src/sim/config/` with a REAL/SIMPLIFIED/INVENTED tag and source per number. Replays must stay identical (same values, new place) |
-| 9 | Files under 250 lines | **Yes as a target, not a hard rule** | 15 files over | Medium to large: the `sim.ts` split covers the worst. Suggest a soft limit of 300 and a hard limit of 500, reported by `npm run check`; `demos/` exempt (disposable) |
+| 9 | Files under 250 lines | **As a prompt to review, not a limit** (owner, 2026-12-17) | 15 files over 250 | Small: `npm run check` lists files over **500** lines as a warning ("review whether to split"). A short reviewed list (`docs/file-size-reviewed.md`: file, line count when reviewed, one-line reason) silences a file until it grows by 20% or more. `demos/` exempt (disposable). The real gain is the `sim.ts` split, which happens anyway |
 | 10 | No sim maths in click handlers or render loops | **Yes** | Rule exists; a few views compute game figures (e.g. the forecast ± band in `view/lanes.ts`) | Small: review lists each case; move them into the sim or a pure helper it owns |
 | 11 | Ask before new third-party dependencies | **Yes** | Zero runtime dependencies today | None: add the line to `CLAUDE.md` (owner's file, so only with the owner's OK) |
 
 ## Summary
 - Most of this we already do (1, 3, 4a, 4d, 6, 11), and the review should add tests so it stays true.
-- Worth adopting: the import-boundary test, config tables, typed events, file-size limits, and the `sim.ts` split into systems.
+- Worth adopting: the import-boundary test, config tables, typed events, a file-size review prompt (not a limit), and the `sim.ts` split into systems.
 - Not recommended: an ECS rewrite and the folder renaming. Both cost a lot and change no behaviour the player sees.
 - Needs the owner: rewind or undo, the "no premature assets" rule against "it must look fantastic", and the dependency rule in `CLAUDE.md`.
