@@ -265,7 +265,7 @@ describe('rail rules: guarantees on random worlds', () => {
       runOut(without, { ...CFG, fixes: [1, 2, 3].filter((f) => f !== fix) }, 5000);
       expect(done(without)).toBe(false);
       const w = mkWorld(spec);
-      runOut(w, CFG, 5000);
+      runOut(w, { ...CFG, fixes: undefined }, 5000); // on by default
       expect(done(w)).toBe(true);
     });
   }

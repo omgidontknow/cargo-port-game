@@ -482,3 +482,6 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 - "Convoys" are renamed: they're independent moves that set off behind a crane moving the same way, keeping the gap. They are kept.
 - The rules are written as defined-term conditions with separate test cases, not examples (owner).
 
+
+## 2026-12-17: Rail rules amended with three fixes found by the tests
+The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.md deadlocked in 198 of 400 random worlds. Three holes, each with a minimal failing world (RAIL_RULES §8): claims of two granted requests touching (fix 1), the R6 own-position exception sending a crane where it can't go (fix 2), and a crane moving aside losing its order half way (fix 3). The owner agreed all three; they are in the rule text and on by default. `fixes: false` keeps the first text so the tests prove each fix is needed. With the fixes: 400 random worlds with stops and an exhaustive 2–4 crane grid finish with no gap break and no starvation.

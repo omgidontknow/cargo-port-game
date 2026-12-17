@@ -18,7 +18,8 @@ export interface RailConfig {
   /** R8: may a crane set off behind a neighbour moving the same way to its own position? */
   behind: boolean;
   /**
-   * Proposed rule fixes, pending the owner (RAIL_RULES §8). Off: the rules exactly as frozen. On (true, or a list):
+   * The three fixes found by the tests (RAIL_RULES §8, agreed 2026-12-17): on by default. `false` gives the first
+   * frozen text (kept to prove each fix is needed); a list turns on only those.
    *  1. R5.3: a request whose claim (stretch and move-aside paths) comes within G of an earlier claim waits;
    *  2. R6 exception: a reserved crane goes to its own position only if it may start that move now;
    *  3. R5: a crane moving aside counts where it stands, not where it is going, so it stays reserved until clear.
@@ -110,7 +111,7 @@ export function canWork(k: number, n: number, p: { lo: number; hi: number }, cfg
 /** The rail rules for one tick. `t` is the current time (for new request times). */
 export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrder[] {
   const n = cs.length, G = cfg.gap;
-  const fix = (k: number) => cfg.fixes === true || (Array.isArray(cfg.fixes) && cfg.fixes.includes(k));
+  const fix = (k: number) => cfg.fixes === undefined || cfg.fixes === true || (Array.isArray(cfg.fixes) && cfg.fixes.includes(k));
   const st = cs.map(railState);
   const orders: RailOrder[] = cs.map((c, i) => ({ state: st[i], T: c.T, move: null, reason: null, granted: false, reservedBy: -1 }));
   const hasReq = (i: number) => !!cs[i].next && st[i] !== 'working' && st[i] !== 'stopped'; // R2

@@ -2,6 +2,7 @@
 
 > Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
 > **Frozen 2026-12-17 (owner).** A rule changes only if a test fails. The failing case and the proposed fix go to the owner first.
+> **Amended 2026-12-17 (owner agreed):** three fixes found by the tests (§8), marked *[fix 1–3]* below.
 > These rules replace everything the sim's rail code does today. The forecast plays exactly the same rules, from the same module.
 
 ## 1. Definitions
@@ -55,12 +56,15 @@ The **cranes in the way** of *c*'s request are every crane, on either side, that
 - the *k*-th crane east must end at or beyond *hi(stretch)* + *k*·G;
 - the *k*-th crane west must end at or before *lo(stretch)* − *k*·G.
 
+*[fix 3]* For this, a Moving crane counts where its move ends, except a crane moving aside, which counts where it stands until it gets there (so it stays reserved and its order isn't cancelled half way).
+
 The **required spot** of each such crane is that limit. It always lies on the rail, because impossible requests can't exist (R5a).
 
 Each tick, requests are considered in R4 order. For each request by *c*:
 1. If *c* is itself reserved by an earlier request this tick, *c*'s request **waits**. It reserves and claims nothing.
 2. Otherwise, if any crane in the way is **Stopped**, the request is **blocked**. It reserves and claims nothing.
 3. Otherwise, if any crane in the way is already reserved by an earlier request this tick, the request **waits**. It reserves and claims nothing.
+   *[fix 1]* It also waits if its claim (its stretch plus the move-aside paths it would claim) would come within G of a claim granted earlier this tick. One exception: the stretch of the neighbour it may set off behind (R8) doesn't count, because that crane is leaving it.
 4. Otherwise the request is **granted**:
    - It **claims** its stretch, plus each crane in the way's path to its required spot.
    - It **reserves** every crane in the way:
@@ -80,7 +84,7 @@ It reduces to a fixed range per crane. With *n* cranes on the rail (joining ones
 
 **R6 Move aside.**
 - A move-aside order exists only while the request that reserved the crane exists and is granted this tick. When the order disappears, the crane stops where it is.
-- While reserved, a crane obeys only its move-aside order: its own request waits (R5.1). One exception: if the crane's own stretch lies entirely at or beyond its required spot in the direction it is being moved, it goes to its own position instead. Its own move already clears the way, so the order only stops it being cut short.
+- While reserved, a crane obeys only its move-aside order: its own request waits (R5.1). One exception: if the crane's own stretch lies entirely at or beyond its required spot in the direction it is being moved, it goes to its own position instead. Its own move already clears the way, so the order only stops it being cut short. *[fix 2]* This applies only if R1b (or R8) lets it start that move now; otherwise it moves aside to the required spot.
 - A move-aside is not a request. The crane's own request, if it has one, keeps its own *T* (R3).
 
 **R7 Finishing a position.** A Working crane is never ordered to move. It moves aside only after it stops being Working, i.e. once it has finished every job at that position, hatch cover included. (§6 Q1.)
@@ -171,8 +175,8 @@ Plus exhaustive checks of G1, G2 and G5 over every reachable state of 2–4 cran
 16. R5's "clamped to the rail" replaced: required spots are always on the rail, by R5a. R5a stated as a fixed range per crane.
 17. A Moving crane finishes its move when a re-split changes its next position (§1).
 
-## 8. Holes found by the tests (2026-12-17): proposed fixes, waiting for the owner
-The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test.ts`, `tests/rail.quick.test.ts`). As written, 198 of 400 random worlds deadlock. Three holes, each shown by the smallest world that deadlocks without its fix (bays in metres, every job 10 s). With all three fixes, all 400 random worlds (with breakdowns and holds) and every world on the exhaustive grid finish safely. The rule text above is unchanged until the owner agrees; the module has the fixes behind a switch (`fixes`).
+## 8. Holes found by the tests (2026-12-17): fixes agreed by the owner and written into R5, R5.3 and R6
+The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test.ts`, `tests/rail.quick.test.ts`). As written, 198 of 400 random worlds deadlock. Three holes, each shown by the smallest world that deadlocks without its fix (bays in metres, every job 10 s). With all three fixes, all 400 random worlds (with breakdowns and holds) and every world on the exhaustive grid finish safely. The owner agreed the fixes the same day; they are now in the rules above and on by default in the module (`fixes: false` gives the first frozen text, kept so the tests prove each fix is needed).
 
 **Fix 1. Two granted requests whose claims touch.** STS1 at 40 wants bay 240. STS2 at 60 wants bay 70.
 - Neither crane is in the other's way *where it stands*, so both are granted.
