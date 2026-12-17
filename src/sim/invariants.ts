@@ -1,7 +1,7 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP, RAIL_MAX, RAIL_MIN } from './sim';
+import { CRANE_GAP, RAIL_MAX, RAIL_MIN, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
 import { posRange } from './quay/forecast';
 
 /** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
@@ -182,6 +182,18 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (h !== undefined && h !== v.id) return h;
     return -2; // the cell was freed later in this same tick (its owner moved on): it is taken on the next tick
   };
+  // Queue room (owner, R6): every bay of the ship alongside leaves room in the lane, before the shared road, for the
+  // queue limit of tractors (computed from the limit, tractor length and gap, so it follows any change to them).
+  if (sim.cranes.length > 1) {
+    const call = sim.calls[sim.activeCall];
+    if (call && call.x === call.berthX) {
+      const need = queueRoomNeeded();
+      for (let b = 0; b < call.bays.length; b++) {
+        const room = call.berthX + call.bays[b].dx - sim.layout.serviceStartX + TRACTOR_LENGTH / 2;
+        if (room < need - 1e-6) { errs.push(`queue room: bay ${b} of ${call.name} leaves ${room.toFixed(1)} m, ${need.toFixed(1)} m needed`); break; }
+      }
+    }
+  }
   // Safe spot (rail rework R6): with several cranes, no tractor waits on the shared road (outside its crane's lane and
   // the holding area) behind a tractor bound for the same crane: it was let out with nowhere to wait.
   if (sim.cranes.length > 1) {
@@ -199,7 +211,12 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   for (const v of tr.vehicles) {
     if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
     const waited = sim.t - v.blockedSince;
-    if (waited > opt.maxTrafficWait * 18) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
+    // A tractor queued in its own crane's lane while that crane is stopped (broken down, or waiting its turn on the
+    // rail) waits as long as the crane does: the rail and stall checks watch the crane (rail rework R6).
+    const own = v.id < sim.tractors.length ? sim.tractors[v.id] : undefined;
+    const ownCrane = own && own.wi >= 0 && (own.leg === 'toCrane' || own.leg === 'atCrane') ? sim.cranes[sim.wis[own.wi].crane] : undefined;
+    const waitsForCrane = !!ownCrane && tr.currentLink(v) === ownCrane.lane && sim.craneStopped(ownCrane);
+    if (waited > opt.maxTrafficWait * 18 && !waitsForCrane) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
     const seen = new Set<number>([v.id]);
     let cur = v, cycle = false, end = v, freed = false;
     for (let i = 0; i < 200; i++) {

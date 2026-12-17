@@ -22,7 +22,14 @@ const DT = V(EQ.sim.tickSeconds);
 const ewma = (avg: number, x: number) => avg + 0.2 * (x - avg);
 /** Wait reason while a crane in convoy closes up to its spot behind the one ahead. */
 /** Most tractors out on the quay for one crane (several cranes): one under it, two queued. INVENTED (A-041). */
-const RELEASED = 3;
+export const RELEASED = 3;
+/** Lane a crane's queue needs before the shared road, m: the queue limit of tractors nose to tail (follows RELEASED and
+ * the tractor's length and gap). */
+export const queueRoomNeeded = (): number => RELEASED * V(EQ.tractor.length) + (RELEASED - 1) * V(EQ.tractor.gap);
+export const TRACTOR_LENGTH = V(EQ.tractor.length);
+/** A stopped crane lets the empty tractor at the front of its queue go when it expects to wait longer than this many
+ * of its round trips (owner, R6). INVENTED (A-041). */
+const LONG_WAIT_TRIPS = 1.5;
 const CLOSE_UP = 'closing up behind the crane ahead';
 /** The rail rules' settings (RAIL_RULES.md; R8 "setting off behind" is the CONVOY switch). */
 export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: false };
@@ -1291,8 +1298,8 @@ export class Sim {
 
   /** Free = no job and parked (pool) or just finished at a stand / the crane. */
   /**
-   * A crane waiting for its turn on the rail gives back the empty tractors parked in the holding area for it, newest
-   * job first (its release order stays whole): the crane it waits for may need them (soak-cranes seed 8, R6).
+   * A stopped crane not expected back before a tractor could reach it gives back the empty tractors parked in the
+   * holding area for it, newest job first (its release order stays whole): the crane it waits for may need them (soak-cranes seed 8, R6).
    */
   private handBack(cr: Crane): void {
     const mine = this.tractors.filter((t) => t.wi >= 0 && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order > cr.releasedThrough)
@@ -1324,7 +1331,11 @@ export class Sim {
     this.serveYardQueue();
     const multi = this.cranes.length > 1;
     if (multi && this.tractorMode === 'fixed') this.updateFixed();
-    if (multi) for (const c of this.cranes) if (this.railHeld(c)) this.handBack(c);
+    if (multi) for (const c of this.cranes) {
+      if (!this.craneStopped(c)) continue;
+      if (this.expectedWait(c) > this.driveFromHolding(c)) this.handBack(c);
+      this.releaseFront(c);
+    }
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
@@ -1387,15 +1398,15 @@ export class Sim {
    * the quay road: queued there they block the tractors of the crane it waits for (soak-cranes seed 10, rail rework R6).
    */
   /**
-   * Several cranes: a tractor leaves the holding area for a crane only (1) while the crane is not waiting for its turn
-   * on the rail, (2) while fewer than RELEASED of its tractors are out on the quay, and (3) if it has a safe spot: room
+   * Several cranes: a tractor leaves the holding area for a crane only (1) when the crane can use it, or is expected
+   * to by the time it gets there (stopped: broken down, or waiting its turn on the rail), (2) while fewer than RELEASED of its tractors are out on the quay, and (3) if it has a safe spot: room
    * in the crane's own lane, behind the tractors already released to it, so it never queues on the shared road (the
    * west connector and the junction into the lanes). Rule (3) is zone control from vehicle-traffic practice: enter a
    * shared stretch only with a place to wait at the far end (soak-cranes seeds 8 and 10, rail rework R6).
    */
   private mayRelease(cr: Crane, wi: WI): boolean {
     if (this.cranes.length < 2) return true;
-    if (this.railHeld(cr)) return false;
+    if (this.craneStopped(cr) && this.expectedWait(cr) > this.driveFromHolding(cr)) return false;
     const out = this.tractors.filter((t) => t.wi >= 0 && (t.leg === 'toCrane' || t.leg === 'atCrane'))
       .map((t) => this.wis[t.wi]).filter((w) => w.crane === cr.id && w.order <= cr.releasedThrough)
       .sort((x, y) => x.order - y.order);
@@ -1416,6 +1427,87 @@ export class Sim {
     if (this.cranes.length < 2 || cr.railT === null) return false;
     const o = this.railOrders[cr.id];
     return !(cr.railMove?.kind === 'own' || cr.railMove?.kind === 'behind' || (!!o?.granted && !o.reason));
+  }
+
+  /** Broken down, or waiting its turn on the rail (several cranes). */
+  craneStopped(cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || this.railHeld(cr)); }
+
+  /**
+   * How long a stopped crane expects to wait, s (SIMPLIFIED, A-041): broken down, the engineer's estimate (not the
+   * truth); on the rail, what is left of the position of the crane in its way at that crane's measured cycle, or that
+   * crane's repair estimate. Not stopped: 0.
+   */
+  expectedWait(cr: Crane, depth = 0): number {
+    if (cr.downUntil >= 0) return Math.max(0, cr.downGuess - this.t);
+    if (!this.railHeld(cr)) return 0;
+    const r = this.railOrders[cr.id]?.reason;
+    if (!r || r.k === 'aside' || r.k === 'impossible') return 0;
+    const b = this.cranes[r.by];
+    if (b.downUntil >= 0) return Math.max(0, b.downGuess - this.t);
+    if (b.held || !b.active) return Infinity;
+    const own = this.posMovesLeft(b) * (this.cycleAvg[b.id] ?? this.cycleGuess());
+    return own + (depth < 3 && this.railHeld(b) ? this.expectedWait(b, depth + 1) : 0);
+  }
+
+  /** Moves left in the bay position a crane is at (or going to). */
+  private posMovesLeft(cr: Crane): number {
+    const call = this.calls[this.activeCall];
+    if (!call || cr.seqIdx >= cr.seq.length) return 0;
+    const pos = call.bays[this.wis[cr.seq[cr.seqIdx]].bay].pos;
+    let n = 0;
+    for (let i = cr.seqIdx; i < cr.seq.length; i++) { const w = this.wis[cr.seq[i]]; if (call.bays[w.bay].pos !== pos) break; if (w.status !== 'DONE') n++; }
+    return n;
+  }
+
+  /** Drive from the holding area to the crane, s (~5 m/s along the road, connector and lane). */
+  private driveFromHolding(cr: Crane): number {
+    const pools = this.layout.net.stands.filter((s) => s.kind === 'pool');
+    const px = pools.reduce((a, s) => a + s.x, 0) / Math.max(1, pools.length);
+    return (Math.abs(px - this.layout.serviceStartX) + 60 + Math.max(0, cr.x - this.layout.serviceStartX)) / 5;
+  }
+
+  /** A crane's measured round trip, s. */
+  private roundTrip(cr: Crane): number { return this.tripAvg[cr.id] ?? this.tripGuess(cr); }
+
+  /**
+   * A stopped crane expecting a long wait lets the empty tractor at the front of its queue on the quay go (owner, R6):
+   * checked every tick, so the one already parked under it goes at once and the next when it reaches the front. The
+   * ones behind each move up one job; the last job goes back unassigned (undoing only the back of the release order
+   * keeps it whole). Only when every tractor out for it is empty (a loaded one's box belongs to this crane's bay, so
+   * it waits) and none is still driving out of the holding area.
+   */
+  private releaseFront(cr: Crane): void {
+    if (!this.craneStopped(cr) || cr.load !== null) return;
+    if (this.expectedWait(cr) <= LONG_WAIT_TRIPS * this.roundTrip(cr)) return;
+    const out = this.tractors.filter((t) => t.wi >= 0 && (t.leg === 'toCrane' || t.leg === 'atCrane')
+      && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0 && this.wis[t.wi].order <= cr.releasedThrough)
+      .sort((a, b) => this.wis[a.wi].order - this.wis[b.wi].order);
+    if (!out.length || out[0].leg !== 'atCrane') return;
+    if (out.some((t) => this.wis[t.wi].kind !== 'DSCH' || this.wis[t.wi].order > cr.passedThrough || !this.traffic.canReroute(t.veh))) return;
+    const ws = out.map((t) => this.wis[t.wi]);
+    // Each one behind must be able to reach the stop of the job it takes (lanes are one way).
+    for (let i = 1; i < out.length; i++) {
+      const v = out[i].veh;
+      if (this.traffic.currentLink(v) !== cr.lane) continue;
+      const li = this.traffic.linkIndexAt(v, v.s);
+      if (this.craneStopS(ws[i - 1]) < v.s - v.linkStart[li] - 0.01) return;
+    }
+    const front = out[0];
+    delete this.held[front.id];
+    front.wi = -1; front.decided = -1; front.waitReason = null;
+    this.goToPool(front);
+    for (let i = 1; i < out.length; i++) {
+      const t = out[i], w = ws[i - 1];
+      t.wi = w.id; w.tractor = t.id;
+      this.routeTo(t, cr.lane, this.craneStopS(w));
+      if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane');
+    }
+    const last = ws[ws.length - 1];
+    if (out.length === 1) last.tractor = -1;
+    else if (last.tractor === out[out.length - 1].id) last.tractor = -1;
+    if (last.status === 'ASSIGNED') last.status = 'PLANNED';
+    cr.releasedThrough = cr.passedThrough = last.order - 1;
+    this.log('crane', `${cr.name} expects a long wait: ${front.name} sent to other work`);
   }
 
   /**
