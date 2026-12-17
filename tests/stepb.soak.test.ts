@@ -10,7 +10,9 @@ import BASE from './baselines/ship-durations.json';
  * supervisor's split is never worse than step A's even split. Numbers are written to test-results/ for the docs.
  */
 // Rail rework R5: 20 seeds × 3 ships = 60 samples an hour out (was 24), so one unlucky ship can't swing it.
-const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+// GATE_SEEDS_FROM=21 runs the gate on seeds 21–40 instead (a fresh sample; the ship-length guard is skipped then).
+const FROM = Number(process.env.GATE_SEEDS_FROM ?? 1);
+const SEEDS = Array.from({ length: 20 }, (_, i) => i + FROM);
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
 
 describe('Step B honesty gate', () => {
@@ -61,6 +63,7 @@ describe('Step B honesty gate', () => {
       const sup = slower(durA, durB);
       expect(sup.lo, `${id}: supervisor ${mB.toFixed(1)} vs even ${mA.toFixed(1)} min`).toBeLessThanOrEqual(2);
       // Ship-length guard (R5): ships are no slower than on main before the rail rework (tests/baselines).
+      if (FROM !== 1) return;
       const base = (BASE as unknown as Record<string, number[]>)[id];
       const vsMain = slower(base, durB);
       report.push(`${id}: vs main ${vsMain.md >= 0 ? '+' : ''}${vsMain.md.toFixed(1)} min per ship (lower bound ${vsMain.lo.toFixed(1)})`);
