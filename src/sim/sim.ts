@@ -1342,14 +1342,15 @@ export class Sim {
   /**
    * Most tractors one crane may hold (several cranes): its need plus two, and never so many that the other working
    * cranes together could hold every tractor (keeps one free for whichever crane the rest are waiting on). Also when
-   * it is the only one working: a crane joining later must find tractors free, not all queued at the first crane
-   * (soak-cranes seed 6: they jammed the lanes when it broke down).
+   * it is the only one working but another crane is due to join: that crane must find tractors free, not all queued
+   * at the first one (soak-cranes seed 6: they jammed the lanes when it broke down). The last crane working on a ship
+   * gets them all (capping it cost three-crane ships ~4 min, rail rework R6).
    */
   tractorCap(cr: Crane): number {
     if (this.cranes.length < 2) return Infinity;
     const working = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0).length;
     const need = Math.ceil(this.tractorsNeeded(cr)) + 2;
-    if (working < 2) return Math.max(1, need);
+    if (working < 2) return this.cranes.some((c) => !c.active && c.joinAt >= 0) ? Math.max(1, need) : Infinity;
     return Math.max(1, Math.min(need, Math.floor((this.tractors.length - 1) / (working - 1))));
   }
 
