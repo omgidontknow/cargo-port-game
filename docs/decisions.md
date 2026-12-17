@@ -492,7 +492,7 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - A position reachable only past a parked joining crane goes to the nearest crane that can reach it (often the joiner); the split treats a joining crane like a down one for its neighbours' reach. Positions a crane can never work (R5a) are refused when a bay is moved.
 - Tractors go only to a crane that will use them soon: no request, or moving to its own bay, or granted and not waiting. Sending them to a crane waiting its turn parked them for hours (soak).
 - Wait reasons follow the chain to the root cause (a reserved crane that can't move aside names who stops it).
-- Rule fix 4 (soak seed 4, then a stricter test check): a crane starts Working a position only once its neighbours are G clear of the whole position. Built and on, **awaiting the owner's agreement** (RAIL_RULES §8); switchable in the module.
+- Rule fix 4 (soak seed 4, then a stricter test check): a crane starts Working a position only once its neighbours are G clear of the whole position. Owner agreed 2026-12-17; written into RAIL_RULES §1 Working and R1b.
 - Yard feed limit in the forecast (BACKLOG #37): one RS per zone feeds about one export box per FEED_SECONDS (150 s, A-040); built behind `FEED_LIMIT = false`, to be switched on with convoys (R6), one at a time.
 - Tractor cap also applies when only one crane is working (its need + 2): CI soak seed 6 (now a regression seed) queued all 12 tractors at the only working crane; it broke down as STS3 joined, and the queue jammed STS3's one tractor.
 - Honesty gate with R4 (convoys and feed limit off): median 9.8 min, 88% within 15 min, mean 2.5 min optimistic, 82% inside the ±. Passes.

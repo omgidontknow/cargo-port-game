@@ -2,8 +2,7 @@
 
 > Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
 > **Frozen 2026-12-17 (owner).** A rule changes only if a test fails. The failing case and the proposed fix go to the owner first.
-> **Amended 2026-12-17 (owner agreed):** three fixes found by the tests (§8), marked *[fix 1–3]* below.
-> **Fix 4 (§8), found by the sim soak 2026-12-17: built and on, awaiting the owner's agreement.** It is a switch in the module (`fixes`), so it can come out.
+> **Amended 2026-12-17 (owner agreed):** four fixes found by the tests and the soak (§8), marked *[fix 1–4]* below.
 > These rules replace everything the sim's rail code does today. The forecast plays exactly the same rules, from the same module.
 
 ## 1. Definitions
@@ -14,7 +13,7 @@
 - **Next position *p(c)***: the position of the first job in *c*'s queue. It is undefined when the queue is empty.
 - **States.** Every crane is in exactly one state at each tick. Take the first that applies:
   1. **Stopped**: broken down, held by the player, or not yet on the quay. It cannot move. A crane becomes Stopped only when it is not Moving: a Moving crane finishes its move first.
-  2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position. Short gantry moves inside its own position also count as Working, not Moving, and are never requests:
+  2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position. *[fix 4]* It starts Working only once every neighbour's span is at least G from the whole of [*lo*, *hi*] (a neighbour that hasn't started its own position counts where it stands, or along its move); until then it is Free, with a request. A crane closing up behind a leader (R8) is exempt. Short gantry moves inside its own position also count as Working, not Moving, and are never requests:
      - between the two 20 ft bays under one hatch (about 6–7 m);
      - the end of a gantry once inside its position.
   3. **Moving**: gantrying to a destination it was allowed to start for (R1, R8). It finishes the move even if its next position changes meanwhile (re-split); its new request starts when it stops.
@@ -30,7 +29,7 @@
 **R1 Safety.** Two parts:
 - **R1a The gap (absolute).** For every two cranes *a* < *b* (west to east), at every tick: *x(b)* − *x(a)* ≥ G. Cranes never pass. Nothing overrides R1a. (REAL)
 - **R1b Starting a move.** A crane may start a move to a destination only if:
-  - its span for that move stays at least G from every other crane's span, and
+  - its span for that move stays at least G from every other crane's span (*[fix 4]* for a move to its own position, the span includes the whole position), and
   - the move doesn't enter an area claimed by another crane's request (R5), unless this crane is the one that claim reserves and the move is its own move-aside.
 
   R8 is the only exception to the first condition. R1a still holds during it.
@@ -176,8 +175,8 @@ Plus exhaustive checks of G1, G2 and G5 over every reachable state of 2–4 cran
 16. R5's "clamped to the rail" replaced: required spots are always on the rail, by R5a. R5a stated as a fixed range per crane.
 17. A Moving crane finishes its move when a re-split changes its next position (§1).
 
-## 8. Holes found by the tests (2026-12-17): fixes agreed by the owner and written into R5, R5.3 and R6
-The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test.ts`, `tests/rail.quick.test.ts`). As written, 198 of 400 random worlds deadlock. Three holes, each shown by the smallest world that deadlocks without its fix (bays in metres, every job 10 s). With all three fixes, all 400 random worlds (with breakdowns and holds) and every world on the exhaustive grid finish safely. The owner agreed the fixes the same day; they are now in the rules above and on by default in the module (`fixes: false` gives the first frozen text, kept so the tests prove each fix is needed).
+## 8. Holes found by the tests and the soak (2026-12-17): fixes agreed by the owner and written into §1, R1b, R5, R5.3 and R6
+The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test.ts`, `tests/rail.quick.test.ts`). As written, 198 of 400 random worlds deadlock. Three holes, each shown by the smallest world that deadlocks without its fix (bays in metres, every job 10 s). With all three fixes, all 400 random worlds (with breakdowns and holds) and every world on the exhaustive grid finish safely. The owner agreed the fixes the same day; they are now in the rules above and on by default in the module (`fixes: false` gives the first frozen text, kept so the tests prove each fix is needed). Fix 4 came later, from the sim soak (below).
 
 **Fix 1. Two granted requests whose claims touch.** STS1 at 40 wants bay 240. STS2 at 60 wants bay 70.
 - Neither crane is in the other's way *where it stands*, so both are granted.
@@ -200,7 +199,7 @@ The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test
 - TC1 is resolved by fix 1, not by a reservation: neither crane is in the other's way where it stands.
 - TC11 can't happen with real position widths and R1b. Both sides can only be in the way when a neighbour is moving in, and R1b doesn't let it start that move. It is tested on a constructed state.
 
-**Fix 4 (awaiting owner). A crane starts Working a position its neighbour is still within G of.** Found by the sim (soak seed 4), then by a stricter test check: a Working crane may gantry anywhere in its position, so its neighbours must stay G clear of the *whole position*, not just of where it stands.
+**Fix 4 (agreed by the owner 2026-12-17). A crane starts Working a position its neighbour is still within G of.** Found by the sim (soak seed 4), then by a stricter test check: a Working crane may gantry anywhere in its position, so its neighbours must stay G clear of the *whole position*, not just of where it stands.
 - Smallest world: STS1 at 100 wants position 140–150; STS2 at 160 has no work; STS3 works at 185 for a long time.
 - STS2 must move aside to 170 but can't (STS3 at 185). STS1's path to 140 is G clear of STS2, so R1b lets it go. On arrival it is Working, its request ends, STS2's order is cancelled, and STS1 gantries to 150: 10 m from STS2.
 - The same happens with no move at all: a crane finishing a position whose next position is next door starts Working at once, even if a neighbour stands within G of the new one.

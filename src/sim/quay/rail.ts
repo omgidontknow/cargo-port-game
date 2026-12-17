@@ -18,7 +18,7 @@ export interface RailConfig {
   /** R8: may a crane set off behind a neighbour moving the same way to its own position? */
   behind: boolean;
   /**
-   * The three fixes found by the tests (RAIL_RULES §8, agreed 2026-12-17): on by default. `false` gives the first
+   * The four fixes found by the tests and the soak (RAIL_RULES §8, agreed 2026-12-17): on by default. `false` gives the first
    * frozen text (kept to prove each fix is needed); a list turns on only those.
    *  1. R5.3: a request whose claim (stretch and move-aside paths) comes within G of an earlier claim waits;
    *  2. R6 exception: a reserved crane goes to its own position only if it may start that move now;

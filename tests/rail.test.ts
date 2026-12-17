@@ -4,7 +4,7 @@ import { railDecide, railState, canWork, workRange, type RailConfig } from '../s
 import { mkWorld, step, runOut, toRail, done, type World } from './helpers/railsim';
 import { Rng as RNG } from '../src/sim/rng';
 
-/** The frozen rules plus the three proposed fixes (RAIL_RULES §8). */
+/** The frozen rules plus the four agreed fixes (RAIL_RULES §8). */
 const CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: true, fixes: true };
 const decide = (w: World, cfg = CFG) => railDecide(w.cranes.map(toRail), w.t, cfg);
 /** Run until crane i is Working (or a limit); returns the tick. */
