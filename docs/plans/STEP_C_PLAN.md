@@ -16,7 +16,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 - **Calls with cards.** The game pauses on a call; the card says what it means in plain words and lists the answers, each with a **previewed** effect on the lanes ("ship ~03:40 → ~03:55"), including "leave it". The game carries on once every open call is answered. First set (from the demo, rebuilt on the real sim):
   1. **Crane breakdown**: engineer's guess (a guess, never the truth). Answers: let the supervisor re-split / keep your split / call STS3 on overtime.
   2. **Slow yard**: a buried load or a busy reach stacker (from the real yard, not scripted). Answers: move the bay later in the crane's order / feed that crane first / leave it.
-  3. **Late reefer**: the box is still on its way. Answers: wait (hold the bay open) / short-ship it (customer cost).
+  3. **Late box**: an export box for the next bay is still on its way to the terminal (any regular box; owner 2026-12-17: no reefer card until reefers are supported, BACKLOG #11). Answers: wait (hold the bay open) / short-ship it (customer cost).
   4. **Restow request** from the line: real moves, paid. Answers: accept (money, time) / refuse (customer cost).
   5. **Crane held by its neighbour**: raised when a rail wait passes a threshold ("STS2 waiting for STS3 at bay 14, ~20 min"). Answers: reorder / move the bay / leave it.
   6. **Gang runs past shift change** (BACKLOG #30): order a gang / overtime / move bays.
@@ -29,7 +29,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 - Tests: priority never starves the others past a stated cap; determinism; soak in both dispatch modes.
 
 ### C2. The call engine (sim)
-- `src/sim/quay/calls.ts`: a call is raised by a sim condition (breakdown, yard wait over N min on one bay, rail wait over N min, reefer ETA past the bay's planned time, scenario restow event, forecast crossing the gang's shift end). Each has id, bay, crane, options, and a default ("leave it").
+- `src/sim/quay/calls.ts`: a call is raised by a sim condition (breakdown, yard wait over N min on one bay, rail wait over N min, a late box's ETA past its bay's planned time, scenario restow event, forecast crossing the gang's shift end). Each has id, bay, crane, options, and a default ("leave it").
 - Answers are sim commands (`ANSWER_CALL {id, option}`), logged and replayable.
 - **Previews** use the existing forecast (`cranePlans` with a what-if): each option shows the ship finish and the cost change. The harness checks previews stay within the honesty band.
 
@@ -63,14 +63,14 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 ## 5. Risks
 | Risk | Handling |
 |---|---|
-| Calls feel scripted | Raised by real conditions (yard, rail, breakdowns), not timers; the scenario only sets the reefer and the restow. |
+| Calls feel scripted | Raised by real conditions (yard, rail, breakdowns), not timers; the scenario only sets the late box and the restow. |
 | Previews lie (noisy real yard) | Ranges ("03:40–03:55") when the band can't be met; told to you before choosing. |
 | Too many calls / dead time | Thresholds tuned to the 6–12 decisions a night target; fast-forward between. |
 | Phone space with cards | The demo's phone layout first; phone smoke with a card open. |
 | Rail turn-taking with three cranes (just fixed) | The soak's fuzz already moves bays anywhere; the bots add more. |
 
 ## 6. §7 checklist
-1. **Pillars**: P1 the cranes must not wait; P3 see it go wrong (lanes, rail waits, slack); P6 trade-offs (feed the long crane or the others; restow money or time; wait for the reefer or short-ship); P8 calm then disruption; P10 teaches the long crane, rail interference, deck/hold order; P12 sailing on time keeps the service.
+1. **Pillars**: P1 the cranes must not wait; P3 see it go wrong (lanes, rail waits, slack); P6 trade-offs (feed the long crane or the others; restow money or time; wait for the late box or short-ship); P8 calm then disruption; P10 teaches the long crane, rail interference, deck/hold order; P12 sailing on time keeps the service.
 2. **Decisions and trade-offs**: every card has at least two decent answers, each with a cost (time, money, customer). Overriding the supervisor means it stops reacting for you.
 3. **On the map**: lanes are a timeline control; cards pin to their bay and crane on the map.
 4. **Soft information**: engineer's and yard's guesses; previews are estimates; the line's restow price vs the time it costs.
@@ -94,7 +94,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 | Role title "quay supervisor" | unverified (varies by terminal) |
 
 ## 8. Your answers (2026-12-16)
-1. **Pause on call**: weighty calls only (breakdown, late reefer, restow), "or maybe only just slow down to 1x". Proposal: weighty calls pause; the others drop the speed to ×1 and wait on the card. A setting lets you pick pause / slow / neither per kind.
+1. **Pause on call**: weighty calls only (breakdown, late box, restow), "or maybe only just slow down to 1x". Proposal: weighty calls pause; the others drop the speed to ×1 and wait on the card. A setting lets you pick pause / slow / neither per kind.
 2. **Gang shift call (#30)**: a simple version in C (owner agreed): one call ("STS2 runs ~25 min past 23:00") with order a gang / overtime / move bays, each previewed, and a cost line in the debrief. Shift times and costs INVENTED until sourced. Pooled gangs wait for step E (#31).
 3. **Tractors**: both pooled and fixed. Pooled offers *feed first*; fixed offers moving a tractor from one crane's gang to another (the demo's − / +).
 4. **"Best preview" bot in the soak**: yes (owner agreed). It checks the previews don't mislead and that answering calls beats "leave it" on most seeds.

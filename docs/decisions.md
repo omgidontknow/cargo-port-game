@@ -520,6 +520,9 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - Convoys win the breakdown ship back. Fairness makes the breakdown forecast pessimistic (mean +9 min: the forecast doesn't see how much faster shared fixed tractors finish). The feed limit hardly moves anything.
 - Three-crane is the main miss (median 12.7 min, mostly optimistic, ships 4.4 min slower than main) in every step: something since R4 the forecast doesn't model. The gate stays red (owner's choice) until BACKLOG #40 fixes it.
 
+## 2026-12-17: Step C, a late box, not a late reefer (owner)
+- The "late reefer" call becomes **late box**: any regular export box still on its way to the terminal. No reefer card until reefers are supported (BACKLOG #11): "Let's not do a card for reefers until they're actually supported. Any regular box can be late."
+
 ## 2026-12-17: R6, forecast times a move as own cycle plus a wait per crane working (owner: "build the fix")
 - **Problem** (the gate's breakdown lean, about +12 min on both seed sets): a crane left working alone at the end was forecast far too late (seed 14: +76 min). Its moves were timed with the running average of the busy middle of the ship, when three cranes loaded at once and hold loads waited 5–18 min each for their box and tractor. With fixed tractors the forecast never scaled that wait down.
 - **Fix**: a move = the crane's own cycle (waits taken out, as before) + a wait for tractors and the yard. The wait is learnt per crane working at the time (`StdTimes.waitPer`) and multiplied by the cranes the forecast expects working at that point, in every tractor mode (the yard is shared even with set tractor numbers). Close to how planners work from net productivity plus allowances for delays (general practice; exact method unverified).
