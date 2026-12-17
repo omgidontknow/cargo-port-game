@@ -78,13 +78,17 @@ describe('rail rules: test cases', () => {
   it('TC5: when the request is Working, the move-aside order disappears and the crane stops', () => {
     const w = mkWorld([{ x: 120, queue: [[140, 150, 140, 5]] }, { x: 160 }]);
     expect(decide(w)[1].move).toEqual({ to: 170, kind: 'aside', lead: -1 });
-    // STS1 has reached its position while STS2 is still moving aside.
+    // STS1 has reached its position while STS2 is still moving aside (only reachable without fix 4).
     w.cranes[0].x = 140;
     w.cranes[1].x = 165;
     w.cranes[1].move = { to: 170, kind: 'aside', lead: -1 };
-    const o = decide(w);
+    const o = decide(w, { ...CFG, fixes: [1, 2, 3] });
     expect(o[0].state).toBe('working');
     expect(o[1].move).toBeNull();
+    // Fix 4: STS1 has not started a position STS2 is within G of, so it still asks and STS2 carries on.
+    const f = decide(w);
+    expect(f[0].state).toBe('free');
+    expect(f[1].move).toEqual({ to: 170, kind: 'aside', lead: -1 });
   });
 
   it('TC6: a crane with no work has no request and no T, even when reserved', () => {
@@ -262,13 +266,22 @@ describe('rail rules: guarantees on random worlds', () => {
   for (const [fix, spec] of HOLES) {
     it(`hole ${fix}: deadlocks without fix ${fix}, finishes with it`, () => {
       const without = mkWorld(spec);
-      runOut(without, { ...CFG, fixes: [1, 2, 3].filter((f) => f !== fix) }, 5000);
+      runOut(without, { ...CFG, fixes: [1, 2, 3, 4].filter((f) => f !== fix) }, 5000);
       expect(done(without)).toBe(false);
       const w = mkWorld(spec);
       runOut(w, { ...CFG, fixes: undefined }, 5000); // on by default
       expect(done(w)).toBe(true);
     });
   }
+
+  it('hole 4: without fix 4 a crane enters a position a trapped neighbour is within G of; with it, it waits', () => {
+    // STS2 must clear to 170 for STS1's position [140, 150], but STS3 works at 185 for a while.
+    const spec: Parameters<typeof mkWorld>[0] = [{ x: 100, queue: [[140, 150, 140, 5], [150, 150, 150, 5]] }, { x: 160 }, { x: 185, queue: [[185, 185, 185, 100]] }];
+    expect(() => runOut(mkWorld(spec), { ...CFG, fixes: [1, 2, 3] }, 5000)).toThrow(/within G/);
+    const w = mkWorld(spec);
+    runOut(w, CFG, 5000);
+    expect(done(w)).toBe(true);
+  });
 
   it('G4: the same state gives the same orders', () => {
     const rng = new RNG(99);

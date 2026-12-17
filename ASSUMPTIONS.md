@@ -267,11 +267,19 @@ Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · b
 Confidence: medium for the shape, low for every number
 Status: open
 
+## A-040 Yard feed rate in the forecast
+Tag: SIMPLIFIED. The forecast assumes one reach stacker per yard zone brings about one export box every 150 s (FEED_SECONDS) to the crane's tractors, so a crane whose remaining loads sit in one zone can't go faster than that.
+Real world: yard equipment rates vary widely with stack depth and rehandles (unverified figure; tuned to the sim, not a source).
+Game: switched off (`FEED_LIMIT = false`) until convoys come back on (rail rework R6).
+Confidence: low
+Status: open
+
 ## A-038 Cranes take turns on the rail (bays move anywhere)
 Tag: REAL (cranes on one rail can't pass; a crane whose next bay is too close to a neighbour waits or the neighbour moves aside), SIMPLIFIED (first come, first served: the crane that has waited longest gets its stretch; the others finish the bay they are on and back off towards the rail end; moving aside costs only gantry time), INVENTED (no rule against any order of bays: a real controller would rarely send a crane across two others)
 Real world: crane drivers and the controller agree by radio who goes first; anti-collision systems stop cranes closing within a set distance. How the turn is decided varies by terminal (unverified).
 Game: any untouched bay can go to any crane at any point in its order; the lanes and the forecast show the rail waits it causes.
 Confidence: medium for the shape, low for the rule details
+Update 2026-12-17: the turn-taking now follows docs/plans/RAIL_RULES.md exactly (one module for sim and forecast). A crane starts working a bay position only once its neighbours are a gap clear of the whole position (fix 4, awaiting owner).
 Update 2026-12-16: cranes may travel in convoy behind a neighbour heading the same way to a bay, held a gap behind (REAL in principle: anti-collision keeps the distance; SIMPLIFIED: no speed matching beyond holding back). The supervisor's split weighs rail waits through the forecast (SIMPLIFIED: a few candidate splits, not a full search).
 Status: open
 

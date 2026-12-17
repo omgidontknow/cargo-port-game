@@ -3,6 +3,7 @@
 > Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
 > **Frozen 2026-12-17 (owner).** A rule changes only if a test fails. The failing case and the proposed fix go to the owner first.
 > **Amended 2026-12-17 (owner agreed):** three fixes found by the tests (§8), marked *[fix 1–3]* below.
+> **Fix 4 (§8), found by the sim soak 2026-12-17: built and on, awaiting the owner's agreement.** It is a switch in the module (`fixes`), so it can come out.
 > These rules replace everything the sim's rail code does today. The forecast plays exactly the same rules, from the same module.
 
 ## 1. Definitions
@@ -198,3 +199,13 @@ The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test
 - R3: a reserved crane that is Working gets no *T* (R3 clears *T* on Working; setting it would contradict that).
 - TC1 is resolved by fix 1, not by a reservation: neither crane is in the other's way where it stands.
 - TC11 can't happen with real position widths and R1b. Both sides can only be in the way when a neighbour is moving in, and R1b doesn't let it start that move. It is tested on a constructed state.
+
+**Fix 4 (awaiting owner). A crane starts Working a position its neighbour is still within G of.** Found by the sim (soak seed 4), then by a stricter test check: a Working crane may gantry anywhere in its position, so its neighbours must stay G clear of the *whole position*, not just of where it stands.
+- Smallest world: STS1 at 100 wants position 140–150; STS2 at 160 has no work; STS3 works at 185 for a long time.
+- STS2 must move aside to 170 but can't (STS3 at 185). STS1's path to 140 is G clear of STS2, so R1b lets it go. On arrival it is Working, its request ends, STS2's order is cancelled, and STS1 gantries to 150: 10 m from STS2.
+- The same happens with no move at all: a crane finishing a position whose next position is next door starts Working at once, even if a neighbour stands within G of the new one.
+- **Proposed §1 Working:** a crane starts Working a position only once its neighbours are G clear of the whole position (a neighbour that hasn't started its own position counts where it stands, or along its move). Until then it is Free with a request, so R5 moves the neighbour aside as usual. Once started, it stays Working there.
+- **Proposed R1b:** a crane setting off for its own position needs the whole position G clear too, not just its path.
+- Tests: TC5 now shows both versions; "hole 4" deadlocks/breaks without the fix and finishes with it; the random worlds and the exhaustive grid check the stronger gap (G from a Working crane's whole position).
+- Reading: a crane closing up behind a leader (R8) is exempt; R8 already keeps it G back and the leader is leaving.
+- Sim reading: a crane not working this ship is idle (Free, can be moved aside); only a crane due to join is "not here yet".

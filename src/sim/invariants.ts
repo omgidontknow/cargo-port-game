@@ -110,8 +110,10 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (b.railWait?.by === cr.id && waited > 120 && sim.t - b.railWait.since > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
   }
+  // G5 (RAIL_RULES): no crane ever asks for a position the rail can't give it.
+  sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (R5a)`); });
   // Split (step B): every bay is within the crane's reach on the rail. (Any order of bays is allowed; that cranes
-  // never wait for each other for good is the rail check above: cranes take turns, see Sim.railYields.)
+  // never wait for each other for good is the rail check above: cranes take turns, see src/sim/quay/rail.ts.)
   const sc = sim.calls[sim.activeCall];
   if (sc && sc.status === 'working' && sim.cranes.length > 1 && sim.tick % 20 === 0) {
     const n = sim.cranes.length;

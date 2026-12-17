@@ -485,3 +485,13 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 ## 2026-12-17: Rail rules amended with three fixes found by the tests
 The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.md deadlocked in 198 of 400 random worlds. Three holes, each with a minimal failing world (RAIL_RULES §8): claims of two granted requests touching (fix 1), the R6 own-position exception sending a crane where it can't go (fix 2), and a crane moving aside losing its order half way (fix 3). The owner agreed all three; they are in the rule text and on by default. `fixes: false` keeps the first text so the tests prove each fix is needed. With the fixes: 400 random worlds with stops and an exhaustive 2–4 crane grid finish with no gap break and no starvation.
+
+## 2026-12-17: R4, the sim and the forecast run on the rail module
+- The sim's own rail code (railClear, canFollow, railYields, railAge, …) is gone. Once a tick `railDecide` (src/sim/quay/rail.ts) says who moves; a crane's gantry waits for its order (railGo), a move-aside order becomes a move-aside program, a withdrawn order stops the crane where it is. The forecast steps the same module from the sim's real state (x, moves in progress, T), so the two can't disagree.
+- How the sim maps onto the rules: a crane's next position is the work item in hand, else the next in its order; a crane due to join is "not here yet" (Stopped); a crane not working this ship is idle (Free, can be moved aside). Broken down and held are Stopped.
+- A position reachable only past a parked joining crane goes to the nearest crane that can reach it (often the joiner); the split treats a joining crane like a down one for its neighbours' reach. Positions a crane can never work (R5a) are refused when a bay is moved.
+- Tractors go only to a crane that will use them soon: no request, or moving to its own bay, or granted and not waiting. Sending them to a crane waiting its turn parked them for hours (soak).
+- Wait reasons follow the chain to the root cause (a reserved crane that can't move aside names who stops it).
+- Rule fix 4 (soak seed 4, then a stricter test check): a crane starts Working a position only once its neighbours are G clear of the whole position. Built and on, **awaiting the owner's agreement** (RAIL_RULES §8); switchable in the module.
+- Yard feed limit in the forecast (BACKLOG #37): one RS per zone feeds about one export box per FEED_SECONDS (150 s, A-040); built behind `FEED_LIMIT = false`, to be switched on with convoys (R6), one at a time.
+- Honesty gate with R4 (convoys and feed limit off): median 9.8 min, 83% within 15 min, mean 1.8 min optimistic, 83% inside the ±. Passes.

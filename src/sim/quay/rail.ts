@@ -22,7 +22,10 @@ export interface RailConfig {
    * frozen text (kept to prove each fix is needed); a list turns on only those.
    *  1. R5.3: a request whose claim (stretch and move-aside paths) comes within G of an earlier claim waits;
    *  2. R6 exception: a reserved crane goes to its own position only if it may start that move now;
-   *  3. R5: a crane moving aside counts where it stands, not where it is going, so it stays reserved until clear.
+   *  3. R5: a crane moving aside counts where it stands, not where it is going, so it stays reserved until clear;
+   *  4. §1/R1b: a crane starts Working a position only once its neighbours are G clear of the whole position (it may
+   *     gantry anywhere in it); until then it is Free with a request. It sets off for its position only when the
+   *     whole position is clear too.
    */
   fixes?: boolean | number[];
 }
@@ -44,6 +47,8 @@ export interface RailCrane {
   move: RailMove | null;
   /** Request time (R3), carried by the caller. */
   T: number | null;
+  /** Fix 4: it was Working this same position at the last decision (the caller carries it). */
+  started?: boolean;
 }
 
 export type RailState = 'stopped' | 'working' | 'moving' | 'free';
@@ -113,6 +118,16 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
   const n = cs.length, G = cfg.gap;
   const fix = (k: number) => cfg.fixes === undefined || cfg.fixes === true || (Array.isArray(cfg.fixes) && cfg.fixes.includes(k));
   const st = cs.map(railState);
+  if (fix(4)) {
+    // Fix 4: not yet started a position its neighbours are within G of: Free, with a request (R2), until they clear.
+    // Neighbours as they stand: a neighbour that has not started its own position counts where it is.
+    const span0 = cs.map((c, i) => (st[i] === 'working' && !c.started ? { lo: Math.min(c.x, c.move?.to ?? c.x), hi: Math.max(c.x, c.move?.to ?? c.x) } : spanOf(c, st[i])));
+    cs.forEach((c, i) => {
+      if (st[i] !== 'working' || c.started || c.move?.kind === 'behind') return;
+      const pos: Span = { lo: c.next!.lo, hi: c.next!.hi };
+      if ((i > 0 && dist(pos, span0[i - 1]) < G - EPS) || (i + 1 < n && dist(pos, span0[i + 1]) < G - EPS)) st[i] = 'free';
+    });
+  }
   const orders: RailOrder[] = cs.map((c, i) => ({ state: st[i], T: c.T, move: null, reason: null, granted: false, reservedBy: -1 }));
   const hasReq = (i: number) => !!cs[i].next && st[i] !== 'working' && st[i] !== 'stopped'; // R2
 
@@ -192,8 +207,10 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
   const span = cs.map((c, i) => spanOf(c, st[i]));
 
   /** R1b: may crane i start a move to `to`? Moving away from something that is already close is always fine. */
-  const blocker = (i: number, to: number, allowOwner: number): number => {
-    const path: Span = { lo: Math.min(cs[i].x, to), hi: Math.max(cs[i].x, to) };
+  const blocker = (i: number, to: number, allowOwner: number, pos: RailPos | null = null): number => {
+    // Fix 4: setting off for its own position, the whole position must be clear too (it is Working on arrival).
+    const p: Span = pos && fix(4) ? { lo: Math.min(to, pos.lo), hi: Math.max(to, pos.hi) } : { lo: to, hi: to };
+    const path: Span = { lo: Math.min(cs[i].x, p.lo), hi: Math.max(cs[i].x, p.hi) };
     const here: Span = { lo: cs[i].x, hi: cs[i].x };
     for (let j = 0; j < n; j++) {
       if (j === i) continue;
@@ -213,7 +230,7 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
     // Only the leader may refuse it: check everything else as R1b does.
     const saved = span[ln];
     span[ln] = { lo: Infinity, hi: -Infinity };
-    const other = blocker(i, to, allowOwner);
+    const other = blocker(i, to, allowOwner, own);
     span[ln] = saved;
     if (other >= 0 && other !== ln) return -1;
     // And it keeps G behind the leader where it is now.
@@ -242,6 +259,8 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
 
   // Reserved cranes in the order their reservers were granted, far ones first (they must clear before near ones).
   const startOrder: number[] = [];
+  /** Who stops a reserved crane starting its move aside (-1: nobody, or not tried). */
+  const asideBlock = cs.map(() => -1);
   for (const g of reqs.filter((i) => granted.has(i))) {
     const mine = cs.map((_, i) => i).filter((i) => reservedBy[i] === g).sort((a, b) => Math.abs(b - g) - Math.abs(a - g));
     startOrder.push(...mine, g);
@@ -257,24 +276,27 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
       const nx = cs[i].next;
       let ownBeyond = !!nx && (dir > 0 ? nx.lo >= to - EPS : dir < 0 ? nx.hi <= to + EPS : false);
       // Proposed fix 2: only if R1b (or R8) lets it start that move now; else it moves aside as ordered.
-      if (ownBeyond && fix(2) && blocker(i, nx!.x, g) >= 0 && behind(i, nx!.x, g, nx) < 0) ownBeyond = false;
+      if (ownBeyond && fix(2) && blocker(i, nx!.x, g, nx) >= 0 && behind(i, nx!.x, g, nx) < 0) ownBeyond = false;
       const dest = ownBeyond ? nx!.x : to;
       const kind: RailMove['kind'] = ownBeyond ? 'own' : 'aside';
-      const b = blocker(i, dest, g);
+      const b = blocker(i, dest, g, ownBeyond ? nx : null);
       if (b < 0) start(i, { to: dest, kind, lead: -1 });
       else {
         const ln = behind(i, dest, g, ownBeyond ? nx : null);
         if (ln >= 0) start(i, { to: dest, kind: ownBeyond ? 'behind' : 'aside', lead: ln });
+        else asideBlock[i] = b;
       }
       continue;
     }
     // A granted request: go to its own position when R1b (or R8) allows.
     const nx = cs[i].next!;
-    const b = blocker(i, nx.x, i);
+    let b = blocker(i, nx.x, i, nx);
     if (b < 0) { start(i, { to: nx.x, kind: 'own', lead: -1 }); continue; }
     const ln = behind(i, nx.x, i, nx);
     if (ln >= 0) { start(i, { to: nx.x, kind: 'behind', lead: ln }); continue; }
-    o.reason = st[b] === 'working' ? { k: 'finish', by: b } : st[b] === 'moving' ? { k: 'pass', by: b } : reservedBy[b] === i ? { k: 'pass', by: b } : { k: 'first', by: b };
+    // Name the root cause: a crane it reserved that can't start moving aside is itself held up by another (R9).
+    for (let hop = 0; hop < n && reservedBy[b] === i && st[b] !== 'moving' && !orders[b].move && asideBlock[b] >= 0; hop++) b = asideBlock[b];
+    o.reason = st[b] === 'stopped' ? { k: 'stopped', by: b, why: cs[b].stop! } : st[b] === 'working' ? { k: 'finish', by: b } : st[b] === 'moving' ? { k: 'pass', by: b } : reservedBy[b] === i ? { k: 'pass', by: b } : { k: 'first', by: b };
   }
 
   return orders;
