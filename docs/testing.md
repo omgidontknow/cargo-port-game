@@ -25,6 +25,8 @@
 | `npm run soak` | 20 seeds × 7 days + stress + honesty gate. Runs in CI as the **Soak** workflow (one job per file, in parallel), with the regression seeds | A `src/sim` change merges only when it is green |
 | `npm run sweep` | Deep sweep: 200 runs × 7 days over the soak scenarios, fuzz ×4, 20 shards (CI: Actions → Deep sweep, weekly or by hand) | Overnight; every failure becomes a regression seed |
 
+Pass criteria for every seed run: `docs/seed-criteria.md`.
+
 Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
 
 ## Build tag
