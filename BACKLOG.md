@@ -47,5 +47,6 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 | 39 | Quay | Step C: supervisor setting "who gets the rail first": oldest request (default) or the crane that sets the ship's finish (owner, 2026-12-16, rail rules §6 Q2). |
 | 40 | Quay | Forecast accuracy (owner, 2026-12-17). R6: moves timed as own cycle plus a wait per crane working; the gate passes again (78% within 15 min on seeds 1–20, 82% on 21–40, median 7.5 / 6.1 min). Still open: raise the marks back to 80% / 10 min, and the slight optimistic lean on the uneven ship (hold work, about −6 to −10 min). |
 | 41 | Quay | Step C: on a long breakdown the supervisor re-splits the broken crane's remaining bays to its neighbours, who then serve its loaded tractors (owner, 2026-12-17: the realistic answer to a long stop; tractors meanwhile follow A-041). |
+| 42 | Quay | Forecast waits per yard block (owner, 2026-12-17): the R6 forecast scales a move's wait for tractors and the yard by all cranes working. With several yard blocks, scale it only by the cranes drawing on the same block or zone (the forecast already knows each load's zone), so cranes fed from different blocks don't inflate each other's waits. Do when the yard gets more blocks. |
 
 ## Closed (most recent first)
