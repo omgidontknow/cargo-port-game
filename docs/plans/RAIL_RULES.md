@@ -1,6 +1,7 @@
 # Rail rules: how quay cranes share one rail
 
 > Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
+> **Frozen 2026-12-17 (owner).** A rule changes only if a test fails. The failing case and the proposed fix go to the owner first.
 > These rules replace everything the sim's rail code does today. The forecast plays exactly the same rules, from the same module.
 
 ## 1. Definitions
@@ -169,3 +170,27 @@ Plus exhaustive checks of G1, G2 and G5 over every reachable state of 2–4 cran
 15. No limit on adding work to a Working crane's position: a position's work is finite, so the wait always ends (owner).
 16. R5's "clamped to the rail" replaced: required spots are always on the rail, by R5a. R5a stated as a fixed range per crane.
 17. A Moving crane finishes its move when a re-split changes its next position (§1).
+
+## 8. Holes found by the tests (2026-12-17): proposed fixes, waiting for the owner
+The frozen text was built as `src/sim/quay/rail.ts` and tested (`tests/rail.test.ts`, `tests/rail.quick.test.ts`). As written, 198 of 400 random worlds deadlock. Three holes, each shown by the smallest world that deadlocks without its fix (bays in metres, every job 10 s). With all three fixes, all 400 random worlds (with breakdowns and holds) and every world on the exhaustive grid finish safely. The rule text above is unchanged until the owner agrees; the module has the fixes behind a switch (`fixes`).
+
+**Fix 1. Two granted requests whose claims touch.** STS1 at 40 wants bay 240. STS2 at 60 wants bay 70.
+- Neither crane is in the other's way *where it stands*, so both are granted.
+- STS1's claim (40–240) and STS2's (60–70) overlap, so neither may start (R1b). Deadlock.
+- **Proposed R5.3:** a request also waits if its claim (stretch and move-aside paths) would come within G of a claim granted earlier this tick. Reason "STSn goes first", or "waiting for STSn to pass" if STSn is Moving.
+- Exception for R8: the stretch of the neighbour it may set off behind doesn't count (that crane is leaving it). Without this, R8 could never apply.
+
+**Fix 2. The R6 exception sends a crane where it can't go.** STS1 at 40 wants 130; STS2 at 70 wants 170; STS3 at 110 has no work.
+- STS2 must move aside to 150; its own bay 170 is beyond that, so R6 sends it to 170.
+- That needs STS3 out of the way, but STS3 is only asked to go to 170. Nobody asks it further. Deadlock.
+- **Proposed R6:** the exception applies only if R1b (or R8) lets the crane start the move to its own position now. Otherwise it moves aside as ordered.
+
+**Fix 3. A crane moving aside stops being "in the way" and its order is cancelled.** STS1 at 50 wants 250 then 310; STS3 at 130 wants 330; STS4 at 180 wants 140 then 80; STS2 at 90 has no work.
+- "In the way" looks at where a Moving crane will end. A crane moving aside will end clear, so next tick it is no longer in the way, so not reserved, so R6 cancels its order and it stops. Next tick it is in the way again. It creeps 1 m every other tick for ever.
+- **Proposed R5:** a crane moving aside counts where it stands, not where it is going, until it gets there.
+
+**Readings of the text the module uses (no rule change, noted for the record).**
+- R6 exception: "its own stretch lies beyond the required spot" is read as its own *position*. The stretch always includes where the crane stands, which is never beyond.
+- R3: a reserved crane that is Working gets no *T* (R3 clears *T* on Working; setting it would contradict that).
+- TC1 is resolved by fix 1, not by a reservation: neither crane is in the other's way where it stands.
+- TC11 can't happen with real position widths and R1b. Both sides can only be in the way when a neighbour is moving in, and R1b doesn't let it start that move. It is tested on a constructed state.
