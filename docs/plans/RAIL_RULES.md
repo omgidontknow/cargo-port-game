@@ -14,7 +14,7 @@
   2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position. Short gantry moves inside its own position also count as Working, not Moving, and are never requests:
      - between the two 20 ft bays under one hatch (about 6–7 m);
      - the end of a gantry once inside its position.
-  3. **Moving**: gantrying to a destination it was allowed to start for (R1, R8).
+  3. **Moving**: gantrying to a destination it was allowed to start for (R1, R8). It finishes the move even if its next position changes meanwhile (re-split); its new request starts when it stops.
   4. **Free**: any other case (idle, or waiting).
 - **Span *s(c)***: the rail a crane occupies.
   - Moving: from *x(c)* to its destination.
@@ -54,7 +54,7 @@ The **cranes in the way** of *c*'s request are every crane, on either side, that
 - the *k*-th crane east must end at or beyond *hi(stretch)* + *k*·G;
 - the *k*-th crane west must end at or before *lo(stretch)* − *k*·G.
 
-The **required spot** of each such crane is that limit, clamped to the rail (20–395 m).
+The **required spot** of each such crane is that limit. It always lies on the rail, because impossible requests can't exist (R5a).
 
 Each tick, requests are considered in R4 order. For each request by *c*:
 1. If *c* is itself reserved by an earlier request this tick, *c*'s request **waits**. It reserves and claims nothing.
@@ -68,7 +68,9 @@ Each tick, requests are considered in R4 order. For each request by *c*:
      - each **Moving** one finishes its move.
    - *c* may start its move as soon as R1b allows.
 
-**R5a Impossible requests.** A request is **impossible** if its cranes in the way can't all reach their required spots within the rail (20–395 m): the rail ends before they can stand G apart beyond the stretch.
+**R5a Impossible requests.** A request is **impossible** if its cranes in the way can't all reach their required spots within the rail: the rail ends before they can stand G apart beyond the stretch.
+
+It reduces to a fixed range per crane. With *n* cranes on the rail (joining ones included: they stand on it), STS*k* can only ever work positions inside [20 + (*k*−1)·G, 395 − (*n*−*k*)·G], so that all its neighbours fit on either side. A position outside that range can't be given to that crane.
 - An impossible request can never be granted, so it must never exist.
   - The drag preview refuses a drop that would create one, and says why: "STS2 and STS3 can't get out of the way: the rail ends at bay 38".
   - The supervisor never makes such a split.
@@ -165,3 +167,5 @@ Plus exhaustive checks of G1, G2 and G5 over every reachable state of 2–4 cran
 13. Moves within a crane's own position are Working (§1, TC14).
 14. The forecast applies the rules per event (R9 note).
 15. No limit on adding work to a Working crane's position: a position's work is finite, so the wait always ends (owner).
+16. R5's "clamped to the rail" replaced: required spots are always on the rail, by R5a. R5a stated as a fixed range per crane.
+17. A Moving crane finishes its move when a re-split changes its next position (§1).
