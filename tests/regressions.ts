@@ -9,4 +9,5 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 8, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'rail: three-crane inversion (outer cranes each needing a bay beyond the middle one)' },
   { scenario: 'soak-cranes', seed: 10, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'rail starvation with convoys off: a crane pushed aside as it finished a bay never got its turn (T12 blocked 3 h)' },
   { scenario: 'soak-fixed', seed: 10, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'stall: a crane due to break down was never pushed aside; the gap between ships counted as a stall' },
+  { scenario: 'soak-cranes', seed: 6, hours: 7 * 24, fuzz: true, found: '2026-12-17', what: 'stall: nothing moved for 901 s (rail rework R4, CI soak)' },
 ];

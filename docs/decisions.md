@@ -494,4 +494,5 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - Wait reasons follow the chain to the root cause (a reserved crane that can't move aside names who stops it).
 - Rule fix 4 (soak seed 4, then a stricter test check): a crane starts Working a position only once its neighbours are G clear of the whole position. Built and on, **awaiting the owner's agreement** (RAIL_RULES §8); switchable in the module.
 - Yard feed limit in the forecast (BACKLOG #37): one RS per zone feeds about one export box per FEED_SECONDS (150 s, A-040); built behind `FEED_LIMIT = false`, to be switched on with convoys (R6), one at a time.
-- Honesty gate with R4 (convoys and feed limit off): median 9.8 min, 83% within 15 min, mean 1.8 min optimistic, 83% inside the ±. Passes.
+- Tractor cap also applies when only one crane is working (its need + 2): CI soak seed 6 (now a regression seed) queued all 12 tractors at the only working crane; it broke down as STS3 joined, and the queue jammed STS3's one tractor.
+- Honesty gate with R4 (convoys and feed limit off): median 9.8 min, 88% within 15 min, mean 2.5 min optimistic, 82% inside the ±. Passes.
