@@ -267,10 +267,17 @@ Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · b
 Confidence: medium for the shape, low for every number
 Status: open
 
+## A-041 Tractors to the quay: queue limit, release when ready, long waits
+Tag: REAL in principle (terminals stage tractors in a buffer and call them forward to the crane; a stopped crane's tractors are sent to other work), SIMPLIFIED (one lane per crane, one-way; a crane's expected wait is the engineer's repair estimate or the work left in the blocking crane's position), INVENTED (numbers: 3 tractors out per crane; release when back within one drive from holding; let one go when the wait is over 1.5 × the round trip; ~5 m/s for the drive)
+Real world: dispatch systems send tractors ahead so they arrive just in time; when a crane stops, the control room redeploys them (general practice from the container-terminal literature; numbers unverified).
+Game: several cranes only (one crane unchanged). Owner-agreed rules, 2026-12-17.
+Confidence: medium for the shape, low for the numbers
+Status: open
+
 ## A-040 Yard feed rate in the forecast
 Tag: SIMPLIFIED. The forecast assumes one reach stacker per yard zone brings about one export box every 150 s (FEED_SECONDS) to the crane's tractors, so a crane whose remaining loads sit in one zone can't go faster than that.
 Real world: yard equipment rates vary widely with stack depth and rehandles (unverified figure; tuned to the sim, not a source).
-Game: switched off (`FEED_LIMIT = false`) until convoys come back on (rail rework R6).
+Game: on since rail rework R6 (`FEED_LIMIT = true`).
 Confidence: low
 Status: open
 

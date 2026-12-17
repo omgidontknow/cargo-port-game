@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createSim, type Sim } from '../src/sim/sim';
+import { createSim, queueRoomNeeded, RELEASED, TRACTOR_LENGTH, type Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
+import EQ from '../src/data/equipment.json';
 
 /**
  * Rail rework R5: the invariants themselves are tested. Scripted states that must pass (a real reason to stand
@@ -71,6 +72,16 @@ describe('invariants: real bugs fail', () => {
     const sim = working();
     const [a, b] = sim.cranes;
     expect(run(sim, 1, () => { b.x = a.x + 10; b.target = b.x; }).join()).toMatch(/only 10\.0 m apart/);
+  });
+
+  it('a berth so far west that a crane\'s queue would back up onto the shared road (queue room)', () => {
+    const sim = working();
+    const call = sim.calls[sim.activeCall];
+    expect(run(sim, 1, () => { call.berthX = 30; call.x = 30; }).join()).toMatch(/queue room: bay \d+ of .* needed/);
+  });
+
+  it('queue room follows the queue limit and the tractor (not a fixed distance)', () => {
+    expect(queueRoomNeeded()).toBeCloseTo(RELEASED * TRACTOR_LENGTH + (RELEASED - 1) * EQ.tractor.gap.value, 6);
   });
 
   it('a neighbour within G of a working crane\'s bay position (fix 4)', () => {
