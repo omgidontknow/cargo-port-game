@@ -182,6 +182,20 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (h !== undefined && h !== v.id) return h;
     return -2; // the cell was freed later in this same tick (its owner moved on): it is taken on the next tick
   };
+  // Safe spot (rail rework R6): with several cranes, no tractor waits on the shared road (outside its crane's lane and
+  // the holding area) behind a tractor bound for the same crane: it was let out with nowhere to wait.
+  if (sim.cranes.length > 1) {
+    const lanes = new Set(sim.cranes.map((c) => c.lane));
+    for (const t of sim.tractors) {
+      const v = t.veh;
+      if (t.leg !== 'toCrane' || !v.blockedBy || v.blockedBy.startsWith('release') || sim.t - v.blockedSince < 120) continue;
+      const cur = tr.currentLink(v);
+      if (lanes.has(cur) || sim.layout.poolStandLinks.has(cur)) continue;
+      const b = blocker(v), bt = b >= 0 ? sim.tractors[b] : undefined;
+      if (bt && bt.wi >= 0 && t.wi >= 0 && sim.wis[bt.wi].crane === sim.wis[t.wi].crane)
+        errs.push(`safe spot: ${t.name} queued on the shared road for ${sim.cranes[sim.wis[t.wi].crane].name} (${v.blockedBy})`);
+    }
+  }
   for (const v of tr.vehicles) {
     if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
     const waited = sim.t - v.blockedSince;

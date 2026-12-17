@@ -1387,20 +1387,29 @@ export class Sim {
    * the quay road: queued there they block the tractors of the crane it waits for (soak-cranes seed 10, rail rework R6).
    */
   /**
-   * Several cranes: a tractor leaves the holding area for a crane only while the crane is not waiting for its turn on
-   * the rail and fewer than RELEASED of its tractors are already out on the quay (under it or queued for it). The quay
-   * road is shared: long queues there for one crane block the tractors of the others (soak-cranes seeds 8 and 10, R6).
+   * Several cranes: a tractor leaves the holding area for a crane only (1) while the crane is not waiting for its turn
+   * on the rail, (2) while fewer than RELEASED of its tractors are out on the quay, and (3) if it has a safe spot: room
+   * in the crane's own lane, behind the tractors already released to it, so it never queues on the shared road (the
+   * west connector and the junction into the lanes). Rule (3) is zone control from vehicle-traffic practice: enter a
+   * shared stretch only with a place to wait at the far end (soak-cranes seeds 8 and 10, rail rework R6).
    */
-  private mayRelease(cr: Crane): boolean {
+  private mayRelease(cr: Crane, wi: WI): boolean {
     if (this.cranes.length < 2) return true;
     if (this.railHeld(cr)) return false;
-    let n = 0;
-    for (const t of this.tractors) {
-      if (t.wi < 0 || t.leg !== 'toCrane' && t.leg !== 'atCrane') continue;
-      const w = this.wis[t.wi];
-      if (w.crane === cr.id && w.order <= cr.releasedThrough) n++;
-    }
-    return n < RELEASED;
+    const out = this.tractors.filter((t) => t.wi >= 0 && (t.leg === 'toCrane' || t.leg === 'atCrane'))
+      .map((t) => this.wis[t.wi]).filter((w) => w.crane === cr.id && w.order <= cr.releasedThrough)
+      .sort((x, y) => x.order - y.order);
+    if (out.length >= RELEASED) return false;
+    return this.safeSpot(out, wi);
+  }
+
+  /** Room in the crane's lane for wi's tractor behind the ones released before it (queued nose to tail, by order). */
+  private safeSpot(ahead: WI[], wi: WI): boolean {
+    const len = V(EQ.tractor.length), gap = V(EQ.tractor.gap);
+    let rear = Infinity;
+    for (const w of ahead) rear = Math.min(this.craneStopS(w), rear - gap) - len;
+    const front = Math.min(this.craneStopS(wi), rear - gap);
+    return front - len >= 0;
   }
 
   private railHeld(cr: Crane): boolean {
@@ -1672,7 +1681,7 @@ export class Sim {
     t.decided = cell;
     const wi = this.wis[t.wi];
     const cr = this.cranes[wi.crane];
-    if (cr.releasedThrough === wi.order - 1 && this.mayRelease(cr)) { cr.releasedThrough = wi.order; return false; }
+    if (cr.releasedThrough === wi.order - 1 && this.mayRelease(cr, wi)) { cr.releasedThrough = wi.order; return false; }
     // Not our turn: wait in the holding area (pool) so we never block the road.
     const st = this.layout.net.stands.find((s) => s.kind === 'pool' && this.standFree(s.id));
     if (!st) throw new Error('holding area full');
@@ -1689,7 +1698,7 @@ export class Sim {
     if (!this.layout.poolStandLinks.has(cur)) return true;
     const wi = this.wis[t.wi];
     const cr = this.cranes[wi.crane];
-    if (cr.passedThrough === wi.order - 1 && cr.releasedThrough === wi.order - 1 && this.mayRelease(cr)) return true;
+    if (cr.passedThrough === wi.order - 1 && cr.releasedThrough === wi.order - 1 && this.mayRelease(cr, wi)) return true;
     return 'release order';
   }
 
