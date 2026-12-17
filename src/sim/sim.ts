@@ -1291,7 +1291,6 @@ export class Sim {
     this.setLeg(t, 'toCrane');
   }
 
-  /** Free = no job and parked (pool) or just finished at a stand / the crane. */
   /**
    * A crane waiting for its turn on the rail gives back the empty tractors parked in the holding area for it, newest
    * job first (its release order stays whole): the crane it waits for may need them (soak-cranes seed 8, R6).
@@ -1314,8 +1313,8 @@ export class Sim {
 
   /**
    * A crane broken down, or waiting its turn on the rail longer than HOLD_GRACE, lets go of the tractors already out on
-   * the quay for it (owner, R6; as a control room would, A-041): all drive on to the holding area; empty ones are free
-   * for other cranes from there, loaded ones wait there. Its release order is rewound so it asks for them again, in order, once
+   * the quay for it (owner, R6; as a control room would, A-041): all drive on towards the holding area; empty ones are
+   * free for other cranes on the way, loaded ones wait there. Its release order is rewound so it asks for them again, in order, once
    * it can work. Waits a tick while one is still driving out of the holding area or
    * through a junction (it can't turn back there).
    */
@@ -1329,8 +1328,7 @@ export class Sim {
       && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0 && this.wis[t.wi].order <= cr.releasedThrough);
     if (!out.length || out.some((t) => this.wis[t.wi].order > cr.passedThrough || !this.traffic.canReroute(t.veh))) return;
     const loaded = out.filter((t) => this.wis[t.wi].kind !== 'DSCH');
-    const stands = this.layout.net.stands.filter((s) => s.kind === 'pool' && this.standFree(s.id));
-    if (stands.length < loaded.length) return;
+    if (this.layout.net.stands.filter((s) => s.kind === 'pool' && this.standFree(s.id)).length < out.length) return;
     const first = Math.min(...out.map((t) => this.wis[t.wi].order));
     for (const t of out) {
       const wi = this.wis[t.wi];
@@ -1339,11 +1337,10 @@ export class Sim {
         wi.tractor = -1; if (wi.status === 'ASSIGNED') wi.status = 'PLANNED';
         delete this.held[t.id];
         t.wi = -1;
-        // Drives on to the holding area and takes new work from there: given a job while still in the lane it would
-        // reach the crane outside the release order (soak-cranes seed 146).
+        // Drives on towards the holding area, free for new work on the way (isFree).
         this.goToPool(t);
       } else {
-        const st = stands.shift()!;
+        const st = this.layout.net.stands.find((s) => s.kind === 'pool' && this.standFree(s.id))!;
         this.bookStand(t, st.id);
         this.routeTo(t, st.link, st.stopS);
         if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane');
@@ -1353,7 +1350,16 @@ export class Sim {
     this.log('crane', `${cr.name} ${cr.downUntil >= 0 ? 'down' : 'waiting for the rail'}: ${out.length - loaded.length} empty tractor(s) freed, ${loaded.length} loaded sent back to holding`);
   }
 
-  private isFree(t: Tractor): boolean { return t.wi === -1 && (t.leg === 'inPool' || t.leg === 'idle'); }
+  /**
+   * Free = no job and parked (pool) or just finished at a stand / the crane. With several cranes, also one driving to
+   * the holding area with no job (owner, R6): it takes work on the way, when it can turn off (not mid-junction); a
+   * crane job still takes it round past the release point, never along a lane it is already in.
+   */
+  private isFree(t: Tractor): boolean {
+    if (t.wi !== -1) return false;
+    if (t.leg === 'inPool' || t.leg === 'idle') return true;
+    return t.leg === 'toPool' && this.cranes.length > 1 && this.traffic.canReroute(t.veh);
+  }
 
   private routeDistance(t: Tractor, link: number): number {
     const net = this.layout.net;
