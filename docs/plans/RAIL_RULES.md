@@ -11,7 +11,9 @@
 - **Next position *p(c)***: the position of the first job in *c*'s queue. It is undefined when the queue is empty.
 - **States.** Every crane is in exactly one state at each tick. Take the first that applies:
   1. **Stopped**: broken down, held by the player, or not yet on the quay. It cannot move. A crane becomes Stopped only when it is not Moving: a Moving crane finishes its move first.
-  2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position.
+  2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position. Short gantry moves inside its own position also count as Working, not Moving, and are never requests:
+     - between the two 20 ft bays under one hatch (about 6–7 m);
+     - the end of a gantry once inside its position.
   3. **Moving**: gantrying to a destination it was allowed to start for (R1, R8).
   4. **Free**: any other case (idle, or waiting).
 - **Span *s(c)***: the rail a crane occupies.
@@ -66,6 +68,13 @@ Each tick, requests are considered in R4 order. For each request by *c*:
      - each **Moving** one finishes its move.
    - *c* may start its move as soon as R1b allows.
 
+**R5a Impossible requests.** A request is **impossible** if its cranes in the way can't all reach their required spots within the rail (20–395 m): the rail ends before they can stand G apart beyond the stretch.
+- An impossible request can never be granted, so it must never exist.
+  - The drag preview refuses a drop that would create one, and says why: "STS2 and STS3 can't get out of the way: the rail ends at bay 38".
+  - The supervisor never makes such a split.
+  - A re-split that would create one is refused.
+- (REAL: a physical limit, not a rule choice. It is the one exception to "no order is refused".)
+
 **R6 Move aside.**
 - A move-aside order exists only while the request that reserved the crane exists and is granted this tick. When the order disappears, the crane stops where it is.
 - While reserved, a crane obeys only its move-aside order: its own request waits (R5.1). One exception: if the crane's own stretch lies entirely at or beyond its required spot in the direction it is being moved, it goes to its own position instead. Its own move already clears the way, so the order only stops it being cut short.
@@ -87,7 +96,7 @@ During the move *c* keeps at least G behind *n* at every tick (R1a). It reaches 
 - "waiting for STS*n* to pass" (R1b, a Moving crane);
 - "moving aside for STS*n*" (R6).
 
-The forecast uses this same module and shows the same reasons.
+The forecast uses this same module and shows the same reasons. It applies the rules at each forecast event (a move done, a crane arriving or repaired), not every tick. That's the same rules on coarser timing, and it is expected, not a mismatch.
 
 ## 3. What these rules guarantee (to be proven by tests)
 - **G1 Safety.** R1a holds at every tick, for any player input: bays moved anywhere, any order, breakdowns, holds, cranes joining.
@@ -97,6 +106,7 @@ The forecast uses this same module and shows the same reasons.
   - each crane in the way is Free (it moves at once), Moving (it finishes its move) or Working (it finishes one position, R7).
 - **G3 Blocked waits are real.** A request blocked by a Stopped crane reserves and claims nothing (R5.2). It never delays a request that doesn't need that crane, and it keeps its *T* for when the crane can move again.
 - **G4 Determinism.** The same state always gives the same orders.
+- **G5 No impossible request.** No reachable state has an impossible request (R5a), whatever the player and the supervisor do.
 
 ## 4. Test cases (each becomes an automated test of the rail module)
 Given → when → then.
@@ -122,7 +132,10 @@ Given → when → then.
 - **TC11 (both sides):** STS2 stands partly inside its next position, with STS1 too close on the west and STS3 too close on the east. Both are in the way and both are reserved.
 - **TC12 (setting off behind):** STS3 may set off behind a Moving STS2 only if STS2's destination position ends at least G beyond STS3's. If not, STS3 waits with "waiting for STS2 to pass".
 
-Plus exhaustive checks of G1 and G2 over every reachable state of 2–4 cranes on a small rail.
+- **TC13 (impossible):** STS1, STS2 and STS3 are on the rail. Dropping a bay near the east end onto STS1, with too little rail left east of it for STS2 and STS3, is refused with the reason. The supervisor's split never does it.
+- **TC14 (within a position):** STS1 Working at "13·15" moves from bay 13 to bay 15. It stays Working, makes no request, and can't be ordered aside.
+
+Plus exhaustive checks of G1, G2 and G5 over every reachable state of 2–4 cranes on a small rail.
 
 ## 5. What the player sees (unchanged, now always true)
 - On the quay: cranes moving aside, labelled "moving aside for STS3".
@@ -148,3 +161,7 @@ Plus exhaustive checks of G1 and G2 over every reachable state of 2–4 cranes o
 9. Each wait reason names its cause (R9).
 10. G2 is stated per request: "no Stopped crane in its way".
 11. Header updated; TC9–TC12 added.
+12. Impossible requests (R5a, G5, TC13).
+13. Moves within a crane's own position are Working (§1, TC14).
+14. The forecast applies the rules per event (R9 note).
+15. No limit on adding work to a Working crane's position: a position's work is finite, so the wait always ends (owner).
