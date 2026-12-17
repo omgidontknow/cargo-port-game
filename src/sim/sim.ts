@@ -25,8 +25,8 @@ export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: false 
 /** Cranes set off behind a neighbour moving the same way (BACKLOG #26, RAIL_RULES R8). On again in rail rework R6. */
 export const CONVOY = true;
 RAIL_CFG.behind = CONVOY;
-/** Fixed tractors: serve the crane with fewest tractors on its work first. Off with CONVOY, for the same reason. */
-export const FAIR_FIXED = false;
+/** Fixed tractors: serve the crane with fewest tractors on its work first. On again in rail rework R6. */
+export const FAIR_FIXED = true;
 const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 const Z_CHASSIS = 1.5; // box bottom on a chassis
 const Z_HATCH_SHIP = 1.0;
