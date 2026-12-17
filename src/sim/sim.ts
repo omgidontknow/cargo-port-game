@@ -22,8 +22,8 @@ const DT = V(EQ.sim.tickSeconds);
 const CLOSE_UP = 'closing up behind the crane ahead';
 /** The rail rules' settings (RAIL_RULES.md; R8 "setting off behind" is the CONVOY switch). */
 export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: false };
-/** Cranes travel in convoy (BACKLOG #26). Off until the forecast models the yard feed limit (owner, 2026-12-16). */
-export const CONVOY = false;
+/** Cranes set off behind a neighbour moving the same way (BACKLOG #26, RAIL_RULES R8). On again in rail rework R6. */
+export const CONVOY = true;
 RAIL_CFG.behind = CONVOY;
 /** Fixed tractors: serve the crane with fewest tractors on its work first. Off with CONVOY, for the same reason. */
 export const FAIR_FIXED = false;
