@@ -10,4 +10,11 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 10, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'rail starvation with convoys off: a crane pushed aside as it finished a bay never got its turn (T12 blocked 3 h)' },
   { scenario: 'soak-fixed', seed: 10, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'stall: a crane due to break down was never pushed aside; the gap between ships counted as a stall' },
   { scenario: 'soak-cranes', seed: 6, hours: 7 * 24, fuzz: true, found: '2026-12-17', what: 'stall: nothing moved for 901 s (rail rework R4, CI soak)' },
+  { scenario: 'soak-cranes', seed: 110, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T3 blocked 3 h (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-cranes', seed: 114, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T6 blocked 3 h (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-cranes', seed: 134, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: rail early warning (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-fixed', seed: 139, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T1 blocked 3 h (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-cranes', seed: 146, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T3 blocked 3 h (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-cranes', seed: 150, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T8 blocked 3 h (also on main; quay road safe-spot rule)' },
+  { scenario: 'soak-cranes', seed: 162, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T11 blocked 3 h (also on main; quay road safe-spot rule)' },
 ];
