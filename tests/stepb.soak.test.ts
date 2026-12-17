@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync } from 'fs';
 import { createSim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { forecastPlans, lastBox } from '../src/sim/quay/forecast';
+import BASE from './baselines/ship-durations.json';
 
 /**
  * Step B honesty gate (B6): the planner's "last box" forecast an hour out is close to what happens, and the
@@ -57,11 +58,20 @@ describe('Step B honesty gate', () => {
       const mA = durA.reduce((a, b) => a + b, 0) / durA.length, mB = durB.reduce((a, b) => a + b, 0) / durB.length;
       const abs = errs.map(Math.abs);
       report.push(`${id}: err60 [${errs.map((e) => e.toFixed(0)).join(', ')}] median|err| ${median(abs).toFixed(1)} within15 ${abs.filter((e) => e <= 15).length}/${abs.length} mean ${(errs.reduce((a, b) => a + b, 0) / errs.length).toFixed(1)} | even split ${mA.toFixed(0)} min, supervisor ${mB.toFixed(0)} min`);
-      // The supervisor never makes the ship slower on average than the even split (2 min allowed): paired by seed,
-      // it fails only if the lower 95% bound of the slowdown is still over 2 min.
-      const d = durB.map((b, i) => b - durA[i]), md = d.reduce((a, b) => a + b, 0) / d.length;
-      const sdd = Math.sqrt(d.reduce((a, e) => a + (e - md) ** 2, 0) / (d.length - 1));
-      expect(md - 1.645 * sdd / Math.sqrt(d.length), `${id}: supervisor ${mB.toFixed(1)} vs even ${mA.toFixed(1)} min`).toBeLessThanOrEqual(2);
+      // Paired by seed: fails only if the lower 95% bound of the slowdown is still over 2 min.
+      const slower = (a: number[], b: number[]) => {
+        const d = b.map((x, i) => x - a[i]), md = d.reduce((u, v) => u + v, 0) / d.length;
+        const sd = Math.sqrt(d.reduce((u, e) => u + (e - md) ** 2, 0) / (d.length - 1));
+        return { md, lo: md - 1.645 * sd / Math.sqrt(d.length) };
+      };
+      // The supervisor never makes the ship slower than the even split.
+      const sup = slower(durA, durB);
+      expect(sup.lo, `${id}: supervisor ${mB.toFixed(1)} vs even ${mA.toFixed(1)} min`).toBeLessThanOrEqual(2);
+      // Ship-length guard (R5): ships are no slower than on main before the rail rework (tests/baselines).
+      const base = (BASE as unknown as Record<string, number[]>)[id];
+      const vsMain = slower(base, durB);
+      report.push(`${id}: vs main ${vsMain.md >= 0 ? '+' : ''}${vsMain.md.toFixed(1)} min per ship (lower bound ${vsMain.lo.toFixed(1)})`);
+      expect(vsMain.lo, `${id}: ships ${vsMain.md.toFixed(1)} min slower than main`).toBeLessThanOrEqual(2);
     }, 1_800_000);
   }
   test('forecast bands over all scenarios', () => {
