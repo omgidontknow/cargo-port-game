@@ -128,6 +128,8 @@ export interface Crane {
   target: number;
   /** Breakdown: down until (truth, sim time; -1 running), the engineer's guess, and minutes still to come. */
   downUntil: number;
+  /** This move's box has been taken (lifted from the ship, or locked on from the tractor): the move must finish. */
+  handled?: boolean;
   downGuess: number;
   breakPending: number;
   /** Gantrying out of another crane's way (no work instruction). */
@@ -948,8 +950,10 @@ export class Sim {
       wi.status = 'ACTIVE';
       cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
       cr.program = this.craneProgram(call, wi, cr);
+      cr.handled = false;
     }
     const r = cr.program.step(DT);
+    if (cr.load !== null && !cr.yielding) cr.handled = true;
     cr.waitReason = r.reason;
     if (r.waited > 0) {
       if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
@@ -1024,7 +1028,10 @@ export class Sim {
         // R6: the request it moved aside for is gone or Working: it stops where it is.
         cr.program = null; cr.yielding = false; cr.railMove = null; cr.target = cr.x; cr.convoy = -1;
       }
-      if (o.move?.kind === 'aside' && !cr.railMove && cr.load === null) this.moveAside(cr, o.move);
+      // Not part-way through a move: once its box is handled the job must finish, or it would be done twice (seed 150:
+      // aside after the box was landed, the job restarted and waited for a tractor forever). Asked again next tick.
+      const midMove = cr.wi >= 0 && !!cr.program && !!cr.handled;
+      if (o.move?.kind === 'aside' && !cr.railMove && cr.load === null && !midMove) this.moveAside(cr, o.move);
       const r = o.reason;
       cr.railWait = r && r.k !== 'aside' && r.k !== 'impossible' && cr.program && !cr.railMove ? { by: r.by, lo: cr.x, hi: cr.x, since: o.T ?? this.t } : null;
     }
