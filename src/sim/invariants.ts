@@ -6,6 +6,8 @@ import { posRange } from './quay/forecast';
 
 /** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
 const stoppedAt = new WeakMap<object, number>();
+/** When each crane was last seen stopped (broken down or waiting its turn on the rail), per sim. */
+const craneStoppedSeen = new WeakMap<object, number[]>();
 
 /**
  * Invariants (docs/07 §3). Checked every tick in tests and dev builds. Any violation fails the build.
@@ -208,6 +210,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
         errs.push(`safe spot: ${t.name} queued on the shared road for ${sim.cranes[sim.wis[t.wi].crane].name} (${v.blockedBy})`);
     }
   }
+  const lastStopped = craneStoppedSeen.get(sim) ?? sim.cranes.map(() => -Infinity);
+  craneStoppedSeen.set(sim, lastStopped);
+  sim.cranes.forEach((c, k) => { if (sim.craneStopped(c)) lastStopped[k] = sim.t; });
   for (const v of tr.vehicles) {
     if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
     const waited = sim.t - v.blockedSince;
@@ -215,8 +220,10 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     // rail) waits as long as the crane does: the rail and stall checks watch the crane (rail rework R6).
     const own = v.id < sim.tractors.length ? sim.tractors[v.id] : undefined;
     const ownCrane = own && own.wi >= 0 && (own.leg === 'toCrane' || own.leg === 'atCrane') ? sim.cranes[sim.wis[own.wi].crane] : undefined;
-    const waitsForCrane = !!ownCrane && tr.currentLink(v) === ownCrane.lane && sim.craneStopped(ownCrane);
-    if (waited > opt.maxTrafficWait * 18 && !waitsForCrane) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
+    // Once the crane goes again, the queue's wait counts from then (seed 150: a crane granted the rail after 3 h).
+    const inLane = !!ownCrane && tr.currentLink(v) === ownCrane.lane;
+    const counted = inLane && lastStopped[ownCrane!.id] >= v.blockedSince ? sim.t - lastStopped[ownCrane!.id] : waited;
+    if (counted > opt.maxTrafficWait * 18) { errs.push(`${v.name} blocked for ${waited.toFixed(0)}s (${v.blockedBy})`); continue; }
     const seen = new Set<number>([v.id]);
     let cur = v, cycle = false, end = v, freed = false;
     for (let i = 0; i < 200; i++) {

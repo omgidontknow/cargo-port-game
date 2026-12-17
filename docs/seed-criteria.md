@@ -24,7 +24,7 @@ A seed run is one scenario, one seed and a set number of game hours. The checks 
 ## 4. Every tick: progress (nothing stuck)
 - **Stuck in traffic:** any vehicle waiting over 10 min fails, unless the wait is legitimate (e.g. queued for a busy crane). It also fails if it is stuck behind a vehicle that could move.
 - **Deadlock:** a wait cycle (A waits for B waits for A) lasting over 2 min fails.
-- **Blocked 3 h:** any vehicle blocked 3 h fails. Exception: a tractor in its own crane's lane while that crane is broken down or held on the rail.
+- **Blocked 3 h:** any vehicle blocked 3 h fails. Exception: a tractor in its own crane's lane counts from when that crane last stopped (broken down or waiting its turn on the rail).
 - **Stall:** a ship being worked where nothing moves for 15 min fails, unless every crane is genuinely stopped (e.g. all broken down).
 
 ## 5. Per run: output targets

@@ -65,12 +65,7 @@ export function availAt(sim: Sim, cr: Crane): number {
 }
 
 /** One job of a crane's plan, at its position (bay x). */
-interface Item { pos: number; work: number; floor: number; move: boolean; x: number; load: string | null; zone: number; ready: number }
-
-/** Cranes taking tractors now: working, not broken down, with work left. */
-function workingNow(sim: Sim): number {
-  return sim.cranes.filter((c) => c.active && !(c.downUntil >= 0 && sim.t < c.downUntil) && remaining(sim, c).length > 0).length;
-}
+interface Item { pos: number; work: number; floor: number; wait: number; move: boolean; x: number; load: string | null; zone: number; ready: number }
 
 /**
  * Each crane's lane as it stands (the supervisor's or your split), position by position.
@@ -160,12 +155,14 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // A load not yet fetched draws a box of its kind from the yard (FEED_LIMIT); one already booked comes from its zone.
     const bound = w.kind === 'LOAD' ? boundZone.get(w.id) : undefined;
     const load = w.kind === 'LOAD' && bound !== -1 ? `${w.category}|${call.bays[w.bay].size}` : null;
-    return { pos: posOf(id), work, floor: Math.min(work, cr.wi === id ? own * (work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : own), move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
+    // The move in hand: only what's left of it (its share of the standard time still to run).
+    const left = cr.wi === id ? Math.min(1, work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : 1;
+    const wait = w.kind === 'DSCH' || w.kind === 'LOAD' ? sim.planTimes.waitOf(w) * (1 + ALLOWANCE) * left : 0;
+    return { pos: posOf(id), work, floor: Math.min(work, own * left), wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
   }));
-  // Pooled: a crane that is down or not here yet takes no tractors. Fixed: a crane keeps its tractors while it has work
-  // (down included); they are shared again only as cranes finish. Fixed with set numbers: no sharing at all.
-  const fixed = sim.tractorMode === 'fixed', fixedSizes = fixed && !!sim.fixedPlan;
-  const nNow = Math.max(1, fixed ? sim.cranes.filter((c) => c.active && lists[c.id].length > 0).length : workingNow(sim));
+  // Cranes drawing on the tractors and the yard. Pooled: a crane that is down or not here yet takes none. Fixed: a crane
+  // keeps its tractors while it has work (down included). With set numbers the yard is still shared, so waits scale too.
+  const fixed = sim.tractorMode === 'fixed';
   const idx = sim.cranes.map(() => 0), frac = sim.cranes.map(() => 0);
   // The rail state, starting from the sim's own (moves in progress and request times included).
   const x = sim.cranes.map((cr) => cr.x);
@@ -210,10 +207,11 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // A load starting: when can the yard have its box here (its own cycle's second half runs after the box arrives)?
     sim.cranes.forEach((_, k) => { const it = items[k][idx[k]]; if (working[k] && frac[k] === 0 && it.ready === -Infinity) it.ready = feedReady(it, t) + it.floor / 2; });
     const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
-    // Only the waiting part of a move scales with the tractors a crane gets; its own cycle doesn't. (Tried in R6:
-    // scaling by each crane's measured need, as the sim's cap does. It made the forecast worse; see decisions.md.)
-    const speed = (_k: number) => (fixedSizes ? 1 : nNow / Math.max(1, nw));
-    const dur = (it: Item, k: number) => it.floor + Math.max(0, it.work - it.floor) / speed(k);
+    // Only the waiting part of a move scales; its own cycle doesn't. (Tried in R6: scaling by each crane's measured
+    // need, as the sim's cap does. It made the forecast worse; see decisions.md.)
+    // R6 forecast fix: a move is the crane's own cycle plus its wait for tractors and the yard, which grows with the
+    // cranes working at that point (StdTimes.waitPer), not the all-cranes average of the busy middle of the ship.
+    const dur = (it: Item, _k: number) => it.floor + it.wait * Math.max(1, nw);
     let dt = Infinity;
     sim.cranes.forEach((_, k) => {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);

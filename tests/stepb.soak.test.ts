@@ -82,7 +82,7 @@ describe('Step B honesty gate', () => {
     const n = abs.length, within = abs.filter((e) => e <= 15).length;
     const checks = { median: median(abs) > 10.5, within15: within / n < 0.75, inside: inside < 0.7, mean: mean < -6 };
     report.push(`Gate (${n} samples; median ≤ 10.5, ≥ 75% within 15, ≥ 70% inside ±, mean ≥ −6): ${Object.entries(checks).map(([k, f]) => `${k} ${f ? 'FAIL' : 'ok'}`).join(', ')}`);
-    try { writeFileSync('test-results/stepb-honesty.txt', report.join('\n') + '\n'); } catch { /* read-only CI */ }
+    try { writeFileSync(`test-results/stepb-honesty${FROM === 1 ? '' : `-${FROM}`}.txt`, report.join('\n') + '\n'); } catch { /* read-only CI */ }
     expect(n).toBeGreaterThanOrEqual(50);
     expect(checks, report.join('\n')).toEqual({ median: false, within15: false, inside: false, mean: false });
   });

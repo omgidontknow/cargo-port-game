@@ -967,7 +967,8 @@ export class Sim {
       if (cr.yielding) cr.yielding = false;
       else {
         if (cr.wi >= 0) {
-          this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail);
+          const busy = this.cranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
+          this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail, busy);
           const own = this.t - cr.wiStart - cr.wiWait;
           if (own > 0) this.cycleAvg[cr.id] = ewma(this.cycleAvg[cr.id] ?? this.cycleGuess(), own);
         }
