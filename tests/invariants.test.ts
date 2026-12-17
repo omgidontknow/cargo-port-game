@@ -73,6 +73,24 @@ describe('invariants: real bugs fail', () => {
     expect(run(sim, 1, () => { b.x = a.x + 10; b.target = b.x; }).join()).toMatch(/only 10\.0 m apart/);
   });
 
+  it('a neighbour within G of a working crane\'s bay position (fix 4)', () => {
+    const sim = working('three-crane');
+    // A crane working a two-bay position from its west end, with a working neighbour east: put that neighbour 15 m
+    // past the position's east end (still 20 m from the crane itself).
+    let moved = false;
+    const v = run(sim, 6 * 3600, (s) => {
+      if (moved) return;
+      s.cranes.forEach((cr, i) => {
+        const nx = s.railView(cr).next, b = s.cranes[i + 1];
+        if (moved || !nx || cr.railPos !== `${nx.lo}|${nx.hi}` || nx.hi - nx.lo < 5 || cr.x > nx.lo + 0.01 || !b?.active || b.railMove) return;
+        b.x = nx.hi + 15; b.target = b.x; moved = true;
+      });
+    });
+    expect(moved).toBe(true);
+    expect(v.join()).toMatch(/within 15\.0 m of STS\d's bay position/);
+    expect(v.join()).not.toMatch(/only/); // the cranes themselves are still 20 m apart
+  }, 120_000);
+
   it('two tractors in the same place', () => {
     const sim = working();
     const [a, b] = sim.tractors.map((t) => t.veh);
@@ -90,11 +108,11 @@ describe('invariants: real bugs fail', () => {
     expect(v.join()).toMatch(/waiting for each other/);
   });
 
-  it('early warning: the oldest request with nothing in its way never moves (its gantry never takes the order)', () => {
+  it('early warning: a crane with nothing in its way never moves (its gantry never takes the order)', () => {
     const sim = working();
     (sim as unknown as { railGo: () => boolean }).railGo = () => false;
     const v = run(sim, 6 * 3600);
-    expect(v.join()).toMatch(/has the oldest request and nothing in its way/);
+    expect(v.join()).toMatch(/waiting its turn .* with nothing broken down, working or moving/);
     expect(v.join()).not.toMatch(/blocked for/);
   }, 120_000);
 });
