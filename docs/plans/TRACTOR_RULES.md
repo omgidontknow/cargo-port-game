@@ -17,14 +17,14 @@
 
 **T1 Order.** A crane's jobs are given to tractors strictly in its order: job *k*+1 never before job *k*. A crane's tractors reach it in that order. *SIMPLIFIED.*
 
-**T2 Order kept at the holding area.** Every tractor going to a crane passes through the holding area, even one that could take a shortcut. Tractors often reach it out of order (yard waits and transfer points differ), so the order is put right there:
-- **Entrance:** a tractor whose job is its crane's next one, and that T7 lets out, drives straight through. Any other tractor parks in a free holding space.
-- **Parked:** it leaves only when its job is next and T7 lets it out.
-- **After holding:** the quay road and the lane are one way and tractors can't pass, so they reach the crane in order.
-- **Exit check (a bug guard, not a rule):** the sim checks each tractor leaving is the next in order and stops with "release order broken" if not. The soak would catch it at once; it has never fired.
-- **Why here, not at the crane:** a crane only works the tractor for its current job. A wrong tractor in the lane would block the right one behind it and the crane would wait for ever (deadlock).
+**T2 Order kept at the holding area.** Every tractor going to a crane passes through the holding area.
+- (a) At the entrance, a tractor drives straight through only if its job is its crane's next job to release and the release conditions (T7) are met. Otherwise it parks in a free holding space.
+- (b) A parked tractor leaves only when its job is its crane's next job to release and the release conditions (T7) are met.
+- (c) After the holding area, tractors keep their order: the quay road and the lanes are one way and no tractor passes another.
 
 *INVENTED* (a dispatcher's sequencing, simplified to one checkpoint).
+
+> Note (not part of the rule): tractors often reach the holding area out of order, because yard waits and transfer points differ; T2 puts them back in order before the shared road. Out of order at the crane would deadlock it: a crane works only the tractor for its current job, and a wrong one in the lane blocks the right one behind it. The sim also checks each tractor leaving holding is the next in order and stops with "release order broken" if not (a bug guard; it has never fired).
 
 **T3 Who gets a free tractor.**
 - **Pooled:** the crane furthest below its share, where the favoured crane (or, if none is chosen, the crane with most work left) counts 1.6×. A crane already holding need + 1 is skipped while any other crane wants one. *INVENTED weights.*
