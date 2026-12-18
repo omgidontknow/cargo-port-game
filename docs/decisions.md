@@ -577,3 +577,8 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - **What**: `TRACTOR_RULES.md` frozen. `tests/tractor-rules.test.ts` watches every dispatch decision tick by tick on six real runs, judging each against the sim's own (unsabotaged) functions on the state the dispatcher saw; formula rules (TR3 choice, TR4 cap, TR10 wait) also get set-up cases. Every rule has a must-fail run that breaks it on one sim instance. A held crane no longer takes new tractors (`craneTakesTractors`), matching TR3.
 - **Why**: owner asked; same pattern as the rail rules. Watching real runs catches rules breaking in combinations a hand-built case misses; the must-fail runs stop a silent watcher passing for a rule that holds.
 - **Alternatives**: hand-built states per rule only (brittle, the sim's state is large); asserting counts of each event (TR6 and TR9 seldom fire, so those would fail for the wrong reason; logged as BACKLOG #47 instead).
+
+## 2026-12-18 · Radio in its own column on wide screens
+- **What**: at 1400 px and wider the radio sits in a 280 px column between the map and the panel (last 40 calls); the wide crane/stint panels narrow to 38% (max 680 px) to make room. Narrower screens and phones keep it at the top of the panel. Hidden with Big map.
+- **Why**: owner: make the radio more visible. Below 1400 px a third column squeezes the map too much.
+- **Alternatives**: radio over the map (covers the work); a tab in the panel (one more tap).

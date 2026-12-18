@@ -14,8 +14,8 @@ function callHtml(c: RadioCall, cls = ''): string {
 }
 
 /** Radio log in the panel, newest first. */
-export function radioHtml(sim: Sim): string {
-  const calls = [...sim.radio.calls].reverse().slice(0, 10);
+export function radioHtml(sim: Sim, n = 10): string {
+  const calls = [...sim.radio.calls].reverse().slice(0, n);
   const rows = calls.map((c) => callHtml(c)).join('') || '<div class="dim">Quiet on the radio.</div>';
   return `<h3>Radio <span class="dim">· tap a call to see it on the map</span></h3><div class="radio">${rows}</div>`;
 }

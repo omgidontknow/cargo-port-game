@@ -38,6 +38,10 @@ body.schem #viewChip { border-color: #d9b93c88; }
 #legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
 #legend i.dia { width: 8px; height: 8px; transform: rotate(45deg); }
 #legend i { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 10px; vertical-align: middle; border-radius: 1px; }
+/* Radio in its own column on wide screens (owner, 2026-12-18); in the panel below that. */
+#radioCol { display: none; width: 280px; flex: none; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 10px; }
+#radioCol h3 { margin: 0 0 7px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+@media (min-width: 1400px) { #radioCol { display: block; } }
 #panel { width: 440px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 12px; }
 #panel h3 { margin: 20px 0 7px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
 #panel h3:first-child { margin-top: 0; }
@@ -513,3 +517,9 @@ body.isPaused #pausePill { display: block; }
 .watch .rsbtns, .watch .qm, .watch .qx, .watch h3 button, .watch .orow button { display: none; }
 .watch [data-action] { cursor: default; }
 .watch .stk { pointer-events: none; }
+
+/* Radio column beside the panel (wide screens): the wide panels give it room. After the panel rules so it wins. */
+@media (min-width: 1400px) {
+  body[data-role="gate"] #panel, body[data-role="yard"] #panel, body.cranes #panel { width: clamp(440px, 38%, 680px); }
+}
+body.bigMap #radioCol { display: none; }
