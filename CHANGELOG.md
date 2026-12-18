@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: during a long crane repair, a loaded tractor at the front of the crane's queue no longer blocks every tractor behind it. It drives on round to the holding area with its box and job, the empty ones are freed for other cranes, and it goes back first after the repair (tractor rule TR13, BACKLOG #45).
 - Codex: new entry for EDI (electronic data interchange). The COARRI and CODECO hovers now say what EDI is.
 - Fixed: with fixed tractors, numbers that added up to more than the fleet could leave a crane with none for good, stalling the ship. The biggest share is now trimmed to fit and every working crane keeps at least one (tractor rules TR3 (b2)).
 - The hold command is gone from the code too (it had no player control already). Soak tests break cranes down at random instead.
