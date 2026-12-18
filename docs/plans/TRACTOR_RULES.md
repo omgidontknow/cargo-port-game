@@ -12,6 +12,8 @@
 - **Stopped crane**: broken down, held by the player, or waiting its turn on the rail (from the crane rules).
 - **Round trip**: how long a tractor is away on one of a crane's jobs: drive, yard waits and handling, but not its queuing at the crane. Measured, smoothed (a fifth of the way to each new trip).
 - **Cycle**: the crane's own time per move, its waits left out. Measured, smoothed the same way.
+- ***N***: the number of tractors on the quay fleet (all of them, busy or free).
+- ***W***: the number of working cranes: on the quay, working the ship alongside, with moves left.
 - **Need**: round trip ÷ cycle, the tractors a crane needs never to wait. Before anything is measured: a guess from the drive to the middle of the yard and back at about 5 m/s, plus 2 min yard handling.
 
 ## 2. Rules
@@ -44,12 +46,12 @@
 
 **TR4 Cap.** A crane *holds* every tractor with a job for it: driving to it, queued, under it, or taking its box to the yard. It is given no more tractors once it holds its cap:
 - (a) its need, rounded up, + 2;
-- (b) with *W* ≥ 2 cranes working (on the quay, with moves left) and *N* tractors: also at most ⌊(*N* − 1) ÷ (*W* − 1)⌋, so the other cranes together can never hold every tractor;
-- (c) the cap is the smaller of (a) and (b), and at least 1. With one crane working, (a) alone.
+- (b) when *W* is 2 or more: also at most (*N* − 1) ÷ (*W* − 1), rounded down, so the other working cranes together can never hold every tractor;
+- (c) the cap is the smaller of (a) and (b), and at least 1. When *W* is 1, (a) alone.
 
 *INVENTED* (A-041).
 
-> Note (not part of the rule): 12 tractors, 3 cranes working: (b) gives 11 ÷ 2 = 5, so any two cranes hold at most 10 and one tractor is always left for the third. A crane needing 3.4 gets (a) 4 + 2 = 6, so its cap is 5. Rule (a) also applies to a crane working alone: in soak-cranes seed 6 all twelve tractors queued at the one working crane and jammed the lanes when it broke down.
+> Note (not part of the rule): *N* = 12, *W* = 3: (b) gives 11 ÷ 2 = 5, so any two cranes hold at most 10 and one tractor is always left for the third. A crane needing 3.4 gets (a) 4 + 2 = 6, so its cap is 5. Rule (a) also applies to a crane working alone: in soak-cranes seed 6 all twelve tractors queued at the one working crane and jammed the lanes when it broke down.
 
 **TR5 Which tractor.** For a load: the free tractor nearest the box's transfer point. For a discharge: the free tractor nearest the crane's lane. *SIMPLIFIED.*
 
