@@ -9,6 +9,9 @@ on:
       ref:
         description: 'Branch or commit to sweep'
         default: 'main'
+      seed:
+        description: 'First seed (fresh seeds: 1000 and up)'
+        default: '1000'
   schedule:
     - cron: '17 2 * * 0'
 jobs:
@@ -33,6 +36,7 @@ jobs:
           SWEEP_SHARD: ${{ matrix.shard }}
           SWEEP_SHARDS: 20
           SWEEP_RUNS: ${{ github.event.inputs.runs || '200' }}
+          SWEEP_SEED: ${{ github.event.inputs.seed || '1000' }}
         run: npm run sweep
       - name: results
         if: always()

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Overnight 2026-12-18: deep sweeps, checks and the sim split
+- Fixed: a crane put on hold part-way through a gantry move finished the move, but the rail rules had already let a neighbour move aside into its position (found by the deep sweep).
+- Checks: every invariant has a test that fails when the rule is broken; four gaps closed (breakdown overrun, a ship finishing with jobs open, release waits, finished cranes and stalls).
+- The sim's code is split into systems (ship plan, cranes, tractors, transfer points, reach stackers); no change in play, proven by identical replays.
+- `npm run check` also checks the sim stays headless and prompts a review of files over 500 lines.
+- Reports: `docs/reports/overnight-2026-12-18.md`, architecture review, quay code review; draft yard rules `docs/plans/YARD_RULES.md`.
+
 ### Step B: crane lanes, the berth supervisor and an honest forecast
 - Several cranes: a "Crane lanes" box at the top of the panel shows each crane's bays on a time line, with now, the forecast last box and the berth window ("by 05:40"). Folded to one line on a phone; tap ▾ to open.
 - Ship tile: "last box ~05:45 ±15 · by 05:40 · 6 min late", green / amber / red by how much time is spare. The ± shrinks as the ship nears done.

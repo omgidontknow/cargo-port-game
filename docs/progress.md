@@ -28,6 +28,7 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
+- Overnight run 2026-12-18 (`docs/plans/OVERNIGHT.md`, report `docs/reports/overnight-2026-12-18.md`): deep sweeps, invariant audit, quay code review, architecture review, yard rules draft (`docs/plans/YARD_RULES.md`), `sim.ts` split into `src/sim/systems/`.
 - Rail rework (`docs/plans/RAIL_REWORK_PLAN.md`, rules `docs/plans/RAIL_RULES.md`): R1–R6 done and on main (`722126d`): rail rules module, convoys, fixed-tractor fairness, yard feed limit, tractors to the quay (measured need, safe spot, queue limit, release when ready, front release; A-041), forecast fix (own cycle plus a wait per crane working; gate 78% / 82%). Next: "lights out" (`docs/plans/OVERNIGHT.md`: wider deep sweep, invariant audit, yard rules draft, sim.ts split), then tractor rules and a forecast spec before step C.
 - Step A (several cranes on the real map): built, watch-only.
 - Step B (crane lanes, berth supervisor, honest forecast, drag a bay with Your split / Hand back; `docs/plans/STEP_B_PLAN.md`): built, on main (64c4761). Steadier forecast (re-forecast every 10 min and on events) after owner feedback; fixed-scale sliding time line; gang shift changes; bays next to a working crane can be dragged (the forecast shows rail waits as "waits STSn"); bays drawn at their true times; Watch view (Menu → Watch view, `?watch=1`); tractor mode "gangs" renamed "fixed tractors"; bays move anywhere (any crane, any point, reorder), cranes take turns on the rail and the forecast shows the waits. Then (owner): the split counts rail waits (#35), a crane joining your split takes its share (#36), cranes travel in convoy (#26, built but switched off until #37), yard next-loads and drop/collect cues (#22, #24); playtest checklist `docs/playtest/STEP_B.md`. Next: owner playtest, then step C (`docs/plans/STEP_C_PLAN.md`, answered, ready to build). Calls, cards and grades come in step C.
@@ -42,6 +43,7 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
+0. Owner reads the overnight report (`docs/reports/overnight-2026-12-18.md`): questions Q1–Q3, the architecture review, and the draft yard rules (`docs/plans/YARD_RULES.md`) to review and freeze. Then the tractor rules and the forecast spec, before step C.
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
