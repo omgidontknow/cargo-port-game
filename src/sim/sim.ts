@@ -1008,7 +1008,10 @@ export class Sim {
       }
     }
     // Not here yet: a crane due to join this ship (TC8). A crane not working this ship at all is idle, and can be moved aside.
-    const stop = cr.downUntil >= 0 ? 'broken' : cr.held ? 'held' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
+    // A hold takes effect between jobs: a held crane still gantrying inside its position finishes that move first, so
+    // it isn't stopped yet (sweep #1, seed 1003: the neighbour was sent into the position it was moving through).
+    const gantrying = !!cr.program && !cr.yielding && (Math.abs(cr.target - cr.x) > 1e-6 || !!cr.railMove);
+    const stop = cr.downUntil >= 0 ? 'broken' : cr.held && !gantrying ? 'held' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
     return { x: cr.x, next, stop, move: cr.railMove, T: cr.railT, started: !!next && cr.railPos === `${next.lo}|${next.hi}` };
   }
 
@@ -1084,10 +1087,13 @@ export class Sim {
     const within = !!e && from >= e.lo - 0.01 && from <= e.hi + 0.01 && to >= e.lo - 0.01 && to <= e.hi + 0.01;
     if (this.cranes.length > 1) {
       const sim = this;
-      acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return sim.railReason(cr); }, until: () => (within && this.railOrders[cr.id]?.state === 'working') || this.railGo(cr, to) });
+      acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return sim.railReason(cr); }, until: () => (within && this.railOrders[cr.id]?.state === 'working' && this.moveWithin(cr, to)) || this.railGo(cr, to) });
     }
     this.gantryMove(cr, acts, from, to, label);
   }
+
+  /** A move inside its own position (fix 4): no rail order needed, but its target is where it is going (sweep #1, seed 1003). */
+  private moveWithin(cr: Crane, to: number): boolean { cr.target = to; return true; }
 
   /** Gantrying from → to; behind a leader (R8) it never closes inside the gap, then closes up once the leader has gone on. */
   private gantryMove(cr: Crane, acts: Action[], from: number, to: number, label: string): void {

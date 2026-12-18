@@ -213,6 +213,8 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const t of sim.tractors) {
       const v = t.veh;
       if (t.leg !== 'toCrane' || !v.blockedBy || v.blockedBy.startsWith('release') || sim.t - v.blockedSince < 120) continue;
+      // Only once let out of the holding area: on its way there from the yard it is in ordinary yard traffic (sweep #1, seed 1012).
+      if (t.wi < 0 || sim.wis[t.wi].order > sim.cranes[sim.wis[t.wi].crane].releasedThrough) continue;
       const cur = tr.currentLink(v);
       if (lanes.has(cur) || sim.layout.poolStandLinks.has(cur)) continue;
       const b = blocker(v), bt = b >= 0 ? sim.tractors[b] : undefined;
@@ -267,11 +269,19 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
     !c.active || c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+  // A crane with no tractor because every tractor is queued for a crane stopped for a real reason waits for that crane
+  // too (sweep #1, seed 1003: a bay given to the third crane while the other two, one broken down, held all twelve; a
+  // queued tractor can't back out of a one-way lane). Owner question in the overnight report.
+  const starved = (c: typeof sim.cranes[number]): boolean => {
+    if (c.waitReason !== 'waiting for tractor') return false;
+    if (sim.tractors.some((t) => t.wi < 0)) return false;
+    return sim.tractors.every((t) => { const o = sim.cranes[sim.wis[t.wi].crane]; return o !== c && stopped(o); });
+  };
   // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
   // Finished cranes are no reason on their own (overnight audit): a ship still working with every crane finished and
   // nothing moving is stuck, so at least one crane must be stopped for a real reason.
   const finished = (c: typeof sim.cranes[number]) => c.active && !c.held && c.downUntil < 0 && !c.railWait && c.seqIdx >= c.seq.length;
-  const allStopped = sim.cranes.every((c) => stopped(c)) && !sim.cranes.every(finished);
+  const allStopped = sim.cranes.every((c) => stopped(c) || starved(c)) && !sim.cranes.every(finished);
   if (allStopped) stoppedAt.set(sim, sim.t);
   const since = Math.max(sim.lastProgressT, stoppedAt.get(sim) ?? -Infinity);
   if (call && call.status === 'working' && !allStopped && sim.t - since > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - since).toFixed(0)}s`);
