@@ -14,6 +14,12 @@ const DWELL_D = 5; // SIMPLIFIED: average days a box spends in the yard
 const BLOCK_TEU = 1400; // INVENTED: one paved block's working capacity
 const GATE_SHARE = 0.65; // INVENTED: share of moves that leave or arrive by truck (rest is transhipment or rail)
 const LANE_TRUCKS_WK = 2600; // INVENTED: trucks a gate lane clears in a week at a comfortable pace
+export const LABOUR_PER_MOVE = 20; // £ a move: crane drivers, lashers, tractor and RS drivers, paid by the move here (SIMPLIFIED, figure INVENTED)
+export const FIXED_MONTH = 0.15; // £m a month: management, IT, security, power, insurance (INVENTED)
+export const GROWTH = 0.004; // volume per service grows 0.4% of its start each month, about 14% over three years (INVENTED)
+export const B2_LOA = 260; // B2 takes ships up to 260 m; B1 (400 m) takes any
+const WEEK_H = 168, STEP_H = 4;
+export const BUSY = 0.7; // above about 70% busy, waits build up (REAL rule of thumb)
 
 export type Kind = 'crane' | 'usedCrane' | 'rs' | 'tractor' | 'block' | 'lane' | 'dredge';
 export interface Item { kind: Kind; name: string; cost: number; lead: number; upkeep: number; what: string }
@@ -32,7 +38,13 @@ export const DEPOSIT = 0.3; // INVENTED: share paid at order, the rest at delive
 export interface Service { id: number; name: string; line: string; moves: number; loa: number; draught: number; price: number; sat: number; leaving: number; joined: number; promise: number }
 export interface Tender { id: number; name: string; line: string; moves: number; loa: number; draught: number; promise: number; opens: number; closes: number; startsIn: number; bid: null | 'low' | 'fair' | 'high'; result: null | 'won' | 'lost' }
 export interface Order { kind: Kind; arrives: number; balance: number }
-export interface Month { m: number; quay: number; yard: number; gate: number; wait: number; turn: number; cash: number; profit: number; moves: number; services: number }
+export interface Money { rev: { name: string; moves: number; price: number; amount: number }[]; labour: number; fixed: number; upkeep: number; interest: number; capex: number }
+export interface Month { m: number; quay: number; yard: number; gate: number; wait: number; turn: number; cash: number; profit: number; moves: number; services: number; money: Money | null }
+/** A service's weekly berth window. Hours from Monday 00:00; cranes = what she gets, peak = what she could use. */
+export interface Window { /** clash: hours this window overlaps others on its berth (one of the two ships waits). */ name: string; berth: 0 | 1; start: number; dur: number; work: number; cranes: number; wants: number; granted: number; clash: number }
+export interface Week { windows: Window[]; demand: number[]; peak: number; peakAt: number; have: number }
+/** What the kit should be for a month's load, against what you'll have then. */
+export interface Need { cranes: number; tractors: number; blocks: number; rs: number; lanes: number; depth: number }
 export interface Radio { m: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'ok' }
 export type Cmd = { c: 'order'; kind: Kind } | { c: 'cancel'; i: number } | { c: 'bid'; tender: number; level: 'low' | 'fair' | 'high' | 'none' } | { c: 'next' };
 
@@ -41,8 +53,11 @@ export const REALISM = [
   ['REAL', 'A berth that is busy more than about 60–70% of the time starts making ships wait, and the wait grows steeply as it fills (queueing). The same goes for a yard much over 70–80% full.'],
   ['REAL', 'Shipping lines choose terminals on productivity, waiting time and price, and move services when a terminal can\'t keep up. New services are often tendered.'],
   ['REAL', 'Bigger ships need more cranes and deeper water; terminals dredge to keep the big calls.'],
-  ['SIMPLIFIED', 'A month is one turn; berth, yard and gate are each one number (how full); each service calls once a week with the same moves; lines judge you once a month.'],
-  ['INVENTED', 'All prices, costs, lead times, block sizes, how fast lines lose patience, the tenders and their timing, the score.'],
+  ['REAL', 'Each service calls once a week in a fixed berth window agreed with the line; several ships can be alongside at once, so cranes are sized for the busiest overlap, not just the biggest ship.'],
+  ['SIMPLIFIED', 'A month is one turn; yard and gate are each one number (how full); each service calls once a week, on time, with the same moves; the terminal sets the windows to avoid clashes; lines judge you once a month.'],
+  ['SIMPLIFIED', 'Ships come only from tenders. Good service (short waits, moves an hour as promised) raises your rating, which wins tenders; spare kit on its own brings no ships. Boxes per call grow slowly on every service.'],
+  ['SIMPLIFIED', 'Labour is paid by the move (really by the shift, per gang); no tax, depreciation or rent.'],
+  ['INVENTED', 'All prices, costs, lead times, block sizes, growth, how fast lines lose patience, the tenders and their timing, the score.'],
 ] as const;
 
 class Rng {
@@ -53,6 +68,8 @@ class Rng {
 }
 
 export const maxCranes = (loa: number) => (loa < 200 ? 2 : loa < 300 ? 3 : 4);
+/** Cranes a ship needs to meet the moves an hour promised to her line (up to what she can take). */
+export const cranesFor = (s: { loa: number; promise: number }) => Math.min(maxCranes(s.loa), Math.max(1, Math.ceil(s.promise / NET_MPH - 1e-9)));
 export const PRICE = { low: 78, fair: 92, high: 104 }; // £ a move. INVENTED
 
 export class GrowSim {
@@ -69,6 +86,8 @@ export class GrowSim {
   log: { m: number; cmd: Cmd }[] = [];
   lost: string[] = [];
   spent = 0; // £m on assets, for the book value
+  capexMonth = 0; // £m paid for kit this month (deposits and balances)
+  private placed = new Map<string, { berth: 0 | 1; start: number }[]>();
   private recession: [number, number];
   private upsizeAt: number;
   done = false;
@@ -105,11 +124,11 @@ export class GrowSim {
   get allCranes(): number { return this.cranes + this.usedCranes; }
   /** Active services this month (signed and not yet gone). */
   active(): Service[] { return this.services.filter((s) => s.joined <= this.m && s.leaving !== -2); }
-  volumeFactor(m = this.m): number { return m >= this.recession[0] && m < this.recession[1] ? 0.85 : 1 + Math.min(m, 36) * 0.004; }
+  volumeFactor(m = this.m): number { return m >= this.recession[0] && m < this.recession[1] ? 0.85 : 1 + Math.min(m, 36) * GROWTH; }
   /** What a planner can expect for a future month: trend growth, or today's slump carrying on. It can't see a slump coming. */
-  planVolume(m: number): number { return m <= this.m ? this.volumeFactor(m) : this.volumeFactor(this.m) < 1 ? this.volumeFactor(this.m) : 1 + Math.min(m, 36) * 0.004; }
+  planVolume(m: number): number { return m <= this.m ? this.volumeFactor(m) : this.volumeFactor(this.m) < 1 ? this.volumeFactor(this.m) : 1 + Math.min(m, 36) * GROWTH; }
   /** Load on quay, yard and gate (0..), wait at anchor (h), truck turn (min), achieved moves an hour per service. */
-  load(services = this.active(), m = this.m, kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number } {
+  load(services = this.active(), m = this.m, kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number; wk: Week } {
     const moves = services.reduce((a, s) => a + s.moves * vf, 0);
     const cr = kit.cranes + kit.used;
     const craneRate = cr ? (kit.cranes * NET_MPH + kit.used * 20) / cr : NET_MPH;
@@ -121,39 +140,127 @@ export class GrowSim {
     let berthH = 0, craneH = 0;
     const mph: number[] = [];
     const tractorEff = (c: number) => Math.min(1, kit.tractors / (5 * Math.min(cr, c * 1.6)));
-    for (const s of services) {
+    // Each ship's rate if she got every crane she can use (up to what the terminal has).
+    const base = services.map((s) => {
       const c = Math.max(1, Math.min(maxCranes(s.loa), cr));
       const deep = s.draught > kit.depth - 0.5 && s.loa >= 300 ? 0.8 : 1; // too deep: lightened or tide-bound (SIMPLIFIED)
       const eff = Math.min(tractorEff(c), yardEff, 0.6 + 0.4 * rsEff) * deep;
-      const rate = c * craneRate * eff;
+      return { c, perCrane: craneRate * eff, moves: s.moves * vf };
+    });
+    // The week: where two ships overlap and want more cranes than there are, they share (the berth-window check).
+    const wk = this.week(services, base, Math.max(1, cr));
+    services.forEach((_, i) => {
+      const g = cr ? wk.windows[i].granted : 0.5;
+      const rate = g * base[i].perCrane;
       mph.push(rate);
-      const h = (s.moves * vf) / rate;
-      berthH += h + BERTH_OVERHEAD_H; craneH += h * c;
-    }
+      const h = base[i].moves / rate;
+      berthH += h + BERTH_OVERHEAD_H; craneH += h * g;
+    });
     const quay = Math.max(berthH / (168 * BERTHS), cr ? craneH / (168 * cr * 0.85) : 9);
     const avgSvc = services.length ? berthH / services.length : 0;
-    const wait = quay < 0.98 ? Math.min(96, (avgSvc * quay ** 3) / (1 - quay) / BERTHS) : 96;
+    const clash = services.length ? wk.windows.reduce((a, w) => a + w.clash, 0) / 2 / services.length : 0; // each clash counts on both ships
+    const wait = quay < 0.98 ? Math.min(96, Math.max(clash, (avgSvc * quay ** 3) / (1 - quay) / BERTHS)) : 96;
     const gate = (moves * GATE_SHARE) / (kit.lanes * LANE_TRUCKS_WK);
     const turn = gate < 0.97 ? Math.min(240, 32 * (1 + (gate ** 2) / (1 - gate))) : 240;
-    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff) };
+    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff), wk };
   }
+  /**
+   * The weekly berth windows (SIMPLIFIED): the biggest ships are placed first, each in the 4-hour slot and berth that
+   * clashes least (berth overlap first, then cranes wanted over the cranes there are). Placement is kept per set of
+   * services, so windows don't jump about month to month. Cranes are shared where wants exceed what there is.
+   */
+  week(services: { name: string; loa: number }[], base: { c: number; perCrane: number; moves: number }[], have: number): Week {
+    const n = services.length;
+    const work = base.map((b) => Math.min(WEEK_H - BERTH_OVERHEAD_H, b.moves / (b.c * b.perCrane)));
+    const dur = work.map((w) => w + BERTH_OVERHEAD_H);
+    const key = services.map((s, i) => `${s.name}:${base[i].c}:${Math.round(dur[i] / STEP_H)}`).join('|') + `#${have}`; // windows re-placed when a call's length changes by a slot
+    let place = this.placed.get(key);
+    if (!place) {
+      place = new Array(n);
+      const order = services.map((_, i) => i).sort((a, b) => services[b].loa - services[a].loa || a - b);
+      const berthUse: [number, number][][] = [[], []];
+      const demand = new Array(WEEK_H).fill(0);
+      for (const i of order) {
+        let best = { berth: 0 as 0 | 1, start: 0 }, bs = Infinity;
+        for (const berth of [0, 1] as const) {
+          if (berth === 1 && services[i].loa > B2_LOA) continue;
+          for (let st = 0; st < WEEK_H; st += STEP_H) {
+            let over = 0;
+            for (const [a, d] of berthUse[berth]) over += overlap(st, dur[i], a, d);
+            let excess = 0, crowd = 0;
+            const w0 = st + BERTH_OVERHEAD_H / 2;
+            for (let h = 0; h < Math.ceil(work[i]); h++) { const x = demand[Math.floor(w0 + h) % WEEK_H]; excess += Math.max(0, x + base[i].c - have); crowd += x; }
+            // Spread the calls through the week when there's no clash (lines like a steady weekly rhythm).
+            let near = WEEK_H;
+            for (const u of berthUse) for (const [b0] of u) { const d = Math.abs(st - b0) % WEEK_H; near = Math.min(near, d, WEEK_H - d); }
+            const sc = over * 1000 + excess * 10 + crowd * 0.01 - near * 0.002 + st * 1e-4 + berth * 1e-5;
+            if (sc < bs) { bs = sc; best = { berth, start: st }; }
+          }
+        }
+        place[i] = best;
+        berthUse[best.berth].push([best.start, dur[i]]);
+        const w0 = best.start + BERTH_OVERHEAD_H / 2;
+        for (let h = 0; h < Math.ceil(work[i]); h++) demand[Math.floor(w0 + h) % WEEK_H] += base[i].c;
+      }
+      if (this.placed.size > 400) this.placed.clear();
+      this.placed.set(key, place);
+    }
+    const demand = new Array(WEEK_H).fill(0);
+    const hours = (i: number) => { const w0 = place![i].start + BERTH_OVERHEAD_H / 2, out: number[] = []; for (let h = 0; h < Math.ceil(work[i]); h++) out.push(Math.floor(w0 + h) % WEEK_H); return out; };
+    for (let i = 0; i < n; i++) for (const h of hours(i)) demand[h] += base[i].c;
+    const windows: Window[] = services.map((s, i) => {
+      const hs = hours(i);
+      const granted = hs.length ? hs.reduce((a, h) => a + base[i].c * Math.min(1, have / Math.max(1, demand[h])), 0) / hs.length : base[i].c;
+      let clash = 0;
+      for (let j = 0; j < n; j++) if (j !== i && place![j].berth === place![i].berth) clash += overlap(place![i].start, dur[i], place![j].start, dur[j]);
+      return { name: s.name, berth: place![i].berth, start: place![i].start, dur: dur[i], work: work[i], cranes: base[i].c, wants: maxCranes(s.loa), granted, clash };
+    });
+    let peak = 0, peakAt = 0;
+    demand.forEach((d, h) => { if (d > peak) { peak = d; peakAt = h; } });
+    return { windows, demand, peak, peakAt, have };
+  }
+  /** Kit needed for month m's ships (signed and bid for): cranes for the busiest overlap, each ship given the cranes her promise needs. */
+  needs(m = this.m, withBids = true): Need {
+    const all = this.servicesAt(m, withBids), vf = this.planVolume(m), k = this.kit(m);
+    const big: typeof k = { ...k, cranes: 99, used: 0, tractors: 999, blocks: Math.max(1, k.blocks), rs: 99 };
+    const l = this.load(all, m, big, vf);
+    const wk = this.week(all, all.map((s) => ({ c: cranesFor(s), perCrane: NET_MPH, moves: s.moves * vf })), 99);
+    const boxes = (l.moves * TEU_PER_MOVE * DWELL_D) / 7;
+    const blocks = Math.ceil(boxes / (BLOCK_TEU * 0.7));
+    return {
+      cranes: wk.peak, tractors: 5 * wk.peak, blocks, rs: blocks,
+      lanes: Math.max(1, Math.ceil((l.moves * GATE_SHARE) / (LANE_TRUCKS_WK * 0.75))),
+      depth: all.some((s) => s.loa >= 300 && s.draught > 14.5) ? 16 : 15,
+    };
+  }
+  /** Services calling in month m: signed and still here, plus (optionally) tenders you're bidding for or have won. */
+  servicesAt(m: number, withBids = true): Service[] {
+    const sv = this.services.filter((s) => s.joined <= m && s.leaving !== -2 && !(s.leaving >= 0 && s.leaving <= m))
+      .map((s) => (this.m < this.upsizeAt && this.m >= this.upsizeAt - 10 && s.name === 'North Sea Express' && m >= this.upsizeAt ? { ...s, loa: 366, draught: 15.8, moves: Math.round(s.moves * 1.35), promise: 85 } : s));
+    const extra = withBids ? this.tenders.filter((t) => (t.result === 'won' || (t.result === null && t.bid !== null)) && t.closes + t.startsIn <= m)
+      .map((t) => ({ id: -1, name: t.name, line: t.line, moves: t.moves, loa: t.loa, draught: t.draught, price: t.bid ? PRICE[t.bid] : 0, sat: 70, leaving: -1, joined: t.closes + t.startsIn, promise: t.promise })) : [];
+    const won = new Set(this.services.map((s) => s.name));
+    return [...sv, ...extra.filter((x) => !won.has(x.name))];
+  }
+  /** The berth windows of a typical week in month m (now: what's calling; later: the forecast with your bids). */
+  weekAt(m = this.m, withBids = true): Week {
+    return m <= this.m ? this.load().wk : this.load(this.servicesAt(m, withBids), m, this.kit(m), this.planVolume(m)).wk;
+  }
+  /** Northline's bigger ships, once announced: month, or -1. */
+  upsizeKnown(): number { return this.m >= this.upsizeAt - 10 ? this.upsizeAt : -1; }
   kit(m = this.m): { cranes: number; used: number; rs: number; tractors: number; blocks: number; lanes: number; depth: number } {
     const k = { cranes: this.cranes, used: this.usedCranes, rs: this.rs, tractors: this.tractors, blocks: this.blocks, lanes: this.lanes, depth: this.depthB1 };
     for (const o of this.orders) if (o.arrives <= m) addKit(k, o.kind);
     return k;
   }
   upkeep(k = this.kit()): number {
-    return 0.3 + k.cranes * CATALOGUE.crane.upkeep + k.used * CATALOGUE.usedCrane.upkeep + k.rs * CATALOGUE.rs.upkeep + (k.tractors / 2) * CATALOGUE.tractor.upkeep + k.blocks * CATALOGUE.block.upkeep + k.lanes * CATALOGUE.lane.upkeep;
+    return FIXED_MONTH + k.cranes * CATALOGUE.crane.upkeep + k.used * CATALOGUE.usedCrane.upkeep + k.rs * CATALOGUE.rs.upkeep + (k.tractors / 2) * CATALOGUE.tractor.upkeep + k.blocks * CATALOGUE.block.upkeep + k.lanes * CATALOGUE.lane.upkeep;
   }
   /** Forecast: load per future month with signed services, kit on order, and (optionally) the tenders you're bidding for. */
   forecast(withBids = true): { m: number; quay: number; yard: number; gate: number; short: number }[] {
     const out = [];
     for (let m = this.m; m <= MONTHS; m++) {
-      const sv = this.services.filter((s) => s.joined <= m && s.leaving !== -2 && !(s.leaving >= 0 && s.leaving <= m));
-      const extra = withBids ? this.tenders.filter((t) => (t.result === 'won' || (t.result === null && t.bid !== null)) && t.closes + t.startsIn <= m)
-        .map((t) => ({ id: -1, name: t.name, line: t.line, moves: t.moves, loa: t.loa, draught: t.draught, price: 0, sat: 70, leaving: -1, joined: 0, promise: t.promise })) : [];
-      const won = new Set(this.services.map((s) => s.name));
-      const all = [...sv, ...extra.filter((x) => !won.has(x.name))];
+      const all = this.servicesAt(m, withBids);
       const l = this.load(all, m, this.kit(m), this.planVolume(m));
       // Moves an hour short of what the lines were promised, summed (the forecast knows about announced bigger ships).
       const short = all.reduce((a, x, i) => a + Math.max(0, this.promiseAt(x, m) - l.mph[i]), 0);
@@ -172,7 +279,7 @@ export class GrowSim {
       if (cmd.kind === 'usedCrane' && this.usedCranes + this.orders.filter((o) => o.kind === 'usedCrane').length >= 2) return 'the sister terminal has no more cranes to spare';
       const dep = it.cost * DEPOSIT;
       if (this.cash - dep < -this.overdraft()) return `not enough cash: the deposit is £${dep.toFixed(1)}m`;
-      this.cash -= dep; this.spent += it.cost;
+      this.cash -= dep; this.spent += it.cost; this.capexMonth += dep;
       this.orders.push({ kind: cmd.kind, arrives: this.m + it.lead, balance: it.cost - dep });
       return null;
     }
@@ -196,11 +303,15 @@ export class GrowSim {
     const l = this.load();
     // Money: revenue from moves, upkeep, overdraft interest.
     const vf = this.volumeFactor();
-    const rev = this.active().reduce((a, s) => a + (s.moves * vf * WEEKS_PER_MONTH * s.price) / 1e6, 0);
-    const cost = this.upkeep();
+    const revs = this.active().map((s) => { const mv = s.moves * vf * WEEKS_PER_MONTH; return { name: s.name, moves: mv, price: s.price, amount: (mv * s.price) / 1e6 }; });
+    const rev = revs.reduce((a, r) => a + r.amount, 0);
+    const labour = (revs.reduce((a, r) => a + r.moves, 0) * LABOUR_PER_MOVE) / 1e6;
+    const upkeepAll = this.upkeep();
     const interest = this.cash < 0 ? -this.cash * 0.015 : 0;
-    const profit = rev - cost - interest;
+    const profit = rev - labour - upkeepAll - interest;
     this.cash += profit;
+    const money: Money = { rev: revs, labour, fixed: FIXED_MONTH, upkeep: upkeepAll - FIXED_MONTH, interest, capex: this.capexMonth };
+    this.capexMonth = 0;
     // Lines judge the month.
     const act = this.active();
     act.forEach((s, i) => {
@@ -215,7 +326,7 @@ export class GrowSim {
     this.m++;
     // Deliveries: the balance falls due.
     for (const o of this.orders.filter((x) => x.arrives === this.m)) {
-      this.cash -= o.balance; addKitTo(this, o.kind);
+      this.cash -= o.balance; this.capexMonth += o.balance; addKitTo(this, o.kind);
       this.say('Projects', `${CATALOGUE[o.kind].name} delivered${o.kind === 'crane' || o.kind === 'usedCrane' ? ' and commissioned' : ''}. £${o.balance.toFixed(1)}m balance paid.`, 'ok');
     }
     this.orders = this.orders.filter((x) => x.arrives > this.m);
@@ -242,7 +353,7 @@ export class GrowSim {
       if (this.m === this.upsizeAt) { nse.loa = 366; nse.draught = 15.8; nse.moves = Math.round(nse.moves * 1.35); nse.promise = 85; this.say('Northline', 'First 14,000 TEU ship on North Sea Express this month.', 'info'); }
     }
     if (this.cash < -this.overdraft()) { this.say('Bank', `Overdrawn beyond £${this.overdraft()}m. The bank is calling the board.`, 'bad'); }
-    this.snapshot(profit);
+    this.snapshot(profit, money);
     if (this.m >= MONTHS) { this.done = true; this.say('Board', 'Three years. Time to count.', 'info'); }
   }
   /** A service's promise in a future month: North Sea Express's goes up when its bigger ships come (once announced). */
@@ -250,9 +361,9 @@ export class GrowSim {
     return x.name === 'North Sea Express' && this.m >= this.upsizeAt - 10 && m >= this.upsizeAt && this.m < this.upsizeAt ? 85 : x.promise;
   }
   reputation(): number { const a = this.active(); return a.length ? a.reduce((x, s) => x + s.sat, 0) / a.length : 50; }
-  private snapshot(profit: number): void {
+  private snapshot(profit: number, money: Money | null = null): void {
     const l = this.load();
-    this.history.push({ m: this.m, quay: l.quay, yard: l.yard, gate: l.gate, wait: l.wait, turn: l.turn, cash: this.cash, profit, moves: l.moves, services: this.active().length });
+    this.history.push({ m: this.m, quay: l.quay, yard: l.yard, gate: l.gate, wait: l.wait, turn: l.turn, cash: this.cash, profit, moves: l.moves, services: this.active().length, money });
   }
   /** Terminal value: cash, kit at 60% of cost, and three years of the last quarter's profit. */
   score(): { total: number; cash: number; kit: number; run: number; lost: number; grade: string } {
@@ -263,6 +374,12 @@ export class GrowSim {
   }
 }
 
+/** Hours two weekly windows overlap (the week wraps round). */
+function overlap(a: number, da: number, b: number, db: number): number {
+  let o = 0;
+  for (const sh of [-WEEK_H, 0, WEEK_H]) o += Math.max(0, Math.min(a + da, b + sh + db) - Math.max(a, b + sh));
+  return o;
+}
 function addKit(k: { cranes: number; used: number; rs: number; tractors: number; blocks: number; lanes: number; depth: number }, kind: Kind): void {
   if (kind === 'crane') k.cranes++; else if (kind === 'usedCrane') k.used++; else if (kind === 'rs') k.rs++; else if (kind === 'tractor') k.tractors += 2; else if (kind === 'block') k.blocks++; else if (kind === 'lane') k.lanes++; else k.depth = 16;
 }

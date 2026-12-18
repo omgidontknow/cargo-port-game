@@ -90,11 +90,25 @@
   .tagx { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #1d3a4a; color: #9fd8ff; } .tagx.bad { background: #4a221d; color: #ffab95; }
   aside { width: 440px; }
   .orow { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; } .orow button { padding: 3px 8px; }
+  table.cat .warnt { color: var(--warn); } table.cat .okt { color: var(--ok); } .sb.warn { color: var(--warn); } tr.dimrow td { opacity: .75; } .badt { color: #ffb79f; }
+  #week { padding: 8px 10px 4px; border-top: 1px solid var(--line); background: #141c22; }
+  .whead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .whead .seg { margin-left: auto; }
+  .wgrid { display: grid; grid-template-columns: 52px 1fr; gap: 3px 6px; margin-top: 6px; }
+  .wlab { font-size: 12px; font-weight: 600; line-height: 1.1; } .wlab small { display: block; color: var(--dim); font-weight: 400; font-size: 10px; }
+  .wrow { position: relative; height: 26px; background: repeating-linear-gradient(90deg, #1b252c 0 calc(100%/7 - 1px), #2a353e calc(100%/7 - 1px) calc(100%/7)); border-radius: 4px; overflow: hidden; }
+  .wrow.cr { height: 40px; }
+  .win { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; font-size: 11px; overflow: hidden; white-space: nowrap; padding: 3px 4px; color: #0f1418; font-weight: 600; }
+  .win.c0 { background: #56b4e9; } .win.c1 { background: #e69f00; } .win.c2 { background: #a78bfa; } .win.c3 { background: #6fd39a; } .win.c4 { background: #e48bd6; } .win.c5 { background: #f0e442; }
+  .win.hi { bottom: 50%; } .win.lo { top: 50%; } .wrow:has(.win.hi) { height: 36px; } .win.hi, .win.lo { padding-top: 1px; font-size: 10px; }
+  .win.shortw { outline: 2px solid var(--bad); outline-offset: -2px; } .win.clash { background-image: repeating-linear-gradient(45deg, transparent 0 5px, #e8643c88 5px 8px); }
+  .wrow.cr i { position: absolute; bottom: 0; width: calc(100% / 84); background: #56b4e9aa; } .wrow.cr i.over { background: var(--bad); }
+  .wrow.cr .have { position: absolute; left: 0; right: 0; border-top: 1px dashed #ffffffaa; height: 0; font-weight: 400; } .wrow.cr .have span { position: absolute; right: 2px; bottom: 1px; font-size: 10px; color: #fff; }
+  .wdays { position: relative; height: 14px; font-size: 10px; color: var(--dim); } .wdays span { position: absolute; padding-left: 2px; }
   @media (max-width: 820px) {
     main { flex-direction: column; overflow: auto; }
     #left, aside { display: contents; }
-    #wrap { order: 1; flex: none; min-height: 0; } #tenders { order: 2; } #lines { order: 3; } #orders { order: 4; } #order { order: 5; } aside h3 { order: 6; } #radio { order: 7; } #real { order: 8; } aside { width: auto; }
-    #tenders, #lines, #orders, #order, #radio, #real, aside h3 { padding: 0 8px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
+    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #tenders { order: 3; } #ships { order: 4; } #needs { order: 5; } #lines { order: 6; } #orders { order: 7; } #order { order: 8; } #money { order: 9; } aside h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
+    #tenders, #ships, #needs, #lines, #orders, #order, #money, #radio, #real, aside h3 { padding: 0 8px; } #ships, #needs, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
     header h1 .dim { display: none; } header h1 { font-size: 14px; }
     header { gap: 4px; } header button { padding: 5px 8px; }
     .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
@@ -113,12 +127,16 @@
 <main>
   <div id="left">
     <div id="wrap"><canvas id="cv"></canvas><div id="toast"></div></div>
+    <div id="week"></div>
   </div>
   <aside>
     <div id="tenders"></div>
+    <div id="ships"></div>
+    <div id="needs"></div>
     <div id="lines"></div>
     <div id="orders"></div>
     <div id="order"></div>
+    <div id="money"></div>
     <h3>Radio</h3>
     <div id="radio"></div>
     <details id="real" class="small"><summary>How real is this?</summary><div id="realList"></div></details>

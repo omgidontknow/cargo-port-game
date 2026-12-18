@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GrowSim, CATALOGUE, MONTHS, runHandsOff, runPlanner, runSharp, type Kind } from '../demos/grow/sim';
+import { GrowSim, CATALOGUE, MONTHS, B2_LOA, runHandsOff, runPlanner, runSharp, type Kind } from '../demos/grow/sim';
 
 function invariants(s: GrowSim): void {
   expect(s.m).toBeLessThanOrEqual(MONTHS);
@@ -64,6 +64,47 @@ describe('grow Coldharbour demo', () => {
     const s = new GrowSim(4);
     const f = s.forecast(false);
     for (let m = 1; m < f.length; m++) expect(s.planVolume(m)).toBeGreaterThanOrEqual(1);
+  });
+  it('berth windows: no two ships on one berth at once while there is room; big ships only at B1', () => {
+    const s = runPlanner(3);
+    for (let m = 0; m <= MONTHS; m += 6) {
+      const w = s.weekAt(Math.min(m, s.m));
+      for (const x of w.windows) { expect(x.start).toBeGreaterThanOrEqual(0); expect(x.start).toBeLessThan(168); }
+      const svc = s.servicesAt(Math.min(m, s.m));
+      w.windows.forEach((x) => { const sv = svc.find((v) => v.name === x.name); if (sv && sv.loa > B2_LOA) expect(x.berth).toBe(0); });
+    }
+    const w0 = new GrowSim(1).weekAt(0);
+    expect(w0.windows.every((x) => x.clash === 0)).toBe(true);
+  });
+  it('cranes: ships that overlap and want more cranes than there are share them and work slower (must fail without sharing)', () => {
+    const s = new GrowSim(1);
+    const svc = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, loa: 350 }));
+    const base = svc.map(() => ({ c: 4, perCrane: 25, moves: 4000 })); // 40 h of work each: five can't avoid overlapping in 168 h
+    const plenty = s.week(svc, base, 16), few = s.week(svc, base, 4);
+    expect(plenty.windows.every((x) => x.granted === 4)).toBe(true);
+    expect(few.peak).toBeGreaterThan(4);
+    expect(few.windows.some((x) => x.granted < 4)).toBe(true);
+    for (let h = 0; h < 168; h++) expect(few.demand[h]).toBeLessThanOrEqual(16);
+  });
+  it('money adds up: profit is revenue less labour, fixed, upkeep and interest; kit is paid apart', () => {
+    const s = runPlanner(2);
+    for (const h of s.history.slice(1)) {
+      const mo = h.money!;
+      const rev = mo.rev.reduce((a, r) => a + r.amount, 0);
+      expect(h.profit).toBeCloseTo(rev - mo.labour - mo.fixed - mo.upkeep - mo.interest, 9);
+      expect(mo.capex).toBeGreaterThanOrEqual(0);
+    }
+    expect(s.history.some((h) => (h.money?.capex ?? 0) > 0)).toBe(true);
+  });
+  it('needs: the start terminal is enough for its three services; Northline\'s bigger ships need more cranes and B1 dredged', () => {
+    const s = new GrowSim(1), k = s.kit(), n = s.needs(0);
+    expect(n.cranes).toBeLessThanOrEqual(k.cranes);
+    expect(n.blocks).toBeLessThanOrEqual(k.blocks);
+    expect(n.lanes).toBeLessThanOrEqual(k.lanes);
+    while (s.upsizeKnown() < 0) s.command({ c: 'next' });
+    const later = s.needs(s.upsizeKnown());
+    expect(later.cranes).toBeGreaterThanOrEqual(4);
+    expect(later.depth).toBe(16);
   });
   it('hands off loses the big ships; the simple planner beats it on most seeds; buying ahead of tenders beats both on most', () => {
     let planner = 0, sharp = 0;

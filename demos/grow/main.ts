@@ -2,7 +2,7 @@
  * Grow Coldharbour demo: page, chart and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, runHandsOff, runPlanner, type Cmd, type Kind } from './sim';
+import { GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, LABOUR_PER_MOVE, GROWTH, B2_LOA, BUSY, type Cmd, type Kind, type Need, type Week } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -54,10 +54,12 @@ function draw(): void {
   ctx.fillStyle = '#2b2614'; ctx.fillRect(L, y(1), W - L - R, y(0.7) - y(1));
   ctx.fillStyle = '#2d1914'; ctx.fillRect(L, y(1.3), W - L - R, y(1) - y(1.3));
   ctx.fillStyle = COL.dim;
-  for (const v of [0, 0.35, 0.7, 1]) { ctx.fillText(`${Math.round(v * 100)}%`, 4, y(v) + 4); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
+  for (const v of [0, 0.35, 0.7, 1, 1.3]) { ctx.fillText(`${Math.round(v * 100)}%`, 4, y(v) + 4); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
   for (let m = 0; m <= MONTHS; m += 6) { const t = `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 14); }
-  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText('How busy: quay, yard, gate', L, 16);
-  ctx.font = `${narrow ? 10 : 11}px system-ui`; ctx.fillStyle = COL.dim; ctx.fillText(narrow ? 'dashed: forecast with your orders and bids' : 'solid: what happened · dashed: forecast (trend growth, your orders, the tenders you\'re bidding for)', L + (narrow ? 150 : 190), 16);
+  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText('How busy, as % of capacity', L, 16);
+  ctx.font = `${narrow ? 10 : 11}px system-ui`; ctx.fillStyle = COL.dim; ctx.fillText(narrow ? 'solid: past · dashed: forecast' : 'solid: what happened · dashed: forecast (trend growth, your orders, the tenders you\'re bidding for)', L + (narrow ? 170 : 200), 16);
+  ctx.fillStyle = COL.warn; ctx.fillText(`${Math.round(BUSY * 100)}%: waits start to build`, W - R - (narrow ? 130 : 150), y(BUSY) - 4);
+  ctx.fillStyle = COL.bad; ctx.fillText('100%: full', W - R - 60, y(1) - 4);
   // Now.
   ctx.strokeStyle = '#ffffff55'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x(sim.m), T); ctx.lineTo(x(sim.m), H - 20); ctx.stroke(); ctx.setLineDash([]);
   // Deliveries due and tender starts.
@@ -73,7 +75,7 @@ function draw(): void {
     ctx.setLineDash([]); ctx.lineWidth = 1;
   }
   // Legend.
-  const lg = [['quay', 'Quay (berths and cranes)'], ['yard', 'Yard'], ['gate', 'Gate']] as const;
+  const lg = [['quay', 'Quay: berth and crane hours used ÷ available'], ['yard', 'Yard: boxes ÷ space'], ['gate', 'Gate: trucks ÷ lane capacity']] as const;
   let lx = L + 6;
   for (const [k, n] of lg) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, T + chartH - 14, 12, 3); ctx.fillStyle = COL.text; ctx.fillText(narrow ? k : n, lx + 16, T + chartH - 9); lx += ctx.measureText(narrow ? k : n).width + 32; }
   // Cash, below.
@@ -133,6 +135,101 @@ function ordersCard(): string {
   if (!sim.orders.length) return '';
   return `<div class="card"><b>On order</b>${sim.orders.map((o, i) => `<div class="orow"><span>${CATALOGUE[o.kind].name}<span class="sb"> · month ${o.arrives} · ${gbp(o.balance)} due then</span></span>${o.arrives - sim.m > 1 ? `<button data-cancel="${i}" title="Cancel: the deposit is lost">Cancel</button>` : ''}</div>`).join('')}</div>`;
 }
+const day = (h: number) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][Math.floor((((h % 168) + 168) % 168) / 24)]} ${String(Math.floor(((h % 24) + 24) % 24)).padStart(2, '0')}:00`;
+/** Ships due: every service calling or signed, the tenders you're bidding for, and announced changes. */
+function shipsCard(): string {
+  const vfNow = sim.volumeFactor(), vfEnd = sim.planVolume(MONTHS);
+  const rows: string[] = [];
+  const up = sim.upsizeKnown();
+  for (const s of sim.services.filter((x) => x.leaving !== -2)) {
+    const when = s.joined > sim.m ? `from month ${s.joined}` : s.leaving >= 0 ? `<span class="badt">leaving month ${s.leaving + 1}</span>` : 'calling';
+    const bigger = up > sim.m && s.name === 'North Sea Express' ? `<div class="sb warn">From month ${up}: 366 m, 15.8 m draught, +35% boxes, wants 85 moves/h (4 cranes)</div>` : '';
+    rows.push(`<tr><td><b>${s.name}</b><div class="sb">${s.line} · ${when}</div>${bigger}</td><td class="n">${s.loa} m<div class="sb">${s.draught} m</div></td>
+      <td class="n">${Math.round(s.moves * vfNow)}<div class="sb">→${Math.round(s.moves * vfEnd)} by m${MONTHS}</div></td><td class="n">${cranesFor(s)}<div class="sb">takes ${maxCranes(s.loa)}</div></td><td class="n">£${s.price}</td></tr>`);
+  }
+  for (const t of sim.tenders.filter((x) => !x.result && x.bid && sim.m >= x.opens)) {
+    rows.push(`<tr class="dimrow"><td><b>${t.name}?</b><div class="sb">${t.line} · tender, decided month ${t.closes}; from month ${t.closes + t.startsIn} if you win</div></td><td class="n">${t.loa} m<div class="sb">${t.draught} m</div></td><td class="n">${t.moves}</td><td class="n">${cranesFor(t)}<div class="sb">takes ${maxCranes(t.loa)}</div></td><td class="n">£${PRICE[t.bid!]}</td></tr>`);
+  }
+  return `<div class="card"><b>Ships due</b> <span class="sb">Each service: one ship a week, on its berth window.</span>
+    <table class="cat"><tr><th>Service</th><th>Ship</th><th>Moves a call</th><th>Cranes</th><th>£ a move</th></tr>${rows.join('')}</table>
+    <p class="sb"><b>Where more ships come from:</b> only tenders. Lines announce new services every 6–8 months or so; win them by price and by your rating. Spare kit on its own brings no ships, but good service keeps your lines and wins tenders. Boxes a call grow about ${(GROWTH * 1200).toFixed(1)}% a year on every service. <b>Cranes</b>: what her promised moves an hour need (25 an hour per crane); <i>takes</i>: most that fit along her (2 under 200 m, 3 under 300 m, 4 above).</p></div>`;
+}
+/** Needed against what you'll have, now and over the forecast. */
+function needsCard(): string {
+  const rows: [string, keyof Need, (k: ReturnType<GrowSim['kit']>) => number, string][] = [
+    ['Quay cranes', 'cranes', (k) => k.cranes + k.used, 'for the busiest overlap in the week (see the berth windows)'],
+    ['Tractors', 'tractors', (k) => k.tractors, 'about 5 per crane working'],
+    ['Yard blocks', 'blocks', (k) => k.blocks, `boxes × 1.6 TEU × 5 days in the yard, kept under ${Math.round(BUSY * 100)}% full`],
+    ['Reach stackers', 'rs', (k) => k.rs, 'one per block'],
+    ['Gate lanes', 'lanes', (k) => k.lanes, '65% of boxes come or go by truck; kept under 75% busy'],
+    ['B1 depth (m)', 'depth', (k) => k.depth, '16 m for loaded ships over 14.5 m draught'],
+  ];
+  const now = sim.needs(sim.m), kNow = sim.kit();
+  const ahead: { m: number; n: Need; k: ReturnType<GrowSim['kit']> }[] = [];
+  if (!sim.done) for (let m = sim.m + 1; m <= MONTHS; m++) ahead.push({ m, n: sim.needs(m), k: sim.kit(m) });
+  const body = rows.map(([label, key, have, how]) => {
+    const n = now[key], h = have(kNow), short = n > h;
+    const first = ahead.find((a) => a.n[key] > have(a.k));
+    const peak = Math.max(n, ...ahead.map((a) => a.n[key]));
+    return `<tr><td><b>${label}</b><div class="sb">${how}</div></td><td class="n ${short ? 'badt' : ''}">${n}</td><td class="n">${h}</td>
+      <td class="n">${short ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short from m${first.m}</span><div class="sb">needs ${first.n[key]}, will have ${have(first.k)}</div>` : '<span class="okt">enough</span>'}<div class="sb">most needed: ${peak}</div></td></tr>`;
+  }).join('');
+  return `<div class="card"><b>Needed vs have</b> <span class="sb">for the ships due, including tenders you're bidding for, with your orders</span>
+    <table class="cat"><tr><th></th><th>Need</th><th>Have</th><th>Ahead</th></tr>${body}</table></div>`;
+}
+/** Last month's money, line by line. */
+function moneyCard(): string {
+  const h = sim.history[sim.history.length - 1], mo = h.money;
+  if (!mo) return `<div class="card"><b>Money</b> <p class="sb">Shown after the first month. Lines pay a price per box moved (their contract); you pay labour of £${LABOUR_PER_MOVE} a move, a fixed £0.15m a month, upkeep on every piece of kit, and 1.5% a month on any overdraft. Kit you buy is paid separately (deposit, then balance on delivery).</p></div>`;
+  const f = (x: number) => `£${x.toFixed(2)}m`;
+  const rev = mo.rev.reduce((a, r) => a + r.amount, 0), moves = mo.rev.reduce((a, r) => a + r.moves, 0);
+  return `<div class="card"><b>Money, month ${h.m - 1}</b>
+    <table class="cat">${mo.rev.map((r) => `<tr><td>${r.name}<div class="sb">${Math.round(r.moves).toLocaleString()} moves × £${r.price}</div></td><td class="n">${f(r.amount)}</td></tr>`).join('')}
+    <tr><td><b>Revenue</b></td><td class="n"><b>${f(rev)}</b></td></tr>
+    <tr><td>Labour<div class="sb">${Math.round(moves).toLocaleString()} moves × £${LABOUR_PER_MOVE}</div></td><td class="n">−${f(mo.labour)}</td></tr>
+    <tr><td>Fixed running costs<div class="sb">management, IT, power, insurance</div></td><td class="n">−${f(mo.fixed)}</td></tr>
+    <tr><td>Kit upkeep<div class="sb">every crane, stacker, tractor, block and lane</div></td><td class="n">−${f(mo.upkeep)}</td></tr>
+    ${mo.interest ? `<tr><td>Overdraft interest</td><td class="n">−${f(mo.interest)}</td></tr>` : ''}
+    <tr><td><b>Profit</b></td><td class="n ${h.profit < 0 ? 'badt' : ''}"><b>${f(h.profit)}</b></td></tr>
+    <tr><td class="sb">Paid for kit (not in profit): deposits and balances</td><td class="n sb">${f(mo.capex)}</td></tr></table></div>`;
+}
+/** The berth-window strip: a typical week, two berths, and cranes wanted against cranes there are. */
+let weekMode: 'now' | 'worst' = 'now';
+function worstMonth(): number {
+  let best = sim.m, bv = -1;
+  for (let m = sim.m; m <= MONTHS; m++) { const w = sim.weekAt(m); const v = w.peak - w.have + w.windows.reduce((a, x) => a + x.clash, 0) / 10; if (v > bv) { bv = v; best = m; } }
+  return best;
+}
+function weekStrip(): string {
+  const m = weekMode === 'now' || sim.done ? sim.m : worstMonth();
+  const w: Week = sim.weekAt(m);
+  const pct = (h: number) => `${((h / 168) * 100).toFixed(3)}%`;
+  // Where two windows overlap on a berth, draw them in two lanes so both stay visible (one of the ships waits).
+  const lane = new Map<number, number>();
+  for (const berth of [0, 1]) {
+    const on = w.windows.map((x, i) => ({ x, i })).filter(({ x }) => x.berth === berth).sort((a, b) => a.x.start - b.x.start);
+    const ends: number[] = [];
+    for (const { x, i } of on) { let l = ends.findIndex((e) => e <= x.start); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = x.start + x.dur; lane.set(i, Math.min(l, 1)); }
+  }
+  const blocks = (berth: 0 | 1) => w.windows.map((x, i) => ({ x, i })).filter(({ x }) => x.berth === berth).map(({ x, i }) => {
+    const parts: [number, number][] = x.start + x.dur > 168 ? [[x.start, 168 - x.start], [0, x.start + x.dur - 168]] : [[x.start, x.dur]];
+    const short = x.granted < x.cranes - 0.05, tag = `${x.name.split(' ').map((p) => p[0]).join('')}`;
+    const tip = `${x.name}: ${day(x.start)} for ${Math.round(x.dur)} h · ${x.cranes} cranes${short ? `, gets ${x.granted.toFixed(1)} on average (cranes shared)` : ''}${x.clash ? ` · clashes ${Math.round(x.clash)} h with another ship` : ''}`;
+    const two = w.windows.some((y, j) => y.berth === berth && y.clash > 0 && j >= 0), half = two ? (lane.get(i) ? 'lo' : 'hi') : '';
+    return parts.map(([a, d]) => `<div class="win c${i % 6} ${half} ${short ? 'shortw' : ''} ${x.clash ? 'clash' : ''}" style="left:${pct(a)};width:${pct(d)}" title="${tip}"><span>${tag} ×${x.cranes}</span></div>`).join('');
+  }).join('');
+  const maxD = Math.max(w.have, ...w.demand, 1), bars: string[] = [];
+  for (let h = 0; h < 168; h += 2) { const d = Math.max(w.demand[h], w.demand[h + 1]); if (d) bars.push(`<i class="${d > w.have ? 'over' : ''}" style="left:${pct(h)};height:${(d / maxD) * 100}%"></i>`); }
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<span style="left:${pct(i * 24)}">${d}</span>`).join('');
+  const over = w.peak > w.have;
+  return `<div class="whead"><b>Berth windows, a typical week</b> <span class="sb">${m === sim.m ? 'this month' : `month ${m} (forecast)`}</span>
+      <span class="seg"><button data-week="now" class="${weekMode === 'now' ? 'on' : ''}">Now</button><button data-week="worst" class="${weekMode === 'worst' ? 'on' : ''}" ${sim.done ? 'disabled' : ''}>Busiest month ahead</button></span></div>
+    <div class="wgrid"><div class="wlab">B1<small>400 m</small></div><div class="wrow">${blocks(0)}</div>
+      <div class="wlab">B2<small>${B2_LOA} m</small></div><div class="wrow">${blocks(1)}</div>
+      <div class="wlab">Cranes<small>wanted</small></div><div class="wrow cr">${bars.join('')}<b class="have" style="bottom:${(w.have / maxD) * 100}%"><span>${w.have} cranes</span></b></div>
+      <div></div><div class="wdays">${days}</div></div>
+    <p class="sb ${over ? 'badt' : ''}">${over ? `Peak ${w.peak} cranes wanted (${day(w.peakAt)}), ${w.have} on the quay: overlapping ships share and work slower.` : `Peak ${w.peak} cranes wanted (${day(w.peakAt)}); ${w.have} on the quay.`} Each block: a ship's window (6 h for mooring and lashing plus working time); letters are the service, ×n the cranes she gets. Hatched: two ships want the same berth at once, so one waits. Red outline: she gets fewer cranes than she needs.</p>`;
+}
 function linesCard(): string {
   const act = sim.active(), l = sim.load();
   const rows = sim.services.filter((s) => s.leaving !== -2).map((s) => {
@@ -149,6 +246,10 @@ function radio(): string { return sim.radio.slice(-24).reverse().map((r) => `<di
 function refresh(): void {
   put($('kpiBar'), kpis());
   put($('tenders'), tendersCard());
+  put($('ships'), shipsCard());
+  put($('needs'), needsCard());
+  put($('money'), moneyCard());
+  put($('week'), weekStrip());
   put($('lines'), linesCard());
   put($('orders'), ordersCard());
   put($('order'), orderCard());
@@ -163,6 +264,7 @@ document.addEventListener('click', (e) => {
   if (b.id === 'next') { send({ c: 'next' }); if (sim.done) setTimeout(debrief, 500); return; }
   if (b.id === 'help') { brief(); return; }
   if (d.order) { const k = d.order as Kind; const before = sim.orders.length; send({ c: 'order', kind: k }); if (sim.orders.length > before) toast(`${CATALOGUE[k].name} ordered: arrives month ${sim.m + CATALOGUE[k].lead}`); return; }
+  if (d.week) { weekMode = d.week as 'now' | 'worst'; refresh(); return; }
   if (d.cancel) { send({ c: 'cancel', i: Number(d.cancel) }); return; }
   if (d.bid) { send({ c: 'bid', tender: Number(d.bid), level: d.lvl as 'low' | 'fair' | 'high' | 'none' }); return; }
   if (d.debrief !== undefined) { debrief(); return; }
@@ -176,6 +278,9 @@ function brief(): void {
   $('sheetBox').innerHTML = `<div class="kick">Demo · terminal manager</div><h2>Grow Coldharbour</h2>
     <p>Three years, one month a turn. Coldharbour has two berths, two quay cranes, four yard blocks and two gate lanes, and three weekly services. It makes a little money. Lines will offer new services by tender, and one will bring bigger ships.</p>
     <p>Everything you can buy takes time to arrive: a new quay crane over a year, a used one from a sister terminal five months, a yard block six, a gate lane three. Buy too late and the quay, yard or gate fills, ships wait, and lines leave. Buy too early and you pay for kit that stands idle, on an overdraft.</p>
+    <h4>Where ships come from</h4><p>Each service is one ship a week, in its own berth window. New services come <b>only by tender</b>: a line announces one, you bid, and the cheaper bid and the better your lines' rating, the likelier you win. Building more doesn't bring ships by itself; it keeps your lines happy (short waits, the moves an hour you promised) and that wins tenders. Boxes per call grow slowly on every service.</p>
+    <h4>What you need</h4><p><b>Ships due</b> lists every service and its ship. <b>Needed vs have</b> works out cranes (for the busiest overlap in the week), tractors, yard, gate and depth, and the month you run short. The <b>berth windows</b> under the chart show the week.</p>
+    <h4>Money</h4><p>Lines pay a price per box moved. You pay labour per move, fixed running costs, upkeep on kit, and overdraft interest. Kit is paid 30% when ordered and the rest on delivery.</p>
     <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the forecast with your orders.</li><li><b>Bid</b> for tenders: cheaper wins more often but earns less on every move.</li><li>Then <b>Next month</b> (or press N).</li></ul>
     <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit.</p>
     <p class="small">Seed ${seed}: the same seed gives the same tenders, market and luck.</p>
