@@ -53,11 +53,6 @@
   .mk { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; font-size: 13px; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: #2a2412; border: 1.5px solid var(--warn); color: #ffe2a6; line-height: 1; box-shadow: 0 1px 4px #0008; }
   .mk.bad { background: #2c1810; border-color: var(--bad); color: #ffc3ad; }
   .hint { font-size: 12px; color: var(--dim); margin-top: 4px; }
-  #radioCol { width: 260px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; }
-  #radioCol h3 { margin-top: 0; }
-  @media (max-width: 1150px) { #radioCol { width: 200px; } }
-  aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
-  aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
   .card { background: #1b252c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
   .whyl { color: #c9b98a; margin-top: 2px; }
   .kitrow { border-top: 1px solid var(--line); padding: 7px 0 4px; margin-top: 6px; } .kithead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .kithead .nums { font-variant-numeric: tabular-nums; }
@@ -93,7 +88,6 @@
   table.cat .badt { color: #ffb79f; }
   .bar { width: 70px; height: 7px; background: #26313a; border-radius: 4px; overflow: hidden; margin-top: 5px; } .bar i { display: block; height: 100%; }
   .tagx { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #1d3a4a; color: #9fd8ff; } .tagx.bad { background: #4a221d; color: #ffab95; }
-  aside { width: 440px; }
   .orow { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; } .orow button { padding: 3px 8px; }
   table.cat .warnt { color: var(--warn); } table.cat .okt { color: var(--ok); } .sb.warn { color: var(--warn); } tr.dimrow td { opacity: .75; } .badt { color: #ffb79f; }
   #week { padding: 8px 10px 4px; border-top: 1px solid var(--line); background: #141c22; }
@@ -109,44 +103,85 @@
   .wrow.cr i { position: absolute; bottom: 0; width: calc(100% / 84); background: #56b4e9aa; } .wrow.cr i.over { background: var(--bad); }
   .wrow.cr .have { position: absolute; left: 0; right: 0; border-top: 1px dashed #ffffffaa; height: 0; font-weight: 400; } .wrow.cr .have span { position: absolute; right: 2px; bottom: 1px; font-size: 10px; color: #fff; }
   .wdays { position: relative; height: 14px; font-size: 10px; color: var(--dim); } .wdays span { position: absolute; padding-left: 2px; }
-  @media (max-width: 820px) {
-    main { flex-direction: column; overflow: auto; }
-    #left, aside, #radioCol { display: contents; }
-    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #event { order: 3; } #tenders { order: 3; } #bank { order: 8; } #ships { order: 4; } #order { order: 5; } #orders { order: 6; } #lines { order: 7; } #money { order: 9; } #radioCol h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
-    #event, #tenders, #ships, #lines, #orders, #order, #bank, #money, #radio, #real, #radioCol h3 { padding: 0 8px; } #event:not(:empty), #bank:not(:empty) { padding-top: 6px; } #ships, #order, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
+  /* Layout (owner: "all the content visible without scrolling"): on a laptop or desktop the page is one screen, three columns;
+     each column only scrolls on its own if a screen is smaller than about 1280 × 760. Phones stack and scroll. */
+  html, body { overflow: hidden; }
+  header { flex-wrap: nowrap; gap: 8px; } header .kpis { flex-wrap: nowrap; overflow: hidden; }
+  main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+  main > section { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-left: 1px solid var(--line); }
+  #colA { padding: 0; gap: 0; border-left: 0; overflow: hidden; }
+  #wrap { position: relative; flex: 1 1 auto; min-height: 220px; border-top: 0; }
+  #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .clbl { position: absolute; font-size: 12px; white-space: nowrap; overflow: hidden; max-width: calc(100% - 60px); text-overflow: ellipsis; }
+  #chartHead { flex: none; padding: 5px 8px 3px; font-size: 13px; background: #12202b; } #chartHead .sb { font-size: 11px; }
+  .lgs { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 1px; } .lg { font-size: 12px; } .lg i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  #week { flex: none; padding: 5px 8px 2px; }
+  #radioBox { flex: 0 1 25%; min-height: 90px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--panel); padding: 4px 8px; }
+  #radioBox h3 { margin: 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  #radio { overflow: auto; min-height: 0; font-size: 12px; } #radio div { padding: 2px 0; } #radio .t { display: inline-block; min-width: 30px; }
+  #event:empty, #tenders:empty, #orders:empty, #bank:empty { display: none; }
+  #tenders { display: flex; flex-direction: column; gap: 6px; }
+  .card { padding: 6px 9px; } .card p { margin: 3px 0; } .card .row { margin-top: 4px; gap: 4px; } .card .row .lbl { min-width: 0; }
+  .card .row button, .buys button, .orow button { padding: 2px 8px; font-size: 13px; }
+  .card.ask .t .sb { font-weight: 400; }
+  button.opt { margin-top: 4px; padding: 4px 8px; } button.opt small { display: inline; } button.opt span { line-height: 1.3; }
+  .ti { color: var(--accent); cursor: help; font-size: 12px; margin-left: 2px; }
+  .hl { color: var(--sel); }
+  table.cat td, table.cat th { padding: 3px 4px; }
+  table.kit td { vertical-align: middle; padding: 2px 3px; } table.kit td.kl { white-space: nowrap; } table.kit th.r { text-align: right; }
+  table.kit { table-layout: auto; } table.kit td.buys { text-align: right; white-space: normal; } table.kit .buys button { margin: 1px 0 1px 3px; white-space: nowrap; padding: 1px 6px; }
+  main > section { overflow-x: clip; } table.kit { width: 100%; }
+  @media (max-width: 1400px) { .buys button small { display: none; } } .buys button small { color: #b9c6d0; font-size: 11px; }
+  table.money td { padding: 1px 4px; } table.money tr.sum td { border-top: 1px solid #3a4853; }
+  table.svc td:nth-child(2) { width: 58px; } table.svc td:nth-child(3) { width: 76px; }
+  .bar { margin-top: 3px; }
+  .wrow { height: 22px; } .wrow.cr { height: 30px; } .win { padding: 2px 4px; } .wrow:has(.win.hi) { height: 30px; }
+  .whead .sb { font-size: 11px; }
+  #toast { bottom: 10px; }
+  @media (max-width: 1100px), (max-height: 620px) {
+    html, body { overflow: auto; height: auto; }
+    body { display: block; }
+    header { flex-wrap: wrap; } header .kpis { flex-wrap: wrap; order: 5; width: 100%; }
+    main { display: flex; flex-direction: column; }
+    main > section, #colA { display: contents; }
+    #chartHead { order: 0; } #wrap { order: 1; height: 340px; flex: none; } #week { order: 2; } #event { order: 3; } #tenders { order: 4; } #lines { order: 5; } #order { order: 6; } #orders { order: 7; } #bank { order: 8; } #money { order: 9; } #radioBox { order: 10; flex: none; max-height: 340px; }
+    #event, #tenders, #lines, #order, #orders, #bank, #money { margin: 6px 8px 0; }
     header h1 .dim { display: none; } header h1 { font-size: 14px; }
-    header { gap: 4px; } header button { padding: 5px 8px; }
     .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
   }
+  @media (max-width: 500px) { header { gap: 4px; } header .stat { font-size: 12px; padding: 2px 5px; } #next { padding: 5px 8px; } header h1 { font-size: 13px; margin: 0; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Grow Coldharbour <span class="dim">· demo</span></h1>
   <span class="stat" id="build" title="Build: the commit this page was made from"></span>
+  <div id="kpiBar" class="kpis"></div>
   <span class="spacer"></span>
   <button id="next" class="primary" title="Next month (N)">Next month ▶</button>
   <button id="help" title="Brief">?</button>
 </header>
-<div id="kpiBar" class="kpis"></div>
 <main>
-  <div id="left">
-    <div id="wrap"><canvas id="cv"></canvas><div id="toast"></div></div>
+  <section id="colA">
+    <div id="chartHead"></div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="cashLbl" class="clbl"><b>Cash</b> <span class="sb">at each month's end · dashed: overdraft limit · red below £0: balances due on delivery</span></div></div>
     <div id="week"></div>
-  </div>
-  <aside id="radioCol"><h3>Radio</h3><div id="radio"></div></aside>
-  <aside>
+    <div id="radioBox"><h3>Radio</h3><div id="radio"></div></div>
+  </section>
+  <section id="colB">
     <div id="event"></div>
     <div id="tenders"></div>
-    <div id="ships"></div>
     <div id="order"></div>
-    <div id="lines"></div>
     <div id="orders"></div>
     <div id="bank"></div>
+  </section>
+  <section id="colC">
+    <div id="lines"></div>
     <div id="money"></div>
-    <details id="real" class="small"><summary>How real is this?</summary><div id="realList"></div></details>
-  </aside>
+  </section>
 </main>
+<div id="toast"></div>
+<div id="tip" class="hovtip" hidden></div>
 <div id="sheet" hidden><div class="box" id="sheetBox"></div></div>
 <script type="module" src="./main.ts"></script>
 </body>

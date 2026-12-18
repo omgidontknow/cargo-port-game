@@ -36,16 +36,23 @@ const gbp = (x: number) => `${x < 0 ? '−' : ''}£${Math.abs(x).toFixed(1)}m`;
 const COL = { quay: '#56b4e9', yard: '#e69f00', gate: '#a78bfa', dim: '#8796a3', line: '#2a353e', text: '#d9e2ea', bad: '#e8643c', warn: '#f0b84a', ok: '#6fd39a', cash: '#6fd39a' };
 let W = 0, H = 0;
 function fit(): void {
-  const wrap = cv.parentElement!, r0 = wrap.getBoundingClientRect();
-  if (r0.width < 700) wrap.style.height = `${Math.round(Math.max(300, r0.width * 0.85))}px`; else wrap.style.height = '';
-  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  // The canvas fills its box (absolutely positioned), and its pixels are sized to that box, so nothing is stretched.
+  const r = cv.parentElement!.getBoundingClientRect(), d = devicePixelRatio || 1;
   W = r.width; H = r.height;
   cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0);
 }
 addEventListener('resize', () => { fit(); draw(); });
+// The chart's box changes size when the week strip or the radio does: refit then.
+new ResizeObserver(() => { fit(); draw(); }).observe(cv.parentElement!);
+/** The chart's title, key and legend: selectable text above the canvas (owner). */
+function chartHead(): string {
+  const key = (k: 'quay' | 'yard' | 'gate', t: string, tp: string) => `<span class="lg" data-tip="${tp}"><i style="background:${COL[k]}"></i>${t}</span>`;
+  return `<b>Demand, as % of capacity</b> <span class="sb">solid: what happened · dashed: forecast (trend growth, your orders, the tenders you're bidding for)</span>
+    <div class="lgs">${key('quay', 'Quay', 'Berth and crane hours needed ÷ available')}${key('yard', 'Yard', 'Boxes ÷ space')}${key('gate', 'Gate', 'Trucks ÷ lane capacity')}<span class="sb">◆ a service starts · ▲ kit arrives</span></div>`;
+}
 function draw(): void {
   ctx.clearRect(0, 0, W, H);
-  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 26, chartH = (H - T - 30) * 0.64, cashT = T + chartH + 34, cashH = H - cashT - 22;
+  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 8, chartH = (H - T - 30) * 0.66, cashT = T + chartH + 40, cashH = H - cashT - 10;
   const x = (m: number) => L + (m / MONTHS) * (W - L - R);
   const y = (v: number) => T + chartH - Math.min(1.3, v) / 1.3 * chartH;
   ctx.font = `${narrow ? 11 : 12}px system-ui`;
@@ -55,13 +62,7 @@ function draw(): void {
   ctx.fillStyle = '#2d1914'; ctx.fillRect(L, y(1.3), W - L - R, y(1) - y(1.3));
   ctx.fillStyle = COL.dim;
   for (const v of [0, 0.35, 0.7, 1, 1.3]) { ctx.fillText(`${Math.round(v * 100)}%`, 4, y(v) + 4); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
-  for (let m = 0; m <= MONTHS; m += 6) { const t = `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 14); }
-  const title = 'Demand, as % of capacity';
-  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText(title, L, 16);
-  const sx = L + ctx.measureText(title).width + 12;
-  ctx.font = `${narrow ? 10 : 11}px system-ui`; ctx.fillStyle = COL.dim;
-  const subLong = 'solid: what happened · dashed: forecast (trend growth, your orders, the tenders you\'re bidding for)';
-  ctx.fillText(ctx.measureText(subLong).width <= W - R - sx ? subLong : 'solid: past · dashed: forecast', sx, 16);
+  for (let m = 0; m <= MONTHS; m += 6) { const t = W < 700 ? `m${m}` : `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 14); }
   const right = (t: string, yy: number) => ctx.fillText(t, W - R - 4 - ctx.measureText(t).width, yy);
   ctx.fillStyle = COL.warn; right(`${Math.round(BUSY * 100)}%: waits start to build`, y(BUSY) - 4);
   // Above 100% is demand, not use: no port runs past full; the excess is ships waiting and an overflowing yard.
@@ -83,14 +84,11 @@ function draw(): void {
     steps(fc);
     ctx.setLineDash([]); ctx.lineWidth = 1;
   }
-  // Legend.
-  const lg = [['quay', 'Quay: berth and crane hours needed ÷ available'], ['yard', 'Yard: boxes ÷ space'], ['gate', 'Gate: trucks ÷ lane capacity']] as const;
-  let lx = L + 6;
-  for (const [k, n] of lg) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, T + chartH - 14, 12, 3); ctx.fillStyle = COL.text; ctx.fillText(narrow ? k : n, lx + 16, T + chartH - 9); lx += ctx.measureText(narrow ? k : n).width + 32; }
   // Cash, below.
   const cmin = Math.min(-sim.overdraft() - 2, ...sim.history.map((h) => h.cash)), cmax = Math.max(10, ...sim.history.map((h) => h.cash));
   const cy = (v: number) => cashT + cashH - ((v - cmin) / (cmax - cmin)) * cashH;
-  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText('Cash', L, cashT - 8);
+  // The Cash title is selectable text laid over the canvas, placed here.
+  const cl = $('cashLbl'); cl.style.top = `${cashT - 22}px`; cl.style.left = `${L}px`;
   ctx.font = `${narrow ? 10 : 11}px system-ui`;
   ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, cy(0)); ctx.lineTo(W - R, cy(0)); ctx.stroke();
   ctx.strokeStyle = COL.bad; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, cy(-sim.overdraft())); ctx.lineTo(W - R, cy(-sim.overdraft())); ctx.stroke(); ctx.setLineDash([]);
@@ -105,42 +103,41 @@ function draw(): void {
 }
 
 // ------------------------------------------------------------------ panels
-const ago = (m: number) => (m === sim.m ? 'this month' : `month ${m}`);
+// Desktop: three columns that fit one screen (owner: "all the content visible without scrolling"). Long explanations sit
+// in ⓘ hover tips (they stay open while hovered; tap on touch); the brief (?) has the full story.
+const ago = (m: number) => (m === sim.m ? 'now' : `m${m}`);
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const tip = (t: string) => `<span class="ti" data-tip="${esc(t)}">ⓘ</span>`;
 function kpis(): string {
   const h = sim.history[sim.history.length - 1], l = sim.load();
   return `<span class="kpi"><small>Month</small><b>${sim.m} / ${MONTHS}</b></span>
     <span class="kpi ${sim.cash < 0 ? 'bad' : ''}"><small>Cash</small><b>${gbp(sim.cash)}</b></span>
-    ${sim.debt() > 0 ? `<span class="kpi" title="Term loans still owed"><small>Loans owed</small><b>${gbp(sim.debt())}</b></span>` : ''}
+    ${sim.debt() > 0 ? `<span class="kpi"><small>Loans owed</small><b>${gbp(sim.debt())}</b></span>` : ''}
     <span class="kpi ${h.profit < 0 ? 'bad' : ''}"><small>Last month</small><b>${h.profit >= 0 ? '+' : ''}${gbp(h.profit)}</b></span>
-    <span class="kpi" title="Weekly services calling: one ship a week each. A line (shipping company) can run several."><small>Weekly services</small><b>${sim.active().length}</b></span>
+    <span class="kpi" data-tip="Weekly services calling: one ship a week each. A line (shipping company) can run several."><small>Services</small><b>${sim.active().length}</b></span>
     <span class="kpi ${l.wait > 12 ? 'bad' : l.wait > 6 ? 'warn' : 'ok'}"><small>Ships wait</small><b>${Math.round(l.wait)} h</b></span>
     <span class="kpi wide ${l.turn > 60 ? 'warn' : ''}"><small>Truck turn</small><b>${Math.round(l.turn)} min</b></span>
-    <span class="kpi ${sim.reputation() < 45 ? 'bad' : sim.reputation() < 70 ? 'warn' : 'ok'}" title="How happy your lines are, 0–100: 70+ good, 45–70 at risk, under 45 they may leave"><small>Lines' rating</small><b>${Math.round(sim.reputation())}</b></span>`;
+    <span class="kpi ${sim.reputation() < 45 ? 'bad' : sim.reputation() < 70 ? 'warn' : 'ok'}" data-tip="How happy your lines are, 0–100: 70+ good, 45–70 at risk, under 45 they may leave."><small>Rating</small><b>${Math.round(sim.reputation())}</b></span>`;
 }
 function tendersCard(): string {
   const open = sim.tenders.filter((t) => sim.m >= t.opens && sim.m < t.closes && !t.result);
   const counters = sim.tenders.filter((t) => t.counter && t.counter.m === sim.m && !t.result && !sim.done);
-  const k = sim.kit(MONTHS);
+  const k = sim.kit(MONTHS), have = k.cranes + k.used;
   const cards = open.map((t) => {
-    const need = maxCranes(t.loa), have = k.cranes + k.used;
-    const terms = t.bid ? `<div class="row"><span class="lbl">Promise</span>${([-10, 0, 10] as const).map((o) => `<button data-offer="${t.id}" data-o="${o}" class="${t.offer === o ? 'on' : ''}">${t.promise + o} an hour${o ? '' : ' (asked)'}</button>`).join('')}</div>
-      <p class="sb">Promise more and you win more often, but her ships need ${cranesFor({ loa: t.loa, promise: t.promise + 10 })} cranes for ${t.promise + 10} an hour, and falling short costs rating every month. Promise less: ${cranesFor({ loa: t.loa, promise: t.promise - 10 })} cranes, a weaker bid.</p>
-      <div class="row"><span class="lbl">Crane deal</span><button data-deal="${t.id}" class="${t.deal ? 'on' : ''}">${t.deal ? '✓ ' : ''}${t.line} co-funds a crane</button></div>
-      <p class="sb">${t.line} pays £${DEAL_FUND}m toward a new quay crane, ordered when you sign (£${CATALOGUE.crane.cost}m, £${(CATALOGUE.crane.cost * DEPOSIT).toFixed(1)}m deposit, ${CATALOGUE.crane.lead} months). In return her ships get their cranes first: when ships overlap, the others share what's left. A stronger bid.</p>
-      <p class="hint">Chance this bid wins: about <b>${Math.round(sim.winChance(t) * 100)}%</b> (price, your lines' rating ${Math.round(sim.reputation())}, the promise, the deal). A near miss may bring a counter-offer.</p>` : `<p class="hint">Pick a price to bid; then set the moves an hour you promise and whether ${t.line} co-funds a crane.</p>`;
-    return `<div class="card ask"><div class="t">Tender: ${t.name} (${t.line})</div>
-      <p>${t.moves} moves a week, ships up to ${t.loa} m and ${t.draught} m draught, ${Math.round(t.reefer * 100)}% reefers. Asks <b>${t.promise} moves an hour</b> (${cranesFor(t)} cranes on her; she takes up to ${need}). First call ${t.startsIn} months after the award. Bids close month ${t.closes}.</p>
-      <p class="sb">You'll have ${have} cranes${have > sim.allCranes ? ' once orders arrive' : ''}. ${t.draught > sim.kit(MONTHS).depth - 0.5 ? 'B1 is too shallow for her loaded.' : ''}</p>
-      <div class="row"><span class="lbl">Price</span>${(['low', 'fair', 'high'] as const).map((b) => `<button data-bid="${t.id}" data-lvl="${b}" class="${t.bid === b ? 'on' : ''}">£${PRICE[b]} a move</button>`).join('')}<button data-bid="${t.id}" data-lvl="none" class="${t.bid === null ? 'on' : ''}">No bid</button></div>
+    const terms = t.bid ? `<div class="row"><span class="lbl">Promise ${tip(`Promise more moves an hour and you win more often, but her ships need ${cranesFor({ loa: t.loa, promise: t.promise + 10 })} cranes for ${t.promise + 10} an hour, and falling short costs rating every month. Promise less: ${cranesFor({ loa: t.loa, promise: t.promise - 10 })} cranes, a weaker bid.`)}</span>${([-10, 0, 10] as const).map((o) => `<button data-offer="${t.id}" data-o="${o}" class="${t.offer === o ? 'on' : ''}">${t.promise + o}/h${o ? '' : ' asked'}</button>`).join('')}
+        <button data-deal="${t.id}" class="${t.deal ? 'on' : ''}">${t.deal ? '✓ ' : ''}Crane deal</button>${tip(`${t.line} pays £${DEAL_FUND}m toward a new quay crane, ordered when you sign (£${CATALOGUE.crane.cost}m, £${(CATALOGUE.crane.cost * DEPOSIT).toFixed(1)}m deposit, ${CATALOGUE.crane.lead} months). In return her ships get their cranes first: when ships overlap, the others share what's left. A stronger bid.`)}</div>
+      <p class="sb">Chance this bid wins: about <b class="hl">${Math.round(sim.winChance(t) * 100)}%</b> ${tip(`From the price, your lines' rating (${Math.round(sim.reputation())}), the promise and the crane deal. A near miss may bring a counter-offer.`)}</p>` : `<p class="sb">Pick a price; then the promise and a crane deal.</p>`;
+    return `<div class="card ask"><div class="t">Tender: ${t.name} <span class="sb">(${t.line}) · bids close m${t.closes}</span></div>
+      <p class="sb">${t.moves} moves a week · ${t.loa} m, ${t.draught} m draught · ${Math.round(t.reefer * 100)}% reefers · asks <b>${t.promise}/h</b> (${cranesFor(t)} cranes, takes ${maxCranes(t.loa)}) · first call ${t.startsIn} months after the award · you'll have ${have} cranes${t.draught > k.depth - 0.5 ? ' · <span class="badt">B1 too shallow for her loaded</span>' : ''}</p>
+      <div class="row"><span class="lbl">Price</span>${(['low', 'fair', 'high'] as const).map((b) => `<button data-bid="${t.id}" data-lvl="${b}" class="${t.bid === b ? 'on' : ''}">£${PRICE[b]}</button>`).join('')}<button data-bid="${t.id}" data-lvl="none" class="${t.bid === null ? 'on' : ''}">No bid</button></div>
       ${terms}</div>`;
   });
   for (const t of counters) {
     const c = t.counter!;
     const ask = c.kind === 'price' ? `£${PRICE[(t.bid === 'high' ? 'fair' : 'low') as Level]} a move instead of £${PRICE[t.bid!]}` : `${t.promise + t.offer + 10} moves an hour instead of ${t.promise + t.offer}`;
-    cards.unshift(`<div class="card ask"><div class="t">Counter-offer: ${t.name} (${t.line})</div>
-      <p>Your bid came close. ${t.line} would sign at <b>${ask}</b>, everything else as you bid. First call ${t.startsIn} months from now.</p>
-      <div class="row"><button data-counter="${t.id}" data-acc="1" class="primary">Sign at those terms</button><button data-counter="${t.id}" data-acc="0">Turn it down</button></div>
-      <p class="hint">Answer this month: at Next month an unanswered offer lapses and the service goes to a rival.</p></div>`);
+    cards.unshift(`<div class="card ask"><div class="t">Counter-offer: ${t.name} <span class="sb">(${t.line})</span></div>
+      <p class="sb">Your bid came close. They'd sign at <b>${ask}</b>, the rest as you bid. Answer this month or it lapses.</p>
+      <div class="row"><button data-counter="${t.id}" data-acc="1" class="primary">Sign</button><button data-counter="${t.id}" data-acc="0">Turn it down</button></div></div>`);
   }
   return cards.join('');
 }
@@ -149,93 +146,74 @@ function eventCard(): string {
   const e = sim.openEvent();
   if (!e) return '';
   const i = sim.events.indexOf(e), def = e.opts.find((o) => o.key === e.def)!;
-  return `<div class="card ask"><div class="t">${e.who}: ${e.title}</div><p>${e.text}</p>
-    ${e.opts.map((o) => `<button class="opt ${e.answer === o.key ? 'on' : ''}" data-ans="${i}" data-key="${o.key}"><span>${e.answer === o.key ? '✓ ' : ''}<b>${o.label}</b></span><small>${o.detail}</small></button>`).join('<div style="height:4px"></div>')}
-    <p class="hint">Takes effect at Next month. ${e.answer ? 'You can still change your mind.' : `Leave it and the default applies: <b>${def.label}</b>.`}</p></div>`;
+  return `<div class="card ask"><div class="t">${e.who}: ${e.title}</div><p class="sb">${e.text}</p>
+    ${e.opts.map((o) => `<button class="opt ${e.answer === o.key ? 'on' : ''}" data-ans="${i}" data-key="${o.key}"><span>${e.answer === o.key ? '✓ ' : ''}<b>${o.label}</b> <small>${o.detail}</small></span></button>`).join('')}
+    <p class="sb">${e.answer ? 'Takes effect at Next month.' : `Left alone, at Next month: <b>${def.label}</b>.`}</p></div>`;
 }
 /** The bank: a term loan against each signed service, and what's owed. */
 function bankCard(): string {
   const can = sim.tenders.filter((t) => sim.loanLimit(t) > 0 && !sim.done);
   if (!can.length && !sim.loans.length) return '';
   const offers = can.map((t) => {
-    const lim = sim.loanLimit(t), half = Math.floor(lim) / 2 >= 0.5 ? Math.floor(lim) / 2 : 0;
-    const btn = (a: number) => `<button data-loan="${t.id}" data-amt="${a}">Borrow £${a.toFixed(1)}m<small> · £${GrowSim.payment(a).toFixed(2)}m a month</small></button>`;
-    return `<div class="orow"><span>Against <b>${t.name}</b><div class="sb">up to £${lim.toFixed(1)}m: ${LOAN.cover} years of what she earns after labour</div></span></div><div class="row">${btn(lim)}${half && half < lim ? btn(half) : ''}</div>`;
+    const lim = sim.loanLimit(t), half = Math.floor(lim) / 2;
+    const btn = (a: number) => `<button data-loan="${t.id}" data-amt="${a}" data-tip="£${GrowSim.payment(a).toFixed(2)}m a month for ${LOAN.years} years">Borrow £${a.toFixed(1)}m</button>`;
+    return `<div class="row"><span class="lbl">${t.name}</span>${btn(lim)}${half >= 0.5 && half < lim ? btn(half) : ''}</div>`;
   }).join('');
-  const owed = sim.loans.map((l) => `<div class="orow"><span>${l.name}<span class="sb"> · borrowed £${l.principal.toFixed(1)}m in month ${l.from} · £${l.payment.toFixed(2)}m a month</span></span><b>${gbp(l.balance)}</b></div>`).join('');
-  return `<div class="card"><b>Bank: term loans</b> <span class="sb">${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}% a year, repaid monthly. The bank lends once against each service you've signed (contracted volume), not against hopes. Cheaper than the overdraft (about 20% a year); what's still owed at the end comes off the terminal's value.</span>${offers}${owed ? `<div class="sb" style="margin-top:6px">Owed</div>${owed}` : ''}</div>`;
-}
-function ordersCard(): string {
-  if (!sim.orders.length) return '';
-  return `<div class="card"><b>On order</b>${sim.orders.map((o, i) => `<div class="orow"><span>${CATALOGUE[o.kind].name}<span class="sb"> · month ${o.arrives} · ${gbp(o.balance)} due then</span></span>${o.arrives - sim.m > 1 ? `<button data-cancel="${i}" title="Cancel: the deposit is lost">Cancel</button>` : ''}</div>`).join('')}</div>`;
+  const owed = sim.loans.map((l) => `<tr><td>${l.name}<span class="sb"> · £${l.payment.toFixed(2)}m a month</span></td><td class="n">${gbp(l.balance)} owed</td></tr>`).join('');
+  return `<div class="card"><b>Bank</b> <span class="sb">${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%</span> ${tip(`Term loans: the bank lends once against each service you've signed (contracted volume), up to ${LOAN.cover} years of what she earns after labour. Repaid monthly. Cheaper than the overdraft (1.5% a month, about 20% a year). What's still owed at the end comes off the terminal's value.`)}${offers}${owed ? `<table class="cat">${owed}</table>` : ''}</div>`;
 }
 const day = (h: number) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][Math.floor((((h % 168) + 168) % 168) / 24)]} ${String(Math.floor(((h % 24) + 24) % 24)).padStart(2, '0')}:00`;
-/** Ships due: every service calling or signed, the tenders you're bidding for, and announced changes. */
-function shipsCard(): string {
-  const vfNow = sim.volumeFactor(), vfEnd = sim.planVolume(MONTHS);
-  const rows: string[] = [];
-  const up = sim.upsizeKnown();
-  for (const s of sim.services.filter((x) => x.leaving !== -2)) {
-    const when = s.joined > sim.m ? `from month ${s.joined}` : s.leaving >= 0 ? `<span class="badt">leaving month ${s.leaving + 1}</span>` : 'calling';
-    const bigger = up > sim.m && s.name === 'North Sea Express' ? `<div class="sb warn">From month ${up}: 366 m, 15.8 m draught, +35% boxes, wants 85 moves/h (4 cranes)</div>` : '';
-    rows.push(`<tr><td><b>${s.name}</b><div class="sb">${s.line} · ${when}</div>${bigger}</td><td class="n">${s.loa} m<div class="sb">${s.draught} m</div></td>
-      <td class="n">${Math.round(s.moves * vfNow)}<div class="sb">→${Math.round(s.moves * vfEnd)} by m${MONTHS}</div></td><td class="n">${cranesFor(s)}<div class="sb">takes ${maxCranes(s.loa)}</div></td><td class="n">£${s.price}</td></tr>`);
-  }
-  for (const t of sim.tenders.filter((x) => !x.result && x.bid && sim.m >= x.opens)) {
-    rows.push(`<tr class="dimrow"><td><b>${t.name}?</b><div class="sb">${t.line} · tender, decided month ${t.closes}; from month ${t.closes + t.startsIn} if you win</div></td><td class="n">${t.loa} m<div class="sb">${t.draught} m</div></td><td class="n">${t.moves}</td><td class="n">${cranesFor(t)}<div class="sb">takes ${maxCranes(t.loa)}</div></td><td class="n">£${PRICE[t.bid!]}</td></tr>`);
-  }
-  return `<div class="card"><b>Ships due</b> <span class="sb">Each service: one ship a week, on its berth window.</span>
-    <p class="sb"><b>Your quay:</b> B1 400 m long, ${sim.kit().depth} m deep alongside${sim.kit().depth < 16 ? ' (dredge to 16 m in Kit)' : ''}; B2 260 m long, takes ships up to ${B2_LOA} m. Ships need water deeper than their draught (shown in each row).</p>
-    <table class="cat"><tr><th>Service</th><th>Ship</th><th>Moves a call</th><th>Cranes</th><th>£ a move</th></tr>${rows.join('')}</table>
-    <p class="sb"><b>Where more ships come from:</b> only tenders. Lines announce new services every 6–8 months or so; win them by price and by your rating. Spare kit on its own brings no ships, but good service keeps your lines and wins tenders. Boxes a call grow about ${(GROWTH * 1200).toFixed(1)}% a year on every service. <b>Cranes</b>: what her promised moves an hour need (25 an hour per crane); <i>takes</i>: most that fit along her (2 under 200 m, 3 under 300 m, 4 above).</p></div>`;
-}
-/** Kit: what the ships due need, what you have, when you run short, and the order buttons, in one panel. */
+/** Kit: what the ships due need, what you have, when you run short, and the order buttons, one compact row each. */
 function orderCard(): string {
   type K = Kit;
   const groups: { label: string; key: keyof Need; have: (k: K) => number; unit?: string; how: string; buy: Kind[] }[] = [
-    { label: 'Quay cranes', key: 'cranes', have: (k) => k.cranes + k.used, how: 'for the busiest overlap in the week (see the berth windows)', buy: ['crane', 'usedCrane'] },
-    { label: 'Tractors', key: 'tractors', have: (k) => k.tractors, how: 'about 5 per crane working', buy: ['tractor'] },
-    { label: 'Yard blocks', key: 'blocks', have: (k) => k.blocks, how: `boxes × 1.6 TEU × 5 days in the yard, kept under ${Math.round(BUSY * 100)}% full`, buy: ['block'] },
-    { label: 'Reach stackers', key: 'rs', have: (k) => k.rs, how: 'one per block', buy: ['rs'] },
-    { label: 'Gate lanes', key: 'lanes', have: (k) => k.lanes, how: '65% of boxes come or go by truck; kept under 75% busy', buy: ['lane'] },
-    { label: 'B1 depth', key: 'depth', have: (k) => k.depth, unit: ' m', how: '16 m for loaded ships over 14.5 m draught', buy: ['dredge'] },
-    { label: 'Reefer plugs', key: 'plugs', have: (k) => plugsOf(k), how: `reefer boxes a week × ${REEFER.dwell} days plugged in, with 15% spare; ${REEFER.rackPlugs} a rack, more than ${REEFER.racksNoPower} racks need the substation upgrade. Short: reefers turned away, lines unhappy`, buy: ['reefer', 'power'] },
+    { label: 'Quay cranes', key: 'cranes', have: (k) => k.cranes + k.used, how: 'For the busiest overlap in the week (see the berth windows).', buy: ['crane', 'usedCrane'] },
+    { label: 'Tractors', key: 'tractors', have: (k) => k.tractors, how: 'About 5 per crane working.', buy: ['tractor'] },
+    { label: 'Yard blocks', key: 'blocks', have: (k) => k.blocks, how: `Boxes × 1.6 TEU × 5 days in the yard, kept under ${Math.round(BUSY * 100)}% full.`, buy: ['block'] },
+    { label: 'Reach stackers', key: 'rs', have: (k) => k.rs, how: 'One per yard block.', buy: ['rs'] },
+    { label: 'Gate lanes', key: 'lanes', have: (k) => k.lanes, how: '65% of boxes come or go by truck; kept under 75% busy.', buy: ['lane'] },
+    { label: 'B1 depth', key: 'depth', have: (k) => k.depth, unit: ' m', how: `16 m for loaded ships over 14.5 m draught. B1 is 400 m long; B2 is 260 m and takes ships up to ${B2_LOA} m.`, buy: ['dredge'] },
+    { label: 'Reefer plugs', key: 'plugs', have: (k) => plugsOf(k), how: `Reefer boxes a week × ${REEFER.dwell} days plugged in, with 15% spare; ${REEFER.rackPlugs} a rack; more than ${REEFER.racksNoPower} racks need the substation upgrade. Short: reefers are turned away and lines are unhappy.`, buy: ['reefer', 'power'] },
   ];
+  const short: Record<Kind, string> = { crane: 'New crane', usedCrane: 'Used crane', tractor: '2 tractors', block: 'Block', rs: 'Stacker', lane: 'Lane', dredge: 'Dredge', reefer: 'Rack', power: 'Substation' };
   const now = sim.needs(sim.m), kNow = sim.kit(), kEnd = sim.kit(MONTHS);
   const ahead: { m: number; n: Need; k: K }[] = [];
   if (!sim.done) for (let m = sim.m + 1; m <= MONTHS; m++) ahead.push({ m, n: sim.needs(m), k: sim.kit(m) });
-  const body = groups.map((g) => {
-    const u = g.unit ?? '', n = now[g.key], h = g.have(kNow), hEnd = g.have(kEnd), short = n > h;
+  const rows = groups.map((g) => {
+    const u = g.unit ?? '', n = now[g.key], h = g.have(kNow), hEnd = g.have(kEnd), isShort = n > h;
     const first = ahead.find((a) => a.n[g.key] > g.have(a.k));
     const peak = Math.max(n, ...ahead.map((a) => a.n[g.key]));
-    const status = short ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short from month ${first.m}</span> <span class="sb">(needs ${first.n[g.key]}${u}, will have ${g.have(first.k)}${u})</span>` : '<span class="okt">enough to month ' + MONTHS + '</span>';
+    const status = isShort ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short m${first.m}</span>` : '<span class="okt">enough</span>';
     const buys = g.buy.map((kind) => {
       const it = CATALOGUE[kind];
-      return `<div class="buy"><span><b>${it.name}</b> · £${it.cost}m (£${(it.cost * DEPOSIT).toFixed(1)}m now) · ${it.lead} months, arrives month ${sim.m + it.lead}<div class="sb">${it.what}</div></span><button data-order="${kind}" ${sim.done ? 'disabled' : ''}>Order</button></div>`;
+      return `<button data-order="${kind}" ${sim.done ? 'disabled' : ''} data-tip="${esc(`${it.name}: £${it.cost}m (£${(it.cost * DEPOSIT).toFixed(1)}m now, the rest on delivery), ${it.lead} months, arrives month ${sim.m + it.lead}. ${it.what}`)}">${short[kind]} <small>£${it.cost}m·${it.lead}mo</small></button>`;
     }).join('');
-    return `<div class="kitrow"><div class="kithead"><b>${g.label}</b><span class="nums">need <b class="${short ? 'badt' : ''}">${n}${u}</b> · have <b>${h}${u}</b>${hEnd !== h ? ` → ${hEnd}${u} on order` : ''}</span></div>
-      <div class="sb">${status} · most needed: ${peak}${u} · ${g.how}</div>${buys}</div>`;
+    return `<tr><td class="kl"><b>${g.label}</b>${tip(`${g.how} Most needed to month ${MONTHS}: ${peak}${u}.${first && !isShort ? ` Short from month ${first.m}: needs ${first.n[g.key]}${u}, will have ${g.have(first.k)}${u}.` : ''}`)}</td>
+      <td class="n"><b class="${isShort ? 'badt' : ''}">${n}${u}</b></td><td class="n">${h}${u}${hEnd !== h ? `<span class="sb">→${hEnd}</span>` : ''}</td><td class="n sb">${status}</td><td class="buys">${buys}</td></tr>`;
   }).join('');
-  return `<div class="card"><b>Kit: needed, have, order</b> <span class="sb">Needs are for the ships due, including tenders you're bidding for, with your orders counted. ${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month; for big kit, see the bank's term loans.</span>${body}</div>`;
+  return `<div class="card"><b>Kit</b> <span class="sb">for the ships due, with tenders you bid for</span> ${tip(`Needs count the ships due, the tenders you're bidding for, and your orders. ${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month; for big kit, see the bank.`)}
+    <table class="cat kit"><tr><th></th><th>Need</th><th>Have</th><th></th><th class="r">Order (${Math.round(DEPOSIT * 100)}% now)</th></tr>${rows}</table></div>`;
 }
-/** Last month's money, line by line. */
+function ordersCard(): string {
+  if (!sim.orders.length) return '';
+  return `<div class="card"><b>On order</b>${sim.orders.map((o, i) => `<div class="orow"><span>${CATALOGUE[o.kind].name}<span class="sb"> · m${o.arrives} · ${gbp(o.balance)} due then</span></span>${o.arrives - sim.m > 1 ? `<button data-cancel="${i}" data-tip="Cancel: the deposit is lost">Cancel</button>` : ''}</div>`).join('')}</div>`;
+}
+/** Last month's money, one line per item. */
 function moneyCard(): string {
   const h = sim.history[sim.history.length - 1], mo = h.money;
-  if (!mo) return `<div class="card"><b>Money</b> <p class="sb">Shown after the first month. Lines pay a price per box moved (their contract), and £${REEFER.perDay} a day for each reefer plugged in; you pay labour of £${sim.labourPerMove.toFixed(1)} a move, a fixed £0.15m a month, upkeep on every piece of kit, and 1.5% a month on any overdraft. Kit you buy is paid separately (deposit, then balance on delivery), as are loan repayments.</p></div>`;
+  if (!mo) return `<div class="card"><b>Money</b> <span class="sb">shown after the first month</span> ${tip(`Lines pay a price per box moved, and £${REEFER.perDay} a day for each reefer plugged in. You pay labour per move, £0.15m a month fixed, upkeep on kit, and interest. Kit and loan repayments are paid apart from profit.`)}</div>`;
   const f = (x: number) => `£${x.toFixed(2)}m`;
   const rev = mo.rev.reduce((a, r) => a + r.amount, 0), moves = mo.rev.filter((r) => r.unit === 'moves').reduce((a, r) => a + r.moves, 0);
-  return `<div class="card"><b>Money, month ${h.m - 1}</b>${mo.strike ? ' <span class="badt">· strike week: a quarter of the moves lost</span>' : ''}
-    <table class="cat">${mo.rev.map((r) => `<tr><td>${r.name}<div class="sb">${Math.round(r.moves).toLocaleString()} ${r.unit} × £${r.price}</div></td><td class="n">${f(r.amount)}</td></tr>`).join('')}
-    <tr><td><b>Revenue</b></td><td class="n"><b>${f(rev)}</b></td></tr>
-    <tr><td>Labour<div class="sb">${Math.round(moves).toLocaleString()} moves × £${(mo.labour * 1e6 / Math.max(1, moves)).toFixed(1)}</div></td><td class="n">−${f(mo.labour)}</td></tr>
-    <tr><td>Fixed running costs<div class="sb">management, IT, power, insurance</div></td><td class="n">−${f(mo.fixed)}</td></tr>
-    <tr><td>Kit upkeep<div class="sb">every crane, stacker, tractor, block and lane</div></td><td class="n">−${f(mo.upkeep)}</td></tr>
-    ${mo.interest ? `<tr><td>Overdraft interest</td><td class="n">−${f(mo.interest)}</td></tr>` : ''}
-    ${mo.loanInterest ? `<tr><td>Loan interest</td><td class="n">−${f(mo.loanInterest)}</td></tr>` : ''}
-    ${mo.events ? `<tr><td>Events<div class="sb">overtime, repairs, a lost half day</div></td><td class="n">−${f(mo.events)}</td></tr>` : ''}
-    <tr><td><b>Profit</b></td><td class="n ${h.profit < 0 ? 'badt' : ''}"><b>${f(h.profit)}</b></td></tr>
-    <tr><td class="sb">Paid for kit (not in profit): deposits and balances</td><td class="n sb">${f(mo.capex)}</td></tr>
-    ${mo.repaid ? `<tr><td class="sb">Loan repaid (not in profit)</td><td class="n sb">${f(mo.repaid)}</td></tr>` : ''}</table></div>`;
+  const line = (a: string, b: string, c: string, cls = '') => `<tr class="${cls}"><td>${a}</td><td class="sb">${b}</td><td class="n">${c}</td></tr>`;
+  return `<div class="card"><b>Money, month ${h.m - 1}</b>${mo.strike ? ' <span class="badt">· strike week</span>' : ''}
+    <table class="cat money">${mo.rev.map((r) => line(r.name, `${Math.round(r.moves).toLocaleString()} ${r.unit === 'moves' ? '' : r.unit + ' '}× £${r.price}`, f(r.amount))).join('')}
+    ${line('<b>Revenue</b>', '', `<b>${f(rev)}</b>`, 'sum')}
+    ${line('Labour', `${Math.round(moves).toLocaleString()} × £${(mo.labour * 1e6 / Math.max(1, moves)).toFixed(1)}`, `−${f(mo.labour)}`)}
+    ${line('Fixed and upkeep', 'running costs, kit upkeep', `−${f(mo.fixed + mo.upkeep)}`)}
+    ${mo.interest || mo.loanInterest ? line('Interest', [mo.interest ? 'overdraft' : '', mo.loanInterest ? 'loans' : ''].filter(Boolean).join(', '), `−${f(mo.interest + mo.loanInterest)}`) : ''}
+    ${mo.events ? line('Events', 'overtime, repairs', `−${f(mo.events)}`) : ''}
+    ${line('<b>Profit</b>', '', `<b class="${h.profit < 0 ? 'badt' : ''}">${f(h.profit)}</b>`, 'sum')}
+    ${line('<span class="sb">Paid apart</span>', `kit ${f(mo.capex)}${mo.repaid ? ` · loans ${f(mo.repaid)}` : ''}`, '')}</table></div>`;
 }
 /** The berth-window strip: a typical week, two berths, and cranes wanted against cranes there are. */
 let weekMode: 'now' | 'worst' = 'now';
@@ -248,7 +226,6 @@ function weekStrip(): string {
   const m = weekMode === 'now' || sim.done ? sim.m : worstMonth();
   const w: Week = sim.weekAt(m);
   const pct = (h: number) => `${((h / 168) * 100).toFixed(3)}%`;
-  // Where two windows overlap on a berth, draw them in two lanes so both stay visible (one of the ships waits).
   const lane = new Map<number, number>();
   for (const berth of [0, 1]) {
     const on = w.windows.map((x, i) => ({ x, i })).filter(({ x }) => x.berth === berth).sort((a, b) => a.x.start - b.x.start);
@@ -258,71 +235,96 @@ function weekStrip(): string {
   const blocks = (berth: 0 | 1) => w.windows.map((x, i) => ({ x, i })).filter(({ x }) => x.berth === berth).map(({ x, i }) => {
     const parts: [number, number][] = x.start + x.dur > 168 ? [[x.start, 168 - x.start], [0, x.start + x.dur - 168]] : [[x.start, x.dur]];
     const short = x.granted < x.cranes - 0.05, tag = `${x.name.split(' ').map((p) => p[0]).join('')}`;
-    const tip = `${x.name}: ${day(x.start)} for ${Math.round(x.dur)} h · ${x.cranes} cranes${short ? `, gets ${x.granted.toFixed(1)} on average (cranes shared)` : ''}${x.clash ? ` · clashes ${Math.round(x.clash)} h with another ship` : ''}`;
-    const two = w.windows.some((y, j) => y.berth === berth && y.clash > 0 && j >= 0), half = two ? (lane.get(i) ? 'lo' : 'hi') : '';
-    return parts.map(([a, d]) => `<div class="win c${i % 6} ${half} ${short ? 'shortw' : ''} ${x.clash ? 'clash' : ''}" style="left:${pct(a)};width:${pct(d)}" title="${tip}"><span>${tag} ×${x.cranes}</span></div>`).join('');
+    const tp = `${x.name}: ${day(x.start)} for ${Math.round(x.dur)} h · ${x.cranes} cranes${short ? `, gets ${x.granted.toFixed(1)} on average (cranes shared)` : ''}${x.clash ? ` · clashes ${Math.round(x.clash)} h with another ship` : ''}`;
+    const two = w.windows.some((y) => y.berth === berth && y.clash > 0), half = two ? (lane.get(i) ? 'lo' : 'hi') : '';
+    return parts.map(([a, d]) => `<div class="win c${i % 6} ${half} ${short ? 'shortw' : ''} ${x.clash ? 'clash' : ''}" style="left:${pct(a)};width:${pct(d)}" data-tip="${esc(tp)}"><span>${tag} ×${x.cranes}</span></div>`).join('');
   }).join('');
   const maxD = Math.max(w.have, ...w.demand, 1), bars: string[] = [];
   for (let h = 0; h < 168; h += 2) { const d = Math.max(w.demand[h], w.demand[h + 1]); if (d) bars.push(`<i class="${d > w.have ? 'over' : ''}" style="left:${pct(h)};height:${(d / maxD) * 100}%"></i>`); }
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<span style="left:${pct(i * 24)}">${d}</span>`).join('');
   const over = w.peak > w.have;
-  return `<div class="whead"><b>Berth windows, a typical week</b> <span class="sb">${m === sim.m ? 'this month' : `month ${m} (forecast)`}</span>
-      <span class="seg"><button data-week="now" class="${weekMode === 'now' ? 'on' : ''}">Now</button><button data-week="worst" class="${weekMode === 'worst' ? 'on' : ''}" ${sim.done ? 'disabled' : ''}>Busiest month ahead</button></span></div>
+  return `<div class="whead"><b>Berth windows, a typical week</b> <span class="sb">${m === sim.m ? 'this month' : `month ${m} (forecast)`} · <span class="${over ? 'badt' : ''}">peak ${w.peak} cranes wanted (${day(w.peakAt)}), ${w.have} on the quay</span></span>
+      ${tip('Each block is a ship\'s window: 6 h for mooring and lashing plus working time; letters are the service, ×n the cranes she gets. Hatched: two ships want the same berth at once, so one waits. Red outline: she gets fewer cranes than she needs. The bars show cranes wanted against cranes on the quay; where they overlap past it, ships share and work slower (priority ships first).')}
+      <span class="seg"><button data-week="now" class="${weekMode === 'now' ? 'on' : ''}">Now</button><button data-week="worst" class="${weekMode === 'worst' ? 'on' : ''}" ${sim.done ? 'disabled' : ''}>Busiest ahead</button></span></div>
     <div class="wgrid"><div class="wlab">B1<small>400 m</small></div><div class="wrow">${blocks(0)}</div>
       <div class="wlab">B2<small>${B2_LOA} m</small></div><div class="wrow">${blocks(1)}</div>
-      <div class="wlab">Cranes<small>wanted</small></div><div class="wrow cr">${bars.join('')}<b class="have" style="bottom:${(w.have / maxD) * 100}%"><span>${w.have} cranes</span></b></div>
-      <div></div><div class="wdays">${days}</div></div>
-    <p class="sb ${over ? 'badt' : ''}">${over ? `Peak ${w.peak} cranes wanted (${day(w.peakAt)}), ${w.have} on the quay: overlapping ships share and work slower.` : `Peak ${w.peak} cranes wanted (${day(w.peakAt)}); ${w.have} on the quay.`} Each block: a ship's window (6 h for mooring and lashing plus working time); letters are the service, ×n the cranes she gets. Hatched: two ships want the same berth at once, so one waits. Red outline: she gets fewer cranes than she needs.</p>`;
+      <div class="wlab">Cranes</div><div class="wrow cr">${bars.join('')}<b class="have" style="bottom:${(w.have / maxD) * 100}%"><span>${w.have}</span></b></div>
+      <div></div><div class="wdays">${days}</div></div>`;
 }
 /** Plain words for why a ship's moves an hour are what they are (largest loss first). */
 function whyText(w: Limit, mph: number, promise: number): string {
   const parts: [number, string][] = [];
   if (w.granted < w.needs - 0.05) {
-    const why = w.onQuay < w.needs ? `only ${w.onQuay} on the quay` : w.granted < Math.min(w.canTake, w.onQuay) - 0.05 ? (w.priority ? 'sharing with another priority ship' : 'sharing cranes with a ship alongside at the same time (see berth windows; priority ships are served first)') : `${w.canTake} is the most that fit along her`;
-    parts.push([1 - w.granted / w.needs, `${w.granted.toFixed(1)} of the ${w.needs} cranes she needs: ${why}`]);
+    const why = w.onQuay < w.needs ? `${w.onQuay} on the quay` : w.granted < Math.min(w.canTake, w.onQuay) - 0.05 ? 'shared with a ship alongside' : `${w.canTake} fit along her`;
+    parts.push([1 - w.granted / w.needs, `${+w.granted.toFixed(1)} of ${w.needs} cranes (${why})`]);
   }
-  if (w.craneRate < 24.9) parts.push([1 - w.craneRate / 25, `used cranes are slower (${w.craneRate.toFixed(0)} an hour each on average)`]);
+  if (w.craneRate < 24.9) parts.push([1 - w.craneRate / 25, `used cranes ${w.craneRate.toFixed(0)}/h`]);
   const slow = Math.min(w.tractor, w.yard, w.rs);
   if (slow < 0.995) {
-    const f = slow === w.tractor ? 'too few tractors (about 5 a crane)' : slow === w.yard ? `yard ${Math.round(w.yardFull * 100)}% full: boxes take longer to find and dig` : 'fewer reach stackers than yard blocks';
-    parts.push([1 - slow, `${f}: −${Math.round((1 - slow) * 100)}%`]);
+    const f = slow === w.tractor ? 'tractors' : slow === w.yard ? `yard ${Math.round(w.yardFull * 100)}% full` : 'stackers';
+    parts.push([1 - slow, `${f} −${Math.round((1 - slow) * 100)}%`]);
   }
-  if (w.deep < 1) parts.push([0.2, 'B1 too shallow for her loaded: −20%']);
+  if (w.deep < 1) parts.push([0.2, 'B1 too shallow −20%']);
   parts.sort((a, b) => b[0] - a[0]);
-  const head = mph < promise ? `<span class="badt">${Math.round(promise - mph)} under her promise.</span> ` : '';
-  return parts.length ? `${head}${parts.map((p) => p[1]).join('; ')}.` : mph < promise ? `${head}Her promise needs more cranes than she can take.` : '';
+  return parts.length ? parts.map((p) => p[1]).join(', ') : mph < promise ? 'needs more cranes than fit along her' : '';
 }
-function linesCard(): string {
-  const act = sim.active(), l = sim.load(), up = sim.upsizeKnown();
+/** Services: every ship calling, signed or bid for, with her terms, moves an hour against the promise, and her line's rating. */
+function servicesCard(): string {
+  const act = sim.active(), l = sim.load(), up = sim.upsizeKnown(), vfNow = sim.volumeFactor();
   const rows = sim.services.filter((s) => s.leaving !== -2).map((s) => {
     const i = act.indexOf(s), mph = i >= 0 ? Math.round(l.mph[i]) : null;
-    const why = i >= 0 ? whyText(l.why[i], l.mph[i], s.promise) : '';
-    const more = up > sim.m && s.name === 'North Sea Express' ? `<div class="sb warn">From month ${up}: bigger ships, promise rises to 85 an hour, needs 4 cranes</div>` : '';
-    const tag = (s.joined > sim.m ? `<span class="tagx">from m${s.joined}</span>` : s.leaving >= 0 ? `<span class="tagx bad">leaving m${s.leaving + 1}</span>` : '') + (s.priority ? ' <span class="tagx" title="Co-funded a crane: her ships get their cranes first">priority</span>' : '');
-    const reef = s.reefer > 0 && l.reeferShort > 0.02 && i >= 0 ? `<div class="sb whyl">${Math.round(l.reeferShort * 100)}% of reefers turned away: too few plugs.</div>` : '';
-    return `<tr><td><b>${s.name}</b> ${tag}<div class="sb">${s.line} · ${s.loa} m · needs ${cranesFor(s)} cranes for ${s.promise} an hour</div>${why ? `<div class="sb whyl">${why}</div>` : ''}${reef}${more}</td>
-      <td class="n ${mph !== null && mph < s.promise ? 'badt' : ''}">${mph ?? '–'}<div class="sb">of ${s.promise}</div></td>
+    const notes: string[] = [];
+    if (i >= 0 && mph! < s.promise) notes.push(`<span class="badt" data-tip="What holds her moves an hour down, biggest first. Cranes: how many she gets against what her promise needs. Tractors, yard and stackers slow every crane; a ship too deep for B1 is lightened or waits for the tide.">${s.promise - mph!} under</span>: ${whyText(l.why[i], l.mph[i], s.promise)}`);
+    if (i >= 0 && s.reefer > 0 && l.reeferShort > 0.02) notes.push(`${Math.round(l.reeferShort * 100)}% of reefers turned away`);
+    if (up > sim.m && s.name === 'North Sea Express') notes.push(`<span class="warnt">from m${up}: 366 m, 15.8 m, +35% boxes, 85/h (4 cranes)</span>`);
+    const tag = (s.joined > sim.m ? `<span class="tagx">from m${s.joined}</span>` : s.leaving >= 0 ? `<span class="tagx bad">leaving m${s.leaving + 1}</span>` : '') + (s.priority ? ' <span class="tagx" data-tip="Co-funded a crane: her ships get their cranes first">priority</span>' : '');
+    return `<tr><td><b>${s.name}</b> ${tag}<div class="sb">${s.line} · ${s.loa} m · ${s.draught} m · ${Math.round(s.moves * vfNow)}/call · £${s.price}${s.reefer ? ` · ${Math.round(s.reefer * 100)}% reefer` : ''}</div>${notes.length ? `<div class="sb whyl">${notes.join(' · ')}</div>` : ''}</td>
+      <td class="n ${mph !== null && mph < s.promise ? 'badt' : ''}">${mph ?? '–'}<span class="sb">/${s.promise}</span><div class="sb">${cranesFor(s)} cranes</div></td>
       <td><div class="bar"><i style="width:${s.sat}%;background:${s.sat < 30 ? '#e8643c' : s.sat < 45 ? '#f0b84a' : '#6fd39a'}"></i></div><div class="sb">${Math.round(s.sat)}</div></td></tr>`;
-  }).join('');
-  return `<div class="card"><b>Lines</b> <span class="sb">Moves an hour on their ships against what you promised (25 an hour per crane, less when slowed), and how happy they are. Below the promise, waits for a berth and slow trucks all lower the rating.</span><table class="cat"><tr><th>Service</th><th>Moves/h</th><th>Rating</th></tr>${rows}</table>
-    ${sim.lost.length ? `<p class="sb">Gone: ${sim.lost.join(', ')}</p>` : ''}</div>`;
+  });
+  for (const t of sim.tenders.filter((x) => !x.result && x.bid && sim.m >= x.opens)) {
+    rows.push(`<tr class="dimrow"><td><b>${t.name}?</b> <span class="tagx">bid</span><div class="sb">${t.line} · ${t.loa} m · ${t.draught} m · ${t.moves}/call · £${PRICE[t.bid!]} · decided m${t.closes}</div></td><td class="n">–<span class="sb">/${t.promise + t.offer}</span><div class="sb">${cranesFor({ loa: t.loa, promise: t.promise + t.offer })} cranes</div></td><td></td></tr>`);
+  }
+  return `<div class="card"><b>Services</b> <span class="sb">moves/h vs promise · rating</span> ${tip(`New services come only by tender: lines announce one every 6–8 months; win by price, your rating and your terms. Good service (short waits, the moves an hour you promised, slow trucks avoided, reefers plugged in) keeps lines and wins tenders; spare kit alone brings no ships. Boxes a call grow about ${(GROWTH * 1200).toFixed(1)}% a year. Cranes: what her promise needs at 25 an hour each, up to what fits along her (2 under 200 m, 3 under 300 m, 4 above).`)}
+    <table class="cat svc">${rows.join('')}</table>${sim.lost.length ? `<p class="sb">Gone: ${sim.lost.join(', ')}</p>` : ''}</div>`;
 }
-function radio(): string { return sim.radio.slice(-24).reverse().map((r) => `<div><span class="sb">${ago(r.m)}</span> <b>${r.who}</b> <span class="${r.tone === 'ok' ? 'good' : r.tone}">${r.text}</span></div>`).join(''); }
+function radio(): string { return sim.radio.slice(-30).reverse().map((r) => `<div><span class="t">${ago(r.m)}</span><b>${r.who}</b> <span class="${r.tone === 'ok' ? 'good' : r.tone}">${r.text}</span></div>`).join(''); }
 function refresh(): void {
   put($('kpiBar'), kpis());
+  put($('chartHead'), chartHead());
   put($('event'), eventCard());
   put($('tenders'), tendersCard());
   put($('bank'), bankCard());
-  put($('ships'), shipsCard());
-  put($('money'), moneyCard());
   put($('week'), weekStrip());
-  put($('lines'), linesCard());
+  put($('lines'), servicesCard());
   put($('orders'), ordersCard());
   put($('order'), orderCard());
+  put($('money'), moneyCard());
   put($('radio'), radio());
   const nb = $<HTMLButtonElement>('next'); nb.disabled = sim.done; nb.textContent = sim.done ? 'Done' : `Next month ▶`;
+  balance();
   draw();
 }
+/** Wide screens: the event card sits in the middle column, unless that column would overflow and the right one has room. */
+function balance(): void {
+  const ev = $('event'), b = $('colB'), c = $('colC');
+  if (getComputedStyle(b).display === 'contents') { if (ev.parentElement !== b) b.prepend(ev); return; }
+  if (ev.parentElement !== b) b.prepend(ev);
+  if (!ev.innerHTML || b.scrollHeight <= b.clientHeight) return;
+  const h = ev.offsetHeight + 6;
+  if (c.clientHeight - c.scrollHeight >= h) c.prepend(ev);
+}
+// Hover tips that stay open while hovered (owner rule: no native title tips on things that redraw); tap toggles on touch.
+const tipEl = $('tip');
+function showTip(el: HTMLElement): void {
+  tipEl.textContent = el.dataset.tip!; tipEl.hidden = false;
+  const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+  const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
+  const y = r.bottom + 6 + t.height > innerHeight ? r.top - t.height - 6 : r.bottom + 6;
+  tipEl.style.left = `${x}px`; tipEl.style.top = `${y}px`;
+}
+document.addEventListener('mouseover', (e) => { const el = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null; if (el) showTip(el); else tipEl.hidden = true; });
+document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; const el = (e.target as HTMLElement).closest('.ti') as HTMLElement | null; if (el) showTip(el); else tipEl.hidden = true; });
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b || b.disabled) return;
@@ -355,6 +357,7 @@ function brief(): void {
     <h4>Money</h4><p>Lines pay a price per box moved, and £${REEFER.perDay} a day for each reefer box plugged in (build racks to take more). You pay labour per move, fixed running costs, upkeep on kit, and interest. Kit is paid 30% when ordered and the rest on delivery. For big kit, the <b>bank</b> lends long-term (${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%), but only against a service you've signed. The overdraft is there for short gaps, at about 20% a year.</p>
     <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the demand forecast against what you'll have.</li><li><b>Negotiate</b> tenders: the price, the moves an hour you promise, and whether the line co-funds a crane for priority. The card shows your chance; a near miss may bring a counter-offer.</li><li><b>Borrow</b> against a signed service; <b>answer</b> the month's card.</li><li>Then <b>Next month</b> (or press N).</li></ul>
     <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit, less any loans still owed.</p>
+    <details class="small"><summary>How real is this?</summary>${REALISM.map(([tag, text]) => `<div><span class="tag ${tag}">${tag}</span>${text}</div>`).join('')}</details>
     <p class="small">Seed ${seed}: the same seed gives the same tenders, market and luck.</p>
     <div class="btns"><button class="primary" data-start>Start</button></div>`;
   $('sheet').hidden = false;
@@ -377,5 +380,4 @@ function restart(sd: number): void {
 }
 
 $('build').textContent = BUILD;
-put($('realList'), REALISM.map(([tag, text]) => `<div><span class="tag ${tag}">${tag}</span>${text}</div>`).join(''));
 fit(); refresh(); brief();
