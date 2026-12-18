@@ -3,8 +3,8 @@
 > Rules are numbered TR1, TR2, … (not T1, which is a tractor).
 > **Frozen 2026-12-18.** Each rule has its own test in `tests/tractor-rules.test.ts` (part of `npm run check`), with a check that must fail when the rule is broken. A rule changes only if a test fails or you change it, as with `RAIL_RULES.md`. Written from the code (rail rework R6, `src/sim/systems/tractors.ts`); writing the tests found one gap, fixed: a held crane was still sent tractors (TR3 says a stopped crane never is).
 > Not covered here: the crane rules on the rail (`RAIL_RULES.md`) and the yard side of a transfer point (`YARD_RULES.md`). The tractor rules read two things from the crane side and change neither: **is the crane stopped**, and **how long is its wait likely to be** (TR10).
-> Proposals waiting their turn: BACKLOG #44 (crane with no tractors), #45 (loaded tractor waits in holding), #46 (long crane by time); questions Q2–Q3 (§3).
-> **Scope.** TR1–TR3, TR5, TR6 and TR12 apply always. TR4 and TR7–TR11 apply only with two or more cranes on the rail; with one crane there is no cap and no release limit, and a stopped crane is not treated as stopped (its tractors queue for it).
+> Proposals waiting their turn: BACKLOG #46 (long crane by time), #48 (loaded tractor back to the yard on a very long repair); question Q3 (§3). Added after the freeze (owner, 2026-12-18): TR13 (BACKLOG #45). #44 decided: no sim change beyond TR13; step C's call card 7.
+> **Scope.** TR1–TR3, TR5, TR6 and TR12 apply always. TR4, TR7–TR11 and TR13 apply only with two or more cranes on the rail; with one crane there is no cap and no release limit, and a stopped crane is not treated as stopped (its tractors queue for it).
 
 ## 1. Definitions
 - **Job**: one box move for a crane (a discharge or a load). Each crane works its jobs in a fixed **order**.
@@ -82,13 +82,16 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 - Waiting on a crane that is not on the quay: unknown, treated as endless.
 - Not stopped: 0.
 
-**TR11 Front release on a long wait.** A stopped crane expecting to wait more than 1.5 of its round trips lets the empty tractor at the front of its queue go: first the one parked under it, then each one as it reaches the front. Every tractor behind moves up one job, and the last job goes back to unassigned (undoing only the back keeps the order whole). This happens only when all of these hold: the crane is not holding a box; every tractor with a job for it is empty (on its way to a discharge); none is between leaving holding and the lane, or crossing a junction; and every tractor behind can reach the stop of the job it moves up to (lanes are one way). The tractor let go becomes free and goes to the holding area. *INVENTED* (owner, R6). One loaded tractor stops it (BACKLOG #45).
+**TR11 Front release on a long wait.** A stopped crane expecting to wait more than 1.5 of its round trips lets the empty tractor at the front of its queue go: first the one parked under it, then each one as it reaches the front. Every tractor behind moves up one job, and the last job goes back to unassigned (undoing only the back keeps the order whole). This happens only when all of these hold: the crane is not holding a box; every tractor with a job for it is empty (on its way to a discharge); none is between leaving holding and the lane, or crossing a junction; and every tractor behind can reach the stop of the job it moves up to (lanes are one way). The tractor let go becomes free and goes to the holding area. *INVENTED* (owner, R6). One loaded tractor stops it; TR13 moves a loaded one out of the way first.
 
 **TR12 Free tractors.** A tractor with no job drives to the holding area and parks in a free space. The holding area has a space for every tractor (*N* or more spaces). *INVENTED* (layout requirement: today true in every scenario, 8–12 spaces for 0–12 tractors, but not checked; the sim stops with "holding area full" if it ever fails).
 
+
+**TR13 Park loaded (added 2026-12-18, BACKLOG #45).** A stopped crane expecting to wait more than 1.5 of its round trips, not holding a box, with a loaded tractor (an export box for it) at the front of its queue, sends every tractor out on the quay for it on past the crane and round to the holding area. Each keeps its job and box and waits there like any tractor not yet released, so the order stays whole and the loaded one goes back first after the repair; empty ones parked there are then handed back (TR9). Only when the crane has not started on the loaded one (lowering onto its box), none is between leaving holding and the lane, or crossing a junction, and the holding area has a space for each. *INVENTED* (owner; A-042). A very long repair could send the box back to the yard instead (BACKLOG #48).
+
 ## 3. Questions open (not decided)
 - ~~Q1 A short hold.~~ Closed 2026-12-18: the player can no longer hold a crane.
-- **Q2 Loaded tractors at a long repair** wait however long it takes (TR11). Your proposal is BACKLOG #45.
+- ~~Q2~~ Closed 2026-12-18: loaded tractors at a long repair park in holding (TR13).
 - **Q3 A crane with no tractors** while all are queued at stopped cranes: BACKLOG #44, step C card 7.
 - ~~Q4~~ Closed 2026-12-18 (hold button removed; a held crane's own wait is now unknown too). Was: **a held crane is two things at once.** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
 

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createSim, Sim, RELEASED, queueRoomNeeded, TRACTOR_LENGTH } from '../src/sim/sim';
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import type { WI } from '../src/sim/types';
+import { checkInvariants } from '../src/sim/invariants';
 
 type Ref = Record<string, (...a: unknown[]) => unknown>;
 /** The sim's own functions, unaffected by a sabotage on one instance. */
@@ -51,7 +52,7 @@ function snap(sim: Sim): Snap {
   };
 }
 
-type Ev = { kind: 'new' | 'shift' | 'front' | 'handback' | 'dual'; t: number; crane: number; wi: WI };
+type Ev = { kind: 'new' | 'shift' | 'front' | 'handback' | 'dual' | 'park'; t: number; crane: number; wi: WI };
 /** What happened to each tractor in one step. */
 function events(sim: Sim, a: Snap): Ev[] {
   const owner = new Map<number, number>();
@@ -64,6 +65,9 @@ function events(sim: Sim, a: Snap): Ev[] {
       if (p.leg === 'atCrane' && t.leg === 'toPool') evs.push({ kind: 'front', t: i, crane: w.crane, wi: w });
       else if (p.leg === 'toCrane' && t.leg === 'inPool' && sim.layout.poolStandLinks.has(p.link)) evs.push({ kind: 'handback', t: i, crane: w.crane, wi: w });
     }
+    // TR13: kept its job, left the crane's lane for a holding space.
+    if (t.wi >= 0 && t.wi === p.wi && p.stand !== t.stand && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'pool' && p.link === sim.cranes[sim.wis[t.wi].crane].lane)
+      evs.push({ kind: 'park', t: i, crane: sim.wis[t.wi].crane, wi: sim.wis[t.wi] });
     if (t.wi >= 0 && t.wi !== p.wi) {
       const w = sim.wis[t.wi];
       if (owner.has(t.wi)) evs.push({ kind: 'shift', t: i, crane: w.crane, wi: w });
@@ -103,7 +107,7 @@ const CHECKS: Record<string, Check> = {
     }
   },
   TR2: (sim, a, evs, out) => {
-    const fronts = new Set(evs.filter((e) => e.kind === 'front').map((e) => e.crane));
+    const fronts = new Set(evs.filter((e) => e.kind === 'front' || e.kind === 'park').map((e) => e.crane));
     sim.cranes.forEach((c, i) => {
       const d = c.releasedThrough - a.rel[i];
       // Several in one tick is fine (one tractor leaves holding, the next follows in the same step), but each released
@@ -112,7 +116,7 @@ const CHECKS: Record<string, Check> = {
         const w = sim.wis.find((x) => x.crane === i && x.order === o);
         if (w && w.tractor === -1 && w.status !== 'DONE') bad(out, 'TR2', `${c.name} released job ${o} with no tractor`);
       }
-      if (d < 0 && !fronts.has(i)) bad(out, 'TR2', `${c.name} release count went back without a front release`);
+      if (d < 0 && !fronts.has(i)) bad(out, 'TR2', `${c.name} release count went back without a front release or a park`);
       if (d === 1) saw(out, 'TR2 release');
     });
     sim.tractors.forEach((t, i) => {
@@ -221,6 +225,20 @@ const CHECKS: Record<string, Check> = {
       const chain = a.tr.filter((x) => x.wi >= 0 && sim.wis[x.wi].crane === c).map((x) => sim.wis[x.wi]);
       if (chain.some((w) => w.kind !== 'DSCH')) bad(out, 'TR11', `${sim.cranes[c].name} front release with a loaded tractor in its chain`);
       saw(out, 'TR11 front');
+    }
+  },
+  TR13: (sim, a, evs, out) => {
+    const cr = new Set(evs.filter((e) => e.kind === 'park').map((e) => e.crane));
+    for (const c of cr) {
+      const n = sim.cranes[c].name;
+      if (!a.stopped[c]) bad(out, 'TR13', `${n} parked its tractors while working`);
+      else if (a.load[c] !== null) bad(out, 'TR13', `${n} parked its tractors while holding a box`);
+      else if (!(a.wait[c] > 1.5 * a.trip[c])) bad(out, 'TR13', `${n} parked its tractors on a short wait`);
+      const front = a.tr.map((x, i) => ({ x, i })).filter(({ x }) => x.wi >= 0 && sim.wis[x.wi].crane === c && sim.wis[x.wi].order <= a.rel[c])
+        .sort((p, q) => sim.wis[p.x.wi].order - sim.wis[q.x.wi].order)[0];
+      if (!front || sim.wis[front.x.wi].kind !== 'LOAD' || front.x.leg !== 'atCrane') bad(out, 'TR13', `${n} parked its tractors with no loaded tractor at the front`);
+      if (front && sim.cranes[c].releasedThrough !== sim.wis[front.x.wi].order - 1) bad(out, 'TR13', `${n} release order not restarted at its loaded front`);
+      saw(out, 'TR13 park');
     }
   },
   TR12: (sim, a, _e, out) => {
@@ -525,6 +543,46 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     // Must fail, live: free tractors left standing at the crane.
     const o = run('three-crane', 1, 1, ['TR12'], { setup: (s) => sabotage(s, 'goToPool', () => (t: unknown) => { s.released(t as Sim['tractors'][number]); }) });
     caught(o, 'TR12');
+  });
+
+  it('TR13 park loaded: on a long stop a loaded tractor at the front parks its box in holding and goes back first', () => {
+    holds('TR13'); // whenever it happens in the real runs, it follows the rule
+    // Three-crane seed 1: run until a crane has a loaded tractor at its front, then break that crane for 90 min.
+    const park = (sab: boolean) => {
+      const s = createSim(scenarioById('three-crane'), 1);
+      if (sab) sabotage(s, 'parkLoaded', () => () => {});
+      const isPool = (t: Sim['tractors'][number]) => s.layout.poolStandLinks.has(s.traffic.currentLink(t.veh));
+      let f: Sim['tractors'][number] | undefined;
+      while (s.t < 6 * 3600 && !f) {
+        s.step();
+        if (s.t > 1800) f = s.tractors.find((t) => t.leg === 'atCrane' && t.load !== null && t.wi >= 0 && s.wis[t.wi].kind === 'LOAD');
+      }
+      expect(f, 'a loaded tractor at a crane').toBeDefined();
+      const cr = s.cranes[s.wis[f!.wi].crane];
+      s.dispatch({ type: 'DEV_BREAK', crane: cr.id, minutes: 90 });
+      let parkedWi = -1, firstAfter = -1, errs: string[] = [];
+      const atCr = new Set<number>();
+      const end = s.t + 4 * 3600;
+      while (s.t < end && !errs.length) {
+        const done = new Set(s.wis.filter((x) => x.crane === cr.id && x.status === 'DONE').map((x) => x.id));
+        s.step();
+        errs = checkInvariants(s);
+        // A tractor that was loaded at this crane, back in the holding area with its box while the crane is down.
+        for (const t of s.tractors) if (t.leg === 'atCrane' && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id) atCr.add(t.id);
+        const p = s.tractors.find((t) => cr.downUntil >= 0 && atCr.has(t.id) && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id && s.wis[t.wi].kind === 'LOAD' && isPool(t) && t.waitReason === 'waiting for its turn at the crane');
+        if (parkedWi < 0 && p) parkedWi = p.wi;
+        if (firstAfter < 0 && cr.downUntil < 0 && parkedWi >= 0) {
+          const now = s.wis.find((x) => x.crane === cr.id && x.status === 'DONE' && !done.has(x.id));
+          if (now) firstAfter = now.id;
+        }
+      }
+      return { parked: parkedWi >= 0, firstAfter, w: parkedWi, errs };
+    };
+    const o = park(false);
+    expect(o.errs).toEqual([]);
+    expect(o.parked, 'the loaded tractor waits in holding with its box and job').toBe(true);
+    expect(o.firstAfter, 'its job is the first the crane does after the repair').toBe(o.w);
+    expect(park(true).parked, 'must fail: without the rule it waits at the crane').toBe(false);
   });
 
   it('scope: with one crane there is no cap, no release limit and no hand-backs', () => {

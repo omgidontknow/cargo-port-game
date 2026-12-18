@@ -118,6 +118,7 @@ export class TractorSystem {
     if (multi && this.tractorMode === 'fixed') this.updateFixed();
     if (multi) for (const c of this.cranes) {
       if (!this.craneStopped(c)) continue;
+      this.parkLoaded(c);
       if (this.expectedWait(c) > this.driveFromHolding(c)) this.handBack(c);
       this.releaseFront(c);
     }
@@ -253,6 +254,40 @@ export class TractorSystem {
 
   /** A crane's measured round trip, s. */
   roundTrip(this: Sim, cr: Crane): number { return this.tripAvg[cr.id] ?? this.tripGuess(cr); }
+
+  /**
+   * Park a loaded tractor (BACKLOG #45, owner 2026-12-18; INVENTED, A-042): a stopped crane expecting a long wait with a
+   * loaded tractor (an export box for it) at the front of its queue sends every tractor out on the quay for it on past
+   * the crane, round to the holding area. Each keeps its job and box and waits there like any tractor not yet released,
+   * so the crane's release order stays whole (seed 114) and the loaded one goes back first after the repair. Empty
+   * ones parked there are handed back to other work as usual (handBack, newest job first). Before this a loaded
+   * tractor at the front blocked every release behind it (overnight sweep, soak-cranes seed 1003).
+   */
+  parkLoaded(this: Sim, cr: Crane): void {
+    if (!this.craneStopped(cr) || cr.load !== null) return;
+    if (this.expectedWait(cr) <= LONG_WAIT_TRIPS * this.roundTrip(cr)) return;
+    const out = this.tractors.filter((t) => t.wi >= 0 && this.wis[t.wi].crane === cr.id && this.wis[t.wi].order >= 0 && this.wis[t.wi].order <= cr.releasedThrough)
+      .sort((a, b) => this.wis[a.wi].order - this.wis[b.wi].order);
+    const front = out[0];
+    if (!front || front.leg !== 'atCrane' || front.load === null || this.wis[front.wi].kind !== 'LOAD') return;
+    // Not once the crane has started on it (lowering onto its box): it takes the box (soak-cranes seed 8, rail-held mid-move).
+    const pg = cr.program;
+    if (pg && cr.wi === front.wi && pg.idx > pg.actions.findIndex((a) => a.label === 'wait for tractor')) return;
+    // None still driving out of the holding area (released, not yet past the release point), none mid-junction.
+    if (out.some((t) => this.wis[t.wi].order > cr.passedThrough)) return;
+    if (out.some((t) => (t.leg !== 'toCrane' && t.leg !== 'atCrane') || !this.traffic.canReroute(t.veh))) return;
+    const pools = this.layout.net.stands.filter((s) => s.kind === 'pool' && this.standFree(s.id));
+    if (pools.length < out.length) return;
+    out.forEach((t, i) => {
+      this.leaveStand(t);
+      this.bookStand(t, pools[i].id);
+      t.decided = this.layout.firstPoolBox; t.waitReason = null;
+      this.routeTo(t, pools[i].link, pools[i].stopS, false);
+      if (t.leg !== 'toCrane') this.setLeg(t, 'toCrane');
+    });
+    cr.releasedThrough = cr.passedThrough = this.wis[front.wi].order - 1;
+    this.log('crane', `${cr.name} expects a long wait: ${front.name} parks its box in the holding area${out.length > 1 ? `, ${out.length - 1} more with it` : ''}`);
+  }
 
   /**
    * A stopped crane expecting a long wait lets the empty tractor at the front of its queue on the quay go (owner, R6):

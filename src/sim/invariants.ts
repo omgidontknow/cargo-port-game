@@ -229,7 +229,13 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
       const cur = tr.currentLink(v);
       if (lanes.has(cur) || sim.layout.poolStandLinks.has(cur)) continue;
       const b = blocker(v), bt = b >= 0 ? sim.tractors[b] : undefined;
-      if (bt && bt.wi >= 0 && t.wi >= 0 && sim.wis[bt.wi].crane === sim.wis[t.wi].crane)
+      const crane = sim.wis[t.wi].crane;
+      const same = (x: typeof bt) => !!x && x.wi >= 0 && sim.wis[x.wi].crane === crane;
+      // The front of its crane's queue must be in the lane (the lane is full). A queue whose front is giving way at a
+      // road merge is ordinary traffic and clears (soak-cranes seed 162 after TR13: ~2 min behind a burst leaving holding).
+      let head = bt;
+      for (let k = 0; same(head) && k < sim.tractors.length; k++) { const nb = blocker(head!.veh); const n = nb >= 0 ? sim.tractors[nb] : undefined; if (!same(n)) break; head = n; }
+      if (same(bt) && tr.currentLink(head!.veh) === sim.cranes[crane].lane)
         errs.push(`safe spot: ${t.name} queued on the shared road for ${sim.cranes[sim.wis[t.wi].crane].name} (${v.blockedBy})`);
     }
   }

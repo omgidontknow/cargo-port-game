@@ -267,6 +267,13 @@ Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · b
 Confidence: medium for the shape, low for every number
 Status: open
 
+## A-042 Loaded tractor parks in holding during a long repair
+Tag: SIMPLIFIED (the whole queue for the crane loops round to the holding area, keeping its jobs; empty ones are then handed back to other work), INVENTED (same trigger as A-041: the engineer's estimate over 1.5 × the crane's round trip)
+Real world: unverified. A control room may park a laden tractor in a buffer, send its box back to the yard, or re-plan the slot; we have no source for which is usual.
+Game: owner's choice, 2026-12-18 (BACKLOG #45). Sending the box back to the yard on a very long repair is BACKLOG #48.
+Confidence: low
+Status: open
+
 ## A-041 Tractors to the quay: queue limit, release when ready, long waits
 Tag: REAL in principle (terminals stage tractors in a buffer and call them forward to the crane; a stopped crane's tractors are sent to other work), SIMPLIFIED (one lane per crane, one-way; a crane's expected wait is the engineer's repair estimate or the work left in the blocking crane's position), INVENTED (numbers: 3 tractors out per crane; release when back within one drive from holding; let one go when the wait is over 1.5 × the round trip; ~5 m/s for the drive)
 Real world: dispatch systems send tractors ahead so they arrive just in time; when a crane stops, the control room redeploys them (general practice from the container-terminal literature; numbers unverified).
