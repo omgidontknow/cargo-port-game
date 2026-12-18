@@ -270,6 +270,9 @@ export class TractorSystem {
       .sort((a, b) => this.wis[a.wi].order - this.wis[b.wi].order);
     const front = out[0];
     if (!front || front.leg !== 'atCrane' || front.load === null || this.wis[front.wi].kind !== 'LOAD') return;
+    // Not once the crane has started on it (lowering onto its box): it takes the box (soak-cranes seed 8, rail-held mid-move).
+    const pg = cr.program;
+    if (pg && cr.wi === front.wi && pg.idx > pg.actions.findIndex((a) => a.label === 'wait for tractor')) return;
     // None still driving out of the holding area (released, not yet past the release point), none mid-junction.
     if (out.some((t) => this.wis[t.wi].order > cr.passedThrough)) return;
     if (out.some((t) => (t.leg !== 'toCrane' && t.leg !== 'atCrane') || !this.traffic.canReroute(t.veh))) return;

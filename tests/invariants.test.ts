@@ -280,4 +280,21 @@ describe('invariants audit: each rule fails when broken', () => {
     });
     expect(hit).toMatch(/safe spot: T\w* queued on the shared road/);
   }, 120_000);
+
+  it('safe spot: not when the front of the queue is on the road too (giving way at a merge, seed 162)', () => {
+    const sim = working('three-crane');
+    const lanes = new Set(sim.cranes.map((c) => c.lane));
+    const off = (s: typeof sim, t: typeof sim.tractors[number]) => !lanes.has(s.traffic.currentLink(t.veh)) && !s.layout.poolStandLinks.has(s.traffic.currentLink(t.veh));
+    let tried = false, errs: string[] = [];
+    run(sim, 4 * 3600, (s) => {
+      if (tried) return;
+      const a = s.tractors.find((t) => t.leg === 'toCrane' && t.wi >= 0 && off(s, t) && s.wis[t.wi].order <= s.cranes[s.wis[t.wi].crane].releasedThrough);
+      const b = a && s.tractors.find((t) => t !== a && t.wi >= 0 && s.wis[t.wi].crane === s.wis[a.wi].crane && off(s, t) && !t.veh.blockedBy);
+      if (!a || !b) return;
+      a.veh.blockedBy = 'traffic'; a.veh.blockedSince = s.t - 200; a.veh.blockedCell = b.veh.cells[b.veh.firstHeld].cell;
+      errs = checkInvariants(s).filter((e) => e.startsWith('safe spot')); tried = true;
+    });
+    expect(tried).toBe(true);
+    expect(errs).toEqual([]);
+  }, 120_000);
 });
