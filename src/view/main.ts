@@ -25,9 +25,6 @@ import { posLabel } from '../sim/vessel';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
 const panel = $('panel');
-/** Wide screens: the radio gets its own column beside the panel (matches #radioCol in style.css). */
-const radioWide = matchMedia('(min-width: 1400px)');
-let radioCache = '';
 const renderer = new WorldRenderer(canvas);
 renderer.mode = (() => { try { return localStorage.getItem('so.mapMode') === 'plan' ? 'plan' : 'schematic'; } catch { return 'schematic'; } })();
 const params = new URLSearchParams(location.search);
@@ -755,10 +752,7 @@ function renderPanel(force = false): void {
   }
   const pb = pulseHtml(sim, pulseOpen);
   if (pb !== pulseCache && (force || !held($('pulse')))) { $('pulse').innerHTML = pb; pulseCache = pb; }
-  const radioCol = $('radioCol'), wide = radioWide.matches;
-  if (wide) { const r = radioHtml(sim, 40); if ((force || r !== radioCache) && !held(radioCol)) { radioCol.innerHTML = r; radioCache = r; } }
-  else if (radioCache) { radioCol.innerHTML = ''; radioCache = ''; }
-  const i = (wide ? '' : radioHtml(sim)) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml() : vesselInfo() + (sim.landside ? truckTable() : '') + logHtml());
+  const i = radioHtml(sim) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml() : vesselInfo() + (sim.landside ? truckTable() : '') + logHtml());
   const tk = tickerHtml(sim);
   if (tk !== tickerCache && !held($('ticker'))) { $('ticker').innerHTML = tk; tickerCache = tk; }
   const pc = $('pc'), pi = $('pi');
