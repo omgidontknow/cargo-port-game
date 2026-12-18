@@ -55,8 +55,8 @@ export function step(w: World, cfg: RailConfig, speed = 1, dt = 1): StepOut {
     if (w.cranes[i].x < cfg.min - 1e-6 || w.cranes[i].x > cfg.max + 1e-6) gapBroken = `off rail STS${i + 1}@${w.cranes[i].x}`;
   }
   // A Working crane may gantry anywhere in its position, so its neighbours must keep G from the whole of it,
-  // unless it is still closing up behind a leader (R8) or the neighbour is moving away (then a move within the
-  // position just waits a moment for the gap, R1a).
+  // unless it is still closing up behind a leader (RR8) or the neighbour is moving away (then a move within the
+  // position just waits a moment for the gap, RR1a).
   w.cranes.forEach((c, i) => {
     const r = { next: decided[i] };
     if (orders[i].state !== 'working' || !r.next || c.move?.kind === 'behind') return;

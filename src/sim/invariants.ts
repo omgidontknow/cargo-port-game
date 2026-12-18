@@ -101,7 +101,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (convoy ? b.target - a.target < CRANE_GAP - 0.01 : Math.min(b.x, b.target) - Math.max(a.x, a.target) < CRANE_GAP - 0.01) errs.push(`rail: ${a.name} and ${b.name} reserved moves overlap`);
   }
   // Fix 4 (RAIL_RULES §1): a crane that has started Working a position may gantry anywhere in it, so its neighbours keep
-  // G from the whole position (a crane still closing up behind a leader, R8, is exempt: R8 keeps it G back).
+  // G from the whole position (a crane still closing up behind a leader, RR8, is exempt: RR8 keeps it G back).
   sim.cranes.forEach((cr, i) => {
     if (!cr.railPos || cr.railMove?.kind === 'behind') return;
     const nx = sim.railView(cr).next;
@@ -161,7 +161,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     if (!stuck) { stuckAt.delete(cr.id); continue; }
     if (!stuckAt.has(cr.id)) stuckAt.set(cr.id, sim.t);
     const f = sim.t - stuckAt.get(cr.id)!;
-    if (f > 15 * 60) errs.push(`rail: ${cr.name} waiting its turn ${(f / 60).toFixed(0)} min with nothing broken down, working or moving in its way (${o.granted ? 'granted' : 'not granted'}${o.reason ? `, reason ${o.reason.k}` : ''}: R4/R5)`);
+    if (f > 15 * 60) errs.push(`rail: ${cr.name} waiting its turn ${(f / 60).toFixed(0)} min with nothing broken down, working or moving in its way (${o.granted ? 'granted' : 'not granted'}${o.reason ? `, reason ${o.reason.k}` : ''}: RR4/RR5)`);
   }
   // A ship only finishes when all its work is done (overnight audit): no work instruction of the call still open once
   // it is lashing up to sail.
@@ -174,7 +174,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // from the stall and blocked checks, which treat a broken-down crane as a real reason to wait.
   for (const cr of sim.cranes) if (cr.downUntil >= 0 && sim.t > cr.downUntil + 60) errs.push(`${cr.name}: breakdown should have ended ${((sim.t - cr.downUntil) / 60).toFixed(0)} min ago`);
   // G5 (RAIL_RULES): no crane ever asks for a position the rail can't give it.
-  sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (R5a)`); });
+  sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (RR5a)`); });
   // Split (step B): every bay is within the crane's reach on the rail. (Any order of bays is allowed; that cranes
   // never wait for each other for good is the rail check above: cranes take turns, see src/sim/quay/rail.ts.)
   const sc = sim.calls[sim.activeCall];

@@ -58,16 +58,16 @@ describe('rail rules: test cases', () => {
     // STS2 works bay 150, then 145. STS3 (earlier T) wants 160: STS2 must be ≤ 140.
     const w = mkWorld([{ x: 30 }, { x: 150, queue: [[150, 150, 150, 10], [145, 145, 145, 10]] }, { x: 250, queue: [[160, 160, 160, 30]] }]);
     w.cranes[2].T = -1;
-    expect(decide(w)[2].granted).toBe(true); // STS2 Working in the way: it finishes first (R7)
+    expect(decide(w)[2].granted).toBe(true); // STS2 Working in the way: it finishes first (RR7)
     while (w.cranes[1].queue.length === 2) step(w, CFG);
     const tFinish = w.t;
     const o = decide(w);
     expect(o[1].reservedBy).toBe(2);
-    expect(o[1].T).toBe(tFinish); // T set when reserved (R3)
+    expect(o[1].T).toBe(tFinish); // T set when reserved (RR3)
     // A later request by STS1 needing STS2 ≥ 145.
     step(w, CFG);
     w.cranes[0].queue.push({ lo: 125, hi: 125, x: 125, work: 10 });
-    expect(decide(w)[0].reason).toEqual({ k: 'first', by: 2 }); // STS2 is reserved for STS3 (R5.3)
+    expect(decide(w)[0].reason).toEqual({ k: 'first', by: 2 }); // STS2 is reserved for STS3 (RR5.3)
     untilWorking(w, 2);
     const o2 = decide(w);
     expect(o2[1].granted).toBe(true); // STS2's earlier T goes first
@@ -163,7 +163,7 @@ describe('rail rules: test cases', () => {
     expect(o[2].reservedBy).toBe(1);
     expect(o[0].move?.to).toBe(80);
     expect(o[2].move?.to).toBe(139); // finishes its move first
-    // (A constructed state: R1b would not have let STS3 start that move, so it isn't run on.)
+    // (A constructed state: RR1b would not have let STS3 start that move, so it isn't run on.)
   });
 
   it('TC12: setting off behind a moving crane only if its position ends G beyond', () => {
@@ -182,7 +182,7 @@ describe('rail rules: test cases', () => {
     const o2 = decide(w2);
     expect(o2[0].move).toBeNull();
     expect(o2[0].reason).toEqual({ k: 'pass', by: 1 });
-    // With R8 off: waits as well, then gets there.
+    // With RR8 off: waits as well, then gets there.
     const w3 = mk(200);
     expect(decide(w3, { ...CFG, behind: false })[0].move).toBeNull();
     runOut(w3, { ...CFG, behind: false });
@@ -208,7 +208,7 @@ describe('rail rules: test cases', () => {
   });
 });
 
-/** A random world that respects R5a: each crane's positions lie in its work range; cranes start G apart. */
+/** A random world that respects RR5a: each crane's positions lie in its work range; cranes start G apart. */
 function randomWorld(rng: RNG, n: number, cfg: RailConfig, maxQ: number): World {
   const xs: number[] = [];
   for (let i = 0; i < n; i++) {

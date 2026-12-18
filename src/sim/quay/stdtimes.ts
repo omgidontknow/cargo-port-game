@@ -45,7 +45,7 @@ export class StdTimes {
   nOwn: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
 
   /**
-   * Waiting per move, per crane working at the time (R6 forecast fix): cranes working together share the tractors and
+   * Waiting per move, per crane working at the time (rail rework R6 forecast fix): cranes working together share the tractors and
    * the yard, so a move's wait grows with how many cranes are working. The forecast multiplies this back up by the
    * cranes it expects working at that point (SIMPLIFIED, A-036: waits taken as proportional to cranes working).
    */

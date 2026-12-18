@@ -116,7 +116,7 @@ export class ShipPlanSystem {
     if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
     if (!dst.active) return `${dst.name} is not working this ship`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
-    // R5a (REAL): the cranes beyond it must still fit on the rail between it and the rail end.
+    // RR5a (REAL): the cranes beyond it must still fit on the rail between it and the rail end.
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), n = this.cranes.length;
     if (!canWork(dst.id, n, { lo: Math.min(...xs), hi: Math.max(...xs) }, RAIL_CFG)) {
       const east = Math.max(...xs) > (RAIL_MIN + RAIL_MAX) / 2;

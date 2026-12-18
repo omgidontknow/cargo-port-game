@@ -9,7 +9,7 @@ A seed run is one scenario, one seed and a set number of game hours. The checks 
 - **Yard:** no stack above its maximum tier.
 - **Stands:** an occupied stand is booked by the vehicle standing on it.
 
-## 2. Every tick: crane rail rules (docs/rail rules, R1–R5)
+## 2. Every tick: crane rail rules (`docs/plans/RAIL_RULES.md`, RR1–RR9)
 - Cranes are never closer than the crane gap, and their reserved moves never overlap.
 - No crane sits within the gap of another crane's working bay position ("fix 4").
 - **Mutual wait:** two cranes waiting for each other for over 2 min fails.
@@ -17,7 +17,7 @@ A seed run is one scenario, one seed and a set number of game hours. The checks 
 - **Early warning:** a crane waiting its turn over 15 min fails if no crane in its chain is broken down, working or moving.
 - No crane asks for a position beyond the rail's reach. The split never gives a crane a position it can't reach.
 
-## 3. Every tick: quay road rules (R6)
+## 3. Every tick: quay road rules (`docs/plans/TRACTOR_RULES.md`, TR1–TR11; built in rail rework R6)
 - **Queue room:** at every berth, each bay must leave room for 3 tractors queued in the crane lane (3 × 17.5 m + 2 × 1.5 m gaps). Computed from the rule and the tractor size, not hard-coded.
 - **Safe spot:** a tractor bound for a crane may not wait ≥ 2 min on the shared road (outside the crane lanes and pool stands) behind another tractor for the same crane.
 

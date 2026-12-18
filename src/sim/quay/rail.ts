@@ -3,10 +3,10 @@
  *
  * Pure and deterministic: no sim, no DOM, no clock. Given every crane's place, next position, stop state, move in
  * progress and request time T, it says what each crane does this tick. The caller moves cranes (with its own speeds)
- * and carries forward only T and the moves in progress (R3). The sim and the forecast both use it, so they can never
+ * and carries forward only T and the moves in progress (RR3). The sim and the forecast both use it, so they can never
  * disagree about the rail again.
  *
- * Rule references (R1a, R5.2, …) point at the rules doc.
+ * Rule references (RR1a, RR5.2, …) point at the rules doc.
  */
 
 export interface RailConfig {
@@ -15,15 +15,15 @@ export interface RailConfig {
   /** Rail ends (crane centre limits, m). */
   min: number;
   max: number;
-  /** R8: may a crane set off behind a neighbour moving the same way to its own position? */
+  /** RR8: may a crane set off behind a neighbour moving the same way to its own position? */
   behind: boolean;
   /**
    * The four fixes found by the tests and the soak (RAIL_RULES §8, agreed 2026-12-17): on by default. `false` gives the first
    * frozen text (kept to prove each fix is needed); a list turns on only those.
-   *  1. R5.3: a request whose claim (stretch and move-aside paths) comes within G of an earlier claim waits;
-   *  2. R6 exception: a reserved crane goes to its own position only if it may start that move now;
-   *  3. R5: a crane moving aside counts where it stands, not where it is going, so it stays reserved until clear;
-   *  4. §1/R1b: a crane starts Working a position only once its neighbours are G clear of the whole position (it may
+   *  1. RR5.3: a request whose claim (stretch and move-aside paths) comes within G of an earlier claim waits;
+   *  2. RR6 exception: a reserved crane goes to its own position only if it may start that move now;
+   *  3. RR5: a crane moving aside counts where it stands, not where it is going, so it stays reserved until clear;
+   *  4. §1/RR1b: a crane starts Working a position only once its neighbours are G clear of the whole position (it may
    *     gantry anywhere in it); until then it is Free with a request. It sets off for its position only when the
    *     whole position is clear too.
    */
@@ -35,7 +35,7 @@ export type Stop = 'broken' | 'held' | 'absent';
 /** A ship position: the rail interval a crane works it from, and where the crane goes to start (its first job's bay). */
 export interface RailPos { lo: number; hi: number; x: number }
 
-/** A move in progress. 'own': to its next position; 'aside': moving aside (R6); 'behind': own, behind `lead` (R8). */
+/** A move in progress. 'own': to its next position; 'aside': moving aside (RR6); 'behind': own, behind `lead` (RR8). */
 export interface RailMove { to: number; kind: 'own' | 'aside' | 'behind'; lead: number }
 
 export interface RailCrane {
@@ -45,7 +45,7 @@ export interface RailCrane {
   /** Broken down, held or not on the quay yet (applies between moves only: a Moving crane finishes first). */
   stop: Stop | null;
   move: RailMove | null;
-  /** Request time (R3), carried by the caller. */
+  /** Request time (RR3), carried by the caller. */
   T: number | null;
   /** Fix 4: it was Working this same position at the last decision (the caller carries it). */
   started?: boolean;
@@ -54,21 +54,21 @@ export interface RailCrane {
 export type RailState = 'stopped' | 'working' | 'moving' | 'free';
 
 export type RailReason =
-  | { k: 'stopped'; by: number; why: Stop } // R5.2: a Stopped crane in the way
-  | { k: 'first'; by: number } // R5.1 / R5.3: an earlier request goes first
-  | { k: 'finish'; by: number } // R7: a Working crane in the way
-  | { k: 'pass'; by: number } // R1b: a Moving crane
-  | { k: 'aside'; for: number } // R6: moving aside (or about to)
-  | { k: 'impossible' }; // R5a: must never happen (G5)
+  | { k: 'stopped'; by: number; why: Stop } // RR5.2: a Stopped crane in the way
+  | { k: 'first'; by: number } // RR5.1 / RR5.3: an earlier request goes first
+  | { k: 'finish'; by: number } // RR7: a Working crane in the way
+  | { k: 'pass'; by: number } // RR1b: a Moving crane
+  | { k: 'aside'; for: number } // RR6: moving aside (or about to)
+  | { k: 'impossible' }; // RR5a: must never happen (G5)
 
 export interface RailOrder {
   state: RailState;
-  /** T for next tick (R3). */
+  /** T for next tick (RR3). */
   T: number | null;
   /** The move to make (or carry on with) this tick; null: stand. */
   move: RailMove | null;
   reason: RailReason | null;
-  /** This crane's request was granted this tick (R5.4). */
+  /** This crane's request was granted this tick (RR5.4). */
   granted: boolean;
   /** The crane whose request reserved this one this tick (-1: none). */
   reservedBy: number;
@@ -100,14 +100,14 @@ function spanOf(c: RailCrane, s: RailState): Span {
 function stretchOf(c: RailCrane): Span { return { lo: Math.min(c.x, c.next!.lo), hi: Math.max(c.x, c.next!.hi) }; }
 
 /**
- * R5a: the range of rail positions crane k (0-based, of n) can ever work, so that all its neighbours fit either side.
+ * RR5a: the range of rail positions crane k (0-based, of n) can ever work, so that all its neighbours fit either side.
  * A position outside it can't be given to that crane.
  */
 export function workRange(k: number, n: number, cfg: RailConfig): Span {
   return { lo: cfg.min + k * cfg.gap, hi: cfg.max - (n - 1 - k) * cfg.gap };
 }
 
-/** Can crane k work position p at all (R5a)? */
+/** Can crane k work position p at all (RR5a)? */
 export function canWork(k: number, n: number, p: { lo: number; hi: number }, cfg: RailConfig): boolean {
   const r = workRange(k, n, cfg);
   return p.lo >= r.lo - EPS && p.hi <= r.hi + EPS;
@@ -119,7 +119,7 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
   const fix = (k: number) => cfg.fixes === undefined || cfg.fixes === true || (Array.isArray(cfg.fixes) && cfg.fixes.includes(k));
   const st = cs.map(railState);
   if (fix(4)) {
-    // Fix 4: not yet started a position its neighbours are within G of: Free, with a request (R2), until they clear.
+    // Fix 4: not yet started a position its neighbours are within G of: Free, with a request (RR2), until they clear.
     // Neighbours as they stand: a neighbour that has not started its own position counts where it is.
     const span0 = cs.map((c, i) => (st[i] === 'working' && !c.started ? { lo: Math.min(c.x, c.move?.to ?? c.x), hi: Math.max(c.x, c.move?.to ?? c.x) } : spanOf(c, st[i])));
     cs.forEach((c, i) => {
@@ -129,23 +129,23 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
     });
   }
   const orders: RailOrder[] = cs.map((c, i) => ({ state: st[i], T: c.T, move: null, reason: null, granted: false, reservedBy: -1 }));
-  const hasReq = (i: number) => !!cs[i].next && st[i] !== 'working' && st[i] !== 'stopped'; // R2
+  const hasReq = (i: number) => !!cs[i].next && st[i] !== 'working' && st[i] !== 'stopped'; // RR2
 
-  // R3: clear on Working or an empty queue; set on a first request. (Set on reservation below.)
+  // RR3: clear on Working or an empty queue; set on a first request. (Set on reservation below.)
   for (let i = 0; i < n; i++) {
     if (st[i] === 'working' || !cs[i].next) orders[i].T = null;
     else if (orders[i].T === null && hasReq(i)) orders[i].T = t;
   }
 
-  // R4: requests, earliest T first, ties to the lower crane number.
+  // RR4: requests, earliest T first, ties to the lower crane number.
   const reqs = cs.map((_, i) => i).filter(hasReq).sort((a, b) => orders[a].T! - orders[b].T! || a - b);
 
   const reservedBy = cs.map(() => -1);
   const spot = cs.map(() => NaN);
   const granted = new Set<number>();
-  /** Claimed areas (R5.4) with their owner. */
+  /** Claimed areas (RR5.4) with their owner. */
   const claims: { lo: number; hi: number; owner: number; stretch: boolean }[] = [];
-  /** R8's condition: may c set off for `to` (own position `own`) behind neighbour ln, Moving the same way to its own? */
+  /** RR8's condition: may c set off for `to` (own position `own`) behind neighbour ln, Moving the same way to its own? */
   const leads = (c: number, ln: number, to: number, own: RailPos | null): boolean => {
     const dir = Math.sign(to - cs[c].x);
     if (!cfg.behind || !dir || ln !== c + dir || st[ln] !== 'moving') return false;
@@ -164,10 +164,10 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
 
   for (const c of reqs) {
     const o = orders[c];
-    // R5.1: itself reserved by an earlier request: its own request waits.
+    // RR5.1: itself reserved by an earlier request: its own request waits.
     if (reservedBy[c] >= 0) { o.reason = { k: 'first', by: reservedBy[c] }; continue; }
     const s = stretchOf(cs[c]);
-    // R5: cranes in the way, both sides, counting outward; required spots.
+    // RR5: cranes in the way, both sides, counting outward; required spots.
     const way: { d: number; req: number }[] = [];
     let impossible = false;
     for (let k = 1; c + k < n; k++) {
@@ -178,27 +178,27 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
       const req = s.lo - k * G;
       if (endHi(c - k) > req + EPS) { way.push({ d: c - k, req }); if (req < cfg.min - EPS) impossible = true; }
     }
-    if (impossible) { o.reason = { k: 'impossible' }; continue; } // R5a: never (G5)
-    // R5.2: a Stopped crane in the way blocks it; nothing reserved or claimed.
+    if (impossible) { o.reason = { k: 'impossible' }; continue; } // RR5a: never (G5)
+    // RR5.2: a Stopped crane in the way blocks it; nothing reserved or claimed.
     const stop = way.find(({ d }) => st[d] === 'stopped');
     if (stop) { o.reason = { k: 'stopped', by: stop.d, why: cs[stop.d].stop! }; continue; }
-    // R5.3: a crane in the way already reserved by an earlier request: wait.
+    // RR5.3: a crane in the way already reserved by an earlier request: wait.
     const taken = way.find(({ d }) => reservedBy[d] >= 0);
     if (taken) { o.reason = { k: 'first', by: reservedBy[taken.d] >= 0 ? reservedBy[taken.d] : taken.d }; continue; }
     if (fix(1)) {
       // Fix 1: its claim (stretch and move-aside paths) must keep G from every earlier claim.
       const mine: Span[] = [s, ...way.map(({ d, req }) => ({ lo: Math.min(cs[d].x, req), hi: Math.max(cs[d].x, req) }))];
-      // Except the stretch of the neighbour it may set off behind (R8): that crane is leaving it.
+      // Except the stretch of the neighbour it may set off behind (RR8): that crane is leaving it.
       const clash = claims.find((cl) => mine.some((m) => dist(m, cl) < G - EPS) && !(cl.stretch && leads(c, cl.owner, cs[c].next!.x, cs[c].next)));
       if (clash) { o.reason = st[clash.owner] === 'moving' ? { k: 'pass', by: clash.owner } : { k: 'first', by: clash.owner }; continue; }
     }
-    // R5.4: granted. Claim the stretch and the move-aside paths; reserve the cranes in the way.
+    // RR5.4: granted. Claim the stretch and the move-aside paths; reserve the cranes in the way.
     granted.add(c); o.granted = true;
     claims.push({ lo: s.lo, hi: s.hi, owner: c, stretch: true });
     for (const { d, req } of way) {
       reservedBy[d] = c; spot[d] = req;
       claims.push({ lo: Math.min(cs[d].x, req), hi: Math.max(cs[d].x, req), owner: c, stretch: false });
-      // R3: a crane with work, reserved, gets its T now if it has none.
+      // RR3: a crane with work, reserved, gets its T now if it has none.
       if (cs[d].next && st[d] !== 'working' && orders[d].T === null) orders[d].T = t;
     }
   }
@@ -206,7 +206,7 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
   // Spans as they stand; updated as moves start, so two cranes never start into each other.
   const span = cs.map((c, i) => spanOf(c, st[i]));
 
-  /** R1b: may crane i start a move to `to`? Moving away from something that is already close is always fine. */
+  /** RR1b: may crane i start a move to `to`? Moving away from something that is already close is always fine. */
   const blocker = (i: number, to: number, allowOwner: number, pos: RailPos | null = null): number => {
     // Fix 4: setting off for its own position, the whole position must be clear too (it is Working on arrival).
     const p: Span = pos && fix(4) ? { lo: Math.min(to, pos.lo), hi: Math.max(to, pos.hi) } : { lo: to, hi: to };
@@ -223,11 +223,11 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
     return -1;
   };
 
-  /** R8: may crane i set off for `to` behind its neighbour ahead, which alone refuses the move? */
+  /** RR8: may crane i set off for `to` behind its neighbour ahead, which alone refuses the move? */
   const behind = (i: number, to: number, allowOwner: number, own: RailPos | null): number => {
     const ln = i + Math.sign(to - cs[i].x);
     if (!leads(i, ln, to, own)) return -1;
-    // Only the leader may refuse it: check everything else as R1b does.
+    // Only the leader may refuse it: check everything else as RR1b does.
     const saved = span[ln];
     span[ln] = { lo: Infinity, hi: -Infinity };
     const other = blocker(i, to, allowOwner, own);
@@ -251,7 +251,7 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
     if (st[i] === 'working') { orders[i].move = m; continue; } // a short move within its own position
     if (st[i] !== 'moving') continue;
     if (m.kind === 'aside') {
-      // R6: the order lasts only while its request is granted and reserves this crane, to the same spot.
+      // RR6: the order lasts only while its request is granted and reserves this crane, to the same spot.
       if (reservedBy[i] >= 0 && Math.abs(spot[i] - m.to) < EPS) { orders[i].move = m; orders[i].reason = { k: 'aside', for: reservedBy[i] }; }
       else span[i] = { lo: cs[i].x, hi: cs[i].x }; // stops where it is
     } else orders[i].move = m; // own / behind: finishes its move (§1 Moving)
@@ -272,10 +272,10 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
     if (reservedBy[i] >= 0) {
       const g = reservedBy[i], to = spot[i], dir = Math.sign(to - cs[i].x);
       o.reason = { k: 'aside', for: g };
-      // R6 exception: its own position lies entirely at or beyond the required spot, that way: go there instead.
+      // RR6 exception: its own position lies entirely at or beyond the required spot, that way: go there instead.
       const nx = cs[i].next;
       let ownBeyond = !!nx && (dir > 0 ? nx.lo >= to - EPS : dir < 0 ? nx.hi <= to + EPS : false);
-      // Proposed fix 2: only if R1b (or R8) lets it start that move now; else it moves aside as ordered.
+      // Proposed fix 2: only if RR1b (or RR8) lets it start that move now; else it moves aside as ordered.
       if (ownBeyond && fix(2) && blocker(i, nx!.x, g, nx) >= 0 && behind(i, nx!.x, g, nx) < 0) ownBeyond = false;
       const dest = ownBeyond ? nx!.x : to;
       const kind: RailMove['kind'] = ownBeyond ? 'own' : 'aside';
@@ -288,13 +288,13 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
       }
       continue;
     }
-    // A granted request: go to its own position when R1b (or R8) allows.
+    // A granted request: go to its own position when RR1b (or RR8) allows.
     const nx = cs[i].next!;
     let b = blocker(i, nx.x, i, nx);
     if (b < 0) { start(i, { to: nx.x, kind: 'own', lead: -1 }); continue; }
     const ln = behind(i, nx.x, i, nx);
     if (ln >= 0) { start(i, { to: nx.x, kind: 'behind', lead: ln }); continue; }
-    // Name the root cause: a crane it reserved that can't start moving aside is itself held up by another (R9).
+    // Name the root cause: a crane it reserved that can't start moving aside is itself held up by another (RR9).
     for (let hop = 0; hop < n && reservedBy[b] === i && st[b] !== 'moving' && !orders[b].move && asideBlock[b] >= 0; hop++) b = asideBlock[b];
     o.reason = st[b] === 'stopped' ? { k: 'stopped', by: b, why: cs[b].stop! } : st[b] === 'working' ? { k: 'finish', by: b } : st[b] === 'moving' ? { k: 'pass', by: b } : reservedBy[b] === i ? { k: 'pass', by: b } : { k: 'first', by: b };
   }
@@ -304,7 +304,7 @@ export function railDecide(cs: RailCrane[], t: number, cfg: RailConfig): RailOrd
 
 /**
  * Advance one crane along its move by at most `step` metres (the caller's speed × dt), keeping G behind a leader
- * (R8). Returns the new x and whether the move is done. For the forecast and the tests; the sim has its own
+ * (RR8). Returns the new x and whether the move is done. For the forecast and the tests; the sim has its own
  * gantry profile but must respect the same limit.
  */
 export function railAdvance(cs: RailCrane[], i: number, m: RailMove, step: number, cfg: RailConfig): { x: number; done: boolean } {

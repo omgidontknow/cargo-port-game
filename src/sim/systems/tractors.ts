@@ -1,4 +1,4 @@
-/** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
+/** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (rail rework R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import type { Tractor, TractorLeg, WI } from '../types';
 import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAIR_FIXED, FAVOUR_WEIGHT, distribute } from './constants';

@@ -178,7 +178,7 @@ export class Traffic {
             if (hooks.beforeBox && hooks.beforeBox(v, c.cell)) { rerouted = true; break; }
             const may = hooks.mayEnterBox ? hooks.mayEnterBox(v, c.cell) : true;
             if (may !== true) {
-              // Refused: wait without keeping a place in the queue, so others may pass (soak-cranes seed 10, R6).
+              // Refused: wait without keeping a place in the queue, so others may pass (soak-cranes seed 10, rail rework R6).
               blocked = may; const qi = cell.queue.indexOf(v.id); if (qi >= 0) cell.queue.splice(qi, 1); break;
             }
             lastBoxEnd = c.s1;
