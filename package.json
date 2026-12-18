@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "soak": "vitest run --config vitest.soak.config.ts",
-    "check": "tsc --noEmit && vitest run && vite build",
+    "check": "tsc --noEmit && vitest run && vite build && node scripts/file-size.mjs",
     "check:full": "npm run check && vitest run --config vitest.soak.config.ts",
     "soak:quick": "vitest run --config vitest.quick.config.ts",
     "sweep": "vitest run --config vitest.sweep.config.ts"

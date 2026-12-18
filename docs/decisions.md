@@ -551,3 +551,11 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - The "blocked 3 h" check accepts a tractor waiting in its own crane's lane while that crane is stopped; the rail early warning and the stall check watch the crane.
 - 7 deep-sweep seeds (heavy fuzz; also failing on main) added to the regressions; all pass.
 
+## 2026-12-18: Overnight ("lights out"): sweep fixes, invariant audit, sim.ts split
+- **A hold takes effect between jobs, for the rail too**: a crane held part-way through a gantry move finishes the move and only then counts as stopped to the rail rules; a move inside its own position sets its target (sweep #1, seed 1003: a neighbour was sent into the position the held crane was still moving through).
+- **Safe-spot check** looks only at tractors whose job has been released from the holding area; before that a tractor is in ordinary yard traffic (seed 1012).
+- **Stall check**: a crane with no tractor because every tractor is queued for a crane stopped for a real reason counts as stopped too (seed 1003). The realism question behind it is BACKLOG #44, not decided.
+- **Invariant audit**: every rule in `docs/seed-criteria.md` has a test that must fail when the rule is broken. New: breakdown overrun, a ship finishing with jobs open; release waits are no longer exempt from "blocked 3 h"; finished cranes are no excuse for a stall.
+- **`sim.ts` split** into `src/sim/systems/` (ship plan, cranes, tractors, transfer points, reach stackers, constants). Methods moved verbatim as `this: Sim` methods of small classes and installed on `Sim.prototype` (interface merging keeps the types), so every call site is unchanged. `private` dropped from Sim's members (the systems use them; views still never mutate state, by rule). Proven by identical fingerprints over every scenario × 2 seeds × fuzz on/off, sampled every hour of 10 h.
+- **Guards**: `tests/boundaries.test.ts` (no view, input, game, DOM, wall clock, `Math.random` or env in `src/sim`); a file-size review prompt at the end of `npm run check` (warns over 500 lines unless `docs/file-size-reviewed.md` lists the file; never fails).
+

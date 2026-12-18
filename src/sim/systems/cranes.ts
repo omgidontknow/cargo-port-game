@@ -1,0 +1,310 @@
+/** STS cranes: the crane step, the rail glue (orders, moves aside, gantry moves) and crane programs. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
+import EQ from '../../data/equipment.json';
+import { formatContainerNumber } from '../iso6346';
+import { Program, Action, trapTime, trapFrac } from '../program';
+import { baysAt, posLabel, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from '../vessel';
+import type { VesselCall, WI } from '../types';
+import { railDecide, type RailCrane, type RailMove } from '../quay/rail';
+import { V, DT, ewma, CLOSE_UP, RAIL_CFG, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP } from './constants';
+import type { Sim, Crane } from '../sim';
+
+export class CraneSystem {
+  stepCrane(this: Sim, cr: Crane): void {
+    const call = this.calls[this.activeCall];
+    if (!cr.active && cr.joinAt >= 0 && this.t >= cr.joinAt - 1e-9 && call?.status === 'working') this.joinCrane(cr);
+    for (const b of this.pendingBreaks) if (b.crane === cr.id && this.t >= b.at - 1e-9) { cr.breakPending = b.minutes; b.at = Infinity; }
+    if (!cr.program) {
+      cr.target = cr.x; cr.railWait = null;
+      if (cr.breakPending > 0) {
+        // Breaks down between moves (SIMPLIFIED: never with a box in the spreader). The engineer's guess is not the truth.
+        cr.downUntil = this.t + cr.breakPending * 60;
+        cr.downGuess = this.t + cr.breakPending * 60 * (0.7 + 0.6 * this.rngOps.next());
+        cr.breakPending = 0;
+        this.log('crane', `${cr.name} broken down: engineer expects about ${Math.max(5, Math.round((cr.downGuess - this.t) / 300) * 5)} min`);
+        if (this.cranes.length > 1) this.splitDue.push({ why: 'down', crane: cr.id });
+      }
+      if (cr.downUntil >= 0) {
+        if (this.t < cr.downUntil - 1e-9) { cr.waitReason = 'broken down'; this.kpi.craneDown += DT; cr.stats.down += DT; return; }
+        cr.downUntil = -1; cr.downGuess = -1;
+        this.log('crane', `${cr.name} repaired, back in service`);
+        if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
+      }
+      if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
+      if (cr.held) { this.kpi.craneHeld += DT; cr.waitReason = 'held by controller'; return; }
+      const wi = this.wis[cr.seq[cr.seqIdx]];
+      cr.wi = wi.id;
+      wi.status = 'ACTIVE';
+      cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
+      cr.program = this.craneProgram(call, wi, cr);
+      cr.handled = false;
+    }
+    const r = cr.program.step(DT);
+    if (cr.load !== null && !cr.yielding) cr.handled = true;
+    cr.waitReason = r.reason;
+    if (r.waited > 0) {
+      if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
+      if (cr.yielding || r.reason === CLOSE_UP) { /* moving aside, or closing up in a convoy: not a wait of the ship's */ }
+      else if (r.reason === YARD_WAIT) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
+      else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
+      else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; }
+    } else this.lastProgressT = this.t;
+    if (cr.program.done) {
+      cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1; cr.railMove = null;
+      if (cr.yielding) cr.yielding = false;
+      else {
+        if (cr.wi >= 0) {
+          const busy = this.cranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
+          this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail, busy);
+          const own = this.t - cr.wiStart - cr.wiWait;
+          if (own > 0) this.cycleAvg[cr.id] = ewma(this.cycleAvg[cr.id] ?? this.cycleGuess(), own);
+        }
+        cr.wi = -1; cr.seqIdx++;
+      }
+    }
+  }
+
+  /** Along-quay extent of the bay position a work instruction is in (both bays of a 20' pair). */
+  posExtent(this: Sim, wi: WI): { lo: number; hi: number } {
+    const call = this.calls[wi.call];
+    const xs = baysAt(call, call.bays[wi.bay].pos).map((b) => call.berthX + call.bays[b].dx);
+    return { lo: Math.min(...xs), hi: Math.max(...xs) };
+  }
+
+  /** What the rail rules see of a crane: where it is, its next position, whether it can move, its move, its T. */
+  railView(this: Sim, cr: Crane): RailCrane {
+    const call = this.calls[this.activeCall];
+    let next: RailCrane['next'] = null;
+    if (call && call.status === 'working' && cr.active) {
+      const id = cr.wi >= 0 && !cr.yielding ? cr.wi : cr.seqIdx < cr.seq.length ? cr.seq[cr.seqIdx] : -1;
+      if (id >= 0) {
+        const wi = this.wis[id], e = this.posExtent(wi);
+        next = { lo: e.lo, hi: e.hi, x: call.berthX + call.bays[wi.bay].dx };
+      }
+    }
+    // Not here yet: a crane due to join this ship (TC8). A crane not working this ship at all is idle, and can be moved aside.
+    // A hold takes effect between jobs: a held crane still gantrying inside its position finishes that move first, so
+    // it isn't stopped yet (sweep #1, seed 1003: the neighbour was sent into the position it was moving through).
+    const gantrying = !!cr.program && !cr.yielding && (Math.abs(cr.target - cr.x) > 1e-6 || !!cr.railMove);
+    const stop = cr.downUntil >= 0 ? 'broken' : cr.held && !gantrying ? 'held' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
+    return { x: cr.x, next, stop, move: cr.railMove, T: cr.railT, started: !!next && cr.railPos === `${next.lo}|${next.hi}` };
+  }
+
+  /**
+   * Cranes on one rail (RAIL_RULES.md): once a tick the rail rules decide who may move. A crane ordered aside gets a
+   * move-aside program; one whose order is withdrawn stops where it is (R6). A crane's own gantry waits for its order
+   * (railGo). REAL: cranes never pass and keep a portal's width apart; SIMPLIFIED: the turn-taking (A-035).
+   */
+  railTick(this: Sim): void {
+    const views = this.cranes.map((c) => this.railView(c));
+    const orders = railDecide(views, this.t, RAIL_CFG);
+    this.railOrders = orders;
+    for (const cr of this.cranes) {
+      const o = orders[cr.id], nx = views[cr.id].next;
+      cr.railT = o.T;
+      cr.railPos = o.state === 'working' && nx ? `${nx.lo}|${nx.hi}` : null;
+      if (cr.yielding && cr.railMove && !o.move) {
+        // R6: the request it moved aside for is gone or Working: it stops where it is.
+        cr.program = null; cr.yielding = false; cr.railMove = null; cr.target = cr.x; cr.convoy = -1;
+      }
+      // Not part-way through a move: once its box is handled the job must finish, or it would be done twice (seed 150:
+      // aside after the box was landed, the job restarted and waited for a tractor forever). Asked again next tick.
+      const midMove = cr.wi >= 0 && !!cr.program && !!cr.handled;
+      if (o.move?.kind === 'aside' && !cr.railMove && cr.load === null && !midMove) this.moveAside(cr, o.move);
+      const r = o.reason;
+      cr.railWait = r && r.k !== 'aside' && r.k !== 'impossible' && cr.program && !cr.railMove ? { by: r.by, lo: cr.x, hi: cr.x, since: o.T ?? this.t } : null;
+    }
+  }
+
+  /** Why a crane is held on the rail (R9), for its wait reason. */
+  railReason(this: Sim, cr: Crane): string {
+    const r = this.railOrders[cr.id]?.reason;
+    if (!r) return 'waiting for the rail';
+    if (r.k === 'impossible') return 'can\'t reach its bay: the rail ends';
+    if (r.k === 'aside') return `moving aside for ${this.cranes[r.for].name}`;
+    const by = this.cranes[r.by];
+    if (r.k === 'stopped') return `waiting for ${by.name}: ${r.why === 'broken' ? 'broken down' : r.why === 'held' ? 'held' : 'not here yet'}`;
+    if (r.k === 'first') return `${by.name} goes first`;
+    if (r.k === 'pass') return `waiting for ${by.name} to pass`;
+    const w = by.wi >= 0 ? this.wis[by.wi] : by.seqIdx < by.seq.length ? this.wis[by.seq[by.seqIdx]] : null;
+    const call = this.calls[this.activeCall];
+    return w && call ? `waiting for ${by.name} to finish bay ${String(call.bays[w.bay].bayNo).padStart(2, '0')}` : `waiting for ${by.name} to finish`;
+  }
+
+  /** May the crane start its own gantry to x now? Only on the rail rules' order (R1b, R5, R8). */
+  railGo(this: Sim, cr: Crane, x: number): boolean {
+    const m = this.railOrders[cr.id]?.move;
+    if (!m || m.kind === 'aside' || Math.abs(m.to - x) > 0.01) return false;
+    cr.railMove = m; cr.convoy = m.lead; cr.target = x; cr.railWait = null;
+    return true;
+  }
+
+  /** R6: a move-aside order. Replaces whatever the crane was about to do (it isn't working a position). */
+  moveAside(this: Sim, cr: Crane, m: RailMove): void {
+    const acts: Action[] = [];
+    if (cr.hoistZ < Z_CLEAR - 0.01) {
+      const from = cr.hoistZ, d = Z_CLEAR - from, v = V(EQ.sts.hoistSpeedEmpty), a = V(EQ.sts.hoistAccel);
+      acts.push({ label: 'hoist to clearance', dur: trapTime(d, v, a), update: (f) => { cr.hoistZ = from + d * trapFrac(f, d, v, a); } });
+    }
+    const o = this.railOrders[cr.id].reason;
+    this.gantryMove(cr, acts, cr.x, m.to, `move aside for ${o?.k === 'aside' ? this.cranes[o.for].name : 'a neighbour'}`);
+    cr.program = new Program(acts);
+    cr.railMove = m; cr.convoy = m.lead; cr.target = m.to;
+    cr.yielding = true; cr.yieldTo = m.to; cr.wi = -1;
+  }
+
+  /**
+   * The gantry move to x. With other cranes it waits for the rail's order first; a move inside its position goes as
+   * soon as the crane is Working there (its neighbours are clear of the whole position: fix 4).
+   */
+  gantryActs(this: Sim, cr: Crane, acts: Action[], from: number, to: number, label: string, wi?: WI): void {
+    const e = wi ? this.posExtent(wi) : null;
+    const within = !!e && from >= e.lo - 0.01 && from <= e.hi + 0.01 && to >= e.lo - 0.01 && to <= e.hi + 0.01;
+    if (this.cranes.length > 1) {
+      const sim = this;
+      acts.push({ label: 'wait for rail', dur: 0, get waitReason() { return sim.railReason(cr); }, until: () => (within && this.railOrders[cr.id]?.state === 'working' && this.moveWithin(cr, to)) || this.railGo(cr, to) });
+    }
+    this.gantryMove(cr, acts, from, to, label);
+  }
+
+  /** A move inside its own position (fix 4): no rail order needed, but its target is where it is going (sweep #1, seed 1003). */
+  moveWithin(this: Sim, cr: Crane, to: number): boolean { cr.target = to; return true; }
+
+  /** Gantrying from → to; behind a leader (R8) it never closes inside the gap, then closes up once the leader has gone on. */
+  gantryMove(this: Sim, cr: Crane, acts: Action[], from: number, to: number, label: string): void {
+    const d = to - from, v = V(EQ.sts.gantrySpeed);
+    const behind = (nx: number) => { if (cr.convoy < 0) return nx; const l = this.cranes[cr.convoy]; return d > 0 ? Math.min(nx, Math.max(cr.x, l.x - CRANE_GAP)) : Math.max(nx, Math.min(cr.x, l.x + CRANE_GAP)); };
+    acts.push({ label, dur: trapTime(d, v, 0.2), update: (f) => { cr.x = behind(from + d * trapFrac(f, d, v, 0.2)); } });
+    acts.push({ label: 'close up', dur: 0, waitReason: CLOSE_UP, until: () => {
+      if (cr.convoy >= 0 && Math.abs(cr.x - to) > 1e-6) { cr.x = behind(cr.x + Math.sign(to - cr.x) * Math.min(Math.abs(to - cr.x), v * DT)); if (Math.abs(cr.x - to) > 1e-6) return false; }
+      cr.x = to; cr.convoy = -1; cr.railMove = null; cr.target = to;
+      return true;
+    } });
+  }
+
+  craneProgram(this: Sim, call: VesselCall, wi: WI, cr: Crane): Program {
+    const E = EQ.sts;
+    const acts: Action[] = [];
+    const bay = call.bays[wi.bay];
+    const bx = call.x + bay.dx;
+    const laneY = cr.laneY;
+    let y = cr.trolleyY, z = cr.hoistZ, x = cr.x;
+    const hoist = (to: number, loaded: boolean, label: string, extra: Partial<Action> = {}) => {
+      const from = z, d = to - from, v = loaded ? V(E.hoistSpeedLoaded) : V(E.hoistSpeedEmpty), a = V(E.hoistAccel);
+      acts.push({ label, dur: trapTime(d, v, a), update: (f) => { cr.hoistZ = from + d * trapFrac(f, d, v, a); }, ...extra });
+      z = to;
+    };
+    const trolley = (to: number, label: string) => {
+      const from = y, d = to - from, v = V(E.trolleySpeed), a = V(E.trolleyAccel);
+      acts.push({ label, dur: trapTime(d, v, a), update: (f) => { cr.trolleyY = from + d * trapFrac(f, d, v, a); } });
+      y = to;
+    };
+    if (z < Z_CLEAR - 0.01) hoist(Z_CLEAR, cr.load !== null, 'hoist to clearance');
+    if (Math.abs(x - bx) > 0.01) {
+      const bayNo = String(bay.bayNo).padStart(2, '0');
+      this.gantryActs(cr, acts, x, bx, `gantry to bay ${bayNo}`, wi);
+      x = bx;
+    }
+    const instant = this.scenario.instantLandside;
+    const tractorReady = (): boolean => {
+      if (instant) return true;
+      if (wi.tractor < 0) return false;
+      const t = this.tractors[wi.tractor];
+      return t.leg === 'atCrane' && t.wi === wi.id;
+    };
+    if (wi.kind === 'DSCH') {
+      const st = wi.deck ? bay.deck[wi.row] : bay.hold[wi.row];
+      trolley(rowY(wi.deck ? call.deckRows[wi.row] : call.holdRows[wi.row]), 'trolley out');
+      hoist(slotBaseZ(wi.deck, wi.tier), false, 'lower to box');
+      acts.push({ label: 'spot & lock', dur: V(E.spotShipSeconds) * this.spread() + V(E.lockSeconds), onEnd: () => {
+        if (!wi.deck && bay.hatch !== 'apron') throw new Error('discharging hold with hatch cover on');
+        const id = st[st.length - 1];
+        if (id !== wi.container || st.length - 1 !== wi.tier) throw new Error(`DSCH ${wi.from}: box not on top`);
+        st.pop();
+        cr.load = id;
+        this.containers.get(id)!.loc = { k: 'sts', id: cr.id };
+      } });
+      hoist(Z_CLEAR, true, 'hoist');
+      trolley(laneY, 'trolley in');
+      acts.push({ label: 'wait for tractor', dur: 0, waitReason: 'waiting for tractor', until: () => tractorReady() });
+      acts.push({ label: 'wait for yard', dur: 0, waitReason: YARD_WAIT, until: () => instant || this.dropSlot(this.tractors[wi.tractor]) });
+      hoist(Z_CHASSIS, true, 'lower to chassis');
+      acts.push({ label: 'land & unlock', dur: V(E.spotLaneSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
+        const id = cr.load!;
+        cr.load = null;
+        this.countMove(call, wi, cr);
+        if (instant) { this.depart(id); return; }
+        const t = this.tractors[wi.tractor];
+        t.load = id;
+        this.containers.get(id)!.loc = { k: 'tractor', id: t.id };
+      } });
+      hoist(Z_CLEAR, false, 'hoist empty', { onStart: () => { if (!instant) this.tractorLeavesCraneLaden(this.tractors[wi.tractor], wi); } });
+    } else if (wi.kind === 'LOAD') {
+      const st = wi.deck ? bay.deck[wi.row] : bay.hold[wi.row];
+      trolley(laneY, 'trolley to lane');
+      acts.push({ label: 'wait for tractor', dur: 0, waitReason: 'waiting for tractor', until: () => tractorReady() });
+      hoist(Z_CHASSIS, false, 'lower to chassis');
+      acts.push({ label: 'spot & lock', dur: V(E.spotLaneSeconds) * this.spread() + V(E.lockSeconds), onEnd: () => {
+        let id: string;
+        if (instant) {
+          const c = this.newContainer('EXP', call.id, call.line, 'SALTHOLM');
+          id = c.id;
+        } else {
+          const t = this.tractors[wi.tractor];
+          id = t.load!;
+          t.load = null;
+        }
+        cr.load = id;
+        wi.container = id;
+        this.containers.get(id)!.loc = { k: 'sts', id: cr.id };
+      } });
+      hoist(Z_CLEAR, true, 'hoist', { onStart: () => { if (!instant) this.tractorFreedAtCrane(this.tractors[wi.tractor], wi); } });
+      trolley(rowY(wi.deck ? call.deckRows[wi.row] : call.holdRows[wi.row]), 'trolley out');
+      hoist(slotBaseZ(wi.deck, wi.tier), true, 'lower into cell');
+      acts.push({ label: 'spot & unlock', dur: V(E.spotShipSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
+        if (!wi.deck && bay.hatch !== 'apron') throw new Error('loading hold with hatch cover on');
+        if (wi.deck && bay.hatch !== 'closed') throw new Error('loading deck with hatch cover off');
+        if (st.length !== wi.tier) throw new Error(`LOAD ${wi.to}: floating box`);
+        const id = cr.load!;
+        st.push(id);
+        cr.load = null;
+        const c = this.containers.get(id)!;
+        c.loc = { k: 'ship', vessel: call.id, bay: wi.bay, row: wi.row, tier: wi.tier, deck: wi.deck };
+        c.boundWi = -1;
+        this.countMove(call, wi, cr);
+      } });
+      hoist(Z_CLEAR, false, 'hoist empty');
+    } else {
+      // Hatch cover moves: lifted to / from the apron strip between the crane legs.
+      const off = wi.kind === 'HATCH_OFF';
+      const hy = this.layout.laneY.hatch;
+      trolley(off ? VESSEL_CLASS.centreY : hy, off ? 'trolley to hatch' : 'trolley to apron');
+      hoist(off ? Z_HATCH_SHIP : 0, false, 'lower to hatch cover');
+      acts.push({ label: 'lock hatch cover', dur: V(E.spotShipSeconds) * this.spread() + V(E.lockSeconds) + V(E.hatchCoverExtraSeconds), onEnd: () => {
+        if (off && baysAt(call, bay.pos).some((i) => call.bays[i].deck.some((s) => s.length > 0))) throw new Error('hatch cover off with boxes on it');
+        setHatch(call, bay.pos, 'crane'); cr.load = 'HATCH'; cr.hatchBay = wi.bay;
+      } });
+      hoist(Z_CLEAR, true, 'hoist hatch cover');
+      trolley(off ? hy : VESSEL_CLASS.centreY, 'trolley');
+      hoist(off ? 0 : Z_HATCH_SHIP, true, 'lower hatch cover');
+      acts.push({ label: 'unlock hatch cover', dur: V(E.spotShipSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
+        setHatch(call, bay.pos, off ? 'apron' : 'closed'); cr.load = null; cr.hatchBay = -1; this.kpi.hatchMoves++;
+        this.log('crane', `${cr.name}: hatch cover ${posLabel(call, bay.pos)} ${off ? 'off, landed on apron' : 'back on'}`);
+      } });
+      hoist(Z_CLEAR, false, 'hoist empty');
+    }
+    acts.push({ label: 'done', dur: 0, onEnd: () => { wi.status = 'DONE'; wi.tDone = this.t; } });
+    return new Program(acts);
+  }
+
+  countMove(this: Sim, call: VesselCall, wi: WI, cr: Crane): void {
+    call.moves++;
+    cr.stats.moves++;
+    if (cr.stats.tFirst < 0) cr.stats.tFirst = this.t;
+    cr.stats.tLast = this.t;
+    if (call.tFirstMove < 0) call.tFirstMove = this.t;
+    call.tLastMove = this.t;
+    this.kpi.craneMovesTotal++;
+    const id = wi.kind === 'DSCH' ? wi.container! : cr.load ?? wi.container!;
+    this.log('coarri', `COARRI ${wi.kind === 'DSCH' ? 'discharged' : 'loaded'} ${formatContainerNumber(id)} ${wi.kind === 'DSCH' ? 'from' : 'to'} ${wi.kind === 'DSCH' ? wi.from : wi.to}`);
+  }
+}

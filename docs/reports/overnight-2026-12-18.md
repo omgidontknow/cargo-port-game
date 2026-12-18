@@ -13,7 +13,8 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
 ## Sweep results
 | Round | Runs | Clean | Failures |
 |---|---|---|---|
-| #1 (`9884ff7`) | 200 | 198 | soak-cranes 1003 (rail overlap), soak-cranes 1012 (safe spot) |
+| #1 (`9884ff7`, seeds 1000+) | 200 | 198 | soak-cranes 1003 (rail overlap), soak-cranes 1012 (safe spot) |
+| #2 (`e9afeab`, fixes, seeds 1200+) | 200 | **200** | none |
 
 ## Bugs found and fixed
 1. **Held crane still moving, neighbour sent into its position** (soak-cranes 1003, fuzz ×4, 1d 13:58). A hold takes
@@ -45,5 +46,22 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
   tractors still in the holding area go to the new crane first (small change); (c) loaded tractors swap to an
   equivalent load job on another crane (bigger, touches the load plan).
 
-## Still to come tonight
-Sweep #2 on the fixes, the `sim.ts` split with its two guards, the speed check, then merge if all green.
+## `sim.ts` split (step 7)
+- `src/sim/sim.ts` 2,157 → 639 lines: the core (setup, commands, the step, calls, fingerprint). The rest moved verbatim
+  into `src/sim/systems/`: `shipPlan.ts` (291), `cranes.ts` (310), `tractors.ts` (418), `transfer.ts` (191),
+  `reachStackers.ts` (318), `constants.ts` (55).
+- How: each system is a small class of `this: Sim` methods, installed on `Sim.prototype`; interface merging keeps the
+  types, so no call site changed. `private` dropped from Sim's members (the systems need them).
+- Proof: **identical fingerprints** before and after over every scenario × seeds 1–2 × fuzz on/off, sampled every hour
+  for 10 h (56 runs, 560 samples).
+- Guards added: `tests/boundaries.test.ts` (29 sim files clean, plus a must-fail test of the checker) and the file-size
+  review prompt at the end of `npm run check` (`docs/file-size-reviewed.md`).
+
+## File-size review (files over 500 lines)
+| File | Lines | Split or keep |
+|---|---|---|
+| `src/sim/sim.ts` | 639 | Keep: split tonight; the rest is one core. |
+| `src/sim/landside.ts` | 594 | Keep: one state machine (trucks, gate, out-gate). Review when the gate grows. |
+| `src/view/consoles.ts` | 675 | Split with step C's supervisor console (one file per console). |
+| `src/view/world.ts` | 711 | Split by layer when it next grows. |
+| `src/view/main.ts` | 883 | Split by panel with step C's UI work. |
