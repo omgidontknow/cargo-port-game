@@ -42,9 +42,10 @@ export const TERMS: Record<string, Term> = {
   DryRun: { cat: 'Gate', term: 'Dry run', tag: 'REAL', def: 'A wasted truck trip: the driver arrives but cannot collect the box (not released, not discharged yet, not in the terminal). Truckers charge for it.' },
   Storage: { cat: 'Gate', term: 'Storage vs demurrage', tag: 'REAL', def: 'Storage is what the terminal charges for a box in its yard after the free days. Demurrage and detention are the shipping line\'s charges for its container. Some US terminals call their storage "demurrage".' },
   // ---- EDI & documents
+  EDI: { cat: 'EDI & documents', term: 'EDI: electronic data interchange', tag: 'REAL', def: 'Standard computer-to-computer messages between the terminal, shipping lines, hauliers and customs, sent automatically by the terminal system instead of paper or email. Container messages use the UN/EDIFACT standard; each kind has a name such as COARRI or CODECO.' },
   EIR: { cat: 'EDI & documents', term: 'EIR: equipment interchange receipt', tag: 'REAL', def: 'The handover record issued at the gate: which box, its condition, the time and both parties. It decides who is liable for damage later.' },
-  CODECO: { cat: 'EDI & documents', term: 'CODECO', tag: 'REAL', def: 'EDI message the terminal sends the line when a container enters or leaves through the gate.' },
-  COARRI: { cat: 'EDI & documents', term: 'COARRI', tag: 'REAL', def: 'EDI message the terminal sends the shipping line to confirm each container discharged from or loaded onto the ship.' },
+  CODECO: { cat: 'EDI & documents', term: 'CODECO', tag: 'REAL', def: 'Electronic message (EDI, sent automatically by the terminal system) telling the shipping line a container entered or left through the gate.' },
+  COARRI: { cat: 'EDI & documents', term: 'COARRI', tag: 'REAL', def: 'Electronic message (EDI, sent automatically by the terminal system) confirming to the shipping line each container discharged from or loaded onto the ship.' },
   MOVINS: { cat: 'EDI & documents', term: 'MOVINS / COPRAR', tag: 'REAL', def: 'MOVINS: stowage instructions from the line to the terminal. COPRAR: the discharge and load lists. Together they tell the terminal what to move.' },
   // ---- KPIs
   GCR: { cat: 'KPIs', term: 'GCR: gross crane rate', tag: 'REAL', def: 'Container moves by one crane divided by the time from its first to its last move, including all delays. In this game hatch-cover moves are not counted as moves. Typical quoted range: 25-35 moves per hour.' },
