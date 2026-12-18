@@ -1,4 +1,4 @@
-/** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
+/** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (rail rework R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import type { Tractor, TractorLeg, WI } from '../types';
 import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAIR_FIXED, FAVOUR_WEIGHT, distribute } from './constants';
@@ -214,8 +214,8 @@ export class TractorSystem {
     return !(cr.railMove?.kind === 'own' || cr.railMove?.kind === 'behind' || (!!o?.granted && !o.reason));
   }
 
-  /** Broken down, or waiting its turn on the rail (several cranes). */
-  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || this.railHeld(cr)); }
+  /** Broken down, held (test-only command), or waiting its turn on the rail (several cranes). */
+  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || cr.held || this.railHeld(cr)); }
 
   /**
    * How long a stopped crane expects to wait, s (SIMPLIFIED, A-041): broken down, the engineer's estimate (not the
@@ -224,6 +224,7 @@ export class TractorSystem {
    */
   expectedWait(this: Sim, cr: Crane, depth = 0): number {
     if (cr.downUntil >= 0) return Math.max(0, cr.downGuess - this.t);
+    if (cr.held) return Infinity; // a hold has no known end (TR10)
     if (!this.railHeld(cr)) return 0;
     const r = this.railOrders[cr.id]?.reason;
     if (!r || r.k === 'aside' || r.k === 'impossible') return 0;

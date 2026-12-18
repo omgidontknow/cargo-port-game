@@ -91,7 +91,7 @@ export class CraneSystem {
 
   /**
    * Cranes on one rail (RAIL_RULES.md): once a tick the rail rules decide who may move. A crane ordered aside gets a
-   * move-aside program; one whose order is withdrawn stops where it is (R6). A crane's own gantry waits for its order
+   * move-aside program; one whose order is withdrawn stops where it is (RR6). A crane's own gantry waits for its order
    * (railGo). REAL: cranes never pass and keep a portal's width apart; SIMPLIFIED: the turn-taking (A-035).
    */
   railTick(this: Sim): void {
@@ -103,7 +103,7 @@ export class CraneSystem {
       cr.railT = o.T;
       cr.railPos = o.state === 'working' && nx ? `${nx.lo}|${nx.hi}` : null;
       if (cr.yielding && cr.railMove && !o.move) {
-        // R6: the request it moved aside for is gone or Working: it stops where it is.
+        // RR6: the request it moved aside for is gone or Working: it stops where it is.
         cr.program = null; cr.yielding = false; cr.railMove = null; cr.target = cr.x; cr.convoy = -1;
       }
       // Not part-way through a move: once its box is handled the job must finish, or it would be done twice (seed 150:
@@ -115,7 +115,7 @@ export class CraneSystem {
     }
   }
 
-  /** Why a crane is held on the rail (R9), for its wait reason. */
+  /** Why a crane is held on the rail (RR9), for its wait reason. */
   railReason(this: Sim, cr: Crane): string {
     const r = this.railOrders[cr.id]?.reason;
     if (!r) return 'waiting for the rail';
@@ -130,7 +130,7 @@ export class CraneSystem {
     return w && call ? `waiting for ${by.name} to finish bay ${String(call.bays[w.bay].bayNo).padStart(2, '0')}` : `waiting for ${by.name} to finish`;
   }
 
-  /** May the crane start its own gantry to x now? Only on the rail rules' order (R1b, R5, R8). */
+  /** May the crane start its own gantry to x now? Only on the rail rules' order (RR1b, RR5, RR8). */
   railGo(this: Sim, cr: Crane, x: number): boolean {
     const m = this.railOrders[cr.id]?.move;
     if (!m || m.kind === 'aside' || Math.abs(m.to - x) > 0.01) return false;
@@ -138,7 +138,7 @@ export class CraneSystem {
     return true;
   }
 
-  /** R6: a move-aside order. Replaces whatever the crane was about to do (it isn't working a position). */
+  /** RR6: a move-aside order. Replaces whatever the crane was about to do (it isn't working a position). */
   moveAside(this: Sim, cr: Crane, m: RailMove): void {
     const acts: Action[] = [];
     if (cr.hoistZ < Z_CLEAR - 0.01) {
@@ -169,7 +169,7 @@ export class CraneSystem {
   /** A move inside its own position (fix 4): no rail order needed, but its target is where it is going (sweep #1, seed 1003). */
   moveWithin(this: Sim, cr: Crane, to: number): boolean { cr.target = to; return true; }
 
-  /** Gantrying from → to; behind a leader (R8) it never closes inside the gap, then closes up once the leader has gone on. */
+  /** Gantrying from → to; behind a leader (RR8) it never closes inside the gap, then closes up once the leader has gone on. */
   gantryMove(this: Sim, cr: Crane, acts: Action[], from: number, to: number, label: string): void {
     const d = to - from, v = V(EQ.sts.gantrySpeed);
     const behind = (nx: number) => { if (cr.convoy < 0) return nx; const l = this.cranes[cr.convoy]; return d > 0 ? Math.min(nx, Math.max(cr.x, l.x - CRANE_GAP)) : Math.max(nx, Math.min(cr.x, l.x + CRANE_GAP)); };

@@ -559,3 +559,16 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - **`sim.ts` split** into `src/sim/systems/` (ship plan, cranes, tractors, transfer points, reach stackers, constants). Methods moved verbatim as `this: Sim` methods of small classes and installed on `Sim.prototype` (interface merging keeps the types), so every call site is unchanged. `private` dropped from Sim's members (the systems use them; views still never mutate state, by rule). Proven by identical fingerprints over every scenario × 2 seeds × fuzz on/off, sampled every hour of 10 h.
 - **Guards**: `tests/boundaries.test.ts` (no view, input, game, DOM, wall clock, `Math.random` or env in `src/sim`); a file-size review prompt at the end of `npm run check` (warns over 500 lines unless `docs/file-size-reviewed.md` lists the file; never fails).
 - **Rail early warning**: "waiting on an idle crane" counts the idle time only while the waiting crane has been waiting on that blocker without a break (sweep #3, seeds 1404 and 1411: a crane just released from a hold isn't a crane that waited a minute).
+
+## 2026-12-18: Rule names can't be mistaken for anything else (owner)
+- Rail rules are **RR1–RR9** (were R1–R9, which clashed with rail rework steps R1–R6); tractor rules are **TR1–TR11** (not T1, which is a tractor). Renamed in the rules docs, `rail.ts`, comments, two check messages and tests; no behaviour change. Older docs (decisions, rework plan, reports) keep the old names as history.
+
+## 2026-12-18 · Hold crane removed as a player control
+- **What**: the Hold crane button (STS1 only), the H key and the `crane-held` dev fixture are gone. `HOLD_CRANE` / `RELEASE_CRANE` stay as test-only sim commands (soak fuzz, unit tests). For tractors a held crane is now a stopped crane with an unknown (endless) wait, the same estimate the cranes behind it already used.
+- **Why**: owner found no requirement for it; it came from one bullet in `03_SYSTEMS_SPEC` (struck) and was built in phase 1 as a simple control. It also caused the tractor-rules conflict Q4 (wait 0 for itself, endless for its neighbours).
+- **Alternatives**: keep it with an "unknown" wait; bring it back in step C as an explained stop. Real stoppages (wind, lashing, hatch covers) can come later as events with cards.
+
+## 2026-12-18 · TR3: a crane passed over for its next load says why
+- **What**: a crane whose next job is a load is passed over until a fitting box (same ship, weight class, size; buried counts, dug out on arrival) and a free TP in its area both exist. Its status, info card and radio now say "no free TP" or "box not in yard" instead of only "waiting: tractor". TR3 reworded to say which crane is served next (TR5 picks the tractor).
+- **Why**: owner review: "waiting on a tractor" hid the real cause, so the player couldn't tell a busy yard from a missing box. Buried boxes stay buried until a tractor calls for them, as owner described real yards.
+- **Alternatives**: a separate radio call per cause; pre-digging boxes ahead of the crane (yard rules, later).

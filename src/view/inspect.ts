@@ -14,6 +14,11 @@ export type Pick =
   | { kind: 'stand'; id: number };
 
 const box = (id: string | null | undefined) => (id ? formatContainerNumber(id) : '');
+/** A crane's wait reason, with why a load can't be handed out yet (TR3). */
+const waitText = (sim: Sim, c: Sim['cranes'][number]) => {
+  const lw = c.waitReason?.startsWith('waiting for tractor') ? sim.loadWait(c) : null;
+  return lw === 'noTP' ? 'waiting for tractor: no free TP for its next load' : lw === 'noBox' ? 'waiting for tractor: its next export box is not in the yard yet' : c.waitReason;
+};
 const mins = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min`);
 
 function vehDist(sim: Sim, v: Vehicle, x: number, y: number): number {
@@ -91,7 +96,6 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
       if (!c) return null;
       const w = c.wi >= 0 ? sim.wis[c.wi] : null;
       const act = c.program?.current?.label;
-      const hold = sim.scenario.stint || c.id !== 0 ? '' : `<div><button data-action="crane.toggleHold" title="key H">${c.held ? 'Release crane' : 'Hold crane'}</button></div>`;
       // Several cranes (step A): its queue of bays, moves, rate and the long crane.
       let multi = '';
       if (sim.cranes.length > 1) {
@@ -103,9 +107,9 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
           <div class="dim">Tractors with it: ${sim.holding(c)} (needs about ${Math.ceil(sim.tractorsNeeded(c))})</div>`;
       }
       return `<b>Ship-to-shore crane ${c.name}</b><div class="dim">Lifts boxes between the ship and the quay</div>
-        <div>Now: ${c.held ? 'held by you' : craneStatus(sim, c).text}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held && !c.railWait ? ` · ${act}` : ''}</div>
-        ${c.waitReason && c.downUntil < 0 ? `<div class="bad">${c.waitReason}</div>` : ''}
-        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${multi}${hold}`;
+        <div>Now: ${c.held ? 'held (test command)' : craneStatus(sim, c).text}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held && !c.railWait ? ` · ${act}` : ''}</div>
+        ${c.waitReason && c.downUntil < 0 ? `<div class="bad">${waitText(sim, c)}</div>` : ''}
+        <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${multi}`;
     }
     case 'stack': {
       const st = sim.yard.stacks[p.bay][p.row];

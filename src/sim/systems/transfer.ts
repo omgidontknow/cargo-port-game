@@ -1,17 +1,21 @@
 /** Yard transfer points: load box choice, drop stands, the yard queue and tractor hand-overs. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import { Vehicle } from '../traffic';
 import { boxFeet } from '../vessel';
-import type { Tractor, WI } from '../types';
+import type { Container, Tractor, WI } from '../types';
 import { TRUCK_ID0 } from '../landside';
 import { YARD_QUEUE_CAP } from './constants';
-import type { Sim } from '../sim';
+import type { Crane, Sim } from '../sim';
 
 export class TransferSystem {
+  /** A yard box that fits this load job (same ship, weight class and size) and is not given to another job. Buried boxes count. */
+  fitsLoad(this: Sim, c: Container, wi: WI): boolean {
+    return c.outCall === wi.call && c.boundWi === -1 && c.wclass === wi.category && c.loc.k === 'yard' && boxFeet(c.iso) === this.calls[wi.call].bays[wi.bay].size;
+  }
+
   chooseLoadBox(this: Sim, wi: WI): { box: string; stand: number } | null {
     let best: { box: string; stand: number; score: number } | null = null;
     for (const c of this.containers.values()) {
-      if (c.outCall !== wi.call || c.boundWi !== -1 || c.wclass !== wi.category || c.loc.k !== 'yard') continue;
-      if (boxFeet(c.iso) !== this.calls[wi.call].bays[wi.bay].size) continue;
+      if (!this.fitsLoad(c, wi) || c.loc.k !== 'yard') continue;
       const zone = this.yard.zoneOfBay(c.loc.bay);
       const stands = this.layout.net.stands.filter((s) => s.kind === 'yard' && s.zone === zone && this.standFree(s.id));
       if (!stands.length) continue;
@@ -23,6 +27,19 @@ export class TransferSystem {
       if (!best || score < best.score || (score === best.score && c.id < best.box)) best = { box: c.id, stand: st.id, score };
     }
     return best ? { box: best.box, stand: best.stand } : null;
+  }
+
+  /**
+   * Why a crane waiting for a tractor has none on its way (TR3): its next job is a load and no box can be handed out yet.
+   * 'noTP': fitting boxes are in the yard but every transfer point in their areas is taken. 'noBox': no fitting box is in the yard.
+   * Null when a tractor already has the job, or the job could be handed out (the wait is then for a free tractor).
+   */
+  loadWait(this: Sim, cr: Crane): 'noTP' | 'noBox' | null {
+    if (cr.wi < 0) return null;
+    const wi = this.wis[cr.wi];
+    if (wi.kind !== 'LOAD' || wi.status === 'DONE' || this.tractors.some((t) => t.wi === wi.id) || this.chooseLoadBox(wi)) return null;
+    for (const c of this.containers.values()) if (this.fitsLoad(c, wi)) return 'noTP';
+    return 'noBox';
   }
 
   rsBacklog(this: Sim, zone: number): number {

@@ -17,9 +17,9 @@ export const TRACTOR_LENGTH = V(EQ.tractor.length);
  * of its round trips (owner, R6). INVENTED (A-041). */
 export const LONG_WAIT_TRIPS = 1.5;
 export const CLOSE_UP = 'closing up behind the crane ahead';
-/** The rail rules' settings (RAIL_RULES.md; R8 "setting off behind" is the CONVOY switch). */
+/** The rail rules' settings (RAIL_RULES.md; RR8 "setting off behind" is the CONVOY switch). */
 export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: false };
-/** Cranes set off behind a neighbour moving the same way (BACKLOG #26, RAIL_RULES R8). On again in rail rework R6. */
+/** Cranes set off behind a neighbour moving the same way (BACKLOG #26, RAIL_RULES RR8). On again in rail rework R6. */
 export const CONVOY = true;
 RAIL_CFG.behind = CONVOY;
 /** Fixed tractors: serve the crane with fewest tractors on its work first. On again in rail rework R6. */

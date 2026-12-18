@@ -73,11 +73,6 @@ actions.on('time.togglePause', () => { game.paused = !game.paused; syncButtons()
 actions.on('time.speed', (a) => { game.speed = a.n ?? 5; game.paused = false; syncButtons(); });
 actions.on('time.step', () => { game.paused = true; syncButtons(); stepSim(1); renderPanel(); });
 actions.on('time.minute', () => { game.paused = true; syncButtons(); stepSim(Math.round(60 / game.sim.dt)); renderPanel(); });
-actions.on('crane.toggleHold', () => {
-  game.command(game.sim.crane.held ? { type: 'RELEASE_CRANE' } : { type: 'HOLD_CRANE' });
-  if (game.paused) stepSim(1);
-  renderPanel();
-});
 actions.on('view.zoom', (a) => renderer.zoomAt(a.n ?? 1, a.x, a.y));
 actions.on('view.pan', (a) => { if (a.s === 'px') renderer.panPx(a.n ?? 0, a.m ?? 0); else renderer.cam.x += a.n ?? 0; });
 actions.on('view.fit', () => renderer.fit());

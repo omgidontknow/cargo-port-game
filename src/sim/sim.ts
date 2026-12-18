@@ -96,11 +96,11 @@ export interface Crane {
   yielding: boolean;
   /** Waiting on another crane along the rail: who, the stretch needed, since when. */
   railWait: { by: number; lo: number; hi: number; since: number } | null;
-  /** Where a crane moving aside is going (rail order, R6). */
+  /** Where a crane moving aside is going (rail order, RR6). */
   yieldTo: number;
-  /** Setting off behind this neighbour (R8), or -1: it never closes inside the gap. */
+  /** Setting off behind this neighbour (RR8), or -1: it never closes inside the gap. */
   convoy: number;
-  /** Rail request time T (RAIL_RULES R3), carried between ticks; null: no request. */
+  /** Rail request time T (RAIL_RULES RR3), carried between ticks; null: no request. */
   railT: number | null;
   /** The position it was Working at the last rail decision ("lo|hi"), for fix 4's `started`. */
   railPos: string | null;
@@ -331,6 +331,7 @@ export class Sim {
 
   applyCommand(c: Command): void {
     this.commandLog.push({ t: this.t, cmd: c });
+    // Test-only commands (soak fuzz, unit tests): no player control sends them (owner 2026-12-18).
     if (c.type === 'HOLD_CRANE' && !this.crane.held) { this.crane.held = true; this.log('ops', 'Controller: STS1 on hold (finishes current move)'); }
     if (c.type === 'RELEASE_CRANE' && this.crane.held) { this.crane.held = false; this.log('ops', 'Controller: STS1 released'); }
     if (c.type === 'RS_ORDER') {

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- A crane waiting for a tractor now says why when its next load can't be handed out: "waiting: no free TP" (every transfer point near a fitting box is taken) or "waiting: box not in yard" (the export hasn't arrived). Shown on the crane's status, its info card and the radio (tractor rules TR3).
+- Removed the Hold crane button, the H key and the "crane held" dev fixture (owner: no requirement for it). The hold stays as a test-only command for the soak tests. A held crane now counts as stopped with no known end, so its tractors are handed back like those of the cranes waiting behind it (tractor rules Q4).
+- Docs: tractor rules TR1–TR12 drafted and reviewed (`docs/plans/TRACTOR_RULES.md`); rail rules renamed RR1–RR9; backlog #44–#46; step C card 7.
+- A crane waiting for a tractor now says why when its next load can't be handed out: "waiting: no free TP" (every transfer point near a fitting box is taken) or "waiting: box not in yard" (the export hasn't arrived). Shown on the crane's status, its info card and the radio (tractor rules TR3).
+- Removed the Hold crane button, the H key and the "crane held" dev fixture (owner: no requirement for it). The hold stays as a test-only command for the soak tests. A held crane now counts as stopped with no known end, so its tractors are handed back like those of the cranes waiting behind it (tractor rules Q4).
 
 ### Overnight 2026-12-18: deep sweeps, checks and the sim split
 - Fixed: a crane put on hold part-way through a gantry move finished the move, but the rail rules had already let a neighbour move aside into its position (found by the deep sweep).

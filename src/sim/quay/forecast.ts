@@ -113,7 +113,7 @@ export function forecastPlans(sim: Sim): CranePlan[] {
 /**
  * Event simulation of each crane's lists of instructions (see cranePlans). The rail is the sim's own rules
  * (src/sim/quay/rail.ts), applied at each event (a move or a job done, a crane back), not every tick (RAIL_RULES R9).
- * SIMPLIFIED: gantry moves at the planner's average speed (gantrySeconds); setting off behind (R8) as a plain move.
+ * SIMPLIFIED: gantry moves at the planner's average speed (gantrySeconds); setting off behind (RR8) as a plain move.
  */
 function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const call = sim.calls[sim.activeCall];
@@ -197,7 +197,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       if (o.move && !move[k]) {
         move[k] = { ...o.move, v: speedFor(Math.abs(o.move.to - x[k])) };
         if (o.move.kind !== 'aside' && items[k][idx[k]]) startOf(k, t); // the chip starts with the gantry to it
-      } else if (!o.move && move[k]) move[k] = null; // a move aside withdrawn (R6): it stops
+      } else if (!o.move && move[k]) move[k] = null; // a move aside withdrawn (RR6): it stops
       working[k] = o.state === 'working' && !move[k] && idx[k] < items[k].length;
       const r = o.reason;
       const waits = !!r && r.k !== 'aside' && r.k !== 'impossible' && !move[k];

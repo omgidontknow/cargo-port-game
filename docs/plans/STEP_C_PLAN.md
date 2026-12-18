@@ -20,6 +20,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
   4. **Restow request** from the line: real moves, paid. Answers: accept (money, time) / refuse (customer cost).
   5. **Crane held by its neighbour**: raised when a rail wait passes a threshold ("STS2 waiting for STS3 at bay 14, ~20 min"). Answers: reorder / move the bay / leave it.
   6. **Gang runs past shift change** (BACKLOG #30): order a gang / overtime / move bays.
+  7. **Crane with no tractors** (owner 2026-12-18, from overnight seed 1003; BACKLOG #44): raised when a crane has work but every tractor is queued for cranes that are stopped (broken down, held or waiting on the rail), e.g. "STS3 has bay 06 but all 12 tractors are queued at STS1 and STS2 (STS2 broken down, ~25 min)". Answers: move the bay back to a crane that can work it / feed STS3 first (the next tractors freed go to it) / leave it (wait for the repair). A fourth answer, "swap loads to STS3" (a loaded tractor's box goes to an equivalent load slot), only if Q3 in the overnight report is answered yes.
 - **Debrief** in the stint framework: grades for **schedule** (last box vs deadline), **cost** (gang hours, overtime, restows) and **customers** (short-shipped boxes, refused restows); **where the time went**, per crane, bay and cause, each traced back to a decision ("STS2 waited 18 min at bay 18 ← you moved bay 18 to STS2 at 01:10"); replay the same night from its seed; a best score per night.
 
 ## 2. Build pieces (in order, each checked before the next)
