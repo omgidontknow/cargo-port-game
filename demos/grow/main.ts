@@ -2,7 +2,7 @@
  * Grow Coldharbour demo: page, chart and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, LABOUR_PER_MOVE, GROWTH, B2_LOA, BUSY, type Cmd, type Kind, type Need, type Week } from './sim';
+import { type Limit, GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, LABOUR_PER_MOVE, GROWTH, B2_LOA, BUSY, type Cmd, type Kind, type Need, type Week } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -224,16 +224,36 @@ function weekStrip(): string {
       <div></div><div class="wdays">${days}</div></div>
     <p class="sb ${over ? 'badt' : ''}">${over ? `Peak ${w.peak} cranes wanted (${day(w.peakAt)}), ${w.have} on the quay: overlapping ships share and work slower.` : `Peak ${w.peak} cranes wanted (${day(w.peakAt)}); ${w.have} on the quay.`} Each block: a ship's window (6 h for mooring and lashing plus working time); letters are the service, ×n the cranes she gets. Hatched: two ships want the same berth at once, so one waits. Red outline: she gets fewer cranes than she needs.</p>`;
 }
+/** Plain words for why a ship's moves an hour are what they are (largest loss first). */
+function whyText(w: Limit, mph: number, promise: number): string {
+  const parts: [number, string][] = [];
+  if (w.granted < w.needs - 0.05) {
+    const why = w.onQuay < w.needs ? `only ${w.onQuay} on the quay` : w.granted < Math.min(w.canTake, w.onQuay) - 0.05 ? 'sharing cranes with a ship alongside at the same time (see berth windows)' : `${w.canTake} is the most that fit along her`;
+    parts.push([1 - w.granted / w.needs, `${w.granted.toFixed(1)} of the ${w.needs} cranes she needs: ${why}`]);
+  }
+  if (w.craneRate < 24.9) parts.push([1 - w.craneRate / 25, `used cranes are slower (${w.craneRate.toFixed(0)} an hour each on average)`]);
+  const slow = Math.min(w.tractor, w.yard, w.rs);
+  if (slow < 0.995) {
+    const f = slow === w.tractor ? 'too few tractors (about 5 a crane)' : slow === w.yard ? `yard ${Math.round(w.yardFull * 100)}% full: boxes take longer to find and dig` : 'fewer reach stackers than yard blocks';
+    parts.push([1 - slow, `${f}: −${Math.round((1 - slow) * 100)}%`]);
+  }
+  if (w.deep < 1) parts.push([0.2, 'B1 too shallow for her loaded: −20%']);
+  parts.sort((a, b) => b[0] - a[0]);
+  const head = mph < promise ? `<span class="badt">${Math.round(promise - mph)} under her promise.</span> ` : '';
+  return parts.length ? `${head}${parts.map((p) => p[1]).join('; ')}.` : mph < promise ? `${head}Her promise needs more cranes than she can take.` : '';
+}
 function linesCard(): string {
-  const act = sim.active(), l = sim.load();
+  const act = sim.active(), l = sim.load(), up = sim.upsizeKnown();
   const rows = sim.services.filter((s) => s.leaving !== -2).map((s) => {
     const i = act.indexOf(s), mph = i >= 0 ? Math.round(l.mph[i]) : null;
+    const why = i >= 0 ? whyText(l.why[i], l.mph[i], s.promise) : '';
+    const more = up > sim.m && s.name === 'North Sea Express' ? `<div class="sb warn">From month ${up}: bigger ships, promise rises to 85 an hour, needs 4 cranes</div>` : '';
     const tag = s.joined > sim.m ? `<span class="tagx">from m${s.joined}</span>` : s.leaving >= 0 ? `<span class="tagx bad">leaving m${s.leaving + 1}</span>` : '';
-    return `<tr><td><b>${s.name}</b> ${tag}<div class="sb">${s.line} · ${s.moves}/wk · ${s.loa} m, ${s.draught} m · £${s.price}</div></td>
+    return `<tr><td><b>${s.name}</b> ${tag}<div class="sb">${s.line} · ${s.loa} m · needs ${cranesFor(s)} cranes for ${s.promise} an hour</div>${why ? `<div class="sb whyl">${why}</div>` : ''}${more}</td>
       <td class="n ${mph !== null && mph < s.promise ? 'badt' : ''}">${mph ?? '–'}<div class="sb">of ${s.promise}</div></td>
       <td><div class="bar"><i style="width:${s.sat}%;background:${s.sat < 30 ? '#e8643c' : s.sat < 45 ? '#f0b84a' : '#6fd39a'}"></i></div><div class="sb">${Math.round(s.sat)}</div></td></tr>`;
   }).join('');
-  return `<div class="card"><b>Lines</b> <span class="sb">(moves an hour on their ships, against the promise; how happy they are)</span><table class="cat"><tr><th>Service</th><th>Moves/h</th><th>Rating</th></tr>${rows}</table>
+  return `<div class="card"><b>Lines</b> <span class="sb">Moves an hour on their ships against what you promised (25 an hour per crane, less when slowed), and how happy they are. Below the promise, waits for a berth and slow trucks all lower the rating.</span><table class="cat"><tr><th>Service</th><th>Moves/h</th><th>Rating</th></tr>${rows}</table>
     ${sim.lost.length ? `<p class="sb">Gone: ${sim.lost.join(', ')}</p>` : ''}</div>`;
 }
 function radio(): string { return sim.radio.slice(-24).reverse().map((r) => `<div><span class="sb">${ago(r.m)}</span> <b>${r.who}</b> <span class="${r.tone === 'ok' ? 'good' : r.tone}">${r.text}</span></div>`).join(''); }
@@ -273,6 +293,7 @@ function brief(): void {
     <p>Everything you can buy takes time to arrive: a new quay crane over a year, a used one from a sister terminal five months, a yard block six, a gate lane three. Buy too late and the quay, yard or gate fills, ships wait, and lines leave. Buy too early and you pay for kit that stands idle, on an overdraft.</p>
     <h4>Where ships come from</h4><p>Each service is one ship a week, in its own berth window. New services come <b>only by tender</b>: a line announces one, you bid, and the cheaper bid and the better your lines' rating, the likelier you win. Building more doesn't bring ships by itself; it keeps your lines happy (short waits, the moves an hour you promised) and that wins tenders. Boxes per call grow slowly on every service.</p>
     <h4>What you need</h4><p><b>Ships due</b> lists every service and its ship. <b>Kit</b> works out the cranes (for the busiest overlap in the week), tractors, yard, gate and depth the ships need, what you have, the month you run short, and lets you order. The <b>berth windows</b> under the chart show the week.</p>
+    <h4>What it leaves out</h4><p>No breakdowns or maintenance: every crane, tractor and stacker you own always works. Real terminals lose some kit to repairs and keep spares, so they need a little more than this shows.</p>
     <h4>Money</h4><p>Lines pay a price per box moved. You pay labour per move, fixed running costs, upkeep on kit, and overdraft interest. Kit is paid 30% when ordered and the rest on delivery.</p>
     <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the forecast with your orders.</li><li><b>Bid</b> for tenders: cheaper wins more often but earns less on every move.</li><li>Then <b>Next month</b> (or press N).</li></ul>
     <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit.</p>

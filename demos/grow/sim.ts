@@ -43,6 +43,8 @@ export interface Month { m: number; quay: number; yard: number; gate: number; wa
 /** A service's weekly berth window. Hours from Monday 00:00; cranes = what she gets, peak = what she could use. */
 export interface Window { /** clash: hours this window overlaps others on its berth (one of the two ships waits). */ name: string; berth: 0 | 1; start: number; dur: number; work: number; cranes: number; wants: number; granted: number; clash: number }
 export interface Week { windows: Window[]; demand: number[]; peak: number; peakAt: number; have: number }
+/** What sets a ship's moves an hour: cranes she gets against what she needs, and factors (1 = no loss) that slow each crane. */
+export interface Limit { needs: number; canTake: number; onQuay: number; granted: number; craneRate: number; tractor: number; yard: number; yardFull: number; rs: number; deep: number }
 /** What the kit should be for a month's load, against what you'll have then. */
 export interface Need { cranes: number; tractors: number; blocks: number; rs: number; lanes: number; depth: number }
 export interface Radio { m: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'ok' }
@@ -56,6 +58,7 @@ export const REALISM = [
   ['REAL', 'Each service calls once a week in a fixed berth window agreed with the line; several ships can be alongside at once, so cranes are sized for the busiest overlap, not just the biggest ship.'],
   ['SIMPLIFIED', 'A month is one turn; yard and gate are each one number (how full); each service calls once a week, on time, with the same moves; the terminal sets the windows to avoid clashes; lines judge you once a month.'],
   ['SIMPLIFIED', 'Ships come only from tenders. Good service (short waits, moves an hour as promised) raises your rating, which wins tenders; spare kit on its own brings no ships. Boxes per call grow slowly on every service.'],
+  ['SIMPLIFIED', 'No breakdowns or maintenance: all kit always works. Real terminals lose some kit to repairs and keep spares, so they need a little more.'],
   ['SIMPLIFIED', 'Labour is paid by the move (really by the shift, per gang); no tax, depreciation or rent.'],
   ['INVENTED', 'All prices, costs, lead times, block sizes, growth, how fast lines lose patience, the tenders and their timing, the score.'],
 ] as const;
@@ -128,7 +131,7 @@ export class GrowSim {
   /** What a planner can expect for a future month: trend growth, or today's slump carrying on. It can't see a slump coming. */
   planVolume(m: number): number { return m <= this.m ? this.volumeFactor(m) : this.volumeFactor(this.m) < 1 ? this.volumeFactor(this.m) : 1 + Math.min(m, 36) * GROWTH; }
   /** Load on quay, yard and gate (0..), wait at anchor (h), truck turn (min), achieved moves an hour per service. */
-  load(services = this.active(), m = this.m, kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number; wk: Week } {
+  load(services = this.active(), m = this.m, kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number; wk: Week; why: Limit[] } {
     const moves = services.reduce((a, s) => a + s.moves * vf, 0);
     const cr = kit.cranes + kit.used;
     const craneRate = cr ? (kit.cranes * NET_MPH + kit.used * 20) / cr : NET_MPH;
@@ -145,7 +148,7 @@ export class GrowSim {
       const c = Math.max(1, Math.min(maxCranes(s.loa), cr));
       const deep = s.draught > kit.depth - 0.5 && s.loa >= 300 ? 0.8 : 1; // too deep: lightened or tide-bound (SIMPLIFIED)
       const eff = Math.min(tractorEff(c), yardEff, 0.6 + 0.4 * rsEff) * deep;
-      return { c, perCrane: craneRate * eff, moves: s.moves * vf };
+      return { c, perCrane: craneRate * eff, moves: s.moves * vf, tractor: tractorEff(c), deep };
     });
     // The week: where two ships overlap and want more cranes than there are, they share (the berth-window check).
     const wk = this.week(services, base, Math.max(1, cr));
@@ -162,7 +165,12 @@ export class GrowSim {
     const wait = quay < 0.98 ? Math.min(96, Math.max(clash, (avgSvc * quay ** 3) / (1 - quay) / BERTHS)) : 96;
     const gate = (moves * GATE_SHARE) / (kit.lanes * LANE_TRUCKS_WK);
     const turn = gate < 0.97 ? Math.min(240, 32 * (1 + (gate ** 2) / (1 - gate))) : 240;
-    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff), wk };
+    // Why each ship gets the moves an hour she gets: cranes against what her promise needs, then what slows each crane.
+    const why: Limit[] = services.map((s, i) => ({
+      needs: cranesFor(s), canTake: maxCranes(s.loa), onQuay: cr, granted: cr ? wk.windows[i].granted : 0, craneRate,
+      tractor: base[i].tractor, yard: yardEff, yardFull: yard, rs: 0.6 + 0.4 * rsEff, deep: base[i].deep,
+    }));
+    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff), wk, why };
   }
   /**
    * The weekly berth windows (SIMPLIFIED): the biggest ships are placed first, each in the 4-hour slot and berth that

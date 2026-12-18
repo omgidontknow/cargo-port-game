@@ -106,6 +106,15 @@ describe('grow Coldharbour demo', () => {
     expect(later.cranes).toBeGreaterThanOrEqual(4);
     expect(later.depth).toBe(16);
   });
+  it('why: each ship\'s cranes needed against cranes she gets; Northline\'s bigger ships need 4 and get 2 with no new cranes', () => {
+    const s = new GrowSim(1);
+    let l = s.load(), i = s.active().findIndex((x) => x.name === 'North Sea Express');
+    expect(l.why[i].needs).toBe(2); expect(l.why[i].granted).toBeCloseTo(2, 6);
+    while (s.m < s.upsizeKnown() || s.upsizeKnown() < 0) s.command({ c: 'next' });
+    l = s.load(); i = s.active().findIndex((x) => x.name === 'North Sea Express');
+    expect(l.why[i].needs).toBe(4); expect(l.why[i].granted).toBeLessThanOrEqual(2);
+    expect(l.mph[i]).toBeLessThan(85);
+  });
   it('hands off loses the big ships; the simple planner beats it on most seeds; buying ahead of tenders beats both on most', () => {
     let planner = 0, sharp = 0;
     for (let seed = 1; seed <= 10; seed++) {
