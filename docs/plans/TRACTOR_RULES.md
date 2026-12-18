@@ -27,10 +27,20 @@
 
 > Note (not part of the rule): tractors often reach the holding area out of order, because yard waits and transfer points differ; TR2 puts them back in order before the shared road. Out of order at the crane would deadlock it: a crane works only the tractor for its current job, and a wrong one in the lane blocks the right one behind it. The sim also checks each tractor leaving holding is the next in order and stops with "release order broken" if not (a bug guard; it has never fired).
 
-**TR3 Who gets a free tractor.**
-- **Pooled:** the crane furthest below its share, where the favoured crane (or, if none is chosen, the crane with most work left) counts 1.6×. A crane already holding need + 1 is skipped while any other crane wants one. *INVENTED weights.*
-- **Fixed:** each crane draws only on its own tractors; the crane with fewest tractors on its work goes first. A tractor changes crane only when free, never mid-job. A crane with no work left hands its tractors to the crane with most work. *SIMPLIFIED.*
+**TR3 Who gets a free tractor.** Two modes, chosen by the player (dispatch: pooled or fixed tractors).
+- **Long crane**: the working crane with most moves left on this ship. It sets the ship's finish.
+- **Pooled:**
+  - (a) The free tractor goes to the crane with the lowest score: tractors it holds ÷ its weight.
+  - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or the long crane if the player picked none. Weight 1 for the others. *INVENTED* (A-035).
+  - (c) A crane already holding need + 1 is skipped while any other crane wants a tractor.
+- **Fixed:**
+  - (a) Each crane has a number of tractors: the player's numbers if set, otherwise all tractors split evenly between the cranes with work.
+  - (b) A crane with no work left gives its number to the long crane.
+  - (c) A free tractor moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
+  - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first. *SIMPLIFIED.*
 - A stopped crane is never offered a free tractor.
+
+> Note (not part of the rule): **feed first** (step C plan) is the player's version of the favoured crane: a priority "capped at need". Not built yet; when it is, it replaces (b) and this rule is amended.
 
 **TR4 Cap.** A crane holds at most need + 2 tractors, and never so many that the other working cranes together could hold every tractor (one always stays free for whichever crane the rest are waiting on). Also when it is the only crane working. *INVENTED* (A-041).
 
