@@ -11,12 +11,13 @@ describe('input -> actions', () => {
   test('keyboard and pointer trigger the same action and the same sim command', () => {
     const g = new GameLoop('default', 1);
     const a = new Actions();
-    a.on('crane.toggleHold', () => g.command(g.sim.crane.held ? { type: 'RELEASE_CRANE' } : { type: 'HOLD_CRANE' }));
-    const viaKey = parseActionAttr(KEY_BINDINGS.h);
+    // Any action will do; the hold command is a test-only sim command (no player control).
+    a.on('gate.admit', () => g.command(g.sim.crane.held ? { type: 'RELEASE_CRANE' } : { type: 'HOLD_CRANE' }));
+    const viaKey = parseActionAttr(KEY_BINDINGS.a);
     a.trigger(viaKey.id, viaKey.args, 'keyboard');
     g.stepTicks(1);
     expect(g.sim.crane.held).toBe(true);
-    a.trigger('crane.toggleHold', {}, 'touch');
+    a.trigger('gate.admit', {}, 'touch');
     g.stepTicks(1);
     expect(g.sim.crane.held).toBe(false);
     expect(g.log.map((c) => c.cmd.type)).toEqual(['HOLD_CRANE', 'RELEASE_CRANE']);

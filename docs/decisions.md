@@ -562,3 +562,8 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 
 ## 2026-12-18: Rule names can't be mistaken for anything else (owner)
 - Rail rules are **RR1–RR9** (were R1–R9, which clashed with rail rework steps R1–R6); tractor rules are **TR1–TR11** (not T1, which is a tractor). Renamed in the rules docs, `rail.ts`, comments, two check messages and tests; no behaviour change. Older docs (decisions, rework plan, reports) keep the old names as history.
+
+## 2026-12-18 · Hold crane removed as a player control
+- **What**: the Hold crane button (STS1 only), the H key and the `crane-held` dev fixture are gone. `HOLD_CRANE` / `RELEASE_CRANE` stay as test-only sim commands (soak fuzz, unit tests). For tractors a held crane is now a stopped crane with an unknown (endless) wait, the same estimate the cranes behind it already used.
+- **Why**: owner found no requirement for it; it came from one bullet in `03_SYSTEMS_SPEC` (struck) and was built in phase 1 as a simple control. It also caused the tractor-rules conflict Q4 (wait 0 for itself, endless for its neighbours).
+- **Alternatives**: keep it with an "unknown" wait; bring it back in step C as an explained stop. Real stoppages (wind, lashing, hatch covers) can come later as events with cards.

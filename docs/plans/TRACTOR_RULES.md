@@ -3,14 +3,14 @@
 > Rules are numbered TR1, TR2, … (not T1, which is a tractor).
 > **Draft for review (2026-12-18), not frozen.** Written from the code as it is (rail rework R6, `src/sim/systems/tractors.ts`), not a change. Every rule below is what the sim does today and passed the overnight sweeps (800 runs). Once you freeze it, each rule gets its own test, and a rule changes only if a test fails, as with `RAIL_RULES.md`.
 > Not covered here: the crane rules on the rail (`RAIL_RULES.md`) and the yard side of a transfer point (`YARD_RULES.md`). The tractor rules read two things from the crane side and change neither: **is the crane stopped**, and **how long is its wait likely to be** (TR10).
-> Proposals waiting their turn: BACKLOG #44 (crane with no tractors), #45 (loaded tractor waits in holding), #46 (long crane by time); questions Q1–Q4 (§3).
+> Proposals waiting their turn: BACKLOG #44 (crane with no tractors), #45 (loaded tractor waits in holding), #46 (long crane by time); questions Q2–Q3 (§3).
 > **Scope.** TR1–TR3, TR5, TR6 and TR12 apply always. TR4 and TR7–TR11 apply only with two or more cranes on the rail; with one crane there is no cap and no release limit, and a stopped crane is not treated as stopped (its tractors queue for it).
 
 ## 1. Definitions
 - **Job**: one box move for a crane (a discharge or a load). Each crane works its jobs in a fixed **order**.
 - **Holding area**: the tractor park between the yard and the quay. **Quay road**: the shared road from holding to the crane lanes. **Lane**: one lane per crane, one way, under the crane.
 - **Released**: a tractor allowed out of holding towards its crane (or kept on by a dual cycle, TR6). **Out**: released and on the quay road or in the lane, not yet done at the crane.
-- **Stopped crane**: broken down, held by the player, or waiting its turn on the rail (from the crane rules).
+- **Stopped crane**: broken down, held, or waiting its turn on the rail (from the crane rules). *Held* is a test-only command since 2026-12-18 (no player control); the soak tests use it to stop a crane for an unknown time.
 - **Round trip**: how long a tractor is away on one of a crane's jobs: drive, yard waits and handling, but not its queuing at the crane. Measured, smoothed (a fifth of the way to each new trip).
 - **Cycle**: the crane's own time per move, its waits left out. Measured, smoothed the same way.
 - ***N***: the number of tractors on the quay fleet (all of them, busy or free).
@@ -41,7 +41,7 @@
   - (b) A crane with no work left gives its number to the long crane.
   - (c) A free tractor moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*
-  - (e) Switching from pooled to fixed: a tractor busy for a crane belongs to that crane; changes come only between jobs.
+  - (e) Switching from pooled to fixed: every tractor with a job (driving to the yard or crane, parked in holding, queued in the lane or under the crane) joins the crane that job is for. Tractors with no job are shared out by (a)–(c) above, so a crane already over its number gets none until it drops below.
 - Either mode: a crane is offered a tractor only if it is on the quay and not stopped, has a job without a tractor, and holds fewer than its cap (TR4).
 - Either mode: if the crane's next job is a load and the yard has no box for it yet (`YARD_RULES.md`), that crane is passed over for now; by TR1 its later jobs wait too.
 
@@ -78,8 +78,7 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 **TR10 Expected wait.**
 - Broken down: the engineer's estimate (a guess, not the truth).
 - Waiting on the rail: what is left of the position of the crane in its way, at that crane's measured cycle, plus that crane's own wait if it is waiting too (up to three deep).
-- Waiting on a crane that is held by the player or not on the quay: unknown, treated as endless (see Q1).
-- Held by the player itself: 0, as if back at once (see Q4).
+- Held, or waiting on a crane that is held or not on the quay: unknown, treated as endless.
 - Not stopped: 0.
 
 **TR11 Front release on a long wait.** A stopped crane expecting to wait more than 1.5 of its round trips lets the empty tractor at the front of its queue go: first the one parked under it, then each one as it reaches the front. Every tractor behind moves up one job, and the last job goes back to unassigned (undoing only the back keeps the order whole). This happens only when all of these hold: the crane is not holding a box; every tractor with a job for it is empty (on its way to a discharge); none is between leaving holding and the lane, or crossing a junction; and every tractor behind can reach the stop of the job it moves up to (lanes are one way). The tractor let go becomes free and goes to the holding area. *INVENTED* (owner, R6). One loaded tractor stops it (BACKLOG #45).
@@ -87,10 +86,10 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 **TR12 Free tractors.** A tractor with no job drives to the holding area and parks in a free space. The holding area has a space for every tractor (*N* or more spaces). *INVENTED* (layout requirement: today true in every scenario, 8–12 spaces for 0–12 tractors, but not checked; the sim stops with "holding area full" if it ever fails).
 
 ## 3. Questions open (not decided)
-- **Q1 A short hold.** TR10 treats a held crane's wait as endless, so cranes waiting behind it hand back tractors (TR9, TR11) even for a 30-second hold. A real hold control arrives with step C; decide then.
+- ~~Q1 A short hold.~~ Closed 2026-12-18: the player can no longer hold a crane.
 - **Q2 Loaded tractors at a long repair** wait however long it takes (TR11). Your proposal is BACKLOG #45.
 - **Q3 A crane with no tractors** while all are queued at stopped cranes: BACKLOG #44, step C card 7.
-- **Q4 A held crane is two things at once (conflict found in review).** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
+- ~~Q4~~ Closed 2026-12-18 (hold button removed; a held crane's own wait is now unknown too). Was: **a held crane is two things at once.** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
 
 ## 4. Tests to write once frozen
 One test per rule, each set up so the rule decides the outcome, plus one that must fail if the rule is removed. They become part of `npm run check`.

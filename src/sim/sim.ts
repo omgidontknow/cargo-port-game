@@ -331,6 +331,7 @@ export class Sim {
 
   applyCommand(c: Command): void {
     this.commandLog.push({ t: this.t, cmd: c });
+    // Test-only commands (soak fuzz, unit tests): no player control sends them (owner 2026-12-18).
     if (c.type === 'HOLD_CRANE' && !this.crane.held) { this.crane.held = true; this.log('ops', 'Controller: STS1 on hold (finishes current move)'); }
     if (c.type === 'RELEASE_CRANE' && this.crane.held) { this.crane.held = false; this.log('ops', 'Controller: STS1 released'); }
     if (c.type === 'RS_ORDER') {

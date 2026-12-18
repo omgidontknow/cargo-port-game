@@ -64,7 +64,7 @@ Each tier: unlock cost, configurable parameters, a failure mode (e.g. pooling op
 
 ## 7. Player verbs (what the player can actually do)
 
-**Live ops**: assign/reassign equipment; reprioritise WI queues; hold/release a crane; reroute tractors; open/close gate lanes; send trucks to trouble window; order a housekeeping job; swap cranes between ships; authorise overtime; respond to exceptions (wind stop, breakdown, hold).
+**Live ops**: assign/reassign equipment; reprioritise WI queues; reroute tractors; open/close gate lanes; send trucks to trouble window; order a housekeeping job; swap cranes between ships; authorise overtime; respond to exceptions (wind stop, breakdown). _("Hold/release a crane" removed 2026-12-18 by the owner: no requirement behind it; see `decisions.md`.)_
 **Planning**: place ships on berth Gantt; set crane allocation and split; edit load sequence; define yard plan ranges; schedule housekeeping; set ERD/cut-offs; order gangs per shift; set VBS slot capacity.
 **Building**: place blocks, reefer racks, DG zones, lanes, gate lanes, berths (expensive, long lead); buy/retire equipment.
 **Business**: bid for services, set tariffs, negotiate productivity guarantees, choose investments, set free-time policy.

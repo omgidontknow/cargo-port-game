@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Removed the Hold crane button, the H key and the "crane held" dev fixture (owner: no requirement for it). The hold stays as a test-only command for the soak tests. A held crane now counts as stopped with no known end, so its tractors are handed back like those of the cranes waiting behind it (tractor rules Q4).
 
 ### Overnight 2026-12-18: deep sweeps, checks and the sim split
 - Fixed: a crane put on hold part-way through a gantry move finished the move, but the rail rules had already let a neighbour move aside into its position (found by the deep sweep).

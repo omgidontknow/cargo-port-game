@@ -4,7 +4,6 @@
  */
 export type ActionId =
   | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
-  | 'crane.toggleHold'
   | 'ui.menu' | 'ui.deselect' | 'ui.map' | 'ui.pulse' | 'ui.bigMap' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.mode' | 'view.tap' | 'view.infoClose' | 'radio.go'
   | 'view.watch' | 'view.watchRs' | 'quay.lanes' | 'quay.selectBay' | 'quay.moveBay' | 'quay.nextBay' | 'quay.handBack'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
@@ -60,7 +59,6 @@ export const KEY_BINDINGS: Record<string, string> = {
   ' ': 'time.togglePause',
   '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:30', '4': 'time.speed:300',
   '.': 'time.step', ',': 'time.minute',
-  h: 'crane.toggleHold', H: 'crane.toggleHold',
   '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit', '9': 'view.all', v: 'view.mode', V: 'view.mode',
   ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',
   '`': 'dev.toggleMenu',
