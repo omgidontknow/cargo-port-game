@@ -339,6 +339,9 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       return f.cranes.map((c) => f.tractors.filter((t) => t.fixedTo === c.id).length);
     };
     expect(fixedCounts([5, 3, 2])).toEqual([5, 3, 2]);
+    // (b2) more than the fleet (10): the biggest is cut until they fit; a crane given none still gets one.
+    expect(fixedCounts([6, 5, 1])).toEqual([4, 5, 1]); // 6 → 5, then the first of the two fives
+    expect(fixedCounts([6, 4, 0])).toEqual([5, 4, 1]);
     const even = fixedCounts([]);
     expect(Math.max(...even) - Math.min(...even)).toBeLessThanOrEqual(1);
     const h = { counts: [] as number[] };

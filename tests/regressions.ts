@@ -1,8 +1,9 @@
+import type { Breaks } from './helpers/run';
 /**
  * Regression seeds: every run the soak or the deep sweep ever caught failing, kept for good (owner, 2026-12-16:
  * "soaks keep finding issues"). The quick soak and CI replay them all; add one before fixing a new failure.
  */
-export interface Regression { scenario: string; seed: number; hours: number; fuzz: boolean; fuzzRate?: number; found: string; what: string }
+export interface Regression { scenario: string; seed: number; hours: number; fuzz: boolean; fuzzRate?: number; breaks?: Breaks; found: string; what: string }
 
 export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 4, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'T4 blocked 3 h: two cranes waiting on the rail for each other after a bay moved anywhere' },
@@ -21,4 +22,5 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 1012, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #1: safe spot: T2 queued on the shared road for STS1 at 4d 13:49; again 2026-12-18 after the held-crane fix: STS1 waiting for STS3 not yet on the quay read as idle (checker gap)' },
   { scenario: 'soak-fixed', seed: 1404, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 110 min for STS3, idle 1 min at 2d 16:30' },
   { scenario: 'soak-cranes', seed: 1411, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 102 min for STS2, idle 1 min at 0d 08:30' },
+  { scenario: 'soak-fixed', seed: 2, hours: 7 * 24, fuzz: true, breaks: { rate: 0.001, min: 5, max: 40 }, found: '2026-12-18', what: 'CI soak: stall at 6d 16:17: fixed tractors 5/5/1 with 10 tractors, STS3 never got one' },
 ];

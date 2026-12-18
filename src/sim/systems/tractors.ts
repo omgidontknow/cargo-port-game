@@ -382,6 +382,12 @@ export class TractorSystem {
       const d = distribute(n, working.length);
       working.forEach((c, i) => { want[c.id] = d[i]; });
     }
+    // Your numbers may not add up to the fleet (5/5/1 with 10 tractors left STS3 none for good: CI soak, soak-fixed
+    // seed 2). Trim the biggest share until they fit, and give every working crane at least one while another has two.
+    let total = want.reduce((x, y) => x + y, 0);
+    const biggest = () => want.reduce((bi, w, i) => (w > want[bi] ? i : bi), 0);
+    while (total > n) { want[biggest()]--; total--; }
+    for (const c of working) if (want[c.id] === 0) { const j = biggest(); if (want[j] > 1) { want[j]--; want[c.id] = 1; } }
     const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
     for (const t of this.tractors) {
       if (!this.isFree(t)) continue;

@@ -39,6 +39,7 @@
 - **Fixed:**
   - (a) Each crane has a number of tractors: the player's numbers if set, otherwise all tractors split evenly between the cranes with work.
   - (b) A crane with no work left gives its number to the long crane.
+  - (b2) *Added 2026-12-18 (a test failed: CI soak, fixed tractors 5/5/1 with 10 tractors left STS3 none and the ship stalled).* If the numbers add up to more than the fleet, the biggest is cut by one until they fit (the lower crane number on a tie). Every crane with work keeps at least one while another has two or more.
   - (c) A tractor with no job moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*
   - (e) Switching from pooled to fixed: every tractor with a job (driving to the yard or crane, parked in holding, queued in the lane or under the crane) joins the crane that job is for. Tractors with no job are shared out by (a)–(c) above, so a crane already over its number gets none until it drops below.
