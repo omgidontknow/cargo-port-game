@@ -3,8 +3,11 @@
 Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
 
 ## Summary
-- **Sweep #1** (200 runs, fresh seeds from 1000, every scenario, fuzz ×4): **198 clean, 2 failures.** Both are now
-  regression seeds and fixed.
+- **Four deep sweeps, 800 runs** (fresh seeds from 1000, every scenario, fuzz ×4): 6 failures in rounds 1 and 3,
+  all regression seeds now, all fixed; **the last sweep is clean (200/200)**. One real sim bug (a held crane's
+  move); the rest were checks that fired on correct play.
+- **`sim.ts` split** into `src/sim/systems/` with identical replays; two new guards in `npm run check`.
+- **Merged to main** with every check green (see the end).
 - **Invariant audit:** every rule now has a test that must fail when the rule is broken (26 tests). It found 4 gaps,
   all closed.
 - **Reviews:** architecture (`docs/reports/architecture-review.md`), quay sim code (`docs/reports/quay-code-review.md`),
@@ -16,6 +19,7 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
 | #1 (`9884ff7`, seeds 1000+) | 200 | 198 | soak-cranes 1003 (rail overlap), soak-cranes 1012 (safe spot) |
 | #2 (`e9afeab`, fixes, seeds 1200+) | 200 | **200** | none |
 | #3 (`437d42b`, the split, seeds 1400+) | 200 | 198 | soak-fixed 1404, soak-cranes 1411 (rail early warning; also on main) |
+| #4 (`8bbc18d`, check fix, seeds 1600+) | 200 | **200** | none |
 
 ## Bugs found and fixed
 1. **Held crane still moving, neighbour sent into its position** (soak-cranes 1003, fuzz ×4, 1d 13:58). A hold takes
@@ -81,3 +85,7 @@ Branch build, desktop and phone: mid-ship drag (uneven ship), crane lanes, watch
 | `src/view/consoles.ts` | 675 | Split with step C's supervisor console (one file per console). |
 | `src/view/world.ts` | 711 | Split by layer when it next grows. |
 | `src/view/main.ts` | 883 | Split by panel with step C's UI work. |
+
+## Merge
+All green on `8bbc18d`: `npm run check` (219 tests), quick soak (22), CI Checks and Soak (with the forecast gate),
+last sweep 200/200, browser smoke on desktop and phone. Merged to `main` by fast-forward.
