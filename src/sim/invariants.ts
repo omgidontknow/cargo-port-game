@@ -116,7 +116,8 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   let idle = idleSeen.get(sim);
   if (!idle) { idle = new Map(); idleSeen.set(sim, idle); }
   for (const b of sim.cranes) {
-    const isIdle = !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length;
+    // A crane not on the quay yet is stopped, not idle (rail rules: absent; regression soak-cranes seed 1012).
+    const isIdle = b.active && !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length;
     if (!isIdle) idle.delete(b.id); else if (!idle.has(b.id)) idle.set(b.id, sim.t);
   }
   // "Idle" also counts only while the crane has been waiting on that blocker without a break (sweep #3, seed 1411: held

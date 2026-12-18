@@ -1,7 +1,7 @@
 # Tractor rules: tractors between the yard and the quay cranes
 
 > Rules are numbered TR1, TR2, … (not T1, which is a tractor).
-> **Draft for review (2026-12-18), not frozen.** Written from the code as it is (rail rework R6, `src/sim/systems/tractors.ts`), not a change. Every rule below is what the sim does today and passed the overnight sweeps (800 runs). Once you freeze it, each rule gets its own test, and a rule changes only if a test fails, as with `RAIL_RULES.md`.
+> **Frozen 2026-12-18.** Each rule has its own test in `tests/tractor-rules.test.ts` (part of `npm run check`), with a check that must fail when the rule is broken. A rule changes only if a test fails or you change it, as with `RAIL_RULES.md`. Written from the code (rail rework R6, `src/sim/systems/tractors.ts`); writing the tests found one gap, fixed: a held crane was still sent tractors (TR3 says a stopped crane never is).
 > Not covered here: the crane rules on the rail (`RAIL_RULES.md`) and the yard side of a transfer point (`YARD_RULES.md`). The tractor rules read two things from the crane side and change neither: **is the crane stopped**, and **how long is its wait likely to be** (TR10).
 > Proposals waiting their turn: BACKLOG #44 (crane with no tractors), #45 (loaded tractor waits in holding), #46 (long crane by time); questions Q2–Q3 (§3).
 > **Scope.** TR1–TR3, TR5, TR6 and TR12 apply always. TR4 and TR7–TR11 apply only with two or more cranes on the rail; with one crane there is no cap and no release limit, and a stopped crane is not treated as stopped (its tractors queue for it).
@@ -91,5 +91,9 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 - **Q3 A crane with no tractors** while all are queued at stopped cranes: BACKLOG #44, step C card 7.
 - ~~Q4~~ Closed 2026-12-18 (hold button removed; a held crane's own wait is now unknown too). Was: **a held crane is two things at once.** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
 
-## 4. Tests to write once frozen
-One test per rule, each set up so the rule decides the outcome, plus one that must fail if the rule is removed. They become part of `npm run check`.
+## 4. Tests (`tests/tractor-rules.test.ts`)
+A watcher checks every decision, tick by tick, on six real runs (pooled, fixed, a breakdown, a switch to fixed, a favoured crane, one crane, and a crane held twice while discharging), judging each against the sim's own unbroken functions. Rules with a formula (TR3 crane choice, TR4 cap, TR10 expected wait) are also tested on set-up cases. Every rule has a must-fail run that breaks it on purpose; the test fails if the watcher misses it.
+
+**Findings while writing them (not changes):**
+- **TR6 never happens** in any scenario today (28 runs, 8 h each, checked). Ships discharge a bay before loading it, so a tractor that has just delivered an export box almost always finds the crane's next job is another load. Its conditions are checked whenever it does happen, and the must-fail run shows the check works. Real dual cycling (discharge and load in the same bay visit) needs ship plans that mix them: BACKLOG #47.
+- **TR9 almost never happens.** It needs every empty for the stopped crane parked at its holding space, but some are usually queued in the holding road behind loaded ones (TR2), so the hand-back stops at the first. TR11 (front release) does the work in practice (3 to 5 times a run). Checked whenever it happens; must-fail run included.

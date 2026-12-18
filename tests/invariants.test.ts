@@ -206,6 +206,15 @@ describe('invariants audit: each rule fails when broken', () => {
     }, 120)).toMatch(/waiting \d+ min for STS\d, idle/);
   }, 60_000);
 
+  it('rail: waiting on a crane not on the quay yet is not waiting on an idle one', () => {
+    const sim = working();
+    const [a, b] = sim.cranes;
+    expect(first(sim, (s) => {
+      b.seqIdx = b.seq.length; b.program = null; b.railWait = null; b.active = false;
+      a.railWait = { by: b.id, lo: a.x, hi: a.x, since: s.t - 200 };
+    }, 120)).not.toMatch(/waiting \d+ min for STS\d, idle/);
+  }, 60_000);
+
   it('rail: a position beyond the rail\'s reach, and a split a crane can\'t reach', () => {
     let sim = working();
     expect(first(sim, (s) => { const o = s.railOrders[0]; if (o) o.reason = { k: 'impossible' } as typeof o.reason; })).toMatch(/beyond the rail's reach/);
