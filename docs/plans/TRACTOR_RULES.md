@@ -1,0 +1,55 @@
+# Tractor rules: tractors between the yard and the quay cranes
+
+> **Draft for review (2026-12-18), not frozen.** Written from the code as it is (rail rework R6, `src/sim/systems/tractors.ts`), not a change. Every rule below is what the sim does today and passed the overnight sweeps (800 runs). Once you freeze it, each rule gets its own test, and a rule changes only if a test fails, as with `RAIL_RULES.md`.
+> Not covered here: the crane rules on the rail (`RAIL_RULES.md`) and the yard side of a transfer point (`YARD_RULES.md`). The tractor rules read two things from the crane side and change neither: **is the crane stopped**, and **how long is its wait likely to be** (T10).
+> Proposals waiting their turn: BACKLOG #45 (loaded tractor waits in holding), #44 (crane with no tractors), Q1 (a short hold).
+
+## 1. Definitions
+- **Job**: one box move for a crane (a discharge or a load). Each crane works its jobs in a fixed **order**.
+- **Holding area**: the tractor park between the yard and the quay. **Quay road**: the shared road from holding to the crane lanes. **Lane**: one lane per crane, one way, under the crane.
+- **Released**: a tractor allowed out of holding towards its crane. **Out**: released and on the quay road or in the lane, not yet done at the crane.
+- **Stopped crane**: broken down, held by the player, or waiting its turn on the rail (from the crane rules).
+- **Round trip**: how long a tractor is away on one of a crane's jobs: drive, yard waits and handling, but not its queuing at the crane. Measured, smoothed (a fifth of the way to each new trip).
+- **Cycle**: the crane's own time per move, its waits left out. Measured, smoothed the same way.
+- **Need**: round trip ÷ cycle, the tractors a crane needs never to wait. Before anything is measured: a guess from the drive to the middle of the yard and back at about 5 m/s, plus 2 min yard handling.
+
+## 2. Rules
+
+**T1 Order.** A crane's jobs are given to tractors strictly in its order: job *k*+1 never before job *k*. A crane's tractors reach it in that order. *SIMPLIFIED.*
+
+**T2 Through holding.** Every tractor going to a crane passes through the holding area, even one that could take a shortcut. *INVENTED* (keeps T1's order on the road).
+
+**T3 Who gets a free tractor.**
+- **Pooled:** the crane furthest below its share, where the favoured crane (or, if none is chosen, the crane with most work left) counts 1.6×. A crane already holding need + 1 is skipped while any other crane wants one. *INVENTED weights.*
+- **Fixed:** each crane draws only on its own tractors; the crane with fewest tractors on its work goes first. A tractor changes crane only when free, never mid-job. A crane with no work left hands its tractors to the crane with most work. *SIMPLIFIED.*
+- A stopped crane is never offered a free tractor.
+
+**T4 Cap.** A crane holds at most need + 2 tractors, and never so many that the other working cranes together could hold every tractor (one always stays free for whichever crane the rest are waiting on). Also when it is the only crane working. *INVENTED* (A-041).
+
+**T5 Which tractor.** For a load: the free tractor nearest the box's transfer point. For a discharge: the free tractor nearest the crane's lane. *SIMPLIFIED.*
+
+**T6 Straight on.** A tractor that has just delivered under a crane takes that crane's next discharge on the spot, if it is the crane's very next job and its stop is ahead in the lane. *REAL* (drivers stay under the crane).
+
+**T7 Release from holding.** With several cranes, a tractor leaves holding for its crane only when all three hold:
+- (a) the crane can use it, or a stopped crane is expected back before the tractor could get there (T10);
+- (b) fewer than **3** of the crane's tractors are out (one under the crane, two queued; *INVENTED*, A-041);
+- (c) **safe spot**: there is room for it in the crane's own lane, behind the tractors already out, nose to tail. It never queues on the shared quay road. *REAL* (zone control from vehicle traffic practice).
+
+**T8 Queue room.** Every bay of a ship alongside leaves room in its crane lane, before the shared road, for 3 tractors nose to tail. Worked out from the queue limit, the tractor length and the gap, so it follows any change to them. *INVENTED.*
+
+**T9 Hand back.** A stopped crane not expected back before a tractor could drive to it from holding gives back the empty tractors parked in holding for it, newest job first. It stops at the first one that isn't parked empty there, so its order stays whole. Their jobs go back to unassigned. *INVENTED.*
+
+**T10 Expected wait.**
+- Broken down: the engineer's estimate (a guess, not the truth).
+- Waiting on the rail: what is left of the position of the crane in its way, at that crane's measured cycle, plus that crane's own wait if it is waiting too (up to three deep).
+- Waiting on a crane that is held or not working: unknown, treated as endless (see Q1).
+
+**T11 Front release on a long wait.** A stopped crane expecting to wait more than 1.5 of its round trips lets the empty tractor at the front of its queue go: first the one parked under it, then each one as it reaches the front. Every tractor behind moves up one job, and the last job goes back to unassigned (undoing only the back keeps the order whole). This happens only when every tractor with a job for that crane is empty and none is driving out of holding or through a junction. *INVENTED* (owner, R6). One loaded tractor stops it (BACKLOG #45).
+
+## 3. Questions open (not decided)
+- **Q1 A short hold.** T10 treats a held crane's wait as endless, so cranes waiting behind it hand back tractors (T9, T11) even for a 30-second hold. A real hold control arrives with step C; decide then.
+- **Q2 Loaded tractors at a long repair** wait however long it takes (T11). Your proposal is BACKLOG #45.
+- **Q3 A crane with no tractors** while all are queued at stopped cranes: BACKLOG #44, step C card 7.
+
+## 4. Tests to write once frozen
+One test per rule, each set up so the rule decides the outcome, plus one that must fail if the rule is removed. They become part of `npm run check`.
