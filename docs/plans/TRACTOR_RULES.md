@@ -55,7 +55,13 @@
 
 **TR5 Which tractor.** For a load: the free tractor nearest the box's transfer point. For a discharge: the free tractor nearest the crane's lane. *SIMPLIFIED.*
 
-**TR6 Straight on.** A tractor that has just delivered under a crane takes that crane's next discharge on the spot, if it is the crane's very next job and its stop is ahead in the lane. *REAL* (drivers stay under the crane).
+**TR6 Dual cycle.** A tractor that has just delivered an export box under a crane, and is now empty in that crane's lane, takes the crane's next discharge on the spot, without going back to the holding area, when all of these hold:
+- (a) that discharge is the crane's next tractor job in its order;
+- (b) no other tractor has been released for it;
+- (c) the crane's stop for that box is at or ahead of the tractor in the lane (lanes are one way);
+- (d) with fixed tractors, the tractor belongs to that crane.
+
+Otherwise it goes back to the holding area as usual. This is the one exception to TR2's route through the holding area; the order (TR1) still holds. *REAL* (dual cycling: a tractor brings an export and leaves with an import, saving an empty trip).
 
 **TR7 Release from holding.** With several cranes, a tractor leaves holding for its crane only when all three hold:
 - (a) the crane can use it, or a stopped crane is expected back before the tractor could get there (TR10);
