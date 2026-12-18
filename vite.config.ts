@@ -26,5 +26,5 @@ export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) },
   // Phase 2 demo pages (branch preview only until the owner says "merge it" or "bin it").
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html'), bay: resolve(__dirname, 'demos/bay/index.html'), berths: resolve(__dirname, 'demos/berths/index.html'), control: resolve(__dirname, 'demos/control/index.html'), dispatch: resolve(__dirname, 'demos/dispatch/index.html'), berthplan: resolve(__dirname, 'demos/berthplan/index.html'), yardplan: resolve(__dirname, 'demos/yardplan/index.html') } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html'), bay: resolve(__dirname, 'demos/bay/index.html'), berths: resolve(__dirname, 'demos/berths/index.html'), control: resolve(__dirname, 'demos/control/index.html'), dispatch: resolve(__dirname, 'demos/dispatch/index.html'), berthplan: resolve(__dirname, 'demos/berthplan/index.html'), yardplan: resolve(__dirname, 'demos/yardplan/index.html'), grow: resolve(__dirname, 'demos/grow/index.html') } } },
 });

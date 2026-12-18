@@ -1,0 +1,204 @@
+/**
+ * Grow Coldharbour demo: page, chart and input. The sim (sim.ts) is headless; this file only reads it and sends
+ * commands. Branch preview only.
+ */
+import { GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, runHandsOff, runPlanner, type Cmd, type Kind } from './sim';
+
+declare const __BUILD__: string;
+const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const cv = $<HTMLCanvasElement>('cv'), ctx = cv.getContext('2d')!;
+const params = new URLSearchParams(location.search);
+let seed = Number(params.get('seed')) || 1 + Math.floor(Math.random() * 9999);
+let sim = new GrowSim(seed);
+
+// ------------------------------------------------------------------ selectable text (owner rule)
+let pressed: HTMLElement | null = null;
+addEventListener('pointerdown', (e) => { pressed = e.target as HTMLElement; }, true);
+addEventListener('pointerup', () => { setTimeout(() => { pressed = null; refresh(); }, 0); }, true);
+addEventListener('pointercancel', () => { pressed = null; }, true);
+addEventListener('click', (e) => {
+  const s = getSelection();
+  if (s && !s.isCollapsed && s.toString().trim() && !(e.target as HTMLElement).closest('button')) e.stopPropagation();
+}, true);
+function held(el: HTMLElement): boolean {
+  if (pressed && el.contains(pressed)) return true;
+  const s = getSelection();
+  return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
+}
+function put(el: HTMLElement, html: string): void { const e = el as HTMLElement & { _h?: string }; if (e._h !== html && !held(el)) { el.innerHTML = html; e._h = html; } }
+function send(cmd: Cmd): void { const err = sim.command(cmd); if (err) toast(err, true); refresh(); }
+let toastT = 0;
+function toast(text: string, err = false): void { const t = $('toast'); t.textContent = text; t.className = err ? 'err' : ''; clearTimeout(toastT); toastT = window.setTimeout(() => { t.textContent = ''; }, 3200); }
+const gbp = (x: number) => `${x < 0 ? '−' : ''}£${Math.abs(x).toFixed(1)}m`;
+
+// ------------------------------------------------------------------ the chart: how busy quay, yard and gate are, month by month
+const COL = { quay: '#56b4e9', yard: '#e69f00', gate: '#a78bfa', dim: '#8796a3', line: '#2a353e', text: '#d9e2ea', bad: '#e8643c', warn: '#f0b84a', ok: '#6fd39a', cash: '#6fd39a' };
+let W = 0, H = 0;
+function fit(): void {
+  const wrap = cv.parentElement!, r0 = wrap.getBoundingClientRect();
+  if (r0.width < 700) wrap.style.height = `${Math.round(Math.max(300, r0.width * 0.85))}px`; else wrap.style.height = '';
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', () => { fit(); draw(); });
+function draw(): void {
+  ctx.clearRect(0, 0, W, H);
+  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 26, chartH = (H - T - 30) * 0.64, cashT = T + chartH + 34, cashH = H - cashT - 22;
+  const x = (m: number) => L + (m / MONTHS) * (W - L - R);
+  const y = (v: number) => T + chartH - Math.min(1.3, v) / 1.3 * chartH;
+  ctx.font = `${narrow ? 11 : 12}px system-ui`;
+  // Bands: comfortable, busy, over.
+  ctx.fillStyle = '#1b2a1f'; ctx.fillRect(L, y(0.7), W - L - R, y(0) - y(0.7));
+  ctx.fillStyle = '#2b2614'; ctx.fillRect(L, y(1), W - L - R, y(0.7) - y(1));
+  ctx.fillStyle = '#2d1914'; ctx.fillRect(L, y(1.3), W - L - R, y(1) - y(1.3));
+  ctx.fillStyle = COL.dim;
+  for (const v of [0, 0.35, 0.7, 1]) { ctx.fillText(`${Math.round(v * 100)}%`, 4, y(v) + 4); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
+  for (let m = 0; m <= MONTHS; m += 6) { const t = `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 14); }
+  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText('How busy: quay, yard, gate', L, 16);
+  ctx.font = `${narrow ? 10 : 11}px system-ui`; ctx.fillStyle = COL.dim; ctx.fillText(narrow ? 'dashed: forecast with your orders and bids' : 'solid: what happened · dashed: forecast (trend growth, your orders, the tenders you\'re bidding for)', L + (narrow ? 150 : 190), 16);
+  // Now.
+  ctx.strokeStyle = '#ffffff55'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x(sim.m), T); ctx.lineTo(x(sim.m), H - 20); ctx.stroke(); ctx.setLineDash([]);
+  // Deliveries due and tender starts.
+  for (const o of sim.orders) { ctx.fillStyle = COL.ok; ctx.beginPath(); ctx.moveTo(x(o.arrives), T + chartH - 2); ctx.lineTo(x(o.arrives) - 5, T + chartH + 6); ctx.lineTo(x(o.arrives) + 5, T + chartH + 6); ctx.fill(); }
+  for (const t of sim.tenders) if (t.result === 'won' || (t.bid && !t.result)) { const m = t.closes + t.startsIn; ctx.fillStyle = t.result === 'won' ? COL.text : COL.dim; ctx.fillText(t.result === 'won' ? `◆ ${t.name}` : `◇ ${t.name}?`, x(m) + 3, T + 12 + (t.id % 2) * 12); ctx.strokeStyle = '#ffffff33'; ctx.beginPath(); ctx.moveTo(x(m), T); ctx.lineTo(x(m), T + chartH); ctx.stroke(); }
+  // Lines.
+  const fc = sim.done ? [] : sim.forecast(true);
+  for (const key of ['quay', 'yard', 'gate'] as const) {
+    ctx.strokeStyle = COL[key]; ctx.lineWidth = 2.5;
+    ctx.beginPath(); sim.history.forEach((h, i) => (i ? ctx.lineTo(x(h.m), y(h[key])) : ctx.moveTo(x(h.m), y(h[key])))); ctx.stroke();
+    ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8;
+    ctx.beginPath(); fc.forEach((h, i) => (i ? ctx.lineTo(x(h.m), y(h[key])) : ctx.moveTo(x(h.m), y(h[key])))); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+  }
+  // Legend.
+  const lg = [['quay', 'Quay (berths and cranes)'], ['yard', 'Yard'], ['gate', 'Gate']] as const;
+  let lx = L + 6;
+  for (const [k, n] of lg) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, T + chartH - 14, 12, 3); ctx.fillStyle = COL.text; ctx.fillText(narrow ? k : n, lx + 16, T + chartH - 9); lx += ctx.measureText(narrow ? k : n).width + 32; }
+  // Cash, below.
+  const cmin = Math.min(-sim.overdraft() - 2, ...sim.history.map((h) => h.cash)), cmax = Math.max(10, ...sim.history.map((h) => h.cash));
+  const cy = (v: number) => cashT + cashH - ((v - cmin) / (cmax - cmin)) * cashH;
+  ctx.fillStyle = COL.text; ctx.font = `bold ${narrow ? 12 : 13}px system-ui`; ctx.fillText('Cash', L, cashT - 8);
+  ctx.font = `${narrow ? 10 : 11}px system-ui`;
+  ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, cy(0)); ctx.lineTo(W - R, cy(0)); ctx.stroke();
+  ctx.strokeStyle = COL.bad; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, cy(-sim.overdraft())); ctx.lineTo(W - R, cy(-sim.overdraft())); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = COL.bad; ctx.fillText('overdraft limit', W - R - 80, cy(-sim.overdraft()) + 12);
+  ctx.fillStyle = COL.dim; ctx.fillText('£0', 4, cy(0) + 4);
+  const bw = Math.max(2, (W - L - R) / MONTHS - 2);
+  for (const h of sim.history) { ctx.fillStyle = h.cash >= 0 ? '#2f7a55' : COL.bad; const y0 = cy(0), y1 = cy(h.cash); ctx.fillRect(x(h.m) - bw / 2, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0))); }
+  const lastH = sim.history[sim.history.length - 1];
+  ctx.fillStyle = COL.text; ctx.fillText(gbp(lastH.cash), x(lastH.m) + bw / 2 + 4, Math.min(cy(lastH.cash), cy(0)) + 10);
+  // Balances due on delivery, as red ticks below the axis.
+  for (const o of sim.orders) { ctx.fillStyle = '#e8643c99'; ctx.fillRect(x(o.arrives) - bw / 2, cy(0), bw, Math.max(1, cy(-o.balance) - cy(0))); }
+}
+
+// ------------------------------------------------------------------ panels
+const ago = (m: number) => (m === sim.m ? 'this month' : `month ${m}`);
+function kpis(): string {
+  const h = sim.history[sim.history.length - 1], l = sim.load();
+  return `<span class="kpi"><small>Month</small><b>${sim.m} / ${MONTHS}</b></span>
+    <span class="kpi ${sim.cash < 0 ? 'bad' : ''}"><small>Cash</small><b>${gbp(sim.cash)}</b></span>
+    <span class="kpi ${h.profit < 0 ? 'bad' : ''}"><small>Last month</small><b>${h.profit >= 0 ? '+' : ''}${gbp(h.profit)}</b></span>
+    <span class="kpi"><small>Services</small><b>${sim.active().length}</b></span>
+    <span class="kpi ${l.wait > 12 ? 'bad' : l.wait > 6 ? 'warn' : 'ok'}"><small>Ships wait</small><b>${Math.round(l.wait)} h</b></span>
+    <span class="kpi wide ${l.turn > 60 ? 'warn' : ''}"><small>Truck turn</small><b>${Math.round(l.turn)} min</b></span>
+    <span class="kpi ${sim.reputation() < 45 ? 'warn' : ''}"><small>Lines' rating</small><b>${Math.round(sim.reputation())}</b></span>`;
+}
+function tendersCard(): string {
+  const open = sim.tenders.filter((t) => sim.m >= t.opens && sim.m < t.closes && !t.result);
+  if (!open.length) return '';
+  const k = sim.kit(MONTHS);
+  return open.map((t) => {
+    const need = maxCranes(t.loa), have = k.cranes + k.used;
+    return `<div class="card ask"><div class="t">Tender: ${t.name} (${t.line})</div>
+      <p>${t.moves} moves a week, ships up to ${t.loa} m and ${t.draught} m draught. Wants <b>${t.promise} moves an hour</b> (about ${Math.ceil(t.promise / 22)} cranes on her; she takes up to ${need}). First call month ${t.closes + t.startsIn}. Bids close month ${t.closes}.</p>
+      <p class="sb">You'll have ${have} cranes${have > sim.allCranes ? ' once orders arrive' : ''}. ${t.draught > sim.kit(MONTHS).depth - 0.5 ? 'B1 is too shallow for her loaded.' : ''}</p>
+      <div class="row"><span class="lbl">Bid</span>${(['low', 'fair', 'high'] as const).map((b) => `<button data-bid="${t.id}" data-lvl="${b}" class="${t.bid === b ? 'on' : ''}">£${PRICE[b]} a move</button>`).join('')}<button data-bid="${t.id}" data-lvl="none" class="${t.bid === null ? 'on' : ''}">No bid</button></div>
+      <p class="hint">Cheaper bids win more often; a good rating with your lines (${Math.round(sim.reputation())}) helps too.</p></div>`;
+  }).join('');
+}
+function orderCard(): string {
+  const k = sim.kit(), kAll = sim.kit(MONTHS);
+  const have: Record<Kind, string> = { crane: `${k.cranes}`, usedCrane: `${k.used}`, rs: `${k.rs}`, tractor: `${k.tractors}`, block: `${k.blocks}`, lane: `${k.lanes}`, dredge: `${k.depth} m` };
+  const will: Record<Kind, string> = { crane: `${kAll.cranes}`, usedCrane: `${kAll.used}`, rs: `${kAll.rs}`, tractor: `${kAll.tractors}`, block: `${kAll.blocks}`, lane: `${kAll.lanes}`, dredge: `${kAll.depth} m` };
+  const rows = (Object.keys(CATALOGUE) as Kind[]).map((kind) => {
+    const it = CATALOGUE[kind];
+    return `<tr><td><b>${it.name}</b><div class="sb">${it.what}</div></td><td class="n">${have[kind]}${will[kind] !== have[kind] ? `→${will[kind]}` : ''}</td><td class="n">£${it.cost}m<div class="sb">£${(it.cost * DEPOSIT).toFixed(1)}m now</div></td><td class="n">${it.lead} mo<div class="sb">m${sim.m + it.lead}</div></td><td><button data-order="${kind}" ${sim.done ? 'disabled' : ''}>Order</button></td></tr>`;
+  }).join('');
+  return `<div class="card"><b>Order</b> <span class="sb">${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month.</span>
+    <table class="cat"><tr><th></th><th>Have</th><th>Cost</th><th>Takes</th><th></th></tr>${rows}</table></div>`;
+}
+function ordersCard(): string {
+  if (!sim.orders.length) return '';
+  return `<div class="card"><b>On order</b>${sim.orders.map((o, i) => `<div class="orow"><span>${CATALOGUE[o.kind].name}<span class="sb"> · month ${o.arrives} · ${gbp(o.balance)} due then</span></span>${o.arrives - sim.m > 1 ? `<button data-cancel="${i}" title="Cancel: the deposit is lost">Cancel</button>` : ''}</div>`).join('')}</div>`;
+}
+function linesCard(): string {
+  const act = sim.active(), l = sim.load();
+  const rows = sim.services.filter((s) => s.leaving !== -2).map((s) => {
+    const i = act.indexOf(s), mph = i >= 0 ? Math.round(l.mph[i]) : null;
+    const tag = s.joined > sim.m ? `<span class="tagx">from m${s.joined}</span>` : s.leaving >= 0 ? `<span class="tagx bad">leaving m${s.leaving + 1}</span>` : '';
+    return `<tr><td><b>${s.name}</b> ${tag}<div class="sb">${s.line} · ${s.moves}/wk · ${s.loa} m, ${s.draught} m · £${s.price}</div></td>
+      <td class="n ${mph !== null && mph < s.promise ? 'badt' : ''}">${mph ?? '–'}<div class="sb">of ${s.promise}</div></td>
+      <td><div class="bar"><i style="width:${s.sat}%;background:${s.sat < 30 ? '#e8643c' : s.sat < 45 ? '#f0b84a' : '#6fd39a'}"></i></div><div class="sb">${Math.round(s.sat)}</div></td></tr>`;
+  }).join('');
+  return `<div class="card"><b>Lines</b> <span class="sb">(moves an hour on their ships, against the promise; how happy they are)</span><table class="cat"><tr><th>Service</th><th>Moves/h</th><th>Rating</th></tr>${rows}</table>
+    ${sim.lost.length ? `<p class="sb">Gone: ${sim.lost.join(', ')}</p>` : ''}</div>`;
+}
+function radio(): string { return sim.radio.slice(-24).reverse().map((r) => `<div><span class="sb">${ago(r.m)}</span> <b>${r.who}</b> <span class="${r.tone === 'ok' ? 'good' : r.tone}">${r.text}</span></div>`).join(''); }
+function refresh(): void {
+  put($('kpiBar'), kpis());
+  put($('tenders'), tendersCard());
+  put($('lines'), linesCard());
+  put($('orders'), ordersCard());
+  put($('order'), orderCard());
+  put($('radio'), radio());
+  const nb = $<HTMLButtonElement>('next'); nb.disabled = sim.done; nb.textContent = sim.done ? 'Done' : `Next month ▶`;
+  draw();
+}
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (b.id === 'next') { send({ c: 'next' }); if (sim.done) setTimeout(debrief, 500); return; }
+  if (b.id === 'help') { brief(); return; }
+  if (d.order) { const k = d.order as Kind; const before = sim.orders.length; send({ c: 'order', kind: k }); if (sim.orders.length > before) toast(`${CATALOGUE[k].name} ordered: arrives month ${sim.m + CATALOGUE[k].lead}`); return; }
+  if (d.cancel) { send({ c: 'cancel', i: Number(d.cancel) }); return; }
+  if (d.bid) { send({ c: 'bid', tender: Number(d.bid), level: d.lvl as 'low' | 'fair' | 'high' | 'none' }); return; }
+  if (d.debrief !== undefined) { debrief(); return; }
+  if (d.again) { restart(Number(d.again)); return; }
+  if (d.start !== undefined) { $('sheet').hidden = true; return; }
+});
+addEventListener('keydown', (e) => { if (e.key === 'n' && $('sheet').hidden && !(e.target as HTMLElement).closest('input,textarea')) send({ c: 'next' }); });
+
+// ------------------------------------------------------------------ brief and debrief
+function brief(): void {
+  $('sheetBox').innerHTML = `<div class="kick">Demo · terminal manager</div><h2>Grow Coldharbour</h2>
+    <p>Three years, one month a turn. Coldharbour has two berths, two quay cranes, four yard blocks and two gate lanes, and three weekly services. It makes a little money. Lines will offer new services by tender, and one will bring bigger ships.</p>
+    <p>Everything you can buy takes time to arrive: a new quay crane over a year, a used one from a sister terminal five months, a yard block six, a gate lane three. Buy too late and the quay, yard or gate fills, ships wait, and lines leave. Buy too early and you pay for kit that stands idle, on an overdraft.</p>
+    <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the forecast with your orders.</li><li><b>Bid</b> for tenders: cheaper wins more often but earns less on every move.</li><li>Then <b>Next month</b> (or press N).</li></ul>
+    <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit.</p>
+    <p class="small">Seed ${seed}: the same seed gives the same tenders, market and luck.</p>
+    <div class="btns"><button class="primary" data-start>Start</button></div>`;
+  $('sheet').hidden = false;
+}
+function debrief(): void {
+  const s = sim.score(), a = runHandsOff(seed).score(), p = runPlanner(seed).score();
+  const row = (n: string, x: typeof s) => `<tr><th>${n}</th><td>${gbp(x.total)}</td><td>cash ${gbp(x.cash)} · kit ${gbp(x.kit)} · profit ${gbp(x.run)} a year now · ${x.lost} services lost</td></tr>`;
+  $('sheetBox').innerHTML = `<div class="kick">Three years done</div><h2>Debrief</h2>
+    <div class="big">${gbp(s.total)}</div><p class="small">terminal value · grade <span class="gr g${s.grade}">${s.grade}</span></p>
+    <table class="res">${row('You', s)}${row('Hands off', a)}${row('Simple planner', p)}</table>
+    <p class="small"><b>Hands off</b> buys nothing and bids the fair price on every tender. <b>Simple planner</b> buys whatever takes most load off its forecast per pound, but only reacts to what it can see: it never buys ahead of a tender.</p>
+    <div class="btns"><button class="primary" data-again="${seed}">Replay these three years</button><button data-again="0">New seed</button></div>`;
+  $('sheet').hidden = false;
+}
+function restart(sd: number): void {
+  seed = sd || 1 + Math.floor(Math.random() * 9999);
+  sim = new GrowSim(seed);
+  history.replaceState(null, '', `?seed=${seed}`);
+  brief(); refresh();
+}
+
+$('build').textContent = BUILD;
+put($('realList'), REALISM.map(([tag, text]) => `<div><span class="tag ${tag}">${tag}</span>${text}</div>`).join(''));
+fit(); refresh(); brief();
