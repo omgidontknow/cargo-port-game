@@ -19,4 +19,6 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 162, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-17', what: 'deep sweep: T11 blocked 3 h (also on main; quay road safe-spot rule)' },
   { scenario: 'soak-cranes', seed: 1003, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #1: rail: STS1 and STS2 reserved moves overlap at 1d 13:58' },
   { scenario: 'soak-cranes', seed: 1012, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #1: safe spot: T2 queued on the shared road for STS1 at 4d 13:49' },
+  { scenario: 'soak-fixed', seed: 1404, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 110 min for STS3, idle 1 min at 2d 16:30' },
+  { scenario: 'soak-cranes', seed: 1411, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 102 min for STS2, idle 1 min at 0d 08:30' },
 ];

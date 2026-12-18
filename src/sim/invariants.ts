@@ -27,6 +27,7 @@ const stuckSeen = new WeakMap<object, Map<number, number>>();
 
 /** When the checker first saw each crane idle, per sim (for the rail-wait check). */
 const idleSeen = new WeakMap<object, Map<number, number>>();
+const waitSeen = new WeakMap<Sim, Map<number, { by: number; since: number }>>();
 
 export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARIANTS): string[] {
   const errs: string[] = [];
@@ -118,10 +119,19 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     const isIdle = !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length;
     if (!isIdle) idle.delete(b.id); else if (!idle.has(b.id)) idle.set(b.id, sim.t);
   }
+  // "Idle" also counts only while the crane has been waiting on that blocker without a break (sweep #3, seed 1411: held
+  // for a minute, it was not waiting; on release the blocker was asked to finish its move aside, 0.25 mm, that tick).
+  let waitOn = waitSeen.get(sim);
+  if (!waitOn) { waitOn = new Map(); waitSeen.set(sim, waitOn); }
+  for (const cr of sim.cranes) {
+    const w = waitOn.get(cr.id);
+    if (!cr.railWait) waitOn.delete(cr.id);
+    else if (!w || w.by !== cr.railWait.by) waitOn.set(cr.id, { by: cr.railWait.by, since: sim.t });
+  }
   for (const cr of sim.cranes) {
     if (!cr.railWait) continue;
     const b = sim.cranes[cr.railWait.by], waited = sim.t - cr.railWait.since;
-    const idleFor = idle.has(b.id) ? sim.t - idle.get(b.id)! : -1;
+    const idleFor = idle.has(b.id) ? sim.t - Math.max(idle.get(b.id)!, waitOn.get(cr.id)!.since) : -1;
     if (b.railWait?.by === cr.id && waited > 120 && sim.t - b.railWait.since > 120) errs.push(`rail: ${cr.name} and ${b.name} waiting for each other`);
     else if (waited > 120 && idleFor > 60) errs.push(`rail: ${cr.name} waiting ${(waited / 60).toFixed(0)} min for ${b.name}, idle ${(idleFor / 60).toFixed(0)} min`);
   }

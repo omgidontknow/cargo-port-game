@@ -15,6 +15,7 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
 |---|---|---|---|
 | #1 (`9884ff7`, seeds 1000+) | 200 | 198 | soak-cranes 1003 (rail overlap), soak-cranes 1012 (safe spot) |
 | #2 (`e9afeab`, fixes, seeds 1200+) | 200 | **200** | none |
+| #3 (`437d42b`, the split, seeds 1400+) | 200 | 198 | soak-fixed 1404, soak-cranes 1411 (rail early warning; also on main) |
 
 ## Bugs found and fixed
 1. **Held crane still moving, neighbour sent into its position** (soak-cranes 1003, fuzz ×4, 1d 13:58). A hold takes
@@ -30,6 +31,13 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
    tractor can't back out of a one-way lane, and loaded ones carry their crane's box, so STS3 waited for the repair.
    **Fix (test code):** a crane with no tractor, because every tractor is queued for a crane stopped for a real
    reason, counts as stopped too, like a rail wait behind a broken crane. **See owner question Q3.**
+
+4. **Rail early warning fired on a crane just released from a hold** (soak-cranes 1411 at 8:30, soak-fixed 1404 at
+   2d 16:30; both also fail on main). While STS1 was held, STS2's move aside was withdrawn and it stopped 0.25 mm short
+   of its spot. On release the rail rules asked it for the last 0.25 mm, and it went, but that same tick the check
+   counted STS2's idle minute from *before* the release, when STS1 was held and not waiting. Its "waited 102 min" runs
+   from STS1's first request, which by rule stays fixed through a hold. **Fix (test code):** "idle" counts only while
+   the crane has been waiting on that blocker without a break. No sim change.
 
 ## Invariant audit (gaps closed)
 - A breakdown that overruns its end by a minute is now an error (it would hide a stopped crane from the other checks).
