@@ -42,7 +42,14 @@
 
 > Note (not part of the rule): **feed first** (step C plan) is the player's version of the favoured crane: a priority "capped at need". Not built yet; when it is, it replaces (b) and this rule is amended.
 
-**TR4 Cap.** A crane holds at most need + 2 tractors, and never so many that the other working cranes together could hold every tractor (one always stays free for whichever crane the rest are waiting on). Also when it is the only crane working. *INVENTED* (A-041).
+**TR4 Cap.** A crane *holds* every tractor with a job for it: driving to it, queued, under it, or taking its box to the yard. It is given no more tractors once it holds its cap:
+- (a) its need, rounded up, + 2;
+- (b) with *W* ≥ 2 cranes working (on the quay, with moves left) and *N* tractors: also at most ⌊(*N* − 1) ÷ (*W* − 1)⌋, so the other cranes together can never hold every tractor;
+- (c) the cap is the smaller of (a) and (b), and at least 1. With one crane working, (a) alone.
+
+*INVENTED* (A-041).
+
+> Note (not part of the rule): 12 tractors, 3 cranes working: (b) gives 11 ÷ 2 = 5, so any two cranes hold at most 10 and one tractor is always left for the third. A crane needing 3.4 gets (a) 4 + 2 = 6, so its cap is 5. Rule (a) also applies to a crane working alone: in soak-cranes seed 6 all twelve tractors queued at the one working crane and jammed the lanes when it broke down.
 
 **TR5 Which tractor.** For a load: the free tractor nearest the box's transfer point. For a discharge: the free tractor nearest the crane's lane. *SIMPLIFIED.*
 
