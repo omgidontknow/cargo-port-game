@@ -56,7 +56,8 @@
   aside { width: 340px; border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
   aside h3 { margin: 4px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
   .card { background: #1b252c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  #needs .card + .card { margin-top: 10px; }
+  .kitrow { border-top: 1px solid var(--line); padding: 7px 0 4px; margin-top: 6px; } .kithead { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; } .kithead .nums { font-variant-numeric: tabular-nums; }
+  .buy { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 5px; padding-left: 8px; border-left: 2px solid #2a353e; font-size: 13px; } .buy button { padding: 3px 10px; flex: none; }
   .card.ask { border-color: var(--sel); box-shadow: 0 0 0 1px var(--sel) inset; }
   .card.paused { border-color: var(--accent); background: #13293a; }
   .card.ask .t { color: var(--sel); font-weight: 600; }
@@ -107,8 +108,8 @@
   @media (max-width: 820px) {
     main { flex-direction: column; overflow: auto; }
     #left, aside { display: contents; }
-    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #tenders { order: 3; } #ships { order: 4; } #needs { order: 5; } #lines { order: 6; } #orders { order: 7; } #order { order: 8; } #money { order: 9; } aside h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
-    #tenders, #ships, #needs, #lines, #orders, #order, #money, #radio, #real, aside h3 { padding: 0 8px; } #ships, #needs, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
+    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #tenders { order: 3; } #ships { order: 4; } #order { order: 5; } #orders { order: 6; } #lines { order: 7; } #money { order: 9; } aside h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
+    #tenders, #ships, #lines, #orders, #order, #money, #radio, #real, aside h3 { padding: 0 8px; } #ships, #order, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
     header h1 .dim { display: none; } header h1 { font-size: 14px; }
     header { gap: 4px; } header button { padding: 5px 8px; }
     .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
@@ -132,10 +133,9 @@
   <aside>
     <div id="tenders"></div>
     <div id="ships"></div>
-    <div id="needs"></div>
+    <div id="order"></div>
     <div id="lines"></div>
     <div id="orders"></div>
-    <div id="order"></div>
     <div id="money"></div>
     <h3>Radio</h3>
     <div id="radio"></div>

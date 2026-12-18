@@ -120,17 +120,6 @@ function tendersCard(): string {
       <p class="hint">Cheaper bids win more often; a good rating with your lines (${Math.round(sim.reputation())}) helps too.</p></div>`;
   }).join('');
 }
-function orderCard(): string {
-  const k = sim.kit(), kAll = sim.kit(MONTHS);
-  const have: Record<Kind, string> = { crane: `${k.cranes}`, usedCrane: `${k.used}`, rs: `${k.rs}`, tractor: `${k.tractors}`, block: `${k.blocks}`, lane: `${k.lanes}`, dredge: `${k.depth} m` };
-  const will: Record<Kind, string> = { crane: `${kAll.cranes}`, usedCrane: `${kAll.used}`, rs: `${kAll.rs}`, tractor: `${kAll.tractors}`, block: `${kAll.blocks}`, lane: `${kAll.lanes}`, dredge: `${kAll.depth} m` };
-  const rows = (Object.keys(CATALOGUE) as Kind[]).map((kind) => {
-    const it = CATALOGUE[kind];
-    return `<tr><td><b>${it.name}</b><div class="sb">${it.what}</div></td><td class="n">${have[kind]}${will[kind] !== have[kind] ? `→${will[kind]}` : ''}</td><td class="n">£${it.cost}m<div class="sb">£${(it.cost * DEPOSIT).toFixed(1)}m now</div></td><td class="n">${it.lead} mo<div class="sb">m${sim.m + it.lead}</div></td><td><button data-order="${kind}" ${sim.done ? 'disabled' : ''}>Order</button></td></tr>`;
-  }).join('');
-  return `<div class="card"><b>Order</b> <span class="sb">${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month.</span>
-    <table class="cat"><tr><th></th><th>Have</th><th>Cost</th><th>Takes</th><th></th></tr>${rows}</table></div>`;
-}
 function ordersCard(): string {
   if (!sim.orders.length) return '';
   return `<div class="card"><b>On order</b>${sim.orders.map((o, i) => `<div class="orow"><span>${CATALOGUE[o.kind].name}<span class="sb"> · month ${o.arrives} · ${gbp(o.balance)} due then</span></span>${o.arrives - sim.m > 1 ? `<button data-cancel="${i}" title="Cancel: the deposit is lost">Cancel</button>` : ''}</div>`).join('')}</div>`;
@@ -154,28 +143,33 @@ function shipsCard(): string {
     <table class="cat"><tr><th>Service</th><th>Ship</th><th>Moves a call</th><th>Cranes</th><th>£ a move</th></tr>${rows.join('')}</table>
     <p class="sb"><b>Where more ships come from:</b> only tenders. Lines announce new services every 6–8 months or so; win them by price and by your rating. Spare kit on its own brings no ships, but good service keeps your lines and wins tenders. Boxes a call grow about ${(GROWTH * 1200).toFixed(1)}% a year on every service. <b>Cranes</b>: what her promised moves an hour need (25 an hour per crane); <i>takes</i>: most that fit along her (2 under 200 m, 3 under 300 m, 4 above).</p></div>`;
 }
-/** Needed against what you'll have, now and over the forecast. */
-function needsCard(): string {
-  const rows: [string, keyof Need, (k: ReturnType<GrowSim['kit']>) => number, string][] = [
-    ['Quay cranes', 'cranes', (k) => k.cranes + k.used, 'for the busiest overlap in the week (see the berth windows)'],
-    ['Tractors', 'tractors', (k) => k.tractors, 'about 5 per crane working'],
-    ['Yard blocks', 'blocks', (k) => k.blocks, `boxes × 1.6 TEU × 5 days in the yard, kept under ${Math.round(BUSY * 100)}% full`],
-    ['Reach stackers', 'rs', (k) => k.rs, 'one per block'],
-    ['Gate lanes', 'lanes', (k) => k.lanes, '65% of boxes come or go by truck; kept under 75% busy'],
-    ['B1 depth (m)', 'depth', (k) => k.depth, '16 m for loaded ships over 14.5 m draught'],
+/** Kit: what the ships due need, what you have, when you run short, and the order buttons, in one panel. */
+function orderCard(): string {
+  type K = ReturnType<GrowSim['kit']>;
+  const groups: { label: string; key: keyof Need; have: (k: K) => number; unit?: string; how: string; buy: Kind[] }[] = [
+    { label: 'Quay cranes', key: 'cranes', have: (k) => k.cranes + k.used, how: 'for the busiest overlap in the week (see the berth windows)', buy: ['crane', 'usedCrane'] },
+    { label: 'Tractors', key: 'tractors', have: (k) => k.tractors, how: 'about 5 per crane working', buy: ['tractor'] },
+    { label: 'Yard blocks', key: 'blocks', have: (k) => k.blocks, how: `boxes × 1.6 TEU × 5 days in the yard, kept under ${Math.round(BUSY * 100)}% full`, buy: ['block'] },
+    { label: 'Reach stackers', key: 'rs', have: (k) => k.rs, how: 'one per block', buy: ['rs'] },
+    { label: 'Gate lanes', key: 'lanes', have: (k) => k.lanes, how: '65% of boxes come or go by truck; kept under 75% busy', buy: ['lane'] },
+    { label: 'B1 depth', key: 'depth', have: (k) => k.depth, unit: ' m', how: '16 m for loaded ships over 14.5 m draught', buy: ['dredge'] },
   ];
-  const now = sim.needs(sim.m), kNow = sim.kit();
-  const ahead: { m: number; n: Need; k: ReturnType<GrowSim['kit']> }[] = [];
+  const now = sim.needs(sim.m), kNow = sim.kit(), kEnd = sim.kit(MONTHS);
+  const ahead: { m: number; n: Need; k: K }[] = [];
   if (!sim.done) for (let m = sim.m + 1; m <= MONTHS; m++) ahead.push({ m, n: sim.needs(m), k: sim.kit(m) });
-  const body = rows.map(([label, key, have, how]) => {
-    const n = now[key], h = have(kNow), short = n > h;
-    const first = ahead.find((a) => a.n[key] > have(a.k));
-    const peak = Math.max(n, ...ahead.map((a) => a.n[key]));
-    return `<tr><td><b>${label}</b><div class="sb">${how}</div></td><td class="n ${short ? 'badt' : ''}">${n}</td><td class="n">${h}</td>
-      <td class="n">${short ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short from m${first.m}</span><div class="sb">needs ${first.n[key]}, will have ${have(first.k)}</div>` : '<span class="okt">enough</span>'}<div class="sb">most needed: ${peak}</div></td></tr>`;
+  const body = groups.map((g) => {
+    const u = g.unit ?? '', n = now[g.key], h = g.have(kNow), hEnd = g.have(kEnd), short = n > h;
+    const first = ahead.find((a) => a.n[g.key] > g.have(a.k));
+    const peak = Math.max(n, ...ahead.map((a) => a.n[g.key]));
+    const status = short ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short from month ${first.m}</span> <span class="sb">(needs ${first.n[g.key]}${u}, will have ${g.have(first.k)}${u})</span>` : '<span class="okt">enough to month ' + MONTHS + '</span>';
+    const buys = g.buy.map((kind) => {
+      const it = CATALOGUE[kind];
+      return `<div class="buy"><span><b>${it.name}</b> · £${it.cost}m (£${(it.cost * DEPOSIT).toFixed(1)}m now) · ${it.lead} months, arrives month ${sim.m + it.lead}<div class="sb">${it.what}</div></span><button data-order="${kind}" ${sim.done ? 'disabled' : ''}>Order</button></div>`;
+    }).join('');
+    return `<div class="kitrow"><div class="kithead"><b>${g.label}</b><span class="nums">need <b class="${short ? 'badt' : ''}">${n}${u}</b> · have <b>${h}${u}</b>${hEnd !== h ? ` → ${hEnd}${u} on order` : ''}</span></div>
+      <div class="sb">${status} · most needed: ${peak}${u} · ${g.how}</div>${buys}</div>`;
   }).join('');
-  return `<div class="card"><b>Needed vs have</b> <span class="sb">for the ships due, including tenders you're bidding for, with your orders</span>
-    <table class="cat"><tr><th></th><th>Need</th><th>Have</th><th>Ahead</th></tr>${body}</table></div>`;
+  return `<div class="card"><b>Kit: needed, have, order</b> <span class="sb">Needs are for the ships due, including tenders you're bidding for, with your orders counted. ${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month.</span>${body}</div>`;
 }
 /** Last month's money, line by line. */
 function moneyCard(): string {
@@ -247,7 +241,6 @@ function refresh(): void {
   put($('kpiBar'), kpis());
   put($('tenders'), tendersCard());
   put($('ships'), shipsCard());
-  put($('needs'), needsCard());
   put($('money'), moneyCard());
   put($('week'), weekStrip());
   put($('lines'), linesCard());
@@ -279,7 +272,7 @@ function brief(): void {
     <p>Three years, one month a turn. Coldharbour has two berths, two quay cranes, four yard blocks and two gate lanes, and three weekly services. It makes a little money. Lines will offer new services by tender, and one will bring bigger ships.</p>
     <p>Everything you can buy takes time to arrive: a new quay crane over a year, a used one from a sister terminal five months, a yard block six, a gate lane three. Buy too late and the quay, yard or gate fills, ships wait, and lines leave. Buy too early and you pay for kit that stands idle, on an overdraft.</p>
     <h4>Where ships come from</h4><p>Each service is one ship a week, in its own berth window. New services come <b>only by tender</b>: a line announces one, you bid, and the cheaper bid and the better your lines' rating, the likelier you win. Building more doesn't bring ships by itself; it keeps your lines happy (short waits, the moves an hour you promised) and that wins tenders. Boxes per call grow slowly on every service.</p>
-    <h4>What you need</h4><p><b>Ships due</b> lists every service and its ship. <b>Needed vs have</b> works out cranes (for the busiest overlap in the week), tractors, yard, gate and depth, and the month you run short. The <b>berth windows</b> under the chart show the week.</p>
+    <h4>What you need</h4><p><b>Ships due</b> lists every service and its ship. <b>Kit</b> works out the cranes (for the busiest overlap in the week), tractors, yard, gate and depth the ships need, what you have, the month you run short, and lets you order. The <b>berth windows</b> under the chart show the week.</p>
     <h4>Money</h4><p>Lines pay a price per box moved. You pay labour per move, fixed running costs, upkeep on kit, and overdraft interest. Kit is paid 30% when ordered and the rest on delivery.</p>
     <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the forecast with your orders.</li><li><b>Bid</b> for tenders: cheaper wins more often but earns less on every move.</li><li>Then <b>Next month</b> (or press N).</li></ul>
     <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit.</p>
