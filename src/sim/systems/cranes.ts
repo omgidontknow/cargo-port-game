@@ -30,7 +30,6 @@ export class CraneSystem {
         if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
       if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
-      if (cr.held) { this.kpi.craneHeld += DT; cr.waitReason = 'held by controller'; return; }
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
@@ -82,10 +81,7 @@ export class CraneSystem {
       }
     }
     // Not here yet: a crane due to join this ship (TC8). A crane not working this ship at all is idle, and can be moved aside.
-    // A hold takes effect between jobs: a held crane still gantrying inside its position finishes that move first, so
-    // it isn't stopped yet (sweep #1, seed 1003: the neighbour was sent into the position it was moving through).
-    const gantrying = !!cr.program && !cr.yielding && (Math.abs(cr.target - cr.x) > 1e-6 || !!cr.railMove);
-    const stop = cr.downUntil >= 0 ? 'broken' : cr.held && !gantrying ? 'held' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
+    const stop = cr.downUntil >= 0 ? 'broken' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
     return { x: cr.x, next, stop, move: cr.railMove, T: cr.railT, started: !!next && cr.railPos === `${next.lo}|${next.hi}` };
   }
 
@@ -122,7 +118,7 @@ export class CraneSystem {
     if (r.k === 'impossible') return 'can\'t reach its bay: the rail ends';
     if (r.k === 'aside') return `moving aside for ${this.cranes[r.for].name}`;
     const by = this.cranes[r.by];
-    if (r.k === 'stopped') return `waiting for ${by.name}: ${r.why === 'broken' ? 'broken down' : r.why === 'held' ? 'held' : 'not here yet'}`;
+    if (r.k === 'stopped') return `waiting for ${by.name}: ${r.why === 'broken' ? 'broken down' : 'not here yet'}`;
     if (r.k === 'first') return `${by.name} goes first`;
     if (r.k === 'pass') return `waiting for ${by.name} to pass`;
     const w = by.wi >= 0 ? this.wis[by.wi] : by.seqIdx < by.seq.length ? this.wis[by.seq[by.seqIdx]] : null;

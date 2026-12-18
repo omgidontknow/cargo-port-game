@@ -174,7 +174,7 @@ export class TractorSystem {
    * crane it waits for may be the one that needs them.
    */
   craneTakesTractors(this: Sim, cr: Crane): boolean {
-    if (!cr.active || cr.downUntil >= 0 || cr.held) return false; // held (test-only): stopped, as in TR3
+    if (!cr.active || cr.downUntil >= 0) return false;
     return !this.railHeld(cr);
   }
 
@@ -214,8 +214,8 @@ export class TractorSystem {
     return !(cr.railMove?.kind === 'own' || cr.railMove?.kind === 'behind' || (!!o?.granted && !o.reason));
   }
 
-  /** Broken down, held (test-only command), or waiting its turn on the rail (several cranes). */
-  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || cr.held || this.railHeld(cr)); }
+  /** Broken down, or waiting its turn on the rail (several cranes). */
+  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || this.railHeld(cr)); }
 
   /**
    * How long a stopped crane expects to wait, s (SIMPLIFIED, A-041): broken down, the engineer's estimate (not the
@@ -224,13 +224,12 @@ export class TractorSystem {
    */
   expectedWait(this: Sim, cr: Crane, depth = 0): number {
     if (cr.downUntil >= 0) return Math.max(0, cr.downGuess - this.t);
-    if (cr.held) return Infinity; // a hold has no known end (TR10)
     if (!this.railHeld(cr)) return 0;
     const r = this.railOrders[cr.id]?.reason;
     if (!r || r.k === 'aside' || r.k === 'impossible') return 0;
     const b = this.cranes[r.by];
     if (b.downUntil >= 0) return Math.max(0, b.downGuess - this.t);
-    if (b.held || !b.active) return Infinity;
+    if (!b.active) return Infinity;
     const own = this.posMovesLeft(b) * (this.cycleAvg[b.id] ?? this.cycleGuess());
     return own + (depth < 3 && this.railHeld(b) ? this.expectedWait(b, depth + 1) : 0);
   }
@@ -383,6 +382,12 @@ export class TractorSystem {
       const d = distribute(n, working.length);
       working.forEach((c, i) => { want[c.id] = d[i]; });
     }
+    // Your numbers may not add up to the fleet (5/5/1 with 10 tractors left STS3 none for good: CI soak, soak-fixed
+    // seed 2). Trim the biggest share until they fit, and give every working crane at least one while another has two.
+    let total = want.reduce((x, y) => x + y, 0);
+    const biggest = () => want.reduce((bi, w, i) => (w > want[bi] ? i : bi), 0);
+    while (total > n) { want[biggest()]--; total--; }
+    for (const c of working) if (want[c.id] === 0) { const j = biggest(); if (want[j] > 1) { want[j]--; want[c.id] = 1; } }
     const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
     for (const t of this.tractors) {
       if (!this.isFree(t)) continue;

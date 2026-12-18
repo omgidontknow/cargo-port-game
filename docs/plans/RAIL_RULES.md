@@ -13,7 +13,7 @@
 - **Ship position *p***: one hatch section, either a 40 ft bay or two 20 ft bays under one cover (e.g. "25·27"). It covers the rail interval [*lo(p)*, *hi(p)*]. A crane works it from anywhere inside that interval.
 - **Next position *p(c)***: the position of the first job in *c*'s queue. It is undefined when the queue is empty.
 - **States.** Every crane is in exactly one state at each tick. Take the first that applies:
-  1. **Stopped**: broken down, held by the player, or not yet on the quay. It cannot move. A crane becomes Stopped only when it is not Moving: a Moving crane finishes its move first.
+  1. **Stopped**: broken down, or not yet on the quay (the player hold was removed 2026-12-18). It cannot move. A crane becomes Stopped only when it is not Moving: a Moving crane finishes its move first.
   2. **Working**: *x(c)* is inside [*lo*, *hi*] of *p(c)*. It stays Working while its next job is at that position. *[fix 4]* It starts Working only once every neighbour's span is at least G from the whole of [*lo*, *hi*] (a neighbour that hasn't started its own position counts where it stands, or along its move); until then it is Free, with a request. A crane closing up behind a leader (RR8) is exempt. Short gantry moves inside its own position also count as Working, not Moving, and are never requests:
      - between the two 20 ft bays under one hatch (about 6–7 m);
      - the end of a gantry once inside its position.
@@ -98,7 +98,7 @@ It reduces to a fixed range per crane. With *n* cranes on the rail (joining ones
 During the move *c* keeps at least G behind *n* at every tick (RR1a). It reaches its destination once *n* has stopped beyond it. This is an independent move to *c*'s own destination, not a convoy (owner). Turning RR8 off may change timing; it must never change which request is granted next.
 
 **RR9 Reasons.** Every crane that is neither Moving nor Working shows one reason, from the rule that holds it:
-- "waiting for STS*n*: broken down / held / not here yet" (RR5.2, a Stopped crane in the way);
+- "waiting for STS*n*: broken down / not here yet" (RR5.2, a Stopped crane in the way);
 - "STS*n* goes first" (RR5.1 or RR5.3, an earlier request);
 - "waiting for STS*n* to finish bay *b*" (RR7, a Working crane in the way);
 - "waiting for STS*n* to pass" (RR1b, a Moving crane);
@@ -107,7 +107,7 @@ During the move *c* keeps at least G behind *n* at every tick (RR1a). It reaches
 The forecast uses this same module and shows the same reasons. It applies the rules at each forecast event (a move done, a crane arriving or repaired), not every tick. That's the same rules on coarser timing, and it is expected, not a mismatch.
 
 ## 3. What these rules guarantee (to be proven by tests)
-- **G1 Safety.** RR1a holds at every tick, for any player input: bays moved anywhere, any order, breakdowns, holds, cranes joining.
+- **G1 Safety.** RR1a holds at every tick, for any player input: bays moved anywhere, any order, breakdowns, cranes joining.
 - **G2 No starvation.** Every request with no Stopped crane in its way is granted within a bounded time, because:
   - its *T* never resets (RR3);
   - earlier requests go first (RR4), and nobody enters a claimed area (RR1b);

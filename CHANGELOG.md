@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Fixed: with fixed tractors, numbers that added up to more than the fleet could leave a crane with none for good, stalling the ship. The biggest share is now trimmed to fit and every working crane keeps at least one (tractor rules TR3 (b2)).
+- The hold command is gone from the code too (it had no player control already). Soak tests break cranes down at random instead.
 - Tractor rules frozen: one test per rule TR1–TR12, each with a check that must fail when the rule is broken, in `npm run check`. Fixed: a crane on hold (test-only) was still sent new tractors.
 - A crane waiting for a tractor now says why when its next load can't be handed out: "waiting: no free TP" (every transfer point near a fitting box is taken) or "waiting: box not in yard" (the export hasn't arrived). Shown on the crane's status, its info card and the radio (tractor rules TR3).
 - Removed the Hold crane button, the H key and the "crane held" dev fixture (owner: no requirement for it). The hold stays as a test-only command for the soak tests. A held crane now counts as stopped with no known end, so its tractors are handed back like those of the cranes waiting behind it (tractor rules Q4).

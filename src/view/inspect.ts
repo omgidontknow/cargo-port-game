@@ -107,7 +107,7 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
           <div class="dim">Tractors with it: ${sim.holding(c)} (needs about ${Math.ceil(sim.tractorsNeeded(c))})</div>`;
       }
       return `<b>Ship-to-shore crane ${c.name}</b><div class="dim">Lifts boxes between the ship and the quay</div>
-        <div>Now: ${c.held ? 'held (test command)' : craneStatus(sim, c).text}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.held && !c.railWait ? ` · ${act}` : ''}</div>
+        <div>Now: ${craneStatus(sim, c).text}${w ? ` · ${w.kind.toLowerCase().replace('_', ' ')} #${w.seq + 1}` : ''}${act && !c.railWait ? ` · ${act}` : ''}</div>
         ${c.waitReason && c.downUntil < 0 ? `<div class="bad">${waitText(sim, c)}</div>` : ''}
         <div>${c.load === 'HATCH' ? 'Carrying a hatch cover' : c.load ? `Carrying ${box(c.load)}` : 'Empty'}</div>${multi}`;
     }

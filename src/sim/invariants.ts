@@ -117,7 +117,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   if (!idle) { idle = new Map(); idleSeen.set(sim, idle); }
   for (const b of sim.cranes) {
     // A crane not on the quay yet is stopped, not idle (rail rules: absent; regression soak-cranes seed 1012).
-    const isIdle = b.active && !b.program && b.downUntil < 0 && !b.held && b.seqIdx >= b.seq.length;
+    const isIdle = b.active && !b.program && b.downUntil < 0 && b.seqIdx >= b.seq.length;
     if (!isIdle) idle.delete(b.id); else if (!idle.has(b.id)) idle.set(b.id, sim.t);
   }
   // "Idle" also counts only while the crane has been waiting on that blocker without a break (sweep #3, seed 1411: held
@@ -279,7 +279,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
   // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    !c.active || c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
   // A crane with no tractor because every tractor is queued for a crane stopped for a real reason waits for that crane
   // too (sweep #1, seed 1003: a bay given to the third crane while the other two, one broken down, held all twelve; a
   // queued tractor can't back out of a one-way lane). Owner question in the overnight report.
@@ -291,7 +291,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
   // Finished cranes are no reason on their own (overnight audit): a ship still working with every crane finished and
   // nothing moving is stuck, so at least one crane must be stopped for a real reason.
-  const finished = (c: typeof sim.cranes[number]) => c.active && !c.held && c.downUntil < 0 && !c.railWait && c.seqIdx >= c.seq.length;
+  const finished = (c: typeof sim.cranes[number]) => c.active && c.downUntil < 0 && !c.railWait && c.seqIdx >= c.seq.length;
   const allStopped = sim.cranes.every((c) => stopped(c) || starved(c)) && !sim.cranes.every(finished);
   if (allStopped) stoppedAt.set(sim, sim.t);
   const since = Math.max(sim.lastProgressT, stoppedAt.get(sim) ?? -Infinity);

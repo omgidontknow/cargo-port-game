@@ -244,7 +244,7 @@ describe('rail rules: guarantees on random worlds', () => {
       const start = JSON.stringify(w);
       try {
         for (let s = 0; s < 30000 && !done(w); s++) {
-          w.cranes.forEach((c, i) => { const p = plan[i]; c.stop = p && w.t >= p[0] && w.t < p[0] + p[1] && !c.move ? 'held' : c.move ? c.stop : null; });
+          w.cranes.forEach((c, i) => { const p = plan[i]; c.stop = p && w.t >= p[0] && w.t < p[0] + p[1] && !c.move ? 'broken' : c.move ? c.stop : null; });
           const o = step(w, CFG);
           if (o.gapBroken) throw new Error('gap ' + o.gapBroken);
           if (o.orders.some((x) => x.reason?.k === 'impossible')) throw new Error('impossible');

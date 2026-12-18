@@ -43,8 +43,7 @@ describe('Phase 0 acceptance', () => {
     const b = createSim(scenarioById('default'), 11);
     const c = createSim(scenarioById('default'), 12);
     for (let i = 0; i < 4 * 3600 * 2; i++) {
-      if (i === 9000) { a.dispatch({ type: 'HOLD_CRANE' }); b.dispatch({ type: 'HOLD_CRANE' }); c.dispatch({ type: 'HOLD_CRANE' }); }
-      if (i === 9600) { a.dispatch({ type: 'RELEASE_CRANE' }); b.dispatch({ type: 'RELEASE_CRANE' }); c.dispatch({ type: 'RELEASE_CRANE' }); }
+      if (i === 9000) for (const s of [a, b, c]) s.dispatch({ type: 'DEV_BREAK', crane: 0, minutes: 5 });
       a.step(); b.step(); c.step();
     }
     expect(a.fingerprint()).toBe(b.fingerprint());
@@ -52,21 +51,7 @@ describe('Phase 0 acceptance', () => {
     expect(c.fingerprint()).not.toBe(a.fingerprint());
   });
 
-  test('holding the crane stops crane moves and is logged', () => {
-    const sim = createSim(scenarioById('default'), 5);
-    sim.run(40 * 60);
-    sim.dispatch({ type: 'HOLD_CRANE' });
-    sim.run(5 * 60); // let the current move finish
-    const m = sim.kpi.craneMovesTotal;
-    sim.run(20 * 60);
-    expect(sim.kpi.craneMovesTotal).toBe(m);
-    expect(sim.events.some((e) => e.msg.includes('on hold'))).toBe(true);
-    sim.dispatch({ type: 'RELEASE_CRANE' });
-    sim.run(20 * 60);
-    expect(sim.kpi.craneMovesTotal).toBeGreaterThan(m);
-  });
-
-  test('fuzz: random hold/release commands never break invariants', () => {
+  test('fuzz: random breakdowns never break invariants', () => {
     const { violations } = runChecked('default', 21, { hours: 8, fuzz: true });
     expect(violations).toEqual([]);
   });

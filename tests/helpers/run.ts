@@ -7,7 +7,12 @@ import { makeBot } from '../../src/game/bots';
 export interface RunResult { sim: Sim; violations: string[]; }
 
 /** Run headless with invariants checked EVERY tick. Stops at the first violation. */
-export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; bot?: 'good' | 'fuzz'; onTick?: (sim: Sim) => void } = {}): RunResult {
+/** Random breakdowns in fuzz runs: chance a tick, and how long (min). */
+export interface Breaks { rate: number; min: number; max: number }
+/** About 10% of the time one crane is down, a few minutes at a time (like the old test-only hold it replaced). */
+export const BREAKS: Breaks = { rate: 0.0002, min: 1, max: 10 };
+
+export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; breaks?: Breaks; bot?: 'good' | 'fuzz'; onTick?: (sim: Sim) => void } = {}): RunResult {
   const sc = typeof scenario === 'string' ? scenarioById(scenario) : scenario;
   const sim = createSim(sc, seed);
   const end = (opts.hours ?? 12) * 3600;
@@ -17,8 +22,9 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
   const send = (c: Parameters<typeof sim.dispatch>[0]) => sim.dispatch(c);
   while (sim.t < end) {
     bot?.step(sim, send);
-    if (fuzz && fuzz.next() < 0.002) sim.dispatch(fuzz.next() < 0.5 ? { type: 'HOLD_CRANE' } : { type: 'RELEASE_CRANE' });
-    if (fuzz && sim.crane.held && fuzz.next() < 0.01) sim.dispatch({ type: 'RELEASE_CRANE' });
+    // Random breakdowns of any crane (they replaced the test-only hold, 2026-12-18).
+    const br = opts.breaks ?? BREAKS;
+    if (fuzz && fuzz.next() < br.rate) sim.dispatch({ type: 'DEV_BREAK', crane: fuzz.int(0, sim.cranes.length - 1), minutes: fuzz.int(br.min, br.max) });
     // Several cranes (step A): poke the dev controls at random, as a tester would.
     if (fuzz && sim.cranes.length > 1 && fuzz.next() < 0.0005 * (opts.fuzzRate ?? 1)) {
       const r = fuzz.next(), k = fuzz.int(0, sim.cranes.length - 1);

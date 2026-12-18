@@ -259,8 +259,8 @@ const RUNS: [string, number, number, Parameters<typeof run>[4]][] = [
   ['crowded-rail', 3, 4, { cmds: [{ at: 3600, cmd: { type: 'DEV_BREAK', crane: 1, minutes: 50 } }, { at: 2 * 3600, cmd: { type: 'TRACTOR_MODE', mode: 'fixed', sizes: [] } }] }],
   ['uneven-ship', 4, 4, { cmds: [{ at: 1800, cmd: { type: 'TRACTOR_MODE', mode: 'pooled', favour: 1 } }] }],
   ['default', 5, 3, {}],
-  // STS1 stopped with no known end (the test-only hold), twice for 20 min while discharging: hand-backs (TR9), front releases (TR11).
-  ['three-crane', 6, 4, { cmds: [1, 2.5].flatMap((h) => [{ at: h * 3600, cmd: { type: 'HOLD_CRANE' as const } }, { at: h * 3600 + 1200, cmd: { type: 'RELEASE_CRANE' as const } }]) }],
+  // STS1 broken down twice for 40 min while discharging: hand-backs (TR9), front releases (TR11).
+  ['three-crane', 6, 4, { cmds: [1, 2.5].map((h) => ({ at: h * 3600, cmd: { type: 'DEV_BREAK' as const, crane: 0, minutes: 40 } })) }],
 ];
 const real = new Map<string, Out>();
 const realRun = (i: number) => { const [s, seed, h, o] = RUNS[i]; const k = `${s}:${seed}`; if (!real.has(k)) real.set(k, run(s, seed, h, ALL, o)); return real.get(k)!; };
@@ -339,6 +339,9 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       return f.cranes.map((c) => f.tractors.filter((t) => t.fixedTo === c.id).length);
     };
     expect(fixedCounts([5, 3, 2])).toEqual([5, 3, 2]);
+    // (b2) more than the fleet (10): the biggest is cut until they fit; a crane given none still gets one.
+    expect(fixedCounts([6, 5, 1])).toEqual([4, 5, 1]); // 6 → 5, then the first of the two fives
+    expect(fixedCounts([6, 4, 0])).toEqual([5, 4, 1]);
     const even = fixedCounts([]);
     expect(Math.max(...even) - Math.min(...even)).toBeLessThanOrEqual(1);
     const h = { counts: [] as number[] };
@@ -469,15 +472,13 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     caught(o, 'TR9', /release order/);
   });
 
-  it('TR10 expected wait: repair estimate, rail position left, held or absent endless, working 0', () => {
+  it('TR10 expected wait: repair estimate, rail position left, absent endless, working 0', () => {
     const cases = (ew: (s: Sim, c: number) => number) => {
       const r: boolean[] = [];
       let s = threeCrane(15);
       r.push(ew(s, 0) === 0 || s.craneStopped(s.cranes[0])); // working: 0
       s.cranes[0].downUntil = s.t + 1800; s.cranes[0].downGuess = s.t + 1200;
       r.push(Math.abs(ew(s, 0) - 1200) < 1e-6); // broken down: the engineer's estimate, not the truth
-      s = threeCrane(15); s.cranes[1].held = true;
-      r.push(ew(s, 1) === Infinity); // held: unknown
       // On the rail behind STS2: what's left of STS2's position at its cycle.
       s = threeCrane(15);
       sabotage(s, 'railHeld', () => (c: unknown) => (c as { id: number }).id === 0);
@@ -485,15 +486,15 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       sabotage(s, 'posMovesLeft', () => () => 7);
       s.cycleAvg[1] = 100;
       r.push(Math.abs(ew(s, 0) - 700) < 1e-6);
-      s.cranes[1].held = true;
-      r.push(ew(s, 0) === Infinity); // waiting on a held crane: endless
-      s.cranes[1].held = false; s.cranes[1].downUntil = s.t + 900; s.cranes[1].downGuess = s.t + 600;
+      s.cranes[1].active = false;
+      r.push(ew(s, 0) === Infinity); // waiting on a crane not on the quay: endless
+      s.cranes[1].active = true; s.cranes[1].downUntil = s.t + 900; s.cranes[1].downGuess = s.t + 600;
       r.push(Math.abs(ew(s, 0) - 600) < 1e-6); // waiting on a broken crane: its estimate
       return r;
     };
-    expect(cases((s, c) => s.expectedWait(s.cranes[c]))).toEqual([true, true, true, true, true, true]);
-    // Must fail: a version that calls a held crane's own wait 0 (the old Q4 conflict).
-    const old = cases((s, c) => (s.cranes[c].held ? 0 : s.expectedWait(s.cranes[c])));
+    expect(cases((s, c) => s.expectedWait(s.cranes[c]))).toEqual([true, true, true, true, true]);
+    // Must fail: a version that uses the true repair time, not the engineer's estimate.
+    const old = cases((s, c) => (s.cranes[c].downUntil >= 0 ? s.cranes[c].downUntil - s.t : s.expectedWait(s.cranes[c])));
     expect(old.every(Boolean)).toBe(false);
   });
 
