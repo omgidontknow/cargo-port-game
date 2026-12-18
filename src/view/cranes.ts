@@ -22,7 +22,6 @@ export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
 /** What a crane is doing, in a few words, with a status colour. */
 export function craneStatus(sim: Sim, c: Crane): { text: string; color: string } {
   if (c.downUntil >= 0) return { text: 'broken down', color: BAD };
-  if (c.held) return { text: 'held', color: WARN };
   const call = sim.calls[sim.activeCall];
   if (c.yielding) return { text: c.railWait ? `waiting: ${sim.cranes[c.railWait.by].name}` : 'moving aside', color: c.railWait ? WARN : INFO };
   if (!c.active) return { text: c.joinAt >= 0 ? 'joins later' : 'parked', color: DIM };

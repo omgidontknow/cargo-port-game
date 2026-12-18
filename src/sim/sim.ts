@@ -30,7 +30,6 @@ export type RsOrder =
   | { k: 'shift'; from: Spot; to: Spot }; // move a top box to another stack (rehandle / housekeeping)
 
 export type Command =
-  | { type: 'HOLD_CRANE' } | { type: 'RELEASE_CRANE' }
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
   | { type: 'RS_CANCEL'; rs: number; index?: number } // drop a queued order (by position; without: the last one)
   | { type: 'RS_MOVE'; rs: number; index: number; by: number } // move a queued order up (-1) or down (+1) the queue
@@ -66,7 +65,6 @@ export interface Crane {
   hatchBay: number;
   program: Program | null;
   wi: number;
-  held: boolean;
   waitReason: string | null;
   /** Work queue: work-instruction ids in order (its bay positions, west to east). */
   seq: number[];
@@ -142,7 +140,6 @@ export interface Kpi {
   craneWaitRail: number;
   /** Seconds of crane breakdown. */
   craneDown: number;
-  craneHeld: number;
   rehandles: number;
   rsProductive: number;
   rsBusy: number;
@@ -212,7 +209,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, craneHeld: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0] };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0] };
   commandLog: { t: number; cmd: Command }[] = [];
   pendingCmds: Command[] = [];
   serial = 100000;
@@ -250,7 +247,7 @@ export class Sim {
       const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
-        id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, held: false, waitReason: null,
+        id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
@@ -331,9 +328,6 @@ export class Sim {
 
   applyCommand(c: Command): void {
     this.commandLog.push({ t: this.t, cmd: c });
-    // Test-only commands (soak fuzz, unit tests): no player control sends them (owner 2026-12-18).
-    if (c.type === 'HOLD_CRANE' && !this.crane.held) { this.crane.held = true; this.log('ops', 'Controller: STS1 on hold (finishes current move)'); }
-    if (c.type === 'RELEASE_CRANE' && this.crane.held) { this.crane.held = false; this.log('ops', 'Controller: STS1 released'); }
     if (c.type === 'RS_ORDER') {
       const r = this.rs[c.rs];
       if (!r) return this.reject('no such reach stacker');

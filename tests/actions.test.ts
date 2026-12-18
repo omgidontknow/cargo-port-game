@@ -11,16 +11,17 @@ describe('input -> actions', () => {
   test('keyboard and pointer trigger the same action and the same sim command', () => {
     const g = new GameLoop('default', 1);
     const a = new Actions();
-    // Any action will do; the hold command is a test-only sim command (no player control).
-    a.on('gate.admit', () => g.command(g.sim.crane.held ? { type: 'RELEASE_CRANE' } : { type: 'HOLD_CRANE' }));
+    // Any action will do: here it sends a dev command that changes the sim (a breakdown after the current move).
+    let minutes = 10;
+    a.on('gate.admit', () => g.command({ type: 'DEV_BREAK', crane: 0, minutes: minutes++ }));
     const viaKey = parseActionAttr(KEY_BINDINGS.a);
     a.trigger(viaKey.id, viaKey.args, 'keyboard');
     g.stepTicks(1);
-    expect(g.sim.crane.held).toBe(true);
+    const c = g.sim.cranes[0];
+    expect(c.breakPending > 0 || c.downUntil >= 0).toBe(true); // broken now, or after its current move
     a.trigger('gate.admit', {}, 'touch');
     g.stepTicks(1);
-    expect(g.sim.crane.held).toBe(false);
-    expect(g.log.map((c) => c.cmd.type)).toEqual(['HOLD_CRANE', 'RELEASE_CRANE']);
+    expect(g.log.map((c) => c.cmd)).toEqual([{ type: 'DEV_BREAK', crane: 0, minutes: 10 }, { type: 'DEV_BREAK', crane: 0, minutes: 11 }]);
     expect(a.history.map((h) => h.source)).toEqual(['keyboard', 'touch']);
   });
   test('unhandled actions are reported, not thrown', () => {

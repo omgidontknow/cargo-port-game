@@ -46,12 +46,10 @@ describe('invariants: real reasons to stand still pass', () => {
     expect(run(sim, 2 * 3600)).toEqual([]);
   }, 60_000);
 
-  it('STS1 held for an hour: the others carry on, no violation', () => {
+  it('STS1 broken down for an hour: the others carry on, no violation', () => {
     const sim = working();
-    sim.dispatch({ type: 'HOLD_CRANE' });
-    expect(run(sim, 3600)).toEqual([]);
-    sim.dispatch({ type: 'RELEASE_CRANE' });
-    expect(run(sim, 1800)).toEqual([]);
+    sim.dispatch({ type: 'DEV_BREAK', crane: 0, minutes: 60 });
+    expect(run(sim, 3600 + 1800)).toEqual([]);
   }, 60_000);
 
   it('the gap between ships is not a stall', () => {

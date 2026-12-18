@@ -581,3 +581,8 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 ## 2026-12-18 · Rail check: a crane not on the quay yet is stopped, not idle
 - **What**: the "waiting on an idle crane" check no longer counts a crane that hasn't joined the ship as idle. The rail rules already treat it as stopped (absent), as the stall check does.
 - **Why**: quick soak, regression soak-cranes seed 1012 after the held-crane fix: STS1 waited 2 min on the rail for STS3, due to join 34 min later; the checker flagged it. A real wait, so a checker gap, not a sim bug. New invariant test covers it.
+
+## 2026-12-18 · Hold command removed from the code
+- **What**: `HOLD_CRANE` / `RELEASE_CRANE`, the crane's `held` flag and every check of it are gone (sim, rail rules module, tractors, invariants, crane status). The soak fuzz now breaks a random crane down for 5–40 min instead; tests that used the hold use `DEV_BREAK`. Rail rules: Stopped is broken down or not on the quay. Tractor rules TR10: endless only for a crane not on the quay.
+- **Why**: owner: no player or test requirement justifies code for it. Breakdowns already stop a crane for a real reason, with an estimated end the rules use.
+- **Alternatives**: keep it test-only (rejected: dead weight, and it caused Q4 and the held-crane gap).

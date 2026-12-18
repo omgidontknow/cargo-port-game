@@ -17,8 +17,8 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
   const send = (c: Parameters<typeof sim.dispatch>[0]) => sim.dispatch(c);
   while (sim.t < end) {
     bot?.step(sim, send);
-    if (fuzz && fuzz.next() < 0.002) sim.dispatch(fuzz.next() < 0.5 ? { type: 'HOLD_CRANE' } : { type: 'RELEASE_CRANE' });
-    if (fuzz && sim.crane.held && fuzz.next() < 0.01) sim.dispatch({ type: 'RELEASE_CRANE' });
+    // Random breakdowns of any crane, 5-40 min (they replaced the test-only hold, 2026-12-18).
+    if (fuzz && fuzz.next() < 0.001) sim.dispatch({ type: 'DEV_BREAK', crane: fuzz.int(0, sim.cranes.length - 1), minutes: fuzz.int(5, 40) });
     // Several cranes (step A): poke the dev controls at random, as a tester would.
     if (fuzz && sim.cranes.length > 1 && fuzz.next() < 0.0005 * (opts.fuzzRate ?? 1)) {
       const r = fuzz.next(), k = fuzz.int(0, sim.cranes.length - 1);

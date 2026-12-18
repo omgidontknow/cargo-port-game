@@ -10,7 +10,7 @@
 - **Job**: one box move for a crane (a discharge or a load). Each crane works its jobs in a fixed **order**.
 - **Holding area**: the tractor park between the yard and the quay. **Quay road**: the shared road from holding to the crane lanes. **Lane**: one lane per crane, one way, under the crane.
 - **Released**: a tractor allowed out of holding towards its crane (or kept on by a dual cycle, TR6). **Out**: released and on the quay road or in the lane, not yet done at the crane.
-- **Stopped crane**: broken down, held, or waiting its turn on the rail (from the crane rules). *Held* is a test-only command since 2026-12-18 (no player control); the soak tests use it to stop a crane for an unknown time.
+- **Stopped crane**: broken down, or waiting its turn on the rail (from the crane rules). (The hold command was removed altogether on 2026-12-18; the tests use breakdowns instead.)
 - **Round trip**: how long a tractor is away on one of a crane's jobs: drive, yard waits and handling, but not its queuing at the crane. Measured, smoothed (a fifth of the way to each new trip).
 - **Cycle**: the crane's own time per move, its waits left out. Measured, smoothed the same way.
 - ***N***: the number of tractors on the quay fleet (all of them, busy or free).
@@ -78,7 +78,7 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 **TR10 Expected wait.**
 - Broken down: the engineer's estimate (a guess, not the truth).
 - Waiting on the rail: what is left of the position of the crane in its way, at that crane's measured cycle, plus that crane's own wait if it is waiting too (up to three deep).
-- Held, or waiting on a crane that is held or not on the quay: unknown, treated as endless.
+- Waiting on a crane that is not on the quay: unknown, treated as endless.
 - Not stopped: 0.
 
 **TR11 Front release on a long wait.** A stopped crane expecting to wait more than 1.5 of its round trips lets the empty tractor at the front of its queue go: first the one parked under it, then each one as it reaches the front. Every tractor behind moves up one job, and the last job goes back to unassigned (undoing only the back keeps the order whole). This happens only when all of these hold: the crane is not holding a box; every tractor with a job for it is empty (on its way to a discharge); none is between leaving holding and the lane, or crossing a junction; and every tractor behind can reach the stop of the job it moves up to (lanes are one way). The tractor let go becomes free and goes to the holding area. *INVENTED* (owner, R6). One loaded tractor stops it (BACKLOG #45).
@@ -92,7 +92,7 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 - ~~Q4~~ Closed 2026-12-18 (hold button removed; a held crane's own wait is now unknown too). Was: **a held crane is two things at once.** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
 
 ## 4. Tests (`tests/tractor-rules.test.ts`)
-A watcher checks every decision, tick by tick, on six real runs (pooled, fixed, a breakdown, a switch to fixed, a favoured crane, one crane, and a crane held twice while discharging), judging each against the sim's own unbroken functions. Rules with a formula (TR3 crane choice, TR4 cap, TR10 expected wait) are also tested on set-up cases. Every rule has a must-fail run that breaks it on purpose; the test fails if the watcher misses it.
+A watcher checks every decision, tick by tick, on six real runs (pooled, fixed, a breakdown, a switch to fixed, a favoured crane, one crane, and a crane broken down twice while discharging), judging each against the sim's own unbroken functions. Rules with a formula (TR3 crane choice, TR4 cap, TR10 expected wait) are also tested on set-up cases. Every rule has a must-fail run that breaks it on purpose; the test fails if the watcher misses it.
 
 **Findings while writing them (not changes):**
 - **TR6 never happens** in any scenario today (28 runs, 8 h each, checked). Ships discharge a bay before loading it, so a tractor that has just delivered an export box almost always finds the crane's next job is another load. Its conditions are checked whenever it does happen, and the must-fail run shows the check works. Real dual cycling (discharge and load in the same bay visit) needs ship plans that mix them: BACKLOG #47.

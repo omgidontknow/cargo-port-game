@@ -30,7 +30,7 @@ export interface RailConfig {
   fixes?: boolean | number[];
 }
 
-export type Stop = 'broken' | 'held' | 'absent';
+export type Stop = 'broken' | 'absent';
 
 /** A ship position: the rail interval a crane works it from, and where the crane goes to start (its first job's bay). */
 export interface RailPos { lo: number; hi: number; x: number }
@@ -42,7 +42,7 @@ export interface RailCrane {
   x: number;
   /** Next position (first job in its queue); null when the queue is empty. */
   next: RailPos | null;
-  /** Broken down, held or not on the quay yet (applies between moves only: a Moving crane finishes first). */
+  /** Broken down or not on the quay yet (applies between moves only: a Moving crane finishes first). */
   stop: Stop | null;
   move: RailMove | null;
   /** Request time (RR3), carried by the caller. */

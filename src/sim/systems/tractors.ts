@@ -174,7 +174,7 @@ export class TractorSystem {
    * crane it waits for may be the one that needs them.
    */
   craneTakesTractors(this: Sim, cr: Crane): boolean {
-    if (!cr.active || cr.downUntil >= 0 || cr.held) return false; // held (test-only): stopped, as in TR3
+    if (!cr.active || cr.downUntil >= 0) return false;
     return !this.railHeld(cr);
   }
 
@@ -214,8 +214,8 @@ export class TractorSystem {
     return !(cr.railMove?.kind === 'own' || cr.railMove?.kind === 'behind' || (!!o?.granted && !o.reason));
   }
 
-  /** Broken down, held (test-only command), or waiting its turn on the rail (several cranes). */
-  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || cr.held || this.railHeld(cr)); }
+  /** Broken down, or waiting its turn on the rail (several cranes). */
+  craneStopped(this: Sim, cr: Crane): boolean { return this.cranes.length > 1 && (cr.downUntil >= 0 || this.railHeld(cr)); }
 
   /**
    * How long a stopped crane expects to wait, s (SIMPLIFIED, A-041): broken down, the engineer's estimate (not the
@@ -224,13 +224,12 @@ export class TractorSystem {
    */
   expectedWait(this: Sim, cr: Crane, depth = 0): number {
     if (cr.downUntil >= 0) return Math.max(0, cr.downGuess - this.t);
-    if (cr.held) return Infinity; // a hold has no known end (TR10)
     if (!this.railHeld(cr)) return 0;
     const r = this.railOrders[cr.id]?.reason;
     if (!r || r.k === 'aside' || r.k === 'impossible') return 0;
     const b = this.cranes[r.by];
     if (b.downUntil >= 0) return Math.max(0, b.downGuess - this.t);
-    if (b.held || !b.active) return Infinity;
+    if (!b.active) return Infinity;
     const own = this.posMovesLeft(b) * (this.cycleAvg[b.id] ?? this.cycleGuess());
     return own + (depth < 3 && this.railHeld(b) ? this.expectedWait(b, depth + 1) : 0);
   }

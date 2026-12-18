@@ -9,9 +9,9 @@ describe('save / load', () => {
   test('round trip through JSON restores the exact game state (replay)', () => {
     const g = new GameLoop('default', 4);
     g.stepTicks(5000);
-    g.command({ type: 'HOLD_CRANE' });
+    g.command({ type: 'DEV_BREAK', crane: 0, minutes: 5 });
     g.stepTicks(700);
-    g.command({ type: 'RELEASE_CRANE' });
+    g.command({ type: 'DEV_BREAK', crane: 0, minutes: 5 });
     g.stepTicks(1300);
     const json = JSON.stringify(makeSave(g));
     const h = loadSave(parseSave(json));
