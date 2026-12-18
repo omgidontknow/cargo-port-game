@@ -57,6 +57,14 @@ Freeze point: `main` at `722126d` (R6). Branch: `claude/lights-out-2026-12-18`.
 - Guards added: `tests/boundaries.test.ts` (29 sim files clean, plus a must-fail test of the checker) and the file-size
   review prompt at the end of `npm run check` (`docs/file-size-reviewed.md`).
 
+## Speed check (step 8)
+Three-crane, ×300, phone viewport (390 × 844), 300 frames, three rounds each, main (`722126d`) against the branch:
+median frame 16.7 ms on both, p95 16.8 ms, mean 17.3–17.4 ms (60 fps, no page errors). The split costs nothing.
+
+## Browser smoke
+Branch build, desktop and phone: mid-ship drag (uneven ship), crane lanes, watch view, yard loads, yard jobs and
+"Why this box?": all as before, no page errors.
+
 ## File-size review (files over 500 lines)
 | File | Lines | Split or keep |
 |---|---|---|
