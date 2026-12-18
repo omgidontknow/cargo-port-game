@@ -29,7 +29,10 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   if (!c.program) return { text: c.seqIdx >= c.seq.length && c.seq.length ? 'finished' : 'idle', color: DIM };
   if (c.railWait) return { text: `waiting: ${sim.cranes[c.railWait.by].name} in the way`, color: WARN };
   const w = c.waitReason ?? '';
-  if (w.startsWith('waiting for tractor')) return { text: 'waiting: tractor', color: WARN };
+  if (w.startsWith('waiting for tractor')) {
+    const lw = sim.loadWait(c);
+    return { text: lw === 'noTP' ? 'waiting: no free TP' : lw === 'noBox' ? 'waiting: box not in yard' : 'waiting: tractor', color: WARN };
+  }
   if (w.startsWith('waiting for yard')) return { text: 'waiting: yard', color: WARN };
   const act = c.program.current?.label ?? '';
   if (act.startsWith('gantry')) return { text: act, color: INFO };

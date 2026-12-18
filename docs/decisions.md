@@ -567,3 +567,8 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - **What**: the Hold crane button (STS1 only), the H key and the `crane-held` dev fixture are gone. `HOLD_CRANE` / `RELEASE_CRANE` stay as test-only sim commands (soak fuzz, unit tests). For tractors a held crane is now a stopped crane with an unknown (endless) wait, the same estimate the cranes behind it already used.
 - **Why**: owner found no requirement for it; it came from one bullet in `03_SYSTEMS_SPEC` (struck) and was built in phase 1 as a simple control. It also caused the tractor-rules conflict Q4 (wait 0 for itself, endless for its neighbours).
 - **Alternatives**: keep it with an "unknown" wait; bring it back in step C as an explained stop. Real stoppages (wind, lashing, hatch covers) can come later as events with cards.
+
+## 2026-12-18 · TR3: a crane passed over for its next load says why
+- **What**: a crane whose next job is a load is passed over until a fitting box (same ship, weight class, size; buried counts, dug out on arrival) and a free TP in its area both exist. Its status, info card and radio now say "no free TP" or "box not in yard" instead of only "waiting: tractor". TR3 reworded to say which crane is served next (TR5 picks the tractor).
+- **Why**: owner review: "waiting on a tractor" hid the real cause, so the player couldn't tell a busy yard from a missing box. Buried boxes stay buried until a tractor calls for them, as owner described real yards.
+- **Alternatives**: a separate radio call per cause; pre-digging boxes ahead of the crane (yard rules, later).

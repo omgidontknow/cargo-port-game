@@ -30,20 +30,20 @@
 
 > Note (not part of the rule): tractors often reach the holding area out of order, because yard waits and transfer points differ; TR2 puts them back in order before the shared road. Out of order at the crane would deadlock it: a crane works only the tractor for its current job, and a wrong one in the lane blocks the right one behind it. The sim also checks each tractor leaving holding is the next in order and stops with "release order broken" if not (a bug guard; it has never fired).
 
-**TR3 Who gets a free tractor.** Two modes, chosen by the player (dispatch: pooled or fixed tractors).
+**TR3 Which crane is served next.** Whenever a tractor is free, the next job handed out goes to a crane chosen as below; TR5 then picks which free tractor does it. Two modes, chosen by the player (dispatch: pooled or fixed tractors).
 - **Long crane**: the working crane with most moves left on this ship. *SIMPLIFIED*: really the crane with the latest finish, which sets the ship's finish (BACKLOG #46).
 - **Pooled:**
-  - (a) The free tractor goes to the crane with the lowest score: tractors it holds ÷ its weight. A tie goes to the lower crane number.
+  - (a) The crane with the lowest score is served: tractors it holds ÷ its weight. A tie goes to the lower crane number.
   - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or the long crane if the player picked none. Weight 1 for the others. *INVENTED* (A-035).
   - (c) A crane already holding need + 1 goes after every crane that doesn't (a soft limit; TR4's cap, need + 2, is the hard one).
 - **Fixed:**
   - (a) Each crane has a number of tractors: the player's numbers if set, otherwise all tractors split evenly between the cranes with work.
   - (b) A crane with no work left gives its number to the long crane.
-  - (c) A free tractor moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
+  - (c) A tractor with no job moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*
   - (e) Switching from pooled to fixed: every tractor with a job (driving to the yard or crane, parked in holding, queued in the lane or under the crane) joins the crane that job is for. Tractors with no job are shared out by (a)–(c) above, so a crane already over its number gets none until it drops below.
-- Either mode: a crane is offered a tractor only if it is on the quay and not stopped, has a job without a tractor, and holds fewer than its cap (TR4).
-- Either mode: if the crane's next job is a load and the yard has no box for it yet (`YARD_RULES.md`), that crane is passed over for now; by TR1 its later jobs wait too.
+- Either mode: a crane is served only if it is on the quay and not stopped, has a job without a tractor, and holds fewer than its cap (TR4).
+- Either mode: a crane whose next job is a load is passed over until the yard has a box that fits it (same ship, weight class and size, not given to another job) **and** a free transfer point (TP) in that box's area (`YARD_RULES.md`). A buried box fits: the reach stacker digs it out when the tractor arrives. By TR1 the crane's later jobs wait too. The crane's status says why: "waiting: no free TP" or "waiting: box not in yard" (the second is the late box, step C card 3).
 
 > Note (not part of the rule): **feed first** (step C plan) is the player's version of the favoured crane: a priority "capped at need". Not built yet; when it is, it replaces (b) and this rule is amended.
 
