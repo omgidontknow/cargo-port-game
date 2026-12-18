@@ -174,7 +174,7 @@ export class TractorSystem {
    * crane it waits for may be the one that needs them.
    */
   craneTakesTractors(this: Sim, cr: Crane): boolean {
-    if (!cr.active || cr.downUntil >= 0) return false;
+    if (!cr.active || cr.downUntil >= 0 || cr.held) return false; // held (test-only): stopped, as in TR3
     return !this.railHeld(cr);
   }
 

@@ -2,7 +2,7 @@
  * Grow Coldharbour demo: page, chart and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { type Limit, GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, LABOUR_PER_MOVE, GROWTH, B2_LOA, BUSY, type Cmd, type Kind, type Need, type Week } from './sim';
+import { type Limit, type Month, GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, LABOUR_PER_MOVE, GROWTH, B2_LOA, BUSY, type Cmd, type Kind, type Need, type Week } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -69,9 +69,12 @@ function draw(): void {
   const fc = sim.done ? [] : sim.forecast(true);
   for (const key of ['quay', 'yard', 'gate'] as const) {
     ctx.strokeStyle = COL[key]; ctx.lineWidth = 2.5;
-    ctx.beginPath(); sim.history.forEach((h, i) => (i ? ctx.lineTo(x(h.m), y(h[key])) : ctx.moveTo(x(h.m), y(h[key])))); ctx.stroke();
+    // Stepped: a month's value holds until the next month starts, so a new service lifts the line at its own month,
+    // not on a slope through the month before.
+    const steps = (pts: Pick<Month, 'm' | 'quay' | 'yard' | 'gate'>[]) => { ctx.beginPath(); pts.forEach((h, i) => { if (!i) ctx.moveTo(x(h.m), y(h[key])); else { ctx.lineTo(x(h.m), y(pts[i - 1][key])); ctx.lineTo(x(h.m), y(h[key])); } }); ctx.stroke(); };
+    steps(sim.history);
     ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8;
-    ctx.beginPath(); fc.forEach((h, i) => (i ? ctx.lineTo(x(h.m), y(h[key])) : ctx.moveTo(x(h.m), y(h[key])))); ctx.stroke();
+    steps(fc);
     ctx.setLineDash([]); ctx.lineWidth = 1;
   }
   // Legend.
@@ -102,10 +105,10 @@ function kpis(): string {
   return `<span class="kpi"><small>Month</small><b>${sim.m} / ${MONTHS}</b></span>
     <span class="kpi ${sim.cash < 0 ? 'bad' : ''}"><small>Cash</small><b>${gbp(sim.cash)}</b></span>
     <span class="kpi ${h.profit < 0 ? 'bad' : ''}"><small>Last month</small><b>${h.profit >= 0 ? '+' : ''}${gbp(h.profit)}</b></span>
-    <span class="kpi"><small>Services</small><b>${sim.active().length}</b></span>
+    <span class="kpi" title="Weekly services calling: one ship a week each. A line (shipping company) can run several."><small>Weekly services</small><b>${sim.active().length}</b></span>
     <span class="kpi ${l.wait > 12 ? 'bad' : l.wait > 6 ? 'warn' : 'ok'}"><small>Ships wait</small><b>${Math.round(l.wait)} h</b></span>
     <span class="kpi wide ${l.turn > 60 ? 'warn' : ''}"><small>Truck turn</small><b>${Math.round(l.turn)} min</b></span>
-    <span class="kpi ${sim.reputation() < 45 ? 'warn' : ''}"><small>Lines' rating</small><b>${Math.round(sim.reputation())}</b></span>`;
+    <span class="kpi ${sim.reputation() < 45 ? 'bad' : sim.reputation() < 70 ? 'warn' : 'ok'}" title="How happy your lines are, 0–100: 70+ good, 45–70 at risk, under 45 they may leave"><small>Lines' rating</small><b>${Math.round(sim.reputation())}</b></span>`;
 }
 function tendersCard(): string {
   const open = sim.tenders.filter((t) => sim.m >= t.opens && sim.m < t.closes && !t.result);
@@ -140,6 +143,7 @@ function shipsCard(): string {
     rows.push(`<tr class="dimrow"><td><b>${t.name}?</b><div class="sb">${t.line} · tender, decided month ${t.closes}; from month ${t.closes + t.startsIn} if you win</div></td><td class="n">${t.loa} m<div class="sb">${t.draught} m</div></td><td class="n">${t.moves}</td><td class="n">${cranesFor(t)}<div class="sb">takes ${maxCranes(t.loa)}</div></td><td class="n">£${PRICE[t.bid!]}</td></tr>`);
   }
   return `<div class="card"><b>Ships due</b> <span class="sb">Each service: one ship a week, on its berth window.</span>
+    <p class="sb"><b>Your quay:</b> B1 400 m long, ${sim.kit().depth} m deep alongside${sim.kit().depth < 16 ? ' (dredge to 16 m in Kit)' : ''}; B2 260 m long, takes ships up to ${B2_LOA} m. Ships need water deeper than their draught (shown in each row).</p>
     <table class="cat"><tr><th>Service</th><th>Ship</th><th>Moves a call</th><th>Cranes</th><th>£ a move</th></tr>${rows.join('')}</table>
     <p class="sb"><b>Where more ships come from:</b> only tenders. Lines announce new services every 6–8 months or so; win them by price and by your rating. Spare kit on its own brings no ships, but good service keeps your lines and wins tenders. Boxes a call grow about ${(GROWTH * 1200).toFixed(1)}% a year on every service. <b>Cranes</b>: what her promised moves an hour need (25 an hour per crane); <i>takes</i>: most that fit along her (2 under 200 m, 3 under 300 m, 4 above).</p></div>`;
 }
