@@ -582,3 +582,7 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 - **What**: at 1400 px and wider the radio sits in a 280 px column between the map and the panel (last 40 calls); the wide crane/stint panels narrow to 38% (max 680 px) to make room. Narrower screens and phones keep it at the top of the panel. Hidden with Big map.
 - **Why**: owner: make the radio more visible. Below 1400 px a third column squeezes the map too much.
 - **Alternatives**: radio over the map (covers the work); a tab in the panel (one more tap).
+
+## 2026-12-18 · Rail check: a crane not on the quay yet is stopped, not idle
+- **What**: the "waiting on an idle crane" check no longer counts a crane that hasn't joined the ship as idle. The rail rules already treat it as stopped (absent), as the stall check does.
+- **Why**: quick soak, regression soak-cranes seed 1012 after the held-crane fix: STS1 waited 2 min on the rail for STS3, due to join 34 min later; the checker flagged it. A real wait, so a checker gap, not a sim bug. New invariant test covers it.
