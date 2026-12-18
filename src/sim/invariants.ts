@@ -153,6 +153,16 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     const f = sim.t - stuckAt.get(cr.id)!;
     if (f > 15 * 60) errs.push(`rail: ${cr.name} waiting its turn ${(f / 60).toFixed(0)} min with nothing broken down, working or moving in its way (${o.granted ? 'granted' : 'not granted'}${o.reason ? `, reason ${o.reason.k}` : ''}: R4/R5)`);
   }
+  // A ship only finishes when all its work is done (overnight audit): no work instruction of the call still open once
+  // it is lashing up to sail.
+  const fc = sim.calls[sim.activeCall];
+  if (fc && fc.status === 'finishing') {
+    const open = sim.wis.filter((w) => w.call === fc.id && w.status !== 'DONE').length;
+    if (open) errs.push(`${fc.name} finishing with ${open} jobs not done`);
+  }
+  // A breakdown ends when its time is up (overnight audit): one that overruns by a minute would hide a stopped crane
+  // from the stall and blocked checks, which treat a broken-down crane as a real reason to wait.
+  for (const cr of sim.cranes) if (cr.downUntil >= 0 && sim.t > cr.downUntil + 60) errs.push(`${cr.name}: breakdown should have ended ${((sim.t - cr.downUntil) / 60).toFixed(0)} min ago`);
   // G5 (RAIL_RULES): no crane ever asks for a position the rail can't give it.
   sim.railOrders.forEach((o, i) => { if (o.reason?.k === 'impossible') errs.push(`rail: ${sim.cranes[i].name} asks for a position beyond the rail's reach (R5a)`); });
   // Split (step B): every bay is within the crane's reach on the rail. (Any order of bays is allowed; that cranes
@@ -214,8 +224,17 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   craneStoppedSeen.set(sim, lastStopped);
   sim.cranes.forEach((c, k) => { if (sim.craneStopped(c)) lastStopped[k] = sim.t; });
   for (const v of tr.vehicles) {
-    if (!v.blockedBy || v.blockedBy.startsWith('release')) continue;
+    if (!v.blockedBy) continue;
     const waited = sim.t - v.blockedSince;
+    // Waiting for a release order is a real queue, but not for ever (overnight audit, 2026-12-18): it gets the same
+    // 3 h limit, counted like a lane queue from when its crane last stopped.
+    if (v.blockedBy.startsWith('release')) {
+      const rt = v.id < sim.tractors.length ? sim.tractors[v.id] : undefined;
+      const rc = rt && rt.wi >= 0 ? sim.cranes[sim.wis[rt.wi].crane] : undefined;
+      const rCounted = rc && lastStopped[rc.id] >= v.blockedSince ? sim.t - lastStopped[rc.id] : waited;
+      if (rCounted > opt.maxTrafficWait * 18) errs.push(`${v.name} waiting for a release order for ${waited.toFixed(0)}s`);
+      continue;
+    }
     // A tractor queued in its own crane's lane while that crane is stopped (broken down, or waiting its turn on the
     // rail) waits as long as the crane does: the rail and stall checks watch the crane (rail rework R6).
     const own = v.id < sim.tractors.length ? sim.tractors[v.id] : undefined;
@@ -249,7 +268,10 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
     !c.active || c.held || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
   // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
-  const allStopped = sim.cranes.every((c) => stopped(c));
+  // Finished cranes are no reason on their own (overnight audit): a ship still working with every crane finished and
+  // nothing moving is stuck, so at least one crane must be stopped for a real reason.
+  const finished = (c: typeof sim.cranes[number]) => c.active && !c.held && c.downUntil < 0 && !c.railWait && c.seqIdx >= c.seq.length;
+  const allStopped = sim.cranes.every((c) => stopped(c)) && !sim.cranes.every(finished);
   if (allStopped) stoppedAt.set(sim, sim.t);
   const since = Math.max(sim.lastProgressT, stoppedAt.get(sim) ?? -Infinity);
   if (call && call.status === 'working' && !allStopped && sim.t - since > opt.maxStall) errs.push(`stall: nothing moved for ${(sim.t - since).toFixed(0)}s`);

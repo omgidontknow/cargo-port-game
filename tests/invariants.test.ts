@@ -127,3 +127,150 @@ describe('invariants: real bugs fail', () => {
     expect(v.join()).not.toMatch(/blocked for/);
   }, 120_000);
 });
+
+/**
+ * Overnight audit (2026-12-18): every rule in docs/seed-criteria.md gets a state that must fail it, so no rule can
+ * quietly stop checking. Each test breaks one thing by hand and names the message it expects.
+ */
+describe('invariants audit: each rule fails when broken', () => {
+  const first = (sim: Sim, f: (s: Sim) => void, secs = 1) => run(sim, secs, f).join(' | ');
+
+  it('vehicles: NaN position and negative speed', () => {
+    let sim = working();
+    expect(first(sim, (s) => { s.tractors[0].veh.s = NaN; })).toMatch(/NaN position\/speed/);
+    sim = working();
+    expect(first(sim, (s) => { s.tractors[0].veh.v = -1; })).toMatch(/negative speed/);
+  }, 60_000);
+
+  it('reach stackers closer than 5.5 m', () => {
+    const sim = createSim(scenarioById('default'), 1);
+    run(sim, 600);
+    expect(sim.rs.length).toBeGreaterThan(1);
+    expect(first(sim, (s) => { s.rs[1].x = s.rs[0].x + 2; })).toMatch(/RS overlap/);
+  });
+
+  it('containers: two places, unknown, wrong recorded place, count and conservation', () => {
+    const yardBox = (s: Sim) => { for (const bay of s.yard.stacks) for (const st of bay) if (st.length) return st; throw new Error('no yard box'); };
+    let sim = working();
+    expect(first(sim, (s) => { const st = yardBox(s); const bay = s.yard.stacks.flat().find((x) => x !== st && x.length < 2)!; bay.push(st[st.length - 1]); })).toMatch(/in two places/);
+    sim = working();
+    expect(first(sim, (s) => { const st = s.yard.stacks.flat().find((x) => x.length < 2)!; st.push('NOPE0000000'); })).toMatch(/unknown container/);
+    sim = working();
+    expect(first(sim, (s) => { const st = yardBox(s); const c = s.containers.get(st[st.length - 1])!; c.loc = { ...(c.loc as object), tier: 9 } as typeof c.loc; })).toMatch(/yard loc mismatch/);
+    sim = working();
+    expect(first(sim, (s) => { s.kpi.createdBoxes += 1; })).toMatch(/conservation/);
+    sim = working();
+    expect(first(sim, (s) => { const st = yardBox(s); st.pop(); })).toMatch(/container count|conservation/);
+  }, 120_000);
+
+  it('ship: deck boxes with the hatch open, hatches out of step, a box in a bay of the wrong length', () => {
+    let sim = working('feeder700');
+    const deckBay = (s: Sim) => s.calls[s.activeCall].bays.find((b) => b.deck.some((x) => x.length))!;
+    expect(first(sim, (s) => { deckBay(s).hatch = 'open' as typeof s.calls[0]['bays'][0]['hatch']; })).toMatch(/deck boxes without hatch cover|hatch out of step/);
+    sim = working('feeder700');
+    const call = sim.calls[sim.activeCall];
+    const pair = call.bays.find((b) => call.bays.some((o) => o !== b && o.pos === b.pos));
+    expect(pair).toBeDefined();
+    const pb = pair!;
+    expect(first(sim, () => { pb.hatch = pb.hatch === 'closed' ? 'open' as typeof pb.hatch : 'closed' as typeof pb.hatch; })).toMatch(/hatch out of step|deck boxes without hatch/);
+    sim = working('feeder700');
+    const c20 = sim.calls[sim.activeCall].bays.find((b) => b.size === 20 && b.hold.some((x) => x.length))!;
+    const id = c20.hold.find((x) => x.length)![0];
+    expect(first(sim, (s) => { s.containers.get(id)!.iso = '45G1'; })).toMatch(/45G1 box in 20' bay/);
+  }, 120_000);
+
+  it('yard: a stack above its maximum tier', () => {
+    const sim = working();
+    const r = sim.yard.stacks.flat().findIndex((x) => x.length > 0);
+    expect(r).toBeGreaterThanOrEqual(0);
+    expect(first(sim, (s) => { s.yard.maxTiers = s.yard.maxTiers.map(() => 0); })).toMatch(/too high/);
+  });
+
+  it('stands: occupied but booked by someone else', () => {
+    const sim = working();
+    let hit = '';
+    run(sim, 3600, (s) => {
+      if (hit) return;
+      const st = s.layout.net.stands.find((x) => s.layout.net.cells[s.layout.net.links[x.link].cells[0].cell].owner !== -1);
+      if (st) { st.bookedBy = 9999; hit = checkInvariants(s).join(' | '); }
+    });
+    expect(hit).toMatch(/occupied by \d+ but booked by 9999/);
+  }, 60_000);
+
+  it('rail: waiting on an idle crane', () => {
+    const sim = working();
+    const [a, b] = sim.cranes;
+    expect(first(sim, (s) => {
+      b.seqIdx = b.seq.length; b.program = null; b.railWait = null;
+      a.railWait = { by: b.id, lo: a.x, hi: a.x, since: s.t - 200 };
+    }, 120)).toMatch(/waiting \d+ min for STS\d, idle/);
+  }, 60_000);
+
+  it('rail: a position beyond the rail\'s reach, and a split a crane can\'t reach', () => {
+    let sim = working();
+    expect(first(sim, (s) => { const o = s.railOrders[0]; if (o) o.reason = { k: 'impossible' } as typeof o.reason; })).toMatch(/beyond the rail's reach/);
+    sim = working();
+    // Only the split check: the rail's own "beyond reach" message is cleared each tick so it can't answer first.
+    expect(first(sim, (s) => { const c = s.calls[s.activeCall]; c.berthX = c.x = 4000; s.railOrders.forEach((o) => { if (o.reason?.k === 'impossible') o.reason = null as unknown as typeof o.reason; }); }, 30)).toMatch(/split: STS\d can't reach position/);
+  }, 60_000);
+
+  it('traffic: stuck with no reason, stuck behind a vehicle that could move, a wait cycle, blocked 3 h', () => {
+    const block = (v: Sim['tractors'][number]['veh'], since: number, cell: number, by = 'test') => { v.blockedBy = by; v.blockedSince = since; v.blockedCell = cell; };
+    let sim = working();
+    expect(first(sim, (s) => { block(s.tractors[0].veh, s.t - 700, -1); })).toMatch(/T\w* stuck in traffic for/);
+    sim = working();
+    expect(first(sim, (s) => {
+      const [a, b] = s.tractors.map((t) => t.veh);
+      b.v = 0; b.stopS = b.s + 50; b.blockedBy = null;
+      block(a, s.t - 700, b.cells[b.firstHeld].cell);
+    })).toMatch(/stuck for \d+s behind/);
+    sim = working();
+    expect(first(sim, (s) => {
+      const [a, b] = s.tractors.map((t) => t.veh);
+      block(a, s.t - 200, b.cells[b.firstHeld].cell); block(b, s.t - 200, a.cells[a.firstHeld].cell);
+    })).toMatch(/deadlock: .* in a wait cycle/);
+    sim = working();
+    expect(first(sim, (s) => { block(s.tractors[0].veh, s.t - 3 * 3600 - 10, -1); })).toMatch(/blocked for \d+s/);
+  }, 120_000);
+
+  it('a wait for a release order that never ends (no longer exempt)', () => {
+    const sim = working();
+    expect(first(sim, (s) => { const v = s.tractors[0].veh; v.blockedBy = 'release order'; v.blockedSince = s.t - 3 * 3600 - 10; v.blockedCell = -1; s.cranes.forEach((c) => { c.downUntil = -1; }); })).toMatch(/waiting for a release order/);
+  }, 60_000);
+
+  it('a breakdown that never ends', () => {
+    const sim = working();
+    const cr = sim.cranes[0];
+    expect(first(sim, (s) => { cr.downUntil = s.t - 120; }, 1)).toMatch(/breakdown should have ended/);
+  }, 60_000);
+
+  it('every crane thinks it has finished with work left: the ship may not sail', () => {
+    const sim = working();
+    const v = run(sim, 2 * 3600, (s) => { s.cranes.forEach((c) => { c.seqIdx = c.seq.length; c.program = null; c.railWait = null; }); });
+    expect(v.join()).toMatch(/finishing with \d+ jobs not done/);
+  }, 120_000);
+
+  it('every crane finished but the ship never finishes: stall (finished cranes are no excuse)', () => {
+    const sim = working();
+    // The ship can't move on to finishing (its status check is stubbed out), so it sits there "working".
+    (sim as unknown as { vesselLifecycle: () => void }).vesselLifecycle = () => {};
+    const v = run(sim, 2 * 3600, (s) => { s.cranes.forEach((c) => { c.seqIdx = c.seq.length; c.program = null; c.railWait = null; }); });
+    expect(v.join()).toMatch(/stall: nothing moved/);
+  }, 120_000);
+
+  it('safe spot: a tractor queued on the shared road behind another for the same crane', () => {
+    const sim = working('three-crane');
+    const lanes = new Set(sim.cranes.map((c) => c.lane));
+    let hit = '';
+    run(sim, 4 * 3600, (s) => {
+      if (hit) return;
+      const a = s.tractors.find((t) => t.leg === 'toCrane' && t.wi >= 0 && !lanes.has(s.traffic.currentLink(t.veh)) && !s.layout.poolStandLinks.has(s.traffic.currentLink(t.veh)));
+      if (!a) return;
+      const b = s.tractors.find((t) => t !== a && t.wi >= 0 && s.wis[t.wi].crane === s.wis[a.wi].crane);
+      if (!b) return;
+      a.veh.blockedBy = 'traffic'; a.veh.blockedSince = s.t - 200; a.veh.blockedCell = b.veh.cells[b.veh.firstHeld].cell;
+      hit = checkInvariants(s).join(' | ');
+    });
+    expect(hit).toMatch(/safe spot: T\w* queued on the shared road/);
+  }, 120_000);
+});
