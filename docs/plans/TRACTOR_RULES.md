@@ -28,7 +28,7 @@
 > Note (not part of the rule): tractors often reach the holding area out of order, because yard waits and transfer points differ; TR2 puts them back in order before the shared road. Out of order at the crane would deadlock it: a crane works only the tractor for its current job, and a wrong one in the lane blocks the right one behind it. The sim also checks each tractor leaving holding is the next in order and stops with "release order broken" if not (a bug guard; it has never fired).
 
 **TR3 Who gets a free tractor.** Two modes, chosen by the player (dispatch: pooled or fixed tractors).
-- **Long crane**: the working crane with most moves left on this ship. It sets the ship's finish.
+- **Long crane**: the working crane with most moves left on this ship. *SIMPLIFIED*: really the crane with the latest finish, which sets the ship's finish (BACKLOG #46).
 - **Pooled:**
   - (a) The free tractor goes to the crane with the lowest score: tractors it holds ÷ its weight.
   - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or the long crane if the player picked none. Weight 1 for the others. *INVENTED* (A-035).
