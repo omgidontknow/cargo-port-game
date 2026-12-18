@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GrowSim, CATALOGUE, MONTHS, B2_LOA, runHandsOff, runPlanner, runSharp, type Kind } from '../demos/grow/sim';
+import { GrowSim, CATALOGUE, MONTHS, B2_LOA, LOAN, REEFER, DEAL_FUND, runHandsOff, runPlanner, runSharp, plugsOf, type Kind } from '../demos/grow/sim';
 
 function invariants(s: GrowSim): void {
   expect(s.m).toBeLessThanOrEqual(MONTHS);
@@ -8,7 +8,11 @@ function invariants(s: GrowSim): void {
   expect(s.history.length).toBe(s.m + 1);
   expect(s.usedCranes + s.orders.filter((o) => o.kind === 'usedCrane').length).toBeLessThanOrEqual(2);
   for (const t of s.tenders) if (t.result === 'won') expect(s.services.some((x) => x.name === t.name)).toBe(true);
-  for (const h of s.history) for (const v of [h.quay, h.yard, h.gate, h.wait, h.turn, h.cash]) expect(Number.isFinite(v)).toBe(true);
+  for (const h of s.history) for (const v of [h.quay, h.yard, h.gate, h.wait, h.turn, h.cash]) expect(Number.isFinite(v), JSON.stringify({ m: h.m, h: { ...h, money: null }, kit: s.kit(h.m), out: s.outages, ev: s.events.map((e) => e.kind + e.m + e.answer) })).toBe(true);
+  for (const l of s.loans) { expect(l.balance).toBeGreaterThanOrEqual(-1e-9); expect(l.balance).toBeLessThanOrEqual(l.principal + 1e-9); }
+  expect(s.loans.length).toBe(new Set(s.loans.map((l) => l.tender)).size); // one loan per service
+  for (const t of s.tenders) if (t.counter) expect(t.result).toBeNull();
+  expect(s.kit().cranes + s.kit().used).toBeGreaterThanOrEqual(0);
 }
 
 /** A careless manager: random orders, random bids, the odd cancel. */
@@ -20,7 +24,10 @@ function chaos(seed: number): GrowSim {
   while (!s.done) {
     if (rnd(3) === 0) s.command({ c: 'order', kind: kinds[rnd(kinds.length)] });
     if (rnd(8) === 0 && s.orders.length) s.command({ c: 'cancel', i: rnd(s.orders.length) });
-    for (const t of s.tenders) if (s.m >= t.opens && s.m < t.closes) s.command({ c: 'bid', tender: t.id, level: (['low', 'fair', 'high', 'none'] as const)[rnd(4)] });
+    for (const t of s.tenders) if (s.m >= t.opens && s.m < t.closes) s.command({ c: 'bid', tender: t.id, level: (['low', 'fair', 'high', 'none'] as const)[rnd(4)], offer: ([-10, 0, 10] as const)[rnd(3)], deal: rnd(3) === 0 });
+    for (const t of s.tenders) if (t.counter && rnd(2)) s.command({ c: 'counter', tender: t.id, accept: rnd(2) === 0 });
+    const e = s.openEvent(); if (e && rnd(3)) s.command({ c: 'answer', event: s.events.indexOf(e), key: e.opts[rnd(e.opts.length)].key });
+    if (rnd(6) === 0) for (const t of s.tenders) if (s.loanLimit(t) > 0) s.command({ c: 'loan', tender: t.id, amount: Math.max(0.5, s.loanLimit(t) * (rnd(2) ? 1 : 0.5)) });
     expect(s.command({ c: 'next' })).toBeNull();
     invariants(s);
   }
@@ -86,15 +93,143 @@ describe('grow Coldharbour demo', () => {
     expect(few.windows.some((x) => x.granted < 4)).toBe(true);
     for (let h = 0; h < 168; h++) expect(few.demand[h]).toBeLessThanOrEqual(16);
   });
-  it('money adds up: profit is revenue less labour, fixed, upkeep and interest; kit is paid apart', () => {
-    const s = runPlanner(2);
-    for (const h of s.history.slice(1)) {
-      const mo = h.money!;
-      const rev = mo.rev.reduce((a, r) => a + r.amount, 0);
-      expect(h.profit).toBeCloseTo(rev - mo.labour - mo.fixed - mo.upkeep - mo.interest, 9);
-      expect(mo.capex).toBeGreaterThanOrEqual(0);
+  it('money adds up: profit is revenue less labour, fixed, upkeep, interest and events; kit and loan repayments are paid apart', () => {
+    for (const s of [runPlanner(2), chaos(7)]) {
+      for (let i = 1; i < s.history.length; i++) {
+        const h = s.history[i], mo = h.money!;
+        const rev = mo.rev.reduce((a, r) => a + r.amount, 0);
+        expect(h.profit).toBeCloseTo(rev - mo.labour - mo.fixed - mo.upkeep - mo.interest - mo.loanInterest - mo.events, 9);
+        expect(mo.capex).toBeGreaterThanOrEqual(0);
+        expect(mo.repaid).toBeGreaterThanOrEqual(0);
+      }
+      expect(s.history.some((h) => (h.money?.capex ?? 0) > 0)).toBe(true);
     }
-    expect(s.history.some((h) => (h.money?.capex ?? 0) > 0)).toBe(true);
+  });
+  it('loans: only against a signed service, once; repaid monthly over ten years; what is owed comes off the value (must-fail without)', () => {
+    const s = new GrowSim(1);
+    for (const t of s.tenders) expect(s.loanLimit(t)).toBe(0); // nothing signed yet
+    expect(s.command({ c: 'loan', tender: 0, amount: 1 })).toMatch(/signed service/);
+    const t = s.tenders[0];
+    while (s.m < t.opens) s.command({ c: 'next' });
+    s.command({ c: 'bid', tender: t.id, level: 'low', offer: 10 });
+    while (!t.result && !s.done) { if (t.counter) s.command({ c: 'counter', tender: t.id, accept: true }); else s.command({ c: 'next' }); }
+    if (t.result !== 'won') return; // seed 1 wins it today; guard so a retune shows up in the other tests instead
+    const lim = s.loanLimit(t);
+    expect(lim).toBeGreaterThan(0);
+    expect(s.command({ c: 'loan', tender: t.id, amount: lim + 1 })).toMatch(/up to/);
+    const cash = s.cash, before = s.score().total;
+    expect(s.command({ c: 'loan', tender: t.id, amount: lim })).toBeNull();
+    expect(s.cash).toBeCloseTo(cash + lim, 9);
+    expect(s.score().total).toBeCloseTo(before, 0); // borrowed cash is owed: no free value
+    expect(s.loanLimit(t)).toBe(0);
+    s.command({ c: 'next' });
+    const ln = s.loans[0], mo = s.history[s.history.length - 1].money!;
+    expect(mo.loanInterest).toBeCloseTo(lim * LOAN.rate / 12, 9);
+    expect(ln.balance).toBeCloseTo(lim - (GrowSim.payment(lim) - lim * LOAN.rate / 12), 9);
+    expect(GrowSim.payment(lim) * LOAN.years * 12).toBeGreaterThan(lim); // interest is paid
+  });
+  it('negotiated tenders: promising more and a co-funding deal raise the chance; promising less lowers it; the deal orders a crane', () => {
+    const s = new GrowSim(2), t = s.tenders[0];
+    const p = (offer: -10 | 0 | 10, deal: boolean) => s.winChance({ bid: 'fair', offer, deal });
+    expect(p(10, false)).toBeGreaterThan(p(0, false));
+    expect(p(-10, false)).toBeLessThan(p(0, false));
+    expect(p(0, true)).toBeGreaterThan(p(0, false));
+    while (s.m < t.opens) s.command({ c: 'next' });
+    s.command({ c: 'bid', tender: t.id, level: 'low', offer: 10, deal: true });
+    expect(s.servicesAt(t.closes + t.startsIn).find((x) => x.name === t.name)!.promise).toBe(t.promise + 10);
+    const orders = s.orders.length;
+    while (!t.result) { if (t.counter) s.command({ c: 'counter', tender: t.id, accept: true }); else s.command({ c: 'next' }); }
+    if (t.result === 'won') {
+      const sv = s.services.find((x) => x.name === t.name)!;
+      expect(sv.priority).toBe(true);
+      expect(sv.promise).toBe(t.promise + 10);
+      expect(s.orders.length).toBe(orders + 1);
+      expect(s.orders[s.orders.length - 1].kind).toBe('crane');
+      expect(s.radio.some((r) => r.text.includes(`£${DEAL_FUND}m toward a new crane`))).toBe(true);
+    }
+  });
+  it('counter-offers: a near miss can bring one; signing takes the new terms; no answer means it lapses', () => {
+    let seen = 0, signed = 0, lapsed = 0;
+    for (let seed = 1; seed <= 40; seed++) for (const accept of [true, null]) {
+      const s = new GrowSim(seed);
+      while (!s.done) {
+        for (const t of s.tenders) if (s.m >= t.opens && s.m < t.closes && !t.bid) s.command({ c: 'bid', tender: t.id, level: 'high' });
+        for (const t of s.tenders) if (t.counter && t.counter.m === s.m) {
+          seen++;
+          if (accept) { const before = t.bid; expect(s.command({ c: 'counter', tender: t.id, accept: true })).toBeNull(); expect(t.result).toBe('won'); expect(before).toBe('high'); expect(t.bid).toBe('fair'); signed++; }
+        }
+        const pend = s.tenders.filter((t) => t.counter && t.counter.m === s.m).map((t) => t.id);
+        s.command({ c: 'next' });
+        for (const id of pend) { expect(s.tenders[id].result).toBe('lost'); lapsed++; }
+      }
+    }
+    expect(seen).toBeGreaterThan(0); expect(signed).toBeGreaterThan(0); expect(lapsed).toBeGreaterThan(0);
+  });
+  it('events: one card at a time, every few months; the default applies when left, the answer when given', () => {
+    const a = runHandsOff(3);
+    expect(a.events.length).toBeGreaterThanOrEqual(5);
+    for (let i = 1; i < a.events.length; i++) expect(a.events[i].m - a.events[i - 1].m).toBeGreaterThanOrEqual(3);
+    for (const e of a.events) expect(e.answer).toBeNull();
+    // Answer a pay claim with "accept": labour goes up 6%; left, it doesn't.
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = new GrowSim(seed);
+      while (!s.done && !(s.openEvent()?.kind === 'pay')) s.command({ c: 'next' });
+      if (s.done) continue;
+      const e = s.openEvent()!, base = s.labourPerMove;
+      expect(s.command({ c: 'answer', event: s.events.indexOf(e), key: 'nope' })).toMatch(/no such/);
+      s.command({ c: 'answer', event: s.events.indexOf(e), key: 'accept' });
+      s.command({ c: 'next' });
+      expect(s.labourPerMove).toBeCloseTo(base * 1.06, 9);
+      expect(s.command({ c: 'answer', event: s.events.indexOf(e), key: 'refuse' })).toMatch(/closed/);
+      return;
+    }
+    throw new Error('no pay claim in 20 seeds');
+  });
+  it('a breakdown left to the default takes a crane out for the month', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = new GrowSim(seed);
+      while (!s.done && !(s.openEvent()?.kind === 'breakdown')) s.command({ c: 'next' });
+      if (s.done) continue;
+      const have = s.kit().cranes + s.kit().used;
+      s.command({ c: 'next' }); // default: normal parts
+      expect(s.kit(s.m - 1).cranes + s.kit(s.m - 1).used).toBe(have - 1);
+      expect(s.kit().cranes + s.kit().used).toBe(have);
+      return;
+    }
+    throw new Error('no breakdown in 20 seeds');
+  });
+  it('reefers: plugs earn by the day; short of plugs, reefers are turned away; a third rack needs the substation', () => {
+    const s = new GrowSim(1);
+    expect(plugsOf(s.kit())).toBe(REEFER.rackPlugs);
+    const l = s.load();
+    expect(l.plugsNeed).toBeGreaterThan(0);
+    expect(l.reeferShort).toBe(0);
+    s.command({ c: 'next' });
+    const r = s.history[1].money!.rev.find((x) => x.unit === 'plug-days')!;
+    expect(r.amount).toBeCloseTo((l.plugsNeed * 30.4 * REEFER.perDay) / 1e6, 6);
+    // Too few plugs: short, and capped revenue (must fail if plugs were unlimited).
+    const few = s.load(s.active(), s.m, { ...s.kit(), racks: 0 });
+    expect(few.reeferShort).toBe(1);
+    expect(s.command({ c: 'order', kind: 'reefer' })).toBeNull(); // rack 2
+    expect(s.command({ c: 'order', kind: 'reefer' })).toMatch(/substation/);
+    expect(s.command({ c: 'order', kind: 'power' })).toBeNull();
+    expect(s.command({ c: 'order', kind: 'reefer' })).toBeNull(); // rack 3, power on order
+    expect(plugsOf({ racks: 3, power: false })).toBe(2 * REEFER.rackPlugs);
+    expect(plugsOf({ racks: 3, power: true })).toBe(3 * REEFER.rackPlugs);
+  });
+  it('a ship squeezed out by a priority ship still gets worked: every forecast stays finite', () => {
+    for (let seed = 1; seed <= 30; seed++) { const s = chaos(seed); for (const f of s.done ? [] : s.forecast()) expect(Number.isFinite(f.quay)).toBe(true); }
+  });
+  it('priority: a co-funding line\'s ship gets her cranes first in an overlap (must fail without priority)', () => {
+    const s = new GrowSim(1);
+    const svc = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, loa: 350 }));
+    const base = svc.map(() => ({ c: 4, perCrane: 25, moves: 4000 }));
+    const plain = s.week(svc, base, 4), i = plain.windows.findIndex((x) => x.granted < 4 - 1e-6);
+    expect(i).toBeGreaterThanOrEqual(0);
+    const prio = s.week(svc, base, 4, svc.map((_, j) => j === i));
+    expect(prio.windows[i].granted).toBeCloseTo(4, 6);
+    const others = (w: typeof plain) => w.windows.reduce((a, x, j) => a + (j === i ? 0 : x.granted), 0);
+    expect(others(prio)).toBeLessThanOrEqual(others(plain) + 1e-9);
   });
   it('needs: the start terminal is enough for its three services; Northline\'s bigger ships need more cranes and B1 dredged', () => {
     const s = new GrowSim(1), k = s.kit(), n = s.needs(0);

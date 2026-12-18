@@ -581,3 +581,12 @@ The pure rail module (`src/sim/quay/rail.ts`) built from the frozen RAIL_RULES.m
 ## 2026-12-18 · Rail check: a crane not on the quay yet is stopped, not idle
 - **What**: the "waiting on an idle crane" check no longer counts a crane that hasn't joined the ship as idle. The rail rules already treat it as stopped (absent), as the stall check does.
 - **Why**: quick soak, regression soak-cranes seed 1012 after the held-crane fix: STS1 waited 2 min on the rail for STS3, due to join 34 min later; the checker flagged it. A real wait, so a checker gap, not a sim bug. New invariant test covers it.
+
+## 2026-12-18 · Grow demo: demand chart, term loan, negotiated tenders, event cards, reefers (owner)
+- Owner: "build demand relabel, the loan tied to a won service, backlog items 1, 2, 3" (negotiated tenders, events that force a choice, reefer plugs). Branch preview only.
+- **Demand, not use**: a port can't run past 100%; above it the excess is ships waiting and a full yard. Relabelling kept the gap visible, which is what the player plans against; capping at 100% would hide it.
+- **Loan only against a signed service**: keeps the core tension (win the service, then afford the crane) while giving a cheap alternative to the 20%-a-year overdraft. Banks lend against contracted volume (REAL in kind; rate and cover INVENTED). Debt comes off the final value so borrowing is never free value.
+- **Negotiation levers**: promise more moves an hour (wins more, but needs more cranes and costs rating if you fall short); co-funded crane (cash now and a stronger bid, but the line's ships take cranes first and the others share what's left). A near miss (within 25 points of the roll) brings a one-step counter-offer, answered that month or lapsed.
+- **Events**: their own random stream, so tenders and the market are the same whatever you answer. First tuning (3-month breakdowns, −15 to −18 rating hits) made every bot lose North Sea Express; softened to a month out, −4 to −10. A squeezed-out ship (priority ship holding every crane) is worked in the gaps (at least a quarter crane), found by the chaos test as an infinite berth time.
+- **Bots**: the planner and sharp bots answer each card the careful way and borrow when cash < £3m, and count reefer shortage in their forecast; hands off keeps the defaults. Planner beats hands off on 5 of seeds 1–10 (as before), sharp beats both on 9.
+- Alternatives not taken: storage/demurrage charges, staffing, quarterly board targets (offered as backlog items 4–5; not asked for now).

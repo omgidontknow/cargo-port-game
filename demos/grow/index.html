@@ -112,8 +112,8 @@
   @media (max-width: 820px) {
     main { flex-direction: column; overflow: auto; }
     #left, aside, #radioCol { display: contents; }
-    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #tenders { order: 3; } #ships { order: 4; } #order { order: 5; } #orders { order: 6; } #lines { order: 7; } #money { order: 9; } #radioCol h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
-    #tenders, #ships, #lines, #orders, #order, #money, #radio, #real, #radioCol h3 { padding: 0 8px; } #ships, #order, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
+    #wrap { order: 1; flex: none; min-height: 0; } #week { order: 2; } #event { order: 3; } #tenders { order: 3; } #bank { order: 8; } #ships { order: 4; } #order { order: 5; } #orders { order: 6; } #lines { order: 7; } #money { order: 9; } #radioCol h3 { order: 10; } #radio { order: 11; } #real { order: 12; } aside { width: auto; }
+    #event, #tenders, #ships, #lines, #orders, #order, #bank, #money, #radio, #real, #radioCol h3 { padding: 0 8px; } #event:not(:empty), #bank:not(:empty) { padding-top: 6px; } #ships, #order, #money { padding-top: 6px; } #tenders:not(:empty) { padding-top: 6px; } #lines { padding-top: 6px; } #radio { padding-bottom: 16px; }
     header h1 .dim { display: none; } header h1 { font-size: 14px; }
     header { gap: 4px; } header button { padding: 5px 8px; }
     .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
@@ -136,11 +136,13 @@
   </div>
   <aside id="radioCol"><h3>Radio</h3><div id="radio"></div></aside>
   <aside>
+    <div id="event"></div>
     <div id="tenders"></div>
     <div id="ships"></div>
     <div id="order"></div>
     <div id="lines"></div>
     <div id="orders"></div>
+    <div id="bank"></div>
     <div id="money"></div>
     <details id="real" class="small"><summary>How real is this?</summary><div id="realList"></div></details>
   </aside>
