@@ -39,5 +39,35 @@ Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main sti
 
 ## Costs and open points
 - **Laps:** when the queue is full, a tractor drives the loop back to holding (up to ~15 per ship in a breakdown). That means more driving (fuel), but no jam.
-- **One- and two-RS yards are 1–3% slower.** Likely cause, not yet proven: the tractor waits longer at the stand (feeder700 +53 s per box), because the reach stacker starts on the box later.
+- **One- and two-RS yards were 1–3% slower: found and mostly fixed ("rebox", below).**
 - **Rule changes this needs (owner sign-off):** TR3 (a load no longer waits for a free TP, only for a fitting box) and TR5 (the target is the zone's TP nearest the box, picked on arrival). The rule tests were made B-aware.
+
+## The one- and two-RS slowdown (analysed 2026-12-19)
+Where the crane's wait for tractors went (seeds 1–6). Almost all of it is a loaded tractor still driving to the crane, the same under A and B. The extra B wait is **load tractor at the TP, RS handing over its own box** (default +2 min per ship, Feeder 700 +6, one RS +12), plus, with one RS, the RS taking a discharge drop first (+11).
+
+**Cause:** under B the box is still chosen at dispatch, scored against the zone's nearest TP. The TP is only taken on arrival, and the near one is often busy by then. The tractor gets the zone's other TP, so the RS carries the box further.
+
+| | wrong TP (A → B) | stack → TP carry (A → B) |
+|---|---|---|
+| default | 18% → 40% | 18 → 27 m |
+| Feeder 700 | 23% → 47% | 20 → 30 m |
+| starved (1 RS) | 29% → 74% | 28 → 65 m |
+| three-crane (1 TP per zone) | 0% → 0% | 12 → 12 m |
+
+That's why the 4-RS yards (one TP per zone) only gain.
+
+Not the cause: zone balance. Raising the per-zone busy penalty in the box choice from 30 to 1000 changed nothing.
+
+**Fix tested, "rebox" (SIMPLIFIED, like #22's "any eligible box"):** when the tractor takes its TP, it swaps to the fitting box in that zone that suits that TP best (blockers first, then carry). It doesn't swap once the RS has the box. Ship minutes, seeds 1–8 (0 invariant errors in all 168 runs):
+
+| | A | B | B + rebox |
+|---|---|---|---|
+| default | 236.0 | 238.7 | 236.7 |
+| feeder700 | 370.9 | 376.8 | 374.0 |
+| starved | 325.5 | 334.9 | 326.1 |
+| three-crane | 287.2 | 259.8 | 259.0 |
+| crowded-rail | 210.1 | 178.3 | 178.7 |
+| breakdown | 295.1 | 266.0 | 266.4 |
+| uneven-ship | 297.1 | 274.2 | 274.0 |
+
+Left over: Feeder 700 +3 min (about 1%), from the RS serving discharge drops and earlier loads first while a load waits. The forecast test (FC4) now checks that a slower feed pushes the finish back, 3 h in. Under B a faster feed often changes nothing, because the feed is no longer the limit.

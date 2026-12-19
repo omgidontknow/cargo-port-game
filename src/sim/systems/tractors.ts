@@ -149,7 +149,7 @@ export class TractorSystem {
         wi.from = this.yard.pos((box.loc as { bay: number }).bay, (box.loc as { row: number }).row, (box.loc as { tier: number }).tier);
         this.assign(best, wi);
         const here = best.stand >= 0 ? this.layout.net.stands[best.stand] : null;
-        if (here && here.kind === 'yard' && here.zone === pick.zone && best.leg !== 'inPool') { this.loadBooked[here.id] = this.t; this.setLeg(best, 'atPickup'); }
+        if (here && here.kind === 'yard' && here.zone === pick.zone && best.leg !== 'inPool') { this.loadBooked[here.id] = this.t; this.reboxFor(best, here.id); this.setLeg(best, 'atPickup'); }
         else this.sendToYard(best);
       } else if (wi.kind === 'LOAD') {
         const pick = this.chooseLoadBox(wi);

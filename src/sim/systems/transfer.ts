@@ -94,6 +94,7 @@ export class TransferSystem {
       this.leaveStand(t);
       this.bookStand(t, st);
       this.loadBooked[st] = this.t;
+      this.reboxFor(t, st);
       const s = this.layout.net.stands[st];
       this.routeTo(t, s.link, s.stopS);
       this.setLeg(t, 'toPickup');
@@ -288,6 +289,34 @@ export class TransferSystem {
     return best ? { box: best.box, stand: best.stand, zone: best.zone } : null;
   }
 
+  /**
+   * TP_ON_ARRIVAL: the tractor has just taken transfer point `st`. Its box was chosen at dispatch for the zone's nearest TP;
+   * if a fitting box in the same zone suits this TP better, swap to it (the RS carries less). Not once the box is moving.
+   */
+  reboxFor(this: Sim, t: Tractor, st: number): void {
+    if (!this.reboxOnArrival || t.wi < 0) return;
+    const w = this.wis[t.wi], cur = this.containers.get(w.container ?? '');
+    if (!cur || cur.loc.k !== 'yard') return;
+    const zone = this.yard.zoneOfBay(cur.loc.bay), sx = this.layout.net.stands[st].x;
+    if (this.rs.some((r) => r.zone === zone && r.load === cur.id)) return;
+    const score = (c: Container) => {
+      const l = c.loc as { bay: number; row: number; tier: number };
+      return (this.yard.stacks[l.bay][l.row].length - 1 - l.tier) * 100 + Math.abs(sx - this.yard.bayX(l.bay));
+    };
+    let best = cur, bs = score(cur);
+    for (const c of this.containers.values()) {
+      if (!this.fitsLoad(c, w) || this.yard.zoneOfBay((c.loc as { bay: number }).bay) !== zone) continue;
+      const v = score(c);
+      if (v < bs || (v === bs && c.id < best.id)) { best = c; bs = v; }
+    }
+    if (best === cur) return;
+    cur.boundWi = -1;
+    best.boundWi = w.id;
+    w.container = best.id;
+    const l = best.loc as { bay: number; row: number; tier: number };
+    w.from = this.yard.pos(l.bay, l.row, l.tier);
+  }
+
   /** Does the tractor's route pass the yard queue's entry (where it decides)? */
   passesYardQueue(this: Sim, t: Tractor): boolean {
     const net = this.layout.net, cell = this.layout.bufferBox;
@@ -319,6 +348,7 @@ export class TransferSystem {
       this.leaveStand(t);
       this.bookStand(t, st);
       this.loadBooked[st] = this.t;
+      this.reboxFor(t, st);
       const s = this.layout.net.stands[st];
       this.routeTo(t, s.link, s.stopS);
       this.setLeg(t, 'toPickup');

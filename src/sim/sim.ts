@@ -616,6 +616,8 @@ export class Sim {
   tpOnArrival = TP_ON_ARRIVAL;
   /** Per tractor: the zone of its load's box, set when it is sent (TP_ON_ARRIVAL; the box may be moved aside in its zone). */
   pickZone: Record<number, number> = {};
+  /** TP_ON_ARRIVAL: on taking a transfer point, swap to the fitting box that suits it best (experiment). */
+  reboxOnArrival = true;
   tripAvg: number[] = [];
   cycleAvg: number[] = [];
 
