@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GrowSim, CATALOGUE, MONTHS, B2_LOA, LOAN, REEFER, DEAL_FUND, runHandsOff, runPlanner, runSharp, plugsOf, type Kind } from '../demos/grow/sim';
+import { GrowSim, CATALOGUE, MONTHS, B2_LOA, LOAN, REEFER, DEAL_FUND, runHandsOff, runPlanner, runSharp, plugsOf, playWeek, type Kind } from '../demos/grow/sim';
 
 function invariants(s: GrowSim): void {
   expect(s.m).toBeLessThanOrEqual(MONTHS);
@@ -260,5 +260,48 @@ describe('grow Coldharbour demo', () => {
     }
     expect(planner).toBeGreaterThanOrEqual(5);
     expect(sharp).toBeGreaterThanOrEqual(5);
+  });
+  it('money forecast: next month matches what happens when nothing unforeseen does (must fail if costs or revenue were left out)', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = new GrowSim(seed);
+      s.command({ c: 'order', kind: 'tractor' }); s.command({ c: 'order', kind: 'reefer' });
+      for (let m = 0; m < 2; m++) { // no events, no slump, no tender in the first months
+        const f = s.moneyForecast(true)[1];
+        s.command({ c: 'next' });
+        const h = s.history[s.history.length - 1], rev = h.money!.rev.reduce((a, r) => a + r.amount, 0);
+        expect(f.rev).toBeCloseTo(rev, 9);
+        expect(f.cost).toBeCloseTo(rev - h.profit, 9);
+        expect(f.cash).toBeCloseTo(s.cash, 9);
+      }
+    }
+    const f = runPlanner(4).moneyForecast(); expect(f.length).toBe(1); // nothing left to forecast at the end
+  });
+  it('playback: a week of the month just played; one ship per berth, never more cranes than there are, everyone worked', () => {
+    for (const seed of [1, 5, 9]) {
+      const s = runSharp(seed), chaosRun = chaos(seed);
+      for (const sim of [s, chaosRun]) {
+        const p = sim.played!;
+        expect(p.m).toBe(MONTHS - 1);
+        const fr = playWeek(p);
+        expect(fr.length).toBe(168);
+        expect(playWeek(p)).toEqual(fr); // deterministic
+        for (const f of fr) {
+          for (const b of [0, 1]) expect(f.ships.filter((x) => ['moor', 'work', 'unmoor'].includes(x.phase) && p.ships[x.i].berth === b).length).toBeLessThanOrEqual(1);
+          expect(f.ships.reduce((a, x) => a + x.cranes, 0)).toBeLessThanOrEqual(p.have + 1e-9);
+          for (const x of f.ships) { expect(x.left).toBeGreaterThanOrEqual(0); expect(x.cranes).toBeLessThanOrEqual(p.ships[x.i].c + 1e-9); if (f.storm) expect(x.cranes).toBe(0); }
+        }
+      }
+    }
+    // The start terminal: no clashes, so nobody waits at anchor, and every ship gets her cranes.
+    const s = new GrowSim(1); s.command({ c: 'next' });
+    const fr = playWeek(s.played!);
+    for (const f of fr) for (const x of f.ships) { expect(x.waited).toBe(0); if (x.phase === 'work') expect(x.cranes).toBeCloseTo(s.played!.ships[x.i].c, 9); }
+    expect(s.played!.sat.length).toBe(3);
+  });
+  it('playback: a ship whose berth is taken waits at anchor (must fail if berths could hold two ships)', () => {
+    const s = new GrowSim(1); s.command({ c: 'next' });
+    const p = { ...s.played!, ships: s.played!.ships.map((x) => ({ ...x, berth: 0 as const, start: 0 })) };
+    const fr = playWeek(p);
+    expect(fr.some((f) => f.ships.some((x) => x.phase === 'anchor' && x.waited > 0))).toBe(true);
   });
 });

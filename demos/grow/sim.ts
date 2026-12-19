@@ -66,6 +66,16 @@ export interface Limit { needs: number; canTake: number; onQuay: number; granted
 export interface Need { cranes: number; tractors: number; blocks: number; rs: number; lanes: number; depth: number; plugs: number }
 export type Kit = { cranes: number; used: number; rs: number; tractors: number; blocks: number; lanes: number; depth: number; racks: number; power: boolean; out: number };
 export interface Radio { m: number; who: string; text: string; tone: 'info' | 'warn' | 'bad' | 'ok' }
+/** One ship of the month just played, for the playback: her berth window, her week's moves, cranes and rate. */
+export interface PlayShip { name: string; line: string; loa: number; berth: 0 | 1; start: number; moves: number; c: number; perCrane: number; mph: number; promise: number; prio: boolean }
+/** The month just played, as the sim worked it out, for the playback and the month report. */
+export interface Played {
+  m: number; ships: PlayShip[]; have: number; yard: number; gate: number; turn: number; wait: number; plugsShort: number;
+  event: { kind: EvKind; title: string; answer: string; label: string; damage: boolean } | null; strike: boolean;
+  sat: { name: string; line: string; before: number; after: number }[]; rev: number; cost: number; profit: number; news: Radio[];
+}
+/** One hour of the played week: each ship's phase, berth, cranes on her and moves left. */
+export interface Frame { h: number; storm: boolean; ships: { i: number; k: number; phase: 'sea' | 'anchor' | 'moor' | 'work' | 'unmoor' | 'gone'; cranes: number; left: number; waited: number }[] }
 export type Cmd = { c: 'order'; kind: Kind } | { c: 'cancel'; i: number } | { c: 'bid'; tender: number; level: Level | 'none'; offer?: -10 | 0 | 10; deal?: boolean }
   | { c: 'counter'; tender: number; accept: boolean } | { c: 'loan'; tender: number; amount: number } | { c: 'answer'; event: number; key: string } | { c: 'next' };
 
@@ -111,6 +121,9 @@ export class GrowSim {
   /** Cranes out of service: from month, back in month `until`. */
   outages: { from: number; until: number }[] = [];
   private strikeAt = -1;
+  /** The month just played (null before the first Next month). */
+  played: Played | null = null;
+  private evDone: Played['event'] = null;
   private evRng: Rng;
   private evPlan: { m: number; kind: EvKind }[] = [];
   private evCost = 0;
@@ -187,7 +200,7 @@ export class GrowSim {
   /** What a planner can expect for a future month: trend growth, or today's slump carrying on. It can't see a slump coming. */
   planVolume(m: number): number { return m <= this.m ? this.volumeFactor(m) : this.volumeFactor(this.m) < 1 ? this.volumeFactor(this.m) : 1 + Math.min(m, 36) * GROWTH; }
   /** Load on quay, yard and gate (0..), wait at anchor (h), truck turn (min), achieved moves an hour per service. */
-  load(services: Service[] = this.active(), m = this.m, kit: Kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number; wk: Week; why: Limit[]; plugsNeed: number; plugsHave: number; reeferShort: number } {
+  load(services: Service[] = this.active(), m = this.m, kit: Kit = this.kit(), vf = this.volumeFactor(m)): { quay: number; yard: number; gate: number; wait: number; turn: number; mph: number[]; moves: number; eff: number; wk: Week; why: Limit[]; plugsNeed: number; plugsHave: number; reeferShort: number; base: { c: number; perCrane: number; moves: number }[] } {
     const moves = services.reduce((a, s) => a + s.moves * vf, 0);
     const cr = kit.cranes + kit.used;
     const craneRate = cr ? (kit.cranes * NET_MPH + kit.used * 20) / cr : NET_MPH;
@@ -231,7 +244,7 @@ export class GrowSim {
     const plugsNeed = services.reduce((a, s) => a + s.moves * vf * s.reefer, 0) * REEFER.dwell / 7;
     const plugsHave = plugsOf(kit);
     const reeferShort = plugsNeed > 0 ? Math.max(0, 1 - plugsHave / plugsNeed) : 0;
-    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff), wk, why, plugsNeed, plugsHave, reeferShort };
+    return { quay, yard, gate, wait, turn, mph, moves, eff: Math.min(yardEff, 0.6 + 0.4 * rsEff), wk, why, plugsNeed, plugsHave, reeferShort, base };
   }
   /**
    * The weekly berth windows (SIMPLIFIED): the biggest ships are placed first, each in the 4-hour slot and berth that
@@ -344,6 +357,29 @@ export class GrowSim {
     return out;
   }
 
+  /**
+   * Money forecast, month by month to the end: revenue and running costs from the ships due (signed, and the tenders
+   * you're bidding for if withBids) at trend volumes, the kit you'll have, loan payments and balances due on delivery.
+   * The planner's estimate: no events, no slump it can't see, every bid won, no line leaving unless it has given notice.
+   */
+  moneyForecast(withBids = true): { m: number; rev: number; cost: number; cash: number }[] {
+    let cash = this.cash;
+    const loans = this.loans.map((l) => ({ ...l }));
+    const out = [{ m: this.m, rev: NaN, cost: NaN, cash }];
+    for (let m = this.m; m < MONTHS; m++) {
+      const sv = this.servicesAt(m, withBids), vf = this.planVolume(m), k = this.kit(m), l = this.load(sv, m, k, vf);
+      const moves = sv.reduce((a, s) => a + s.moves * vf * WEEKS_PER_MONTH, 0);
+      const rev = sv.reduce((a, s) => a + (s.moves * vf * WEEKS_PER_MONTH * s.price) / 1e6, 0) + (Math.min(l.plugsNeed, l.plugsHave) * DAYS_PER_MONTH * REEFER.perDay) / 1e6;
+      let li = 0, pr = 0;
+      for (const ln of loans) { if (ln.balance <= 1e-9) continue; const i = ln.balance * LOAN.rate / 12, p = Math.min(ln.balance, ln.payment - i); li += i; pr += p; ln.balance -= p; }
+      const cost = (moves * this.labourPerMove) / 1e6 + this.upkeep(k) + (cash < 0 ? -cash * 0.015 : 0) + li;
+      const due = this.orders.filter((o) => o.arrives === m + 1).reduce((a, o) => a + o.balance, 0);
+      cash += rev - cost - pr - due;
+      out.push({ m: m + 1, rev, cost, cash });
+    }
+    return out;
+  }
+
   // ---------------------------------------------------------------- commands
   command(cmd: Cmd): string | null { const m = this.m, e = this.apply(cmd); if (!e) this.log.push({ m, cmd }); return e; }
   private apply(cmd: Cmd): string | null {
@@ -431,6 +467,7 @@ export class GrowSim {
     this.capexMonth = 0;
     // Lines judge the month.
     const act = this.active();
+    const before = act.map((s) => s.sat), radio0 = this.radio.length, m0 = this.m;
     act.forEach((s, i) => {
       const short = Math.max(0, s.promise - l.mph[i]);
       const d = 2 - Math.max(0, l.wait - 6) * 0.7 - short * 0.6 - Math.max(0, l.turn - 60) / 12 - (s.price > 100 ? 1 : 0) - (s.reefer > 0 ? l.reeferShort * 10 : 0) - (strike ? 5 : 0);
@@ -475,6 +512,14 @@ export class GrowSim {
     }
     if (this.cash < -this.overdraft()) { this.say('Bank', `Overdrawn beyond £${this.overdraft()}m. The bank is calling the board.`, 'bad'); }
     this.snapshot(profit, money);
+    const kNow = this.kit(m0);
+    this.played = {
+      m: m0, have: kNow.cranes + kNow.used, yard: l.yard, gate: l.gate, turn: l.turn, wait: l.wait, plugsShort: l.reeferShort,
+      ships: act.map((s, i) => ({ name: s.name, line: s.line, loa: s.loa, berth: l.wk.windows[i].berth, start: l.wk.windows[i].start, moves: l.base[i].moves, c: l.base[i].c, perCrane: l.base[i].perCrane, mph: l.mph[i], promise: s.promise, prio: s.priority })),
+      event: this.evDone, strike, sat: act.map((s, i) => ({ name: s.name, line: s.line, before: before[i], after: s.sat })),
+      rev, cost: rev - profit, profit, news: this.radio.slice(radio0),
+    };
+    this.evDone = null;
     if (this.m >= MONTHS) { this.done = true; this.say('Board', 'Three years. Time to count.', 'info'); }
     else this.openEvents();
   }
@@ -552,11 +597,12 @@ export class GrowSim {
     const hit = (s: Service | undefined, d: number) => { if (s) s.sat = Math.max(0, Math.min(100, s.sat + d)); };
     const left = e.answer ? '' : ' (no answer: the default)';
     if (e.kind === 'bunch') { if (key === 'ot') this.evCost += 0.12; else hit(by(key === 'a' ? e.b : e.a), -5); }
-    else if (e.kind === 'alliance') { const s = by(e.a); if (s) { if (key === 'price') s.price -= 6; else if (key === 'promise') s.promise += 10; else hit(s, -8); } }
+    if (e.kind === 'alliance') { const s = by(e.a); if (s) { if (key === 'price') s.price -= 6; else if (key === 'promise') s.promise += 10; else hit(s, -8); } }
     else if (e.kind === 'rival') { const s = by(e.a); if (s) { const cut = Math.max(70, s.price - 10); if (key === 'match') s.price = cut; else if (key === 'half') { s.price = Math.round((s.price + cut) / 2); hit(s, -4); } else hit(s, -10); } }
-    else if (e.kind === 'storm') {
+    let damage = false;
+    if (e.kind === 'storm') {
       if (key === 'stop') { this.evCost += 0.1; for (const s of this.active()) hit(s, -1); }
-      else if (r.next() < 1 / 4) { this.outages.push({ from: this.m, until: this.m + 1 }); this.say('Engineering', 'The gust came early: a crane\'s boom was damaged. Out for the month.', 'bad'); }
+      else if (r.next() < 1 / 4) { damage = true; this.outages.push({ from: this.m, until: this.m + 1 }); this.say('Engineering', 'The gust came early: a crane\'s boom was damaged. Out for the month.', 'bad'); }
       else this.say('Harbour master', 'The gale passed within limits. No damage.', 'ok');
     } else if (e.kind === 'breakdown') {
       if (key === 'express') this.evCost += 0.45;
@@ -570,6 +616,7 @@ export class GrowSim {
     }
     const opt = e.opts.find((o) => o.key === key)!;
     this.say(e.who, `${e.title}: ${opt.label}${left}.`, 'info');
+    this.evDone = { kind: e.kind, title: e.title, answer: key, label: opt.label, damage };
   }
   /** A service's promise in a future month: North Sea Express's goes up when its bigger ships come (once announced). */
   promiseAt(x: { name: string; promise: number }, m: number): number {
@@ -612,6 +659,47 @@ function why(l: { wait: number; turn: number }, short: number, reeferShort = 0):
   if (short > 0) r.push(`${Math.round(short)} moves an hour under the promise`);
   if (l.turn > 60) r.push(`trucks take ${Math.round(l.turn)} min at the gate`);
   return r.join(', ') || 'the service';
+}
+
+// ---------------------------------------------------------------- the month playback
+export const MOOR_H = BERTH_OVERHEAD_H / 2;
+/**
+ * A typical week of the month just played, hour by hour (SIMPLIFIED): each ship arrives at her window's start, waits at
+ * anchor while her berth is taken, moors (3 h), is worked by the cranes there are (priority ships first, the rest
+ * shared by what they want, at each crane's rate as the sim worked it out), unmoors (3 h) and sails. Two weeks are run
+ * so ships still alongside from the week before are there on Monday; the second week is returned. A gale stopped
+ * early takes the cranes off for 12 hours on Thursday; a gale that damaged a crane takes one off from Thursday.
+ */
+export function playWeek(p: Played): Frame[] {
+  type Inst = { i: number; k: number; arrive: number; phase: Frame['ships'][number]['phase']; t: number; left: number; waited: number };
+  const n = p.ships.length, insts: Inst[] = [];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) insts.push({ i, k, arrive: p.ships[i].start + WEEK_H * k, phase: 'sea', t: 0, left: p.ships[i].moves, waited: 0 });
+  insts.sort((a, b) => a.arrive - b.arrive || a.i - b.i);
+  const berthBusy: (Inst | null)[] = [null, null], frames: Frame[] = [];
+  const stormStop = p.event?.kind === 'storm' && p.event.answer === 'stop', damage = !!p.event?.damage;
+  for (let h = 0; h < 2 * WEEK_H; h++) {
+    const hw = h % WEEK_H, storm = stormStop && hw >= 84 && hw < 96;
+    // Arrivals and berthing, first come first served per berth.
+    for (const x of insts) if (x.phase === 'sea' && x.arrive <= h) x.phase = 'anchor';
+    for (const x of insts) if (x.phase === 'anchor' && !berthBusy[p.ships[x.i].berth]) { berthBusy[p.ships[x.i].berth] = x; x.phase = 'moor'; x.t = MOOR_H; }
+    // Cranes: priority ships first, then the rest shared in proportion to what they want.
+    const have = Math.max(0, p.have - (damage && hw >= 84 && h >= WEEK_H ? 1 : 0)) * (storm ? 0 : 1);
+    const working = insts.filter((x) => x.phase === 'work');
+    const cr = new Map<Inst, number>();
+    let avail = have;
+    for (const x of working.filter((y) => p.ships[y.i].prio)) { const c = Math.min(p.ships[x.i].c, avail); cr.set(x, c); avail -= c; }
+    const rest = working.filter((y) => !p.ships[y.i].prio), want = rest.reduce((a, y) => a + p.ships[y.i].c, 0);
+    for (const x of rest) cr.set(x, want ? Math.min(p.ships[x.i].c, (avail * p.ships[x.i].c) / want) : 0);
+    if (h >= WEEK_H) frames.push({ h: h - WEEK_H, storm, ships: insts.filter((x) => x.phase !== 'gone' && (x.phase !== 'sea' || x.arrive - h <= 4)).map((x) => ({ i: x.i, k: x.k, phase: x.phase, cranes: cr.get(x) ?? 0, left: x.left, waited: x.waited })) });
+    // Advance an hour.
+    for (const x of insts) {
+      if (x.phase === 'anchor') x.waited++;
+      else if (x.phase === 'moor') { if (--x.t <= 0) x.phase = 'work'; }
+      else if (x.phase === 'work') { x.left = Math.max(0, x.left - (cr.get(x) ?? 0) * p.ships[x.i].perCrane); if (x.left <= 1e-6) { x.phase = 'unmoor'; x.t = MOOR_H; } }
+      else if (x.phase === 'unmoor') { if (--x.t <= 0) { x.phase = 'gone'; berthBusy[p.ships[x.i].berth] = null; } }
+    }
+  }
+  return frames;
 }
 
 // ---------------------------------------------------------------- bots, for the debrief and the tests

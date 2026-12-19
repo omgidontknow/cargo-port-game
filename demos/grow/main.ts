@@ -2,7 +2,7 @@
  * Grow Coldharbour demo: page, chart and input. The sim (sim.ts) is headless; this file only reads it and sends
  * commands. Branch preview only.
  */
-import { type Limit, type Month, GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, GROWTH, B2_LOA, BUSY, LOAN, REEFER, DEAL_FUND, plugsOf, type Cmd, type Kind, type Need, type Week, type Kit, type Level } from './sim';
+import { type Limit, type Month, type Played, type Frame, playWeek, GrowSim, CATALOGUE, DEPOSIT, MONTHS, REALISM, PRICE, maxCranes, cranesFor, runHandsOff, runPlanner, GROWTH, B2_LOA, BUSY, LOAN, REEFER, DEAL_FUND, plugsOf, type Cmd, type Kind, type Need, type Week, type Kit, type Level } from './sim';
 
 declare const __BUILD__: string;
 const BUILD = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
@@ -52,7 +52,8 @@ function chartHead(): string {
 }
 function draw(): void {
   ctx.clearRect(0, 0, W, H);
-  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 8, chartH = (H - T - 30) * 0.66, cashT = T + chartH + 40, cashH = H - cashT - 10;
+  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 8, chartH = (H - T - 30) * 0.54;
+  const monT = T + chartH + 40, monH = (H - monT - 40) * 0.46, cashT = monT + monH + 30, cashH = H - cashT - 8;
   const x = (m: number) => L + (m / MONTHS) * (W - L - R);
   const y = (v: number) => T + chartH - Math.min(1.3, v) / 1.3 * chartH;
   ctx.font = `${narrow ? 11 : 12}px system-ui`;
@@ -84,20 +85,42 @@ function draw(): void {
     steps(fc);
     ctx.setLineDash([]); ctx.lineWidth = 1;
   }
-  // Cash, below.
-  const cmin = Math.min(-sim.overdraft() - 2, ...sim.history.map((h) => h.cash)), cmax = Math.max(10, ...sim.history.map((h) => h.cash));
-  const cy = (v: number) => cashT + cashH - ((v - cmin) / (cmax - cmin)) * cashH;
-  // The Cash title is selectable text laid over the canvas, placed here.
-  const cl = $('cashLbl'); cl.style.top = `${cashT - 22}px`; cl.style.left = `${L}px`;
+  // Money each month: revenue against costs, what happened (solid) and the forecast (dashed), stepped like the demand.
+  const mf = sim.done ? [] : sim.moneyForecast(true);
+  const past = sim.history.slice(1).map((h) => { const r = h.money!.rev.reduce((a, x) => a + x.amount, 0); return { m: h.m - 1, rev: r, cost: r - h.profit }; });
+  const fut = mf.slice(1).map((f) => ({ m: f.m - 1, rev: f.rev, cost: f.cost }));
+  const mmax = Math.max(0.5, ...past.map((p) => Math.max(p.rev, p.cost)), ...fut.map((p) => Math.max(p.rev, p.cost))) * 1.1;
+  const my = (v: number) => monT + monH - (v / mmax) * monH;
+  const ml = $('monLbl'); ml.style.top = `${monT - 22}px`; ml.style.left = `${L}px`;
   ctx.font = `${narrow ? 10 : 11}px system-ui`;
+  ctx.strokeStyle = COL.line; for (const v of [0, mmax / 1.1]) { ctx.beginPath(); ctx.moveTo(L, my(v)); ctx.lineTo(W - R, my(v)); ctx.stroke(); }
+  ctx.fillStyle = COL.dim; ctx.fillText('£0', 4, my(0) + 4); ctx.fillText(`£${(mmax / 1.1).toFixed(1)}m`, 2, my(mmax / 1.1) + 4);
+  const stepLine = (pts: { m: number; v: number }[], col: string, dash: boolean) => {
+    if (!pts.length) return;
+    ctx.strokeStyle = col; ctx.lineWidth = dash ? 1.8 : 2.5; ctx.setLineDash(dash ? [5, 4] : []);
+    ctx.beginPath(); pts.forEach((p, i) => { if (!i) ctx.moveTo(x(p.m), my(p.v)); else ctx.lineTo(x(p.m), my(pts[i - 1].v)), ctx.lineTo(x(p.m), my(p.v)); ctx.lineTo(x(p.m + 1), my(p.v)); }); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+  };
+  stepLine(past.map((p) => ({ m: p.m, v: p.rev })), COL.ok, false); stepLine(past.map((p) => ({ m: p.m, v: p.cost })), COL.bad, false);
+  stepLine(fut.map((p) => ({ m: p.m, v: p.rev })), COL.ok, true); stepLine(fut.map((p) => ({ m: p.m, v: p.cost })), COL.bad, true);
+  const lastP = past[past.length - 1];
+  if (lastP) { ctx.fillStyle = COL.ok; ctx.fillText(`£${lastP.rev.toFixed(2)}m`, x(lastP.m + 1) + 3, my(lastP.rev) - 2); ctx.fillStyle = COL.bad; ctx.fillText(`£${lastP.cost.toFixed(2)}m`, x(lastP.m + 1) + 3, my(lastP.cost) + 11); }
+  // Cash, below: bars for what happened, a dashed line for the forecast.
+  const cvals = [...sim.history.map((h) => h.cash), ...mf.map((f) => f.cash)];
+  const cmin = Math.min(-sim.overdraft() - 2, ...cvals), cmax = Math.max(10, ...cvals);
+  const cy = (v: number) => cashT + cashH - ((v - cmin) / (cmax - cmin)) * cashH;
+  // The titles are selectable text laid over the canvas, placed here.
+  const cl = $('cashLbl'); cl.style.top = `${cashT - 22}px`; cl.style.left = `${L}px`;
   ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, cy(0)); ctx.lineTo(W - R, cy(0)); ctx.stroke();
   ctx.strokeStyle = COL.bad; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, cy(-sim.overdraft())); ctx.lineTo(W - R, cy(-sim.overdraft())); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = COL.bad; ctx.fillText('overdraft limit', W - R - 80, cy(-sim.overdraft()) + 12);
   ctx.fillStyle = COL.dim; ctx.fillText('£0', 4, cy(0) + 4);
   const bw = Math.max(2, (W - L - R) / MONTHS - 2);
   for (const h of sim.history) { ctx.fillStyle = h.cash >= 0 ? '#2f7a55' : COL.bad; const y0 = cy(0), y1 = cy(h.cash); ctx.fillRect(x(h.m) - bw / 2, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0))); }
+  if (mf.length > 1) { ctx.strokeStyle = COL.cash; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.beginPath(); mf.forEach((f, i) => (i ? ctx.lineTo(x(f.m), cy(f.cash)) : ctx.moveTo(x(f.m), cy(f.cash)))); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; }
   const lastH = sim.history[sim.history.length - 1];
   ctx.fillStyle = COL.text; ctx.fillText(gbp(lastH.cash), x(lastH.m) + bw / 2 + 4, Math.min(cy(lastH.cash), cy(0)) + 10);
+  if (mf.length > 1) { const e = mf[mf.length - 1]; ctx.fillStyle = e.cash < -sim.overdraft() ? COL.bad : COL.dim; const t = `${gbp(e.cash)} forecast`; ctx.fillText(t, W - R - ctx.measureText(t).width, cy(e.cash) - 4); }
   // Balances due on delivery, as red ticks below the axis.
   for (const o of sim.orders) { ctx.fillStyle = '#e8643c99'; ctx.fillRect(x(o.arrives) - bw / 2, cy(0), bw, Math.max(1, cy(-o.balance) - cy(0))); }
 }
@@ -290,6 +313,7 @@ function servicesCard(): string {
 }
 function radio(): string { return sim.radio.slice(-30).reverse().map((r) => `<div><span class="t">${ago(r.m)}</span><b>${r.who}</b> <span class="${r.tone === 'ok' ? 'good' : r.tone}">${r.text}</span></div>`).join(''); }
 function refresh(): void {
+  if (playing) return; // the panels wait for the month report, so the week isn't given away
   put($('kpiBar'), kpis());
   put($('chartHead'), chartHead());
   put($('event'), eventCard());
@@ -301,7 +325,7 @@ function refresh(): void {
   put($('order'), orderCard());
   put($('money'), moneyCard());
   put($('radio'), radio());
-  const nb = $<HTMLButtonElement>('next'); nb.disabled = sim.done; nb.textContent = sim.done ? 'Done' : `Next month ▶`;
+  const nb = $<HTMLButtonElement>('next'); nb.disabled = sim.done && !reportOpen; nb.textContent = sim.done ? 'Done' : `Next month ▶`;
   balance();
   draw();
 }
@@ -329,7 +353,10 @@ document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button') as HTMLButtonElement | null;
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (b.id === 'next') { send({ c: 'next' }); if (sim.done) setTimeout(debrief, 500); return; }
+  if (b.id === 'next') { nextMonth(); return; }
+  if (d.speed) { speed = Number(d.speed); put($('phead'), playHead()); return; }
+  if (d.skip !== undefined) { playH = 167.999; return; }
+  if (d.close !== undefined) { closeReport(); return; }
   if (b.id === 'help') { brief(); return; }
   if (d.order) { const k = d.order as Kind; const before = sim.orders.length; send({ c: 'order', kind: k }); if (sim.orders.length > before) toast(`${CATALOGUE[k].name} ordered: arrives month ${sim.m + CATALOGUE[k].lead}`); return; }
   if (d.week) { weekMode = d.week as 'now' | 'worst'; refresh(); return; }
@@ -344,7 +371,158 @@ document.addEventListener('click', (e) => {
   if (d.again) { restart(Number(d.again)); return; }
   if (d.start !== undefined) { $('sheet').hidden = true; return; }
 });
-addEventListener('keydown', (e) => { if (e.key === 'n' && $('sheet').hidden && !(e.target as HTMLElement).closest('input,textarea')) send({ c: 'next' }); });
+addEventListener('keydown', (e) => { if (e.key === 'n' && $('sheet').hidden && !(e.target as HTMLElement).closest('input,textarea')) nextMonth(); });
+/** Next month: play the month that ends; pressed during the playback it skips to the report; on the report it goes on. */
+function nextMonth(): void {
+  if (playing) { playH = 167.999; return; }
+  if (reportOpen) closeReport();
+  if (sim.done) return;
+  const err = sim.command({ c: 'next' });
+  if (err) { toast(err, true); return; }
+  startPlay(sim.played!);
+}
+
+// ------------------------------------------------------------------ the month playback (owner: "a play period after Next month")
+// After Next month a typical week of the month just played runs on the left: ships arrive in their windows, wait at
+// anchor while their berth is taken, are worked by the cranes there are, and sail. It draws only what the sim worked
+// out (playWeek in sim.ts). Then a short month report. The side panels update when the report appears.
+const pcv = $<HTMLCanvasElement>('pcv'), pctx = pcv.getContext('2d')!;
+const SHIP_COL = ['#56b4e9', '#e69f00', '#a78bfa', '#6fd39a', '#e48bd6', '#f0e442'];
+let playing = false, reportOpen = false, playH = 0, speed = 1, frames: Frame[] = [], played: Played | null = null, lastT = 0, banners: { at: number; text: string; tone: string }[] = [];
+const H_PER_S = 12; // hours of the week a second at 1×: the week takes 14 s
+function startPlay(p: Played): void {
+  played = p; frames = playWeek(p); playH = 0; playing = true; reportOpen = false; lastT = performance.now();
+  banners = [];
+  if (p.strike) banners.push({ at: 2, text: 'Strike this month: a week of no work; a quarter of the month\'s moves lost (not shown in this typical week).', tone: 'bad' });
+  if (p.event) {
+    const e = p.event;
+    const at = e.kind === 'storm' ? 80 : 30;
+    const text = e.kind === 'storm' ? (e.answer === 'stop' ? 'Gale on Thursday: cranes stopped and tied down for 12 h.' : e.damage ? 'Gale on Thursday: worked on to the limit, and a gust damaged a crane: one fewer from now.' : 'Gale on Thursday: worked on to the limit. It held.')
+      : e.kind === 'breakdown' ? (e.answer === 'express' ? 'Crane gearbox: parts flown in, back in days.' : 'Crane gearbox: one crane out all month (normal parts).')
+      : `${e.title}: ${e.label}.`;
+    banners.push({ at, text, tone: e.damage || (e.kind === 'breakdown' && e.answer !== 'express') ? 'bad' : 'warn' });
+  }
+  $('play').hidden = false; $('preport').hidden = true; $('wkCur').hidden = false;
+  put($('phead'), playHead());
+  fitPlay(); requestAnimationFrame(tick);
+}
+function playHead(): string {
+  return `<b>Month ${played!.m}: a typical week</b> <span class="sb">as the sim worked it out</span>
+    <span class="seg">${[1, 3].map((v) => `<button data-speed="${v}" class="${speed === v ? 'on' : ''}">${v}×</button>`).join('')}<button data-skip>Skip ▶▶</button></span>`;
+}
+function fitPlay(): void {
+  const r = pcv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  pcv.width = Math.round(r.width * d); pcv.height = Math.round(r.height * d); pctx.setTransform(d, 0, 0, d, 0, 0);
+}
+new ResizeObserver(() => { if (playing) { fitPlay(); drawPlay(); } }).observe(pcv);
+function tick(t: number): void {
+  if (!playing) return;
+  playH = Math.min(167.999, playH + Math.max(0, (t - lastT) / 1000) * H_PER_S * speed); lastT = t;
+  drawPlay();
+  if (playH >= 167.999) { endPlay(); return; }
+  requestAnimationFrame(tick);
+}
+function endPlay(): void {
+  playing = false; reportOpen = true;
+  $('wkCur').hidden = true; $('pbanner').innerHTML = '';
+  drawPlay();
+  refresh();
+  put($('preport'), reportHtml()); $('preport').hidden = false;
+}
+function closeReport(): void {
+  reportOpen = false; $('play').hidden = true; $('preport').hidden = true;
+  if (sim.done) debrief();
+}
+function reportHtml(): string {
+  const p = played!, f = (x: number) => `£${x.toFixed(2)}m`;
+  const lines = p.sat.map((x) => { const d = Math.round(x.after) - Math.round(x.before); return `<tr><td>${x.name}<span class="sb"> · ${x.line}</span></td><td class="n">${Math.round(x.after)} <span class="${d < 0 ? 'badt' : d > 0 ? 'okt' : 'sb'}">${d > 0 ? '+' : ''}${d}</span></td></tr>`; }).join('');
+  const waits = new Map<string, number>();
+  for (const fr of frames) for (const x of fr.ships) waits.set(p.ships[x.i].name, Math.max(waits.get(p.ships[x.i].name) ?? 0, x.waited));
+  const waited = [...waits].filter(([, w]) => w > 0).map(([n, w]) => `${n} ${w} h`).join(', ');
+  const under = p.ships.filter((s) => s.mph < s.promise - 0.5).map((s) => `${s.name} ${Math.round(s.mph)}/${s.promise}`).join(', ');
+  const news = [...p.news].sort((a, b) => ({ bad: 0, warn: 1, ok: 2, info: 3 }[a.tone] - { bad: 0, warn: 1, ok: 2, info: 3 }[b.tone])).slice(0, 4);
+  return `<div class="t">Month ${p.m} done</div>
+    <div class="nums"><span>Revenue <b class="okt">${f(p.rev)}</b></span><span>Costs <b class="badt">${f(p.cost)}</b></span><span>Profit <b class="${p.profit < 0 ? 'badt' : 'okt'}">${f(p.profit)}</b></span></div>
+    <p class="sb">${waited ? `Waited at anchor: ${waited}.` : 'No ship waited at anchor.'} ${under ? `<span class="badt">Under their promise (moves an hour): ${under}.</span>` : 'Every ship got the moves an hour she was promised.'}${p.plugsShort > 0.02 ? ` <span class="badt">${Math.round(p.plugsShort * 100)}% of reefers turned away.</span>` : ''}</p>
+    <table class="cat">${lines}</table>
+    ${news.length ? `<div class="news">${news.map((r) => `<div><b>${r.who}</b> <span class="${r.tone === 'ok' ? 'okt' : r.tone === 'bad' ? 'badt' : r.tone === 'warn' ? 'warnt' : ''}">${r.text}</span></div>`).join('')}</div>` : ''}
+    <div class="row"><button class="primary" data-close>${sim.done ? 'See the debrief' : 'Back to the chart'}</button>${sim.done ? '' : '<span class="sb">or Next month ▶</span>'}</div>`;
+}
+function drawPlay(): void {
+  const r = pcv.getBoundingClientRect(), W2 = r.width, H2 = r.height, c = pctx, p = played!;
+  if (!W2 || !p) return;
+  const fr = frames[Math.max(0, Math.min(167, Math.floor(playH)))], frac = playH - Math.floor(playH);
+  c.clearRect(0, 0, W2, H2);
+  const pad = 14, quayY = Math.round(H2 * 0.6), scale = (W2 - pad * 2 - 24) / 660, b1x = pad, b2x = pad + 400 * scale + 24;
+  // Water, anchorage, quay and land.
+  c.fillStyle = '#10283a'; c.fillRect(0, 0, W2, quayY);
+  c.fillStyle = '#0d2233'; c.fillRect(W2 * 0.45, 8, W2 * 0.55 - 8, H2 * 0.22);
+  c.font = '11px system-ui'; c.fillStyle = '#6f8da3'; c.fillText('Anchorage', W2 * 0.45 + 6, 22);
+  c.fillStyle = '#26323b'; c.fillRect(0, quayY, W2, H2 - quayY);
+  c.fillStyle = '#4a5864'; c.fillRect(0, quayY, W2, 4);
+  c.fillStyle = '#8796a3'; c.font = '12px system-ui';
+  c.fillText(`B1 · 400 m`, b1x, quayY + 18); c.fillText(`B2 · ${B2_LOA} m`, b2x, quayY + 18);
+  c.fillStyle = '#ffffff22'; c.fillRect(b1x, quayY - 2, 400 * scale, 2); c.fillRect(b2x, quayY - 2, B2_LOA * scale, 2);
+  // Storm wash.
+  if (fr.storm) { c.fillStyle = '#9fb7c822'; c.fillRect(0, 0, W2, quayY); c.fillStyle = '#cfe0ee'; c.font = 'bold 13px system-ui'; c.fillText('Gale: cranes tied down', pad, 44); }
+  // Ships.
+  let anchorN = 0;
+  const hullH = Math.max(14, Math.min(24, H2 * 0.06));
+  for (const x of fr.ships) {
+    const s = p.ships[x.i], len = s.loa * scale, col = SHIP_COL[x.i % 6], tag = s.name.split(' ').map((w) => w[0]).join('');
+    let sx: number, sy: number;
+    const bx = s.berth === 0 ? b1x : b2x;
+    if (x.phase === 'sea') { const until = (s.start - (fr.h + frac) + 168) % 168, t = Math.max(0, Math.min(1, 1 - until / 4)); /* sails in over 4 h */ sx = W2 + 10 - t * (W2 * 0.3); sy = H2 * 0.12; }
+    else if (x.phase === 'anchor') { sx = W2 * 0.47 + (anchorN % 3) * (W2 * 0.17); sy = 30 + Math.floor(anchorN / 3) * (hullH + 16); anchorN++; }
+    else { sx = bx + (s.berth === 0 ? 0 : 0); sy = quayY - hullH - 4; }
+    const L2 = x.phase === 'sea' || x.phase === 'anchor' ? Math.min(len, W2 * 0.15) : len;
+    // Hull.
+    c.fillStyle = col; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + L2 - hullH * 0.6, sy); c.lineTo(sx + L2, sy + hullH / 2); c.lineTo(sx + L2 - hullH * 0.6, sy + hullH); c.lineTo(sx, sy + hullH); c.closePath(); c.fill();
+    c.fillStyle = '#0f1418'; c.font = `bold ${hullH > 18 ? 12 : 11}px system-ui`;
+    const label = x.phase === 'work' ? `${tag} ×${+x.cranes.toFixed(1)}` : x.phase === 'moor' ? `${tag} mooring` : x.phase === 'unmoor' ? `${tag} leaving` : tag;
+    c.fillText(label, sx + 4, sy + hullH / 2 + 4);
+    if (x.phase === 'anchor') { c.fillStyle = '#ffb79f'; c.font = '11px system-ui'; c.fillText(`waits ${x.waited} h: B${s.berth + 1} busy`, sx, sy + hullH + 12); }
+    if (x.phase === 'work' || x.phase === 'moor' || x.phase === 'unmoor') {
+      // Cranes over her, as many as she has this hour (a part crane drawn faint).
+      const n = Math.ceil(x.cranes - 1e-6), gap = len / (Math.max(1, n) + 1);
+      for (let k = 0; k < n; k++) {
+        const cx = sx + gap * (k + 1), part = Math.min(1, x.cranes - k);
+        c.globalAlpha = 0.35 + 0.65 * part; c.strokeStyle = '#e6edf3'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(cx - 5, quayY + 2); c.lineTo(cx - 5, sy - 26); c.moveTo(cx + 5, quayY + 2); c.lineTo(cx + 5, sy - 26);
+        c.moveTo(cx - 9, sy - 26); c.lineTo(cx + 9, sy - 26); c.moveTo(cx, sy - 26); c.lineTo(cx, sy - 26 - (H2 * 0.04)); c.moveTo(cx - 9, sy - 26); c.lineTo(cx + 10, sy - 26 - H2 * 0.04); c.stroke();
+        // A box on the move.
+        if (x.phase === 'work' && !fr.storm) { const ph = ((playH * 6 + k * 0.37) % 1), by = sy - 22 + Math.abs(Math.sin(ph * Math.PI)) * -14; c.fillStyle = '#e8643c'; c.fillRect(cx - 4, by, 8, 5); }
+        c.globalAlpha = 1; c.lineWidth = 1;
+      }
+      // Progress and rate.
+      const done = 1 - x.left / s.moves;
+      c.fillStyle = '#ffffff22'; c.fillRect(sx, quayY + 26, len, 4); c.fillStyle = col; c.fillRect(sx, quayY + 26, len * done, 4);
+      c.font = '11px system-ui'; c.fillStyle = s.mph < s.promise - 0.5 ? '#ffb79f' : '#b9c6d0';
+      const rateTxt = x.phase === 'work' ? `${Math.round(x.cranes * s.perCrane)}/h now · ${Math.round(s.mph)}/h this month, promised ${s.promise}` : `${Math.round(done * 100)}% done`;
+      c.fillText(rateTxt, sx, quayY + 42);
+      c.fillStyle = '#8796a3'; c.fillText(`${Math.round(s.moves - x.left)} of ${Math.round(s.moves)} moves`, sx, quayY + 56);
+    }
+  }
+  // Land: crane pool, yard and gate.
+  const busy = fr.ships.reduce((a, x) => a + x.cranes, 0), haveNow = fr.storm ? 0 : p.have;
+  const gy = H2 - 30, gw = Math.min(160, (W2 - pad * 4) / 3);
+  const gauge = (gx: number, label: string, v: number, txt: string) => {
+    c.fillStyle = '#8796a3'; c.font = '11px system-ui'; c.fillText(label, gx, gy - 4);
+    c.fillStyle = '#1b252c'; c.fillRect(gx, gy, gw, 8); c.fillStyle = v > 1 ? '#e8643c' : v > BUSY ? '#f0b84a' : '#6fd39a'; c.fillRect(gx, gy, gw * Math.min(1, v), 8);
+    c.fillStyle = '#d9e2ea'; c.fillText(txt, gx, gy + 20);
+  };
+  gauge(pad, 'Cranes working', haveNow ? busy / haveNow : 0, `${+busy.toFixed(1)} of ${p.have}${fr.storm ? ' (stopped)' : ''}`);
+  gauge(pad * 2 + gw, 'Yard', p.yard, `${Math.round(p.yard * 100)}% full`);
+  gauge(pad * 3 + gw * 2, 'Gate', p.gate, `trucks take ${Math.round(p.turn)} min`);
+  // Clock and week cursor.
+  const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  c.fillStyle = '#d9e2ea'; c.font = 'bold 14px system-ui'; c.fillText(`${dayNames[Math.floor(playH / 24)]} ${String(Math.floor(playH % 24)).padStart(2, '0')}:00`, pad, 22);
+  const row = document.querySelector('#week .wrow') as HTMLElement | null, cur = $('wkCur');
+  if (row && playing) { const rr = row.getBoundingClientRect(), days = document.querySelector('#week .wdays') as HTMLElement; cur.style.left = `${rr.left + (playH / 168) * rr.width}px`; cur.style.top = `${rr.top}px`; cur.style.height = `${(days ? days.getBoundingClientRect().top : rr.bottom) - rr.top}px`; }
+  // Banners.
+  const live = banners.filter((b) => playH >= b.at && playH < b.at + 40 && playing);
+  put($('pbanner'), live.map((b) => `<div class="${b.tone}">${b.text}</div>`).join(''));
+}
 
 // ------------------------------------------------------------------ brief and debrief
 function brief(): void {

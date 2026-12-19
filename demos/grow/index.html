@@ -113,6 +113,18 @@
   #wrap { position: relative; flex: 1 1 auto; min-height: 220px; border-top: 0; }
   #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .clbl { position: absolute; font-size: 12px; white-space: nowrap; overflow: hidden; max-width: calc(100% - 60px); text-overflow: ellipsis; }
+  #play { position: absolute; inset: 0; z-index: 2; background: #10283a; display: flex; flex-direction: column; }
+  #play[hidden] { display: none; }
+  #phead { flex: none; display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: #12202b; font-size: 13px; } #phead .seg { margin-left: auto; }
+  #wrap #pcv { position: static; inset: auto; height: auto; flex: 1; width: 100%; min-height: 0; }
+  #pbanner { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: min(92%, 520px); pointer-events: none; }
+  #pbanner div { background: #2a2412; border: 1px solid var(--warn); color: #ffe2a6; border-radius: 6px; padding: 6px 10px; margin-bottom: 4px; font-size: 13px; box-shadow: 0 2px 10px #0009; }
+  #pbanner div.bad { background: #2c1810; border-color: var(--bad); color: #ffc3ad; }
+  #preport { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(94%, 520px); max-height: 92%; overflow: auto; box-shadow: 0 6px 24px #000c; border-color: var(--accent); }
+  #preport[hidden] { display: none; }
+  #preport .t { font-weight: 700; font-size: 15px; } #preport .nums { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0; } #preport .news { font-size: 12px; margin-top: 4px; } #preport .news div { padding: 2px 0; }
+  .okt { color: var(--ok); } .warnt { color: var(--warn); }
+  #week { position: relative; } #wkCur { position: fixed; width: 2px; background: #ffffffcc; box-shadow: 0 0 6px #fff8; pointer-events: none; z-index: 1; } #wkCur[hidden] { display: none; }
   #chartHead { flex: none; padding: 5px 8px 3px; font-size: 13px; background: #12202b; } #chartHead .sb { font-size: 11px; }
   .lgs { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 1px; } .lg { font-size: 12px; } .lg i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
   #week { flex: none; padding: 5px 8px 2px; }
@@ -164,8 +176,8 @@
 <main>
   <section id="colA">
     <div id="chartHead"></div>
-    <div id="wrap"><canvas id="cv"></canvas><div id="cashLbl" class="clbl"><b>Cash</b> <span class="sb">at each month's end · dashed: overdraft limit · red below £0: balances due on delivery</span></div></div>
-    <div id="week"></div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="play" hidden><div id="phead"></div><canvas id="pcv"></canvas><div id="pbanner"></div><div id="preport" class="card" hidden></div></div><div id="monLbl" class="clbl"><b>Each month</b> <span class="sb"><span style="color:var(--ok)">revenue</span> · <span style="color:var(--bad)">costs</span> (labour, upkeep, interest, events) · dashed: forecast</span></div><div id="cashLbl" class="clbl"><b>Cash</b> <span class="sb">at month end · dashed: forecast if every bid wins, no events <span class="ti" data-tip="Red dashes: your overdraft limit. Red below £0: kit balances due on delivery.">ⓘ</span></span></div></div>
+    <div id="week"></div><div id="wkCur" hidden></div>
     <div id="radioBox"><h3>Radio</h3><div id="radio"></div></div>
   </section>
   <section id="colB">
