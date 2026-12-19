@@ -67,7 +67,7 @@ function craneLines(sim: Sim): string[] {
     const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
     const st = craneStatus(sim, c);
     const isLong = long && long.id === c.id && sim.movesLeft(c) > 0;
-    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: the most work left, so it sets when the ship finishes">long</b>' : ''} ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} · <span style="color:${st.color}">${st.text}</span></span>`;
+    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: it finishes last on the forecast, so it sets when the ship finishes">long</b>' : ''} ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} · <span style="color:${st.color}">${st.text}</span></span>`;
   });
 }
 

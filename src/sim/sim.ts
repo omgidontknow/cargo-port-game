@@ -286,6 +286,7 @@ export class Sim {
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.stepCrane(cr);
     for (const r of this.rs) this.stepRS(r);
+    if (this.cranes.length > 1) this.updateLong();
     if (!this.scenario.instantLandside) this.dispatchTractors();
     this.landside?.beforeTraffic();
     this.traffic.step(this.t, {

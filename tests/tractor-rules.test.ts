@@ -10,6 +10,7 @@ import { createSim, Sim, RELEASED, queueRoomNeeded, TRACTOR_LENGTH } from '../sr
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import type { WI } from '../src/sim/types';
 import { checkInvariants } from '../src/sim/invariants';
+import { cranePlans } from '../src/sim/quay/forecast';
 
 type Ref = Record<string, (...a: unknown[]) => unknown>;
 /** The sim's own functions, unaffected by a sabotage on one instance. */
@@ -583,6 +584,23 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     expect(o.parked, 'the loaded tractor waits in holding with its box and job').toBe(true);
     expect(o.firstAfter, 'its job is the first the crane does after the repair').toBe(o.w);
     expect(park(true).parked, 'must fail: without the rule it waits at the crane').toBe(false);
+  });
+
+  it('long crane: the working crane with the latest forecast finish, not the most moves left (BACKLOG #46)', () => {
+    const s = createSim(scenarioById('three-crane'), 1);
+    s.run(1800);
+    const ends = () => cranePlans(s).map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 ? p.end : -Infinity));
+    const latest = () => { const e = ends(); return e.indexOf(Math.max(...e)); };
+    expect(s.longCrane()!.id).toBe(latest());
+    // Break the crane with the fewest moves left for 4 h: it now finishes last, though it has the least work.
+    const few = s.cranes.filter((c) => c.active && s.movesLeft(c) > 0).reduce((a, c) => (s.movesLeft(c) < s.movesLeft(a) ? c : a));
+    s.dispatch({ type: 'DEV_BREAK', crane: few.id, minutes: 240 });
+    while (s.cranes[few.id].downUntil < 0) s.step();
+    s.step();
+    expect(latest()).toBe(few.id);
+    expect(s.longCrane()!.id, 'must fail with moves left: it has the fewest').toBe(few.id);
+    const most = s.cranes.filter((c) => c.active).reduce((a, c) => (s.movesLeft(c) > s.movesLeft(a) ? c : a));
+    expect(most.id).not.toBe(few.id);
   });
 
   it('scope: with one crane there is no cap, no release limit and no hand-backs', () => {
