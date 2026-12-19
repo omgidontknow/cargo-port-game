@@ -1,6 +1,6 @@
 # Forecast spec: the planner's finish times for a ship
 
-> Rules are numbered FC1, FC2, … **Draft, 2026-12-19, for owner review.** Written from the code (`src/sim/quay/forecast.ts`, `src/sim/systems/shipPlan.ts`). Not frozen yet: once you agree the rules, each one gets its own test with a check that must fail when it is broken, as with `TRACTOR_RULES.md`.
+> Rules are numbered FC1, FC2, … (FC1–FC12) **Draft, 2026-12-19, for owner review.** Written from the code (`src/sim/quay/forecast.ts`, `src/sim/systems/shipPlan.ts`). Not frozen yet: once you agree the rules, each one gets its own test with a check that must fail when it is broken, as with `TRACTOR_RULES.md`.
 > Not covered here: how the supervisor picks a split (`supervisor.ts`, A-036), the crane rules on the rail (`RAIL_RULES.md`) and the tractor rules (`TRACTOR_RULES.md`). The forecast reads all three. It changes none of them.
 
 ## 1. Definitions
@@ -38,7 +38,20 @@
 
 **FC10 Long crane.** The long crane is the working crane with the latest finish in the stored forecast (FC8), expected re-split included, so it is always the crane the lanes mark as long. (From 2026-12-19, BACKLOG #52; before, it was ranked on the split as it stands.)
 
-**FC11 Honest.** Over the gate's 60 samples (20 seeds × 3 scenarios), an hour before the last box the forecast must be within: median error ≤ 10.5 min, at least 75% within 15 min, at least 70% inside the shown ± band, and a mean error of at least −6 min (it must not be too optimistic on average). *Owner's bar.*
+**FC11 Honest.** The gate runs 40 seeds × 3 scenarios (uneven ship, three-crane, breakdown): 120 samples, taken an hour before the last box. Over those samples the forecast must meet all of these:
+- median error ≤ 7 min;
+- at least 85% within 15 min;
+- at least 70% of finishes inside the shown ± band (forecasts 1–4 h out);
+- mean error between −4 and +4 min, so a forecast that drifts too pessimistic fails as well as one too optimistic.
+
+*Owner's bar* (raised 2026-12-19, from Q3; was 20 seeds, median ≤ 10.5, ≥ 75% within 15, mean ≥ −6). At the change, the forecast did: median 4.7 min, 94% within 15 min, 97% inside the ±, mean −0.4 min. The gate takes about 4 min.
+
+**FC12 Surprises don't count against the forecast.** A breakdown is meant to surprise the planner and make the player adapt, so a miss it causes is not a forecast fault.
+- (a) A sample with a breakdown starting after it (and before the last box) is left out of every mark.
+- (b) A sample taken while a crane is under repair counts for the ± band only, not for the point marks (median, within 15, mean). The engineer's repair estimate (70–130% of the real time) is soft information, shown as the ±.
+- (c) A breakdown that has already started is known information: the forecast must handle it, so later samples count in full.
+
+The gate reports how many samples it left out. Today none are: the only breakdowns are scheduled ones, all over before the samples are taken. (a) and (b) matter once breakdowns can strike at random. Later (step C): give surprises their own check, so that the forecast reacts within a few minutes of a breakdown and its ± widens. *Owner's rule, 2026-12-19.*
 
 ## 3. Checklist (00_AGENCY §7)
 1. **Pillar:** read the situation and plan ahead. The forecast is the planner's tool for that.
@@ -70,4 +83,4 @@ Ships are no slower (three-crane is about 6 min faster than main's baseline). Th
 
 **Q2 (#49):** does the fixed hand-over or the pooled favour need a margin when two cranes finish close together? Still open; separate from the forecast itself.
 
-**Q3: raise the gate's marks?** The marks (median ≤ 10.5, ≥ 75% within 15, mean ≥ −6) were set to what the forecast did before the rail rework. It now does much better: 92–97% within 15 min, median 3–5.5 min, mean about 0. Tighter marks would catch a future slip sooner. The gate's own comment says raising them is BACKLOG. Your call.
+**Q3: raise the gate's marks? Resolved 2026-12-19: raised, on 40 seeds (FC11); surprises left out (FC12).** The marks (median ≤ 10.5, ≥ 75% within 15, mean ≥ −6) were set to what the forecast did before the rail rework. It now does much better: 92–97% within 15 min, median 3–5.5 min, mean about 0. Tighter marks would catch a future slip sooner. The gate's own comment says raising them is BACKLOG. Your call.

@@ -42,10 +42,12 @@ A seed run is one scenario, one seed and a set number of game hours. The checks 
 **Fuzz** fires random player and dev commands during the run: hold or release a crane, move a bay, change the split, toggle the supervisor, change tractor mode or numbers, break a crane down for 5–40 min, call a crane. Heavy fuzz fires them 4 times as often.
 
 ## Separate: the forecast honesty gate (`stepb.soak`)
-This gate checks forecast accuracy, not run safety. Three scenarios (uneven ship, three-crane, breakdown) × 20 seeds. The ship's finish forecast, made 1 h out, is compared with the real finish. It must meet all of these:
-- median error ≤ 10.5 min;
-- **≥ 75% within 15 min** (currently 67%: FAIL);
+This gate checks forecast accuracy, not run safety (`docs/plans/FORECAST_SPEC.md` FC11, FC12). Three scenarios (uneven ship, three-crane, breakdown) × 40 seeds. The ship's finish forecast, made 1 h out, is compared with the real finish. It must meet all of these:
+- median error ≤ 7 min;
+- ≥ 85% within 15 min;
 - ≥ 70% of finishes inside the shown ± band (forecasts 1–4 h out; the band is ± the larger of 10 min and 25% of the time left);
-- mean error ≥ −6 min (not too optimistic).
+- mean error within ±4 min (neither too optimistic nor too pessimistic).
+
+Samples with a breakdown starting after them are left out; samples taken during a repair count for the ± only (FC12).
 
 A **ship-length guard** also checks that, on average, ships don't take longer than on main before the rail rework (`tests/baselines`).
