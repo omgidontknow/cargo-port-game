@@ -626,3 +626,9 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **Gate on 40 seeds**: seeds 1–20 92% within 15 min, median 5.5, mean −0.8 (was 80% / −5.3); seeds 21–40 97%, median 3.1, mean 0.0 (was 78% / −4.3); three-crane is ~6 min faster per ship than main's baseline. A fixed 385 s probe gave the same picture (three-crane mean −1.8, 39/40 within 15 min).
 - **Rejected on the way**: modelling the favour as a bigger tractor share (worse: 67%, −6.8); refreshing the forecast more often (no change).
 - **Flagged**: booking the transfer point from dispatch is the sim's rule, and it is what makes a zone slow; whether it is realistic is BACKLOG #53, for the yard rules.
+
+## 2026-12-19 · Honesty gate: 40 seeds, tighter marks, surprises left out (FORECAST_SPEC FC11, FC12)
+- **Owner**: raise the marks (Q3 option C) and don't fail the forecast for breakdowns it couldn't know about; a breakdown should surprise the player.
+- **FC11**: 40 seeds (120 samples, ~4 min), median ≤ 7, ≥ 85% within 15, ≥ 70% inside ±, mean within ±4 (two-sided: pessimism fails too). Why 40: on #52, seeds 1–20 and 21–40 gave opposite verdicts for the same change. At the change: median 4.7, 94%, 97% inside, mean −0.4.
+- **FC12**: a sample with a breakdown starting after it is left out; one taken during a repair counts for the ± only (the engineer's 70–130% guess is soft information); a known breakdown counts in full. None are left out today (scheduled breakdowns end before the samples); it is in place for random breakdowns. Rejected: a hindsight forecast to score against (complex, and the model would check itself). Later: a reaction check for surprises (step C).
+- **Ship-length guard**: still on seeds 1–20 (its baselines).
