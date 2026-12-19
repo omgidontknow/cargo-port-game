@@ -1,14 +1,18 @@
 /** The ship's plan: crane splits, bay moves, joining cranes and the vessel lifecycle. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
-import { bestSplit, cranePlans } from '../quay/forecast';
+import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
 import { baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
 import type { Sim, Crane } from '../sim';
 
-/** The long crane, worked out again only when its inputs change (read-only cache per sim; saves and replays untouched). */
-const longMemo = new WeakMap<Sim, { key: string; order: number[] }>();
+/**
+ * The planner's forecast and the cranes by finish, worked out again only when their inputs change (BACKLOG #51).
+ * Written only by the sim's step (updateForecast), so a view reading it never changes what the sim sees; per sim,
+ * outside its saved state (saves replay the commands, which rebuild it).
+ */
+const fcMemo = new WeakMap<Sim, { key: string; plans: CranePlan[]; order: number[] }>();
 
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
@@ -48,10 +52,10 @@ export class ShipPlanSystem {
   /**
    * The long crane (REAL, BACKLOG #46): the working crane with the latest forecast finish, which sets when the ship
    * finishes. It counts gantry moves, hatch covers, rail waits, the yard, a breakdown or a late joiner, which moves left
-   * alone missed. The current split's forecast (cranePlans, not the view's anticipated re-split, which keeps view-side
-   * memory). Exact; whoever uses it decides whether to damp a change. Worked out again when the forecast's inputs change
+   * alone missed. The forecast the lanes show (forecastNow: with the supervisor's expected re-split while a crane is
+   * down or joining, #51). Exact; whoever uses it decides whether to damp a change. Worked out again when the forecast's inputs change
    * (a move done or started, a breakdown, a repair, a join, a split, the tractor mode, a re-forecast) and at least every
-   * minute (a crane waiting longer than planned slides later), not every tick: the forecast costs ~10-20 steps (updateLong).
+   * minute (a crane waiting longer than planned slides later), not every tick: the forecast costs ~10-20 steps (updateForecast).
    * Ties go to the lower number. No ship working, or no finish known: the crane with most moves left, as before.
    */
   longCrane(this: Sim): Crane | null {
@@ -71,26 +75,40 @@ export class ShipPlanSystem {
 
   /** Cranes with work, latest forecast finish first (see longCrane); the stored order once the sim has worked it out. */
   longOrder(this: Sim): number[] {
-    return longMemo.get(this)?.order ?? this.findLong();
+    return fcMemo.get(this)?.order ?? this.findLong(cranePlans(this));
   }
 
   /**
-   * Once a tick, at a fixed point of the step (before dispatch): work the long crane out again if its inputs changed.
-   * Only the sim writes it, so a view asking at render time never changes what the sim sees (replays stay exact).
+   * The forecast the player sees (the lanes, the Ship tile) and the sim uses (the long crane): the split as it stands,
+   * plus the supervisor's expected re-split while a crane is down or joining (BACKLOG #51). Stored by the sim; before
+   * the first step, the current split's forecast (no re-split memory touched).
    */
-  updateLong(this: Sim): void {
+  forecastNow(this: Sim): CranePlan[] {
+    return fcMemo.get(this)?.plans ?? cranePlans(this);
+  }
+
+  /**
+   * Once a tick, at a fixed point of the step (before dispatch): work the forecast and the long crane out again if
+   * their inputs changed. The only caller of the forecast with the supervisor's expected re-split, whose sticky memory
+   * this keeps in step with the sim (it used to move with screen redraws), so replays stay exact.
+   */
+  updateForecast(this: Sim): void {
     const key = this.longKey();
-    const m = longMemo.get(this);
+    const m = fcMemo.get(this);
     if (m && m.key === key) return;
-    longMemo.set(this, { key, order: this.findLong() });
+    const plans = cranePlans(this, null, true);
+    // Interim (owner, 2026-12-19): the long crane is ranked on the split as it stands. Ranked on the expected re-split
+    // the ships go faster but the forecast doesn't know why and reads optimistic (honesty gate fails); the forecast
+    // spec fixes that (BACKLOG #52), then this ranks on `plans`.
+    fcMemo.set(this, { key, plans, order: this.findLong(cranePlans(this)) });
   }
 
   /** Active cranes with work by forecast finish, latest first (ties: lower number); no forecast: by moves left. */
-  findLong(this: Sim): number[] {
+  findLong(this: Sim, plans: CranePlan[]): number[] {
     const live = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0);
     const call = this.calls[this.activeCall];
     const end = this.cranes.map(() => -Infinity);
-    if (call && call.status === 'working') for (const p of cranePlans(this)) if (Number.isFinite(p.end)) end[p.crane] = p.end;
+    if (call && call.status === 'working') for (const p of plans) if (Number.isFinite(p.end)) end[p.crane] = p.end;
     const withEnd = live.filter((c) => Number.isFinite(end[c.id]));
     if (withEnd.length) {
       const rest = live.filter((c) => !Number.isFinite(end[c.id])).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
@@ -100,9 +118,9 @@ export class ShipPlanSystem {
     return act.map((c) => c.id);
   }
 
-  /** What the long crane depends on (see longCrane). */
+  /** What the forecast and the long crane depend on (see updateForecast). */
   longKey(this: Sim): string {
-    let k = `${this.activeCall}|${this.calls[this.activeCall]?.status}|${Math.floor(this.t / 60)}|${this.planTimesAt}|${this.tractorMode}|${this.fixedPlan?.join(',') ?? ''}|${this.splits.length}`;
+    let k = `${this.activeCall}|${this.calls[this.activeCall]?.status}|${Math.floor(this.t / 60)}|${this.planTimesAt}|${this.tractorMode}|${this.fixedPlan?.join(',') ?? ''}|${this.splits.length}|${this.supervisor ? 1 : 0}${this.splitOverride ? 1 : 0}`;
     for (const cr of this.cranes) {
       let h = 0;
       for (let i = cr.seqIdx; i < cr.seq.length; i++) h = (h * 31 + cr.seq[i] + 1) | 0;

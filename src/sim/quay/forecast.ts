@@ -86,7 +86,7 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
   const down = sim.cranes.some((c) => c.active && c.downUntil >= 0 && sim.t < c.downUntil);
   if (!joining && !down) return plans;
   // Sticky, as a planner's plan is: keep the split it last expected unless a fresh one is at least MIN_SAVING better.
-  // (Read-only memory per sim, so the sim and its saves are untouched.)
+  // (Memory per sim, outside its saved state; only the sim's step updates it: Sim.updateForecast, #51.)
   const memo = antMemo.get(sim);
   const fresh = anticipated(sim, lists);
   const kept = memo ? anticipated(sim, lists, memo.groups) : null;
@@ -102,12 +102,15 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
   return use ? altPlans : plans;
 }
 
-/** The split the forecast last expected the supervisor to make, per sim (view-side memory; see cranePlans). */
+/** The split the forecast last expected the supervisor to make, per sim (see cranePlans; only Sim.updateForecast asks with anticipate, so it moves with the sim, not the screen). */
 const antMemo = new WeakMap<Sim, { groups: Map<number, number[]>; used: boolean }>();
 
-/** The forecast shown to the player: the current split, with the supervisor's expected next re-split. */
+/**
+ * The forecast shown to the player: the current split, with the supervisor's expected next re-split. The sim works it
+ * out at a fixed point of its step and stores it (Sim.updateForecast, BACKLOG #51); this reads the stored one.
+ */
 export function forecastPlans(sim: Sim): CranePlan[] {
-  return cranePlans(sim, null, true);
+  return sim.forecastNow();
 }
 
 /**
