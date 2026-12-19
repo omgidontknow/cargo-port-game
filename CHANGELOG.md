@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: in the two-reach-stacker yard (default, Feeder 700, the stints), the forecast no longer thinks the yard can only hand out one box at a time per reach stacker area; each transfer point counts.
 - The forecast honesty check is stricter (40 seeds, tighter marks) and no longer counts a breakdown it could not have known about against the forecast.
 - The crane lanes' finish times are more honest near the end of a ship: the planner now times how long the yard takes to hand out each export box, which is longer than the reach stacker's own cycle. The long crane (and so the tractor favour) now follows the lanes' forecast, including the re-split the supervisor is expected to make when a crane joins or is repaired (BACKLOG #52).
 - The crane lanes now read a forecast the game stores, updated on events and once a minute, so their finish times are steadier and the screen can never change what the game does (BACKLOG #51).

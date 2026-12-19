@@ -132,4 +132,19 @@ describe('Step B: berth supervisor, forecast, your split', () => {
     sim.planTimes.feed = saved;
     expect(quick, 'must fail if the forecast ignored the measured feed').toBeLessThan(now - 60);
   });
+  test('yard feed per transfer point (FC4): a zone with two feeds two boxes at a time', () => {
+    // The two-reach-stacker yard: two transfer points per zone. A yard-bound forecast (slow feed) gets later when a zone
+    // loses one of its transfer points.
+    const sim = createSim(scenarioById('feeder700'), 1);
+    const stands = sim.layout.net.stands.filter((x) => x.kind === 'yard');
+    expect(new Set(stands.map((x) => x.zone)).size).toBeLessThan(stands.length);
+    while (!(sim.calls[0]?.status === 'working' && sim.wis.some((w) => w.kind === 'LOAD' && w.status === 'DONE'))) sim.step();
+    sim.planTimes.feed = 1200; // yard-bound
+    const both = lastBox(cranePlans(sim));
+    const st = stands[0], z = st.zone;
+    st.zone = -1;
+    const one = lastBox(cranePlans(sim));
+    st.zone = z;
+    expect(one, 'must fail if the forecast fed one box per zone').toBeGreaterThan(both + 600);
+  });
 });

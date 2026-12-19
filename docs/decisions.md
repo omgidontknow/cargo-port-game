@@ -636,3 +636,9 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 ## 2026-12-19 · #49 closed: no margin on the long crane; fixed hand-over by need (BACKLOG #54)
 - **Owner**: an up-to-date long crane has little impact. Cranes finish once or twice a ship, and pooled priority only matters as a tractor is handed out. Flips happen only near a tie, when either choice gives about the same finish. So no margin, no damping.
 - **Instead**: fixed mode should share a finished crane's tractors by need, long crane first up to its need, rest in proportion to need (#54, not built yet). Found while checking: the player's fixed button never sets numbers per crane, so the "all to the long crane" hand-over is only reachable from the soak fuzz today; players get the even split.
+
+## 2026-12-19 · Forecast yard feed per transfer point; Feeder 700 in the gate (FC4, FC11)
+- **Bug** (in the #52 fix, found reviewing the yard rules): the forecast fed one box per zone. Right for the four-reach-stacker yard (one transfer point each), wrong for the two-reach-stacker yard (two per zone: default, Feeder 700, the stints), where it read too pessimistic when the yard was the bottleneck (Feeder 700 an hour out: +11.5 min, against +8.3 before #52).
+- **Fix**: each transfer point is its own server with the measured cycle; a zone with two feeds two boxes at a time. Feeder 700 +8.7, default +4.5 (both back to pre-#52 values); four-reach-stacker results unchanged by construction.
+- **Gate**: Feeder 700 added as a fourth scenario (one crane, two-reach-stacker yard), so the per-transfer-point model is checked; it hid because every gate scenario had one transfer point per zone. 160 samples: median 6.0, 94% within 15, mean +1.9. Test with a must-fail: removing a zone's second transfer point makes a yard-bound forecast later.
+- **Logged**: the remaining one-crane pessimism (~+9 min) is the 15% allowance (BACKLOG #55, spec Q4); it predates #52.

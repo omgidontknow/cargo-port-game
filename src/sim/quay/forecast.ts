@@ -13,8 +13,8 @@ import { gantrySeconds, runCost, splitPositions, SplitCrane, SplitPos, SplitResu
 import { MIN_SAVING } from './supervisor';
 
 /**
- * The yard feed limit (BACKLOG #37): a yard zone hands out one export box per transfer-point cycle (its one transfer
- * point, taken from the tractor being sent until it leaves with the box: measured, StdTimes.feed, BACKLOG #52), so when
+ * The yard feed limit (BACKLOG #37): each transfer point hands out one export box per cycle (taken from the tractor
+ * being sent until it leaves with the box: measured, StdTimes.feed, BACKLOG #52; a zone has one or two), so when
  * the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail rework R6.
  */
 export const FEED_LIMIT = true;
@@ -132,8 +132,12 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     if (!stock.has(key)) stock.set(key, new Array(zones).fill(0));
     stock.get(key)![z]++;
   }
-  const zoneFree = new Array(zones).fill(sim.t);
-  /** The time the yard can have this load's box at the crane: the first zone free with a box of its kind. */
+  // Each transfer point hands out one box per cycle: a zone with two (the two-reach-stacker yard) feeds two at a time.
+  const tps = new Array(zones).fill(0);
+  for (const st of sim.layout.net.stands) if (st.kind === 'yard' && st.zone !== undefined && st.zone >= 0) tps[st.zone]++;
+  const tpFree: number[][] = tps.map((n) => new Array(Math.max(1, n)).fill(sim.t));
+  const zoneFree = tpFree.map((f) => Math.min(...f));
+  /** The time the yard can have this load's box at the crane: the first transfer point free in a zone with a box of its kind. */
   const feedReady = (it: Item, now: number): number => {
     if (!FEED_LIMIT || !it.load) return -Infinity;
     let z = it.zone;
@@ -145,9 +149,12 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       st[z]--; it.zone = z;
     }
     // Tractors are sent a few moves ahead, so an idle zone can have about two boxes on their way already.
-    const F = sim.planTimes.feed;
-    zoneFree[z] = Math.max(zoneFree[z], now - 2 * F) + F;
-    return zoneFree[z];
+    const F = sim.planTimes.feed, f = tpFree[z];
+    let j = 0;
+    for (let k = 1; k < f.length; k++) if (f[k] < f[j]) j = k;
+    f[j] = Math.max(f[j], now - 2 * F) + F;
+    zoneFree[z] = Math.min(...f);
+    return f[j];
   };
   // Work items per crane, in order (gantry moves come from the rail).
   const items: Item[][] = sim.cranes.map((cr, k) => lists[k].map((id) => {

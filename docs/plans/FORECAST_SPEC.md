@@ -18,8 +18,8 @@
 
 **FC3 Cranes sharing the tractors (nw).** Pooled tractors: nw is the number of cranes working at that moment of the forecast. A crane that is down, not here yet, or finished takes no share. Fixed tractors: a crane keeps its share while it has work, down included. *SIMPLIFIED.* **The tractor favour is not modelled** (every working crane gets an equal share). See Q1 and #52.
 
-**FC4 Yard feed.** A load waits for its box. Each yard zone has one transfer point, so a zone hands out one export box per **transfer-point cycle**: the time the stand is taken, from the tractor being sent to it until it has left with the box. The planner measures that cycle like the other standard times (`StdTimes.feed`: prior 380 s, then the running average of the last ~60 boxes; A-040). The forecast takes the free zone with a box of the right kind, with about two boxes already on their way. A box already booked comes from its own zone. *SIMPLIFIED.*
-(Until 2026-12-19 this was a fixed 150 s, the reach stacker's own cycle. The stand is really taken about 380 s per box, because it's booked from dispatch, so the forecast thought the yard could feed the last loads more than twice as fast as it does. That was the end-of-ship optimism behind #52.)
+**FC4 Yard feed.** A load waits for its box. Each transfer point hands out one export box per **transfer-point cycle**, and a zone has as many as its layout gives it: one each in the four-reach-stacker yard (the multi-crane scenarios), two in the two-reach-stacker yard (default, Feeder 700, the stints). The cycle is the time the stand is taken, from the tractor being sent to it until it has left with the box. The planner measures that cycle like the other standard times (`StdTimes.feed`: prior 380 s, then the running average of the last ~60 boxes; A-040). The forecast takes the free zone with a box of the right kind, with about two boxes already on their way. A box already booked comes from its own zone. *SIMPLIFIED.*
+(Until 2026-12-19 this was a fixed 150 s, the reach stacker's own cycle. The stand is really taken about 380 s per box, because it's booked from dispatch, so the forecast thought the yard could feed the last loads more than twice as fast as it does. That was the end-of-ship optimism behind #52. Fixed the same day: the first version fed one box per zone, which made the forecast in the two-reach-stacker yard too pessimistic, by up to 3 min an hour out on Feeder 700. That's why FC11 now includes Feeder 700. Gate trucks also use the transfer points; the forecast leaves that out, SIMPLIFIED.)
 
 **FC5 The rail.** The cranes move along the rail by the sim's own rail rules (`railDecide`), applied at each event (a move or job done, a crane back). Gantry moves use the planner's average speed. *SIMPLIFIED* (RAIL_RULES R9).
 
@@ -38,13 +38,13 @@
 
 **FC10 Long crane.** The long crane is the working crane with the latest finish in the stored forecast (FC8), expected re-split included, so it is always the crane the lanes mark as long. (From 2026-12-19, BACKLOG #52; before, it was ranked on the split as it stands.)
 
-**FC11 Honest.** The gate runs 40 seeds × 3 scenarios (uneven ship, three-crane, breakdown): 120 samples, taken an hour before the last box. Over those samples the forecast must meet all of these:
+**FC11 Honest.** The gate runs 40 seeds × 4 scenarios (uneven ship, three-crane, breakdown, and Feeder 700: one crane in the two-reach-stacker yard): 160 samples, taken an hour before the last box. Over those samples the forecast must meet all of these:
 - median error ≤ 7 min;
 - at least 85% within 15 min;
 - at least 70% of finishes inside the shown ± band (forecasts 1–4 h out);
 - mean error between −4 and +4 min, so a forecast that drifts too pessimistic fails as well as one too optimistic.
 
-*Owner's bar* (raised 2026-12-19, from Q3; was 20 seeds, median ≤ 10.5, ≥ 75% within 15, mean ≥ −6). At the change, the forecast did: median 4.7 min, 94% within 15 min, 97% inside the ±, mean −0.4 min. The gate takes about 4 min.
+*Owner's bar* (raised 2026-12-19, from Q3; was 20 seeds, median ≤ 10.5, ≥ 75% within 15, mean ≥ −6). At the change, the forecast did: median 4.7 min, 94% within 15 min, 97% inside the ±, mean −0.4 min (three scenarios). With Feeder 700 added: median 6.0, 94%, 98% inside, mean +1.9. The gate takes about 5 min.
 
 **FC12 Surprises don't count against the forecast.** A breakdown is meant to surprise the planner and make the player adapt, so a miss it causes is not a forecast fault.
 - (a) A sample with a breakdown starting after it (and before the last box) is left out of every mark.
@@ -84,3 +84,5 @@ Ships are no slower (three-crane is about 6 min faster than main's baseline). Th
 **Q2 (#49):** does the fixed hand-over or the pooled favour need a margin when two cranes finish close together? Still open; separate from the forecast itself.
 
 **Q3: raise the gate's marks? Resolved 2026-12-19: raised, on 40 seeds (FC11); surprises left out (FC12).** The marks (median ≤ 10.5, ≥ 75% within 15, mean ≥ −6) were set to what the forecast did before the rail rework. It now does much better: 92–97% within 15 min, median 3–5.5 min, mean about 0. Tighter marks would catch a future slip sooner. The gate's own comment says raising them is BACKLOG. Your call.
+
+**Q4 (#55): one crane reads pessimistic.** With one crane, the forecast an hour out is about +9 min (Feeder 700: 37/40 within 15 min). The 15% allowance on every move (A-036) offsets bunching and small delays that show up with several cranes; one crane has little of either, so the allowance is pure padding. This was already the case before #52. Options: an allowance that scales with the cranes working, or a measured allowance (like the feed). Not urgent: it passes the gate, and a cautious forecast is the safer miss.

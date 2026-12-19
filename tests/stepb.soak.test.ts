@@ -25,7 +25,9 @@ describe('Step B honesty gate', () => {
   const inSpread: boolean[] = [];
   /** Samples an hour out left out of the point marks (FC12). */
   const excluded = { surprise: 0, repair: 0 };
-  for (const id of ['uneven-ship', 'three-crane', 'breakdown']) {
+  // feeder700: one crane in the two-reach-stacker yard (two transfer points per zone), so the forecast's yard feed is
+  // checked in both layouts (FC4; the per-transfer-point bug of 2026-12-19 hid because every scenario here had one each).
+  for (const id of ['uneven-ship', 'three-crane', 'breakdown', 'feeder700']) {
     test(`${id}: forecast an hour out, and supervisor vs even split`, () => {
       const errs: number[] = [], durA: number[] = [], durB: number[] = [];
       for (const seed of SEEDS) {
@@ -76,6 +78,7 @@ describe('Step B honesty gate', () => {
       // Ship-length guard (R5): ships are no slower than on main before the rail rework (tests/baselines).
       if (FROM !== 1) return;
       const base = (BASE as unknown as Record<string, number[]>)[id];
+      if (!base) return; // no baseline from before the rail rework (one crane: the rail rework changed nothing)
       const vsMain = slower(base, durB.slice(0, base.length));
       report.push(`${id}: vs main ${vsMain.md >= 0 ? '+' : ''}${vsMain.md.toFixed(1)} min per ship (lower bound ${vsMain.lo.toFixed(1)})`);
       expect(vsMain.lo, `${id}: ships ${vsMain.md.toFixed(1)} min slower than main`).toBeLessThanOrEqual(2);
@@ -95,7 +98,7 @@ describe('Step B honesty gate', () => {
     report.push(`Left out (FC12): ${excluded.surprise} with a breakdown after the sample, ${excluded.repair} taken during a repair (± only)`);
     report.push(`Gate (${n} samples; median ≤ 7, ≥ 85% within 15, ≥ 70% inside ±, mean within ±4): ${Object.entries(checks).map(([k, f]) => `${k} ${f ? 'FAIL' : 'ok'}`).join(', ')}`);
     try { writeFileSync(`test-results/stepb-honesty${FROM === 1 ? '' : `-${FROM}`}.txt`, report.join('\n') + '\n'); } catch { /* read-only CI */ }
-    expect(n).toBeGreaterThanOrEqual(100);
+    expect(n).toBeGreaterThanOrEqual(140);
     expect(checks, report.join('\n')).toEqual({ median: false, within15: false, inside: false, mean: false });
   });
 });

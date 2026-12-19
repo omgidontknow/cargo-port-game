@@ -282,7 +282,7 @@ Confidence: medium for the shape, low for the numbers
 Status: open
 
 ## A-040 Yard feed rate in the forecast
-Tag: SIMPLIFIED. The forecast assumes each yard zone hands out one export box per transfer-point cycle: its one transfer point is taken from the tractor being sent until it leaves with the box. The planner measures that cycle (StdTimes.feed, prior 380 s; about 385 s in the sim). So a crane whose remaining loads sit in one zone can't go faster than that. Until 2026-12-19 it was a fixed 150 s (the reach stacker's own cycle), which made the forecast optimistic at the end of a ship (BACKLOG #52).
+Tag: SIMPLIFIED. The forecast assumes each transfer point hands out one export box per cycle (a zone has one in the four-reach-stacker yard, two in the two-reach-stacker yard); the stand is taken from the tractor being sent until it leaves with the box. Gate trucks also use the transfer points; the forecast leaves that out. The planner measures that cycle (StdTimes.feed, prior 380 s; about 385 s in the sim). So a crane whose remaining loads sit in one zone can't go faster than that. Until 2026-12-19 it was a fixed 150 s (the reach stacker's own cycle), which made the forecast optimistic at the end of a ship (BACKLOG #52).
 Real world: yard equipment rates vary widely with stack depth and rehandles (unverified figure; tuned to the sim, not a source).
 Game: on since rail rework R6 (`FEED_LIMIT = true`).
 Confidence: low
