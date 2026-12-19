@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The crane lanes' finish times are more honest near the end of a ship: the planner now times how long the yard takes to hand out each export box, which is longer than the reach stacker's own cycle. The long crane (and so the tractor favour) now follows the lanes' forecast, including the re-split the supervisor is expected to make when a crane joins or is repaired (BACKLOG #52).
 - The crane lanes now read a forecast the game stores, updated on events and once a minute, so their finish times are steadier and the screen can never change what the game does (BACKLOG #51).
 - With no favourite set, pooled tractors now favour the crane that finishes last among those not broken down, and with fixed tractors a finished crane's tractors go to that crane. Before, a long repair made the broken crane the long crane, so the favour did nothing and spare tractors went to the broken crane (BACKLOG #50).
 - The long crane is now the crane with the latest forecast finish (the "done ~hh:mm" on the crane lanes), not the one with most moves left: it counts gantry moves, hatch covers, rail waits, the yard and breakdowns. Pooled tractors favour it and, with fixed tractors, a finished crane's tractors go to it (BACKLOG #46).

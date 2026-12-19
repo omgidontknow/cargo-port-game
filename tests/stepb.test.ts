@@ -104,4 +104,32 @@ describe('Step B: berth supervisor, forecast, your split', () => {
       expect(s.splits.length / hrs, id).toBeLessThanOrEqual(4);
     }
   });
+  test('yard feed (FORECAST_SPEC FC4, BACKLOG #52): measured from the transfer points, and the forecast paces loads by it', () => {
+    // Measured: the time a yard transfer point is taken per export box, from the tractor being sent to it until it has left.
+    const sim = createSim(scenarioById('three-crane'), 3);
+    const stands = sim.layout.net.stands.filter((x) => x.kind === 'yard');
+    const since = stands.map(() => -1), seen: number[] = [];
+    while (sim.t < 4.5 * 3600) {
+      sim.step();
+      stands.forEach((st, i) => {
+        const tr = st.bookedBy >= 0 ? sim.tractors.find((t) => t.id === st.bookedBy) : undefined;
+        const load = !!tr && tr.wi >= 0 && sim.wis[tr.wi].kind === 'LOAD';
+        if (since[i] < 0 && load) since[i] = sim.t;
+        if (since[i] >= 0 && st.bookedBy === -1) { seen.push(sim.t - since[i]); since[i] = -1; }
+      });
+    }
+    expect(seen.length).toBeGreaterThan(50);
+    const mean = seen.reduce((a, b) => a + b, 0) / seen.length;
+    expect(sim.stdTimes.nFeed).toBeGreaterThan(50);
+    expect(Math.abs(sim.stdTimes.feed - mean), `feed ${sim.stdTimes.feed.toFixed(0)} s vs stands ${mean.toFixed(0)} s`).toBeLessThan(0.25 * mean);
+    // The forecast uses it: a quicker yard (the old fixed 150 s, the reach stacker's own cycle) brings the last box forward.
+    const call = sim.calls[sim.activeCall];
+    expect(call?.status).toBe('working');
+    const now = lastBox(cranePlans(sim));
+    const saved = sim.planTimes.feed;
+    sim.planTimes.feed = 150;
+    const quick = lastBox(cranePlans(sim));
+    sim.planTimes.feed = saved;
+    expect(quick, 'must fail if the forecast ignored the measured feed').toBeLessThan(now - 60);
+  });
 });

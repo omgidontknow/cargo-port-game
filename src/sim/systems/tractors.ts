@@ -40,7 +40,11 @@ export class TractorSystem {
       const st = net.stands[stand];
       const cell = net.cells[net.links[st.link].cells[0].cell];
       if (cell.owner === veh) return true;
-      if (st.bookedBy === veh) st.bookedBy = -1;
+      if (st.bookedBy === veh) {
+        st.bookedBy = -1;
+        const since = this.loadBooked[stand];
+        if (since !== undefined) { delete this.loadBooked[stand]; this.stdTimes.observeFeed(this.t - since); }
+      }
       return false;
     });
   }
@@ -141,6 +145,7 @@ export class TractorSystem {
         wi.container = pick.box;
         wi.from = this.yard.pos((box.loc as { bay: number }).bay, (box.loc as { row: number }).row, (box.loc as { tier: number }).tier);
         this.assign(best, wi);
+        this.loadBooked[pick.stand] = this.t;
         if (best.stand === pick.stand && best.leg !== 'inPool') { this.setLeg(best, 'atPickup'); }
         else this.goToStand(best, pick.stand, 'toPickup');
       } else {

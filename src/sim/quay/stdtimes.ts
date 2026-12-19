@@ -27,6 +27,12 @@ export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 10
 /** Prior wait per move per crane working: the standard time's waiting part, as if two cranes were working (INVENTED, A-036). */
 export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_HOLD: 10, LOAD_DECK: 32.5, LOAD_HOLD: 60, HATCH: 7.5 };
 
+/**
+ * Prior seconds a yard transfer point is taken per export box (FORECAST_SPEC FC4, BACKLOG #52; INVENTED, A-040: about
+ * the sim's own average, from the tractor being sent to the stand until it has left with the box).
+ */
+export const FEED_PRIOR = 380;
+
 /** The prior standard time counts as this many moves (INVENTED, A-036). */
 export const PRIOR_WEIGHT = 10;
 
@@ -52,6 +58,20 @@ export class StdTimes {
   waitPer: Record<MoveCat, number> = { ...WAIT_PER_PRIOR };
   nWait: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
 
+  /**
+   * Seconds a yard transfer point is taken per export box (BACKLOG #52): from the moment a tractor is sent to it for a
+   * load until it has left with the box, measured like the standard times. One transfer point per zone, so this is how
+   * fast a zone can feed the ship (the forecast's yard feed, FC4). Taking the stand from dispatch, not arrival, is the
+   * sim's booking rule; the planner times what the yard really does.
+   */
+  feed = FEED_PRIOR;
+  nFeed = 0;
+  observeFeed(seconds: number): void {
+    if (!(seconds > 0) || !Number.isFinite(seconds)) return;
+    this.nFeed++;
+    this.feed += (seconds - this.feed) / Math.min(this.nFeed + PRIOR_WEIGHT, 60);
+  }
+
   observe(w: Pick<WI, 'kind' | 'deck'>, seconds: number, crane = -1, waited = 0, cranesWorking = 1): void {
     if (!(seconds > 0) || !Number.isFinite(seconds)) return;
     const c = moveCat(w);
@@ -70,7 +90,7 @@ export class StdTimes {
   /** A copy (the planner's snapshot: see Sim.planTimes). */
   clone(): StdTimes {
     const c = new StdTimes();
-    c.mean = { ...this.mean }; c.n = { ...this.n }; c.own = { ...this.own }; c.nOwn = { ...this.nOwn }; c.pace = [...this.pace]; c.waitPer = { ...this.waitPer }; c.nWait = { ...this.nWait };
+    c.mean = { ...this.mean }; c.n = { ...this.n }; c.own = { ...this.own }; c.nOwn = { ...this.nOwn }; c.pace = [...this.pace]; c.waitPer = { ...this.waitPer }; c.nWait = { ...this.nWait }; c.feed = this.feed; c.nFeed = this.nFeed;
     return c;
   }
 
