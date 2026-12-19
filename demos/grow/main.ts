@@ -525,18 +525,55 @@ function drawPlay(): void {
 }
 
 // ------------------------------------------------------------------ brief and debrief
+// The intro's illustration: Coldharbour side-on. A ship alongside, two quay cranes (one lifting), the yard and the gate.
+function heroSvg(): string {
+  const box = ['#56b4e9', '#e69f00', '#a78bfa', '#6fd39a', '#e48bd6', '#c9a227', '#3d8fc4', '#d0603a'];
+  let k = 7; const pick = () => box[(k = (k * 37 + 11) % 97) % box.length];
+  let deck = '';
+  for (let col = 0; col < 11; col++) { const h = 2 + ((col * 5 + 3) % 3); for (let r = 0; r < h; r++) deck += `<rect x="${78 + col * 19}" y="${80 - r * 11}" width="18" height="10" rx="1" fill="${pick()}"/>`; }
+  let yard = '';
+  for (let col = 0; col < 7; col++) { const h = 1 + ((col * 3 + 1) % 4); for (let r = 0; r < h; r++) yard += `<rect x="${478 + col * 15}" y="${89 - r * 11}" width="14" height="10" rx="1" fill="${pick()}" opacity=".9"/>`; }
+  const crane = (x: number, reach: number, cls: string) => `<g class="${cls}">
+      <path d="M${x} 100 L${x + 6} 34 M${x + 40} 100 L${x + 34} 34 M${x} 70 H${x + 40} M${x + 3} 34 H${x + 37}" stroke="#c9d4dd" stroke-width="3" fill="none"/>
+      <path d="M${reach} 34 H${x + 70} M${x + 20} 34 L${x + 20} 14 L${reach + 40} 34 M${x + 20} 14 L${x + 70} 34" stroke="#c9d4dd" stroke-width="2" fill="none"/>
+      <rect x="${x + 14}" y="38" width="16" height="9" fill="#e8643c"/>
+      <g class="trolley"><rect x="${reach + 30}" y="35" width="10" height="5" fill="#d9e2ea"/><line x1="${reach + 35}" y1="40" x2="${reach + 35}" y2="60" stroke="#8796a3" stroke-width="1" class="rope"/><rect x="${reach + 26}" y="60" width="18" height="10" rx="1" fill="#f0e442" class="lift"/></g></g>`;
+  return `<svg class="hero" viewBox="0 0 640 150" role="img" aria-label="Coldharbour: a ship alongside, quay cranes working, the yard and the gate">
+    <defs><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1a24"/><stop offset="1" stop-color="#1a3346"/></linearGradient>
+      <linearGradient id="hw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16405c"/><stop offset="1" stop-color="#0b2233"/></linearGradient></defs>
+    <rect width="640" height="150" fill="url(#hs)"/>
+    <circle cx="590" cy="26" r="9" fill="#f0e44233"/><circle cx="590" cy="26" r="5" fill="#f0e442aa"/>
+    <rect y="104" width="640" height="46" fill="url(#hw)"/>
+    <path d="M0 116 Q 40 112 80 116 T 160 116 T 240 116 T 320 116" stroke="#56b4e933" fill="none" class="wave"/>
+    <rect x="300" y="100" width="340" height="50" fill="#26323b"/><rect x="300" y="100" width="340" height="3" fill="#4a5864"/>
+    <path d="M16 92 H296 L284 118 H36 Z" fill="#2b5f86"/><path d="M16 92 H296 L293 99 H19 Z" fill="#e8643c" opacity=".85"/>
+    <rect x="28" y="52" width="40" height="40" fill="#d9e2ea"/><rect x="32" y="56" width="32" height="5" fill="#10283a"/><rect x="44" y="40" width="8" height="12" fill="#8796a3"/>
+    ${deck}
+    ${crane(318, 140, 'c1')}${crane(392, 210, 'c2')}
+    ${yard}
+    <rect x="590" y="78" width="28" height="12" fill="#56b4e9"/><rect x="619" y="81" width="12" height="9" fill="#d9e2ea"/><circle cx="598" cy="92" r="3" fill="#0b1218"/><circle cx="625" cy="92" r="3" fill="#0b1218"/>
+    <text x="304" y="128" fill="#8796a3" font-size="10" font-family="system-ui">QUAY</text><text x="478" y="128" fill="#8796a3" font-size="10" font-family="system-ui">YARD</text><text x="590" y="128" fill="#8796a3" font-size="10" font-family="system-ui">GATE</text>
+  </svg>`;
+}
+const ICON: Record<string, string> = {
+  order: '<path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6" />',
+  tender: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7M14 3v5h5" />',
+  card: '<path d="M12 3l9 16H3zM12 10v4M12 17v.5" />',
+  play: '<path d="M7 4l12 8-12 8z" />',
+};
+const icon = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[k]}</svg>`;
 function brief(): void {
   const chip = (n: string, t: string) => `<div class="chip2"><b>${n}</b><span>${t}</span></div>`;
-  const step = (n: number, t: string, d: string) => `<div class="step"><i>${n}</i><div><b>${t}</b><span>${d}</span></div></div>`;
-  $('sheetBox').innerHTML = `<div class="kick">Demo · terminal manager</div><h2>Grow Coldharbour</h2>
+  const step = (n: number, ic: string, t: string, d: string) => `<div class="step"><i>${n}</i><div><b>${icon(ic)}${t}</b><span>${d}</span></div></div>`;
+  $('sheetBox').innerHTML = `${heroSvg()}<div class="kick">Demo · terminal manager</div><h2>Grow Coldharbour</h2>
     <p class="lead">You run a small container terminal for <b>three years</b>, one month a turn. Grow it, keep your shipping lines happy, and don't run out of cash.</p>
     <div class="chips">${chip('2', 'berths')}${chip('2', 'quay cranes')}${chip('4', 'yard blocks')}${chip('2', 'gate lanes')}${chip('3', 'weekly services')}${chip(gbp(sim.cash), 'cash')}</div>
     <h4>Each month</h4>
     <div class="steps">
-      ${step(1, 'Order kit', 'cranes, yard, gate, reefer plugs. 30% now, the rest on delivery.')}
-      ${step(2, 'Bid for tenders', 'new services only come this way. Price, promise, crane deal.')}
-      ${step(3, 'Answer the card', 'a gale, a pay claim, a rival… every choice costs something.')}
-      ${step(4, 'Next month ▶', 'watch the week play out, then read the report. Key: N.')}
+      ${step(1, 'order', 'Order kit', 'cranes, yard, gate, reefer plugs. 30% now, the rest on delivery.')}
+      ${step(2, 'tender', 'Bid for tenders', 'new services only come this way. Price, promise, crane deal.')}
+      ${step(3, 'card', 'Answer the card', 'a gale, a pay claim, a rival… every choice costs something.')}
+      ${step(4, 'play', 'Next month', 'watch the week play out, then read the report. Key: N.')}
     </div>
     <h4>The catch: kit is slow</h4>
     <div class="catch">
