@@ -8,6 +8,16 @@ Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main sti
 - The queue serves pickups first come, first served per zone; drops stay strictly first come, first served.
 - The reach stacker still digs the box out while the tractor drives (Y2.3).
 - The measured feed time per box is ~265 s under B (about 385 s with dispatch booking). The forecast prior follows it.
+  The physical TP cycle doesn't get shorter. What goes is the time the TP is booked while still empty (seeds 1–4, 4.5 h):
+
+  | | booked, tractor still driving | tractor at the stand | total |
+  |---|---|---|---|
+  | three-crane A | 194 s | 188 s | 382 s |
+  | three-crane B | 59 s | 210 s | 269 s |
+  | feeder700 A | 154 s | 250 s | 404 s |
+  | feeder700 B | 50 s | 303 s | 353 s |
+
+  The time at the stand goes *up* under B (+22 s, +53 s): the tractor arrives sooner after the booking, so the reach stacker has had less time to get the box out. In the 2-RS yard that's the likely cause of B's slowdown.
 
 ## Jam test (2026-12-19)
 7 scenarios × seeds 1–8, A (main) vs B, one ship call each. Invariants were checked every 10 s of sim time: stuck in traffic, overlap, deadlock, stall.
@@ -29,5 +39,5 @@ Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main sti
 
 ## Costs and open points
 - **Laps:** when the queue is full, a tractor drives the loop back to holding (up to ~15 per ship in a breakdown). That means more driving (fuel), but no jam.
-- **One- and two-RS yards are 1–3% slower.** The cause is not found yet. Likely the tractor no longer waits at its own TP, so an RS that is ahead has no tractor ready.
+- **One- and two-RS yards are 1–3% slower.** Likely cause, not yet proven: the tractor waits longer at the stand (feeder700 +53 s per box), because the reach stacker has had less of a head start on the box.
 - **Rule changes this needs (owner sign-off):** TR3 (a load no longer waits for a free TP, only for a fitting box) and TR5 (the target is the zone's TP nearest the box, picked on arrival). The rule tests were made B-aware.
