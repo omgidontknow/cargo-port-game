@@ -17,7 +17,7 @@ Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main sti
   | feeder700 A | 154 s | 250 s | 404 s |
   | feeder700 B | 50 s | 303 s | 353 s |
 
-  The time at the stand goes *up* under B (+22 s, +53 s): the tractor arrives sooner after the booking, so the reach stacker has had less time to get the box out. In the 2-RS yard that's the likely cause of B's slowdown.
+  The time at the stand goes *up* under B (+22 s, +53 s): under A a load is only handed out once a TP is free, which usually means the reach stacker is free to start digging. Under B loads go out while the TPs are still busy, so the reach stacker starts on the box later, but the tractor arrives just as soon. In the 2-RS yard that's the likely cause of B's slowdown.
 
 ## Jam test (2026-12-19)
 7 scenarios × seeds 1–8, A (main) vs B, one ship call each. Invariants were checked every 10 s of sim time: stuck in traffic, overlap, deadlock, stall.
@@ -39,5 +39,5 @@ Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main sti
 
 ## Costs and open points
 - **Laps:** when the queue is full, a tractor drives the loop back to holding (up to ~15 per ship in a breakdown). That means more driving (fuel), but no jam.
-- **One- and two-RS yards are 1–3% slower.** Likely cause, not yet proven: the tractor waits longer at the stand (feeder700 +53 s per box), because the reach stacker has had less of a head start on the box.
+- **One- and two-RS yards are 1–3% slower.** Likely cause, not yet proven: the tractor waits longer at the stand (feeder700 +53 s per box), because the reach stacker starts on the box later.
 - **Rule changes this needs (owner sign-off):** TR3 (a load no longer waits for a free TP, only for a fitting box) and TR5 (the target is the zone's TP nearest the box, picked on arrival). The rule tests were made B-aware.
