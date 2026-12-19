@@ -526,18 +526,34 @@ function drawPlay(): void {
 
 // ------------------------------------------------------------------ brief and debrief
 function brief(): void {
+  const chip = (n: string, t: string) => `<div class="chip2"><b>${n}</b><span>${t}</span></div>`;
+  const step = (n: number, t: string, d: string) => `<div class="step"><i>${n}</i><div><b>${t}</b><span>${d}</span></div></div>`;
   $('sheetBox').innerHTML = `<div class="kick">Demo · terminal manager</div><h2>Grow Coldharbour</h2>
-    <p>Three years, one month a turn. Coldharbour has two berths, two quay cranes, four yard blocks and two gate lanes, and three weekly services. It makes a little money. Lines will offer new services by tender, and one will bring bigger ships.</p>
-    <p>Everything you can buy takes time to arrive: a new quay crane over a year, a used one from a sister terminal five months, a yard block six, a gate lane three. Buy too late and the quay, yard or gate fills, ships wait, and lines leave. Buy too early and you pay for kit that stands idle, on an overdraft.</p>
-    <h4>Where ships come from</h4><p>Each service is one ship a week, in its own berth window. New services come <b>only by tender</b>: a line announces one, you bid, and the cheaper bid and the better your lines' rating, the likelier you win. Building more doesn't bring ships by itself; it keeps your lines happy (short waits, the moves an hour you promised) and that wins tenders. Boxes per call grow slowly on every service.</p>
-    <h4>What you need</h4><p><b>Ships due</b> lists every service and its ship. <b>Kit</b> works out the cranes (for the busiest overlap in the week), tractors, yard, gate and depth the ships need, what you have, the month you run short, and lets you order. The <b>berth windows</b> under the chart show the week.</p>
-    <h4>Things happen</h4><p>Every few months a card asks you to decide: two late ships arriving together, a crane breakdown, a gale, a rival undercutting you, an alliance asking for better terms, a pay claim. Each answer costs something. Leave a card and the default (shown on it) applies at Next month. Apart from these, kit always works.</p>
-    <h4>Money</h4><p>Lines pay a price per box moved, and £${REEFER.perDay} a day for each reefer box plugged in (build racks to take more). You pay labour per move, fixed running costs, upkeep on kit, and interest. Kit is paid 30% when ordered and the rest on delivery. For big kit, the <b>bank</b> lends long-term (${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%), but only against a service you've signed. The overdraft is there for short gaps, at about 20% a year.</p>
-    <h4>What you can do each month</h4><ul><li><b>Order</b> kit (30% deposit now, the rest on delivery). The chart's dashed lines show the demand forecast against what you'll have.</li><li><b>Negotiate</b> tenders: the price, the moves an hour you promise, and whether the line co-funds a crane for priority. The card shows your chance; a near miss may bring a counter-offer.</li><li><b>Borrow</b> against a signed service; <b>answer</b> the month's card.</li><li>Then <b>Next month</b> (or press N).</li></ul>
-    <p>Score: what the terminal is worth at the end: cash, kit at 60% of what you paid, and three years of the last quarter's profit, less any loans still owed.</p>
-    <details class="small"><summary>How real is this?</summary>${REALISM.map(([tag, text]) => `<div><span class="tag ${tag}">${tag}</span>${text}</div>`).join('')}</details>
-    <p class="small">Seed ${seed}: the same seed gives the same tenders, market and luck.</p>
-    <div class="btns"><button class="primary" data-start>Start</button></div>`;
+    <p class="lead">You run a small container terminal for <b>three years</b>, one month a turn. Grow it, keep your shipping lines happy, and don't run out of cash.</p>
+    <div class="chips">${chip('2', 'berths')}${chip('2', 'quay cranes')}${chip('4', 'yard blocks')}${chip('2', 'gate lanes')}${chip('3', 'weekly services')}${chip(gbp(sim.cash), 'cash')}</div>
+    <h4>Each month</h4>
+    <div class="steps">
+      ${step(1, 'Order kit', 'cranes, yard, gate, reefer plugs. 30% now, the rest on delivery.')}
+      ${step(2, 'Bid for tenders', 'new services only come this way. Price, promise, crane deal.')}
+      ${step(3, 'Answer the card', 'a gale, a pay claim, a rival… every choice costs something.')}
+      ${step(4, 'Next month ▶', 'watch the week play out, then read the report. Key: N.')}
+    </div>
+    <h4>The catch: kit is slow</h4>
+    <div class="catch">
+      <div class="lt">${[['New crane', 14], ['Used crane', 5], ['Yard block', 6], ['Gate lane', 3]].map(([n, m]) => `<div><span>${n}</span><i style="width:${(m as number) / 14 * 100}%"></i><b>${m} mo</b></div>`).join('')}</div>
+      <div class="two"><div class="bad"><b>Too late</b>ships wait, lines leave, tenders lost</div><div class="warn"><b>Too early</b>idle kit, paid for on an overdraft</div></div>
+    </div>
+    <p class="small">The chart's dashed lines are your forecast: demand against what you'll have, and money. <b>Score</b>: what the terminal is worth at the end.</p>
+    <details class="small"><summary>Full rules</summary>
+      <h4>Where ships come from</h4><p>Each service is one ship a week, in its own berth window. New services come <b>only by tender</b>: a line announces one, you bid, and the cheaper bid and the better your lines' rating, the likelier you win. Building more doesn't bring ships by itself; it keeps your lines happy (short waits, the moves an hour you promised) and that wins tenders. Boxes per call grow slowly on every service.</p>
+      <h4>What you need</h4><p><b>Services</b> lists every ship due. <b>Kit</b> works out the cranes (for the busiest overlap in the week), tractors, yard, gate, depth and reefer plugs the ships need, what you have, and lets you order. The <b>berth windows</b> under the chart show the week.</p>
+      <h4>Things happen</h4><p>Every few months a card asks you to decide: two late ships arriving together, a crane breakdown, a gale, a rival undercutting you, an alliance asking for better terms, a pay claim. Leave a card and the default (shown on it) applies at Next month. Apart from these, kit always works.</p>
+      <h4>Money</h4><p>Lines pay a price per box moved, and £${REEFER.perDay} a day for each reefer box plugged in. You pay labour per move, fixed running costs, upkeep on kit, and interest. For big kit, the <b>bank</b> lends long-term (${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%), but only against a service you've signed. The overdraft is there for short gaps, at about 20% a year.</p>
+      <h4>Tenders</h4><p>Pick the price, the moves an hour you promise, and whether the line co-funds a crane for priority. The card shows your chance; a near miss may bring a counter-offer.</p>
+      <h4>Score</h4><p>Cash, kit at 60% of what you paid, and three years of the last quarter's profit, less any loans still owed.</p>
+      <h4>How real is this?</h4>${REALISM.map(([tag, text]) => `<div><span class="tag ${tag}">${tag}</span>${text}</div>`).join('')}
+    </details>
+    <div class="btns"><button class="primary" data-start>Start</button><span class="small">Seed ${seed}: the same seed gives the same tenders, market and luck.</span></div>`;
   $('sheet').hidden = false;
 }
 function debrief(): void {
