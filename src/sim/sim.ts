@@ -610,6 +610,8 @@ export class Sim {
    * the crane's own cycle (its waits excluded). Need = round trip / cycle.
    */
   held: { since: number; crane: number; queued: number }[] = [];
+  /** Per yard stand taken for a load pickup: when its tractor was sent (for StdTimes.observeFeed, BACKLOG #52). */
+  loadBooked: Record<number, number> = {};
   tripAvg: number[] = [];
   cycleAvg: number[] = [];
 

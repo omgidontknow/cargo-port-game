@@ -18,7 +18,8 @@
 
 **FC3 Cranes sharing the tractors (nw).** Pooled tractors: nw is the number of cranes working at that moment of the forecast. A crane that is down, not here yet, or finished takes no share. Fixed tractors: a crane keeps its share while it has work, down included. *SIMPLIFIED.* **The tractor favour is not modelled** (every working crane gets an equal share). See Q1 and #52.
 
-**FC4 Yard feed.** A load waits for its box: each yard zone delivers one box every 150 s (`FEED_SECONDS`, A-040). The forecast takes the free zone with a box of the right kind, with about two boxes already on their way. A box already booked comes from its own zone. *SIMPLIFIED.*
+**FC4 Yard feed.** A load waits for its box. Each yard zone has one transfer point, so a zone hands out one export box per **transfer-point cycle**: the time the stand is taken, from the tractor being sent to it until it has left with the box. The planner measures that cycle like the other standard times (`StdTimes.feed`: prior 380 s, then the running average of the last ~60 boxes; A-040). The forecast takes the free zone with a box of the right kind, with about two boxes already on their way. A box already booked comes from its own zone. *SIMPLIFIED.*
+(Until 2026-12-19 this was a fixed 150 s, the reach stacker's own cycle. The stand is really taken about 380 s per box, because it's booked from dispatch, so the forecast thought the yard could feed the last loads more than twice as fast as it does. That was the end-of-ship optimism behind #52.)
 
 **FC5 The rail.** The cranes move along the rail by the sim's own rail rules (`railDecide`), applied at each event (a move or job done, a crane back). Gantry moves use the planner's average speed. *SIMPLIFIED* (RAIL_RULES R9).
 
@@ -35,7 +36,7 @@
 
 **FC9 Who reads it.** The lanes ("done ~hh:mm"), the Ship tile, the long crane and the honesty gate all read the stored forecast. Drag previews ("what if I move this bay") are worked out on demand and never stored. *Technical rule.*
 
-**FC10 Long crane.** The long crane is the working crane with the latest finish. **Interim:** it is ranked on the split as it stands, not on the expected re-split (FC7), so while a crane is joining or down the lanes' "long" mark can differ from the sim's long crane. #52 closes this gap.
+**FC10 Long crane.** The long crane is the working crane with the latest finish in the stored forecast (FC8), expected re-split included, so it is always the crane the lanes mark as long. (From 2026-12-19, BACKLOG #52; before, it was ranked on the split as it stands.)
 
 **FC11 Honest.** Over the gate's 60 samples (20 seeds × 3 scenarios), an hour before the last box the forecast must be within: median error ≤ 10.5 min, at least 75% within 15 min, at least 70% inside the shown ± band, and a mean error of at least −6 min (it must not be too optimistic on average). *Owner's bar.*
 
@@ -49,28 +50,24 @@
 7. **Automation:** the supervisor's re-split is forecast as rules (FC7). You can override it (your split turns FC7 off).
 8. **Decision density:** no change.
 9. **Calm to pressure:** no change.
-10. **Realism:** planners do forecast with standard times and allowances. The equal tractor share (FC3) and the feed model (FC4) are simplified; see A-036 and A-040.
+10. **Realism:** planners do forecast with standard times and allowances, and they know the yard's rate per area from experience. The equal tractor share (FC3) and the feed model (FC4) are simplified; see A-036 and A-040. Flag: the sim books a transfer point from the moment a tractor is sent, which is what makes a zone so slow at the end of a ship. Whether that is realistic belongs to the yard rules (BACKLOG #53).
 11. **Polish:** no traffic effect. Finish times update on events and once a minute, so they are steady to read.
 
 ## 4. Open questions
-**Q1 (#52): rank the long crane on the expected re-split?** With FC10 ranked on the expected re-split, the tractor favour follows the crane that will be long after the re-split. Ships finish slightly faster, but the forecast gets more optimistic in three-crane (the late joiner):
+**Q1 (#52): rank the long crane on the expected re-split? Resolved 2026-12-19.** Ranking it that way failed the gate on seeds 1–20 (73% within 15 min, mean −6.7) and passed on seeds 21–40. The forecast was optimistic in three-crane either way. The full ranking only made it worse.
+- **Cause:** at the end of a ship, the last loads sit in few zones. A crane waiting on a load then holds about 2 tractors while it needs 4, with 7–9 idle. Its next loads can't be handed out because the zone's one transfer point is taken, about 385 s per box. The forecast assumed 150 s (FC4). Modelling the tractor favour (a bigger share for the favoured crane) made the forecast worse, so the favour was never the gap.
+- **Fix:** the planner measures the transfer-point cycle (FC4), and the long crane follows the stored forecast (FC10).
+- **Honesty gate after the fix:**
 
-| Seeds | Interim (current split) | Full #51 (expected re-split) |
+| Seeds | Before (interim) | After |
 |---|---|---|
-| 1–20 | 80% within 15, mean −5.3 ✅ | 73%, −6.7 ❌ |
-| 21–40 | 78%, −4.3 ✅ | 80%, −4.6 ✅ |
-| 1–40 (combined) | ~79%, −4.8 | ~76%, −5.7 |
+| 1–20 | 80% within 15, mean −5.3 | 92%, mean −0.8 |
+| 21–40 | 78%, mean −4.3 | 97%, mean 0.0 |
+| Three-crane, seeds 1–20 | mean −4.7 | mean −2.7 |
+| Three-crane, seeds 21–40 | mean −6.5 | mean −1.6 |
 
-Three-crane mean an hour out: interim about −5.6 min, full about −8.3 min over 40 seeds. So the effect is real but small. It shows up in one scenario. On seeds 1–20 it tips the gate; on a fresh sample it doesn't. Things tried that don't fix it:
-- refreshing the forecast more often (every 10 s): 73%;
-- modelling the favour as a bigger tractor share for the favoured crane (FC3 with weights): worse, 67%, −6.8.
-
-The last one suggests the favour isn't the gap. A probe on seed 8 (full #51) shows the forecast falling about 30 min over the last 1.5 h with no breakdown or re-split, then climbing back. That points at the end of the ship: the tractor share as cranes finish, or the yard feed for the last loads. Not diagnosed yet.
-
-**Proposal:**
-- (a) Keep the interim. It's merged and passes.
-- (b) Diagnose the late-ship optimism in three-crane first (FC3/FC4 at the end of a ship). That is a forecast gap whichever way the long crane is ranked.
-- (c) Then switch FC10 to the expected re-split once the gate passes on both seed sets.
-- (d) Optional: run the gate on 40 seeds (about 5 min instead of 2.5 min), so one unlucky sample can't decide. That changes your bar, so it's your call.
+Ships are no slower (three-crane is about 6 min faster than main's baseline). The marks themselves are unchanged. Raising them is your call (Q3).
 
 **Q2 (#49):** does the fixed hand-over or the pooled favour need a margin when two cranes finish close together? Still open; separate from the forecast itself.
+
+**Q3: raise the gate's marks?** The marks (median ≤ 10.5, ≥ 75% within 15, mean ≥ −6) were set to what the forecast did before the rail rework. It now does much better: 92–97% within 15 min, median 3–5.5 min, mean about 0. Tighter marks would catch a future slip sooner. The gate's own comment says raising them is BACKLOG. Your call.

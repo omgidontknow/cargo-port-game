@@ -4,7 +4,7 @@
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import { CRANE_GAP, type Sim } from '../sim/sim';
-import { cranePlans, FEED_SECONDS, forecastPlans, lastBox, type CranePlan } from '../sim/quay/forecast';
+import { cranePlans, forecastPlans, lastBox, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
@@ -220,7 +220,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     for (const f of p.feed) {
       const l = pct(f.start), r = pct(f.end);
       if (r - l < 0.5) continue;
-      h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name}'s loads wait ~${mins(f.end - f.start)} min for the yard: their boxes come from RS${f.zone + 1}'s zone, one reach stacker, about one box every ${Math.round(FEED_SECONDS / 60 * 10) / 10} min"><span>${r - l >= 9 ? `yard RS${f.zone + 1}` : ''}</span></div>`;
+      h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name}'s loads wait ~${mins(f.end - f.start)} min for the yard: their boxes come from RS${f.zone + 1}'s zone, one transfer point, about one box every ${Math.round(sim.planTimes.feed / 60 * 10) / 10} min"><span>${r - l >= 9 ? `yard RS${f.zone + 1}` : ''}</span></div>`;
     }
     p.chips.forEach((c, k) => {
       // True times (owner: a 1-box bay drawn 12% wide looked like 20 min and pushed the next bay late). A sliver too

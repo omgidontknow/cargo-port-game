@@ -97,10 +97,8 @@ export class ShipPlanSystem {
     const m = fcMemo.get(this);
     if (m && m.key === key) return;
     const plans = cranePlans(this, null, true);
-    // Interim (owner, 2026-12-19): the long crane is ranked on the split as it stands. Ranked on the expected re-split
-    // the ships go faster but the forecast doesn't know why and reads optimistic (honesty gate fails); the forecast
-    // spec fixes that (BACKLOG #52), then this ranks on `plans`.
-    fcMemo.set(this, { key, plans, order: this.findLong(cranePlans(this)) });
+    // The long crane is ranked on the same forecast the lanes show (FORECAST_SPEC FC10, BACKLOG #52).
+    fcMemo.set(this, { key, plans, order: this.findLong(plans) });
   }
 
   /** Active cranes with work by forecast finish, latest first (ties: lower number); no forecast: by moves left. */

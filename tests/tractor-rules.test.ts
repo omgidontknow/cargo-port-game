@@ -613,28 +613,34 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     expect(lw!.id, 'must fail if the rules used the long crane').not.toBe(s.longCrane()!.id);
   });
 
-  it('one forecast (BACKLOG #51): the sim keeps the forecast; screens reading it change nothing', () => {
-    // Supervisor on, a crane broken down: the forecast includes the supervisor's expected re-split.
-    const go = (view: boolean) => {
-      const s = createSim(scenarioById('breakdown'), 2);
-      let agree = 0, checks = 0;
+  it('one forecast (BACKLOG #51, #52): the long crane follows the lanes; screens reading the forecast change nothing', () => {
+    // Supervisor on: while a crane is joining or down, the forecast includes the supervisor's expected re-split.
+    const go = (id: string, seed: number, view: boolean) => {
+      const s = createSim(scenarioById(id), seed);
+      let agree = 0, checks = 0, differ = 0;
+      const rank = (ps: ReturnType<typeof cranePlans>) => { const f = ps.map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 && Number.isFinite(p.end) ? p.end : -Infinity)); return f.indexOf(Math.max(...f)); };
       while (s.t < 4 * 3600) {
         s.step();
         if (view) forecastPlans(s); // as the lanes do every frame
         if (s.tick % 60 === 0 && s.calls[s.activeCall]?.status === 'working') {
-          // Interim (#52 pending): the long crane is ranked on the split as it stands.
-          const f = cranePlans(s).map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 ? p.end : -Infinity));
-          checks++; if (s.longCrane()?.id === f.indexOf(Math.max(...f))) agree++;
+          const shown = forecastPlans(s);
+          checks++; if (s.longCrane()?.id === rank(shown)) agree++;
+          // Moments where the expected re-split ranks the cranes differently from the split as it stands.
+          if (rank(shown) !== rank(cranePlans(s))) differ++;
           // The lanes read the stored forecast: the same object until its inputs change.
           if (forecastPlans(s) !== forecastPlans(s)) agree = -1e9;
         }
       }
-      return { fp: s.fingerprint(), agree, checks, down: s.splits.length };
+      return { fp: s.fingerprint(), agree, checks, differ };
     };
-    const a = go(false), b = go(true);
-    expect(a.checks).toBeGreaterThan(100);
-    // Up to a minute stale between events (owner: 1-minute recheck kept; measured ≤ ~1% of ticks).
-    expect(a.agree / a.checks).toBeGreaterThanOrEqual(0.95);
+    // Three-crane: STS3 joins at 2 h, so the forecast expects its re-split beforehand.
+    const j = go('three-crane', 1, false);
+    expect(j.checks).toBeGreaterThan(100);
+    expect(j.differ, 'the run must have moments where the two rankings differ').toBeGreaterThan(100);
+    expect(j.agree / j.checks, 'must fail if ranked on the split as it stands').toBeGreaterThanOrEqual(0.99);
+    // A breakdown run: reading the forecast every tick (as a screen does) leaves the sim exactly as it was.
+    const a = go('breakdown', 2, false), b = go('breakdown', 2, true);
+    expect(a.agree / a.checks).toBeGreaterThanOrEqual(0.99);
     expect(b.fp, 'a screen reading the forecast must not change the sim').toBe(a.fp);
   });
 

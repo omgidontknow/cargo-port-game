@@ -13,13 +13,11 @@ import { gantrySeconds, runCost, splitPositions, SplitCrane, SplitPos, SplitResu
 import { MIN_SAVING } from './supervisor';
 
 /**
- * The yard feed limit (BACKLOG #37): a yard zone's reach stacker hands out at most one export box per FEED_SECONDS, so
- * when the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail
- * rework R6.
+ * The yard feed limit (BACKLOG #37): a yard zone hands out one export box per transfer-point cycle (its one transfer
+ * point, taken from the tractor being sent until it leaves with the box: measured, StdTimes.feed, BACKLOG #52), so when
+ * the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail rework R6.
  */
 export const FEED_LIMIT = true;
-/** A reach stacker's standard cycle per export box: dig out, carry, set on a chassis (SIMPLIFIED, A-040: 2 × 55 s manoeuvre, lock/unlock, ~30 s travel and hoist). */
-export const FEED_SECONDS = 150;
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
@@ -147,7 +145,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       st[z]--; it.zone = z;
     }
     // Tractors are sent a few moves ahead, so an idle zone can have about two boxes on their way already.
-    zoneFree[z] = Math.max(zoneFree[z], now - 2 * FEED_SECONDS) + FEED_SECONDS;
+    const F = sim.planTimes.feed;
+    zoneFree[z] = Math.max(zoneFree[z], now - 2 * F) + F;
     return zoneFree[z];
   };
   // Work items per crane, in order (gantry moves come from the rail).
