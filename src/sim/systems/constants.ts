@@ -24,6 +24,13 @@ export const CONVOY = true;
 RAIL_CFG.behind = CONVOY;
 /** Fixed tractors: serve the crane with fewest tractors on its work first. On again in rail rework R6. */
 export const FAIR_FIXED = true;
+/**
+ * Yard rules Q1 option B (BACKLOG #53): a load's transfer point is taken when its tractor reaches the yard queue (the
+ * last place before the yard road where it can wait off the road), not when it is dispatched. The box is still chosen
+ * at dispatch, so the reach stacker digs it out while the tractor drives. If no transfer point of the box's zone is
+ * free there, the tractor waits in a yard queue bay; if those are full too, it goes on round to the holding area.
+ */
+export const TP_ON_ARRIVAL = true;
 export const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 export const Z_CHASSIS = 1.5; // box bottom on a chassis
 export const Z_HATCH_SHIP = 1.0;

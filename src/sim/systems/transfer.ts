@@ -56,7 +56,7 @@ export class TransferSystem {
   dropSlot(this: Sim, t: Tractor): boolean {
     if (t.stand >= 0 && this.layout.net.stands[t.stand].kind === 'yard') return true;
     if (this.yardQueue.includes(t.id)) return true;
-    if (!this.yardQueue.length && this.bookDropStand(t)) return true;
+    if (!this.yardQueue.some((id) => !!this.tractors[id].load) && this.bookDropStand(t)) return true;
     if (this.yardQueue.length >= YARD_QUEUE_CAP) return false;
     const q = this.layout.bufferStands.find((id) => this.standFree(id));
     if (q === undefined) return false;
@@ -68,18 +68,35 @@ export class TransferSystem {
 
   /** The head of the yard queue takes the first transfer point that frees (the queue is served before new pickups). */
   serveYardQueue(this: Sim): void {
-    while (this.yardQueue.length) {
-      const t = this.tractors[this.yardQueue[0]];
+    // Laden tractors (drops) strictly first come, first served; empty ones for a load (TP_ON_ARRIVAL) first come, first
+    // served per zone, each taking a free transfer point of its box's zone. Neither waits behind the other kind.
+    let dropsBlocked = false;
+    const zonesBlocked = new Set<number>();
+    for (let i = 0; i < this.yardQueue.length;) {
+      const t = this.tractors[this.yardQueue[i]];
       // On its way into a buffer bay with space already held ahead: it parks first, then goes on.
-      if (t.leg === 'toQueue' && !this.traffic.canReroute(t.veh)) return;
-      if (!this.bookDropStand(t)) return;
-      this.yardQueue.shift();
-      if (t.leg === 'toQueue' || t.leg === 'inQueue') {
-        const st = this.layout.net.stands[t.stand];
-        if (t.wi >= 0) this.wis[t.wi].to = `TP ${st.name}`;
-        this.routeTo(t, st.link, st.stopS);
-        this.setLeg(t, 'toDrop');
+      const moving = t.leg === 'toQueue' && !this.traffic.canReroute(t.veh);
+      if (t.load || t.wi < 0 || this.wis[t.wi].kind !== 'LOAD') {
+        if (dropsBlocked || moving || !this.bookDropStand(t)) { dropsBlocked = true; i++; continue; }
+        this.yardQueue.splice(i, 1);
+        if (t.leg === 'toQueue' || t.leg === 'inQueue') {
+          const st = this.layout.net.stands[t.stand];
+          if (t.wi >= 0) this.wis[t.wi].to = `TP ${st.name}`;
+          this.routeTo(t, st.link, st.stopS);
+          this.setLeg(t, 'toDrop');
+        }
+        continue;
       }
+      const zone = this.pickupZone(t);
+      const st = zonesBlocked.has(zone) || moving ? -1 : this.zoneTp(zone, this.pickupX(t), true);
+      if (st < 0) { zonesBlocked.add(zone); i++; continue; }
+      this.yardQueue.splice(i, 1);
+      this.leaveStand(t);
+      this.bookStand(t, st);
+      this.loadBooked[st] = this.t;
+      const s = this.layout.net.stands[st];
+      this.routeTo(t, s.link, s.stopS);
+      this.setLeg(t, 'toPickup');
     }
   }
 
@@ -137,6 +154,7 @@ export class TransferSystem {
       case 'toPickup': this.setLeg(t, 'atPickup'); break;
       case 'toDrop': this.setLeg(t, 'atDrop'); break;
       case 'toQueue': this.setLeg(t, 'inQueue'); break;
+      case 'toYard': this.yardArrive(t, false); break; // a safety net: it decides at the yard queue's entry
       case 'toCrane': {
         const cur = this.traffic.currentLink(v);
         if (this.layout.poolStandLinks.has(cur)) {
@@ -164,6 +182,11 @@ export class TransferSystem {
   tractorOf(this: Sim, v: Vehicle): Tractor { return this.tractors[v.id]; }
 
   beforeBox(this: Sim, v: Vehicle, cell: number): boolean {
+    if (v.id < TRUCK_ID0 && cell === this.layout.bufferBox) {
+      const t = this.tractorOf(v);
+      if (t.leg === 'toYard') { this.yardArrive(t, true); return true; }
+      return false;
+    }
     if (cell !== this.layout.firstPoolBox || v.id >= TRUCK_ID0) return false;
     const t = this.tractorOf(v);
     if (t.leg !== 'toCrane' || t.decided === cell) return false;
@@ -203,6 +226,130 @@ export class TransferSystem {
     if (cell === this.layout.releaseBox) {
       if (cr.passedThrough !== wi.order - 1) throw new Error(`release order broken: ${t.name} for ${cr.name} order ${wi.order}, passed ${cr.passedThrough}`);
       cr.passedThrough = wi.order;
+    }
+  }
+
+  // ----- Yard rules Q1 option B (TP_ON_ARRIVAL, BACKLOG #53): a load's transfer point is taken at the yard queue
+
+  /** The zone a load tractor's box is in (its job's box, booked at dispatch). */
+  pickupZone(this: Sim, t: Tractor): number {
+    const c = t.wi >= 0 ? this.containers.get(this.wis[t.wi].container ?? '') : undefined;
+    if (!c) return -1;
+    // While a reach stacker moves it aside (it sat on another box being dug out) it stays in its zone.
+    return c.loc.k === 'yard' ? this.yard.zoneOfBay(c.loc.bay) : this.pickZone[t.id] ?? -1;
+  }
+
+  /** Along-yard position of a load tractor's box (its zone's first transfer point while it is being moved). */
+  pickupX(this: Sim, t: Tractor): number {
+    const c = this.containers.get(this.wis[t.wi].container ?? '');
+    if (c && c.loc.k === 'yard') return this.yard.bayX(c.loc.bay);
+    const z = this.pickupZone(t), s = this.layout.net.stands.find((x) => x.kind === 'yard' && x.zone === z);
+    return s ? s.x : 0;
+  }
+
+  /** Nearest transfer point of a zone to the box's stack (free ones only, or any). */
+  zoneTp(this: Sim, zone: number, bx: number, freeOnly: boolean): number {
+    let best = -1, bd = Infinity;
+    for (const s of this.layout.net.stands) if (s.kind === 'yard' && s.zone === zone && (!freeOnly || this.standFree(s.id)) && Math.abs(s.x - bx) < bd) { bd = Math.abs(s.x - bx); best = s.id; }
+    return best;
+  }
+
+  /** Load tractors heading for a zone that has no transfer point yet (on the way, queued, or in the holding area). */
+  zoneHeading(this: Sim, zone: number): number {
+    let n = 0;
+    for (const t of this.tractors) if (this.yardWaiting(t) && this.pickupZone(t) === zone) n++;
+    return n;
+  }
+
+  /** An empty tractor with a load job and no transfer point yet. */
+  yardWaiting(this: Sim, t: Tractor): boolean {
+    if (t.wi < 0 || t.load || this.wis[t.wi].kind !== 'LOAD') return false;
+    return t.leg === 'toYard' || t.leg === 'toQueue' || t.leg === 'inQueue' || t.leg === 'toPool' || t.leg === 'inPool';
+  }
+
+  /**
+   * The box for a load job, chosen as Y1.3 does, but any of its zone's transfer points counts, free or not: the tractor
+   * takes one when it gets there. The busy term counts the zone's booked stands and the tractors already heading there.
+   */
+  chooseLoadBoxB(this: Sim, wi: WI): { box: string; stand: number; zone: number } | null {
+    let best: { box: string; stand: number; zone: number; score: number } | null = null;
+    const busy = new Map<number, number>();
+    for (const c of this.containers.values()) {
+      if (!this.fitsLoad(c, wi) || c.loc.k !== 'yard') continue;
+      const zone = this.yard.zoneOfBay(c.loc.bay);
+      const bx = this.yard.bayX(c.loc.bay);
+      const st = this.zoneTp(zone, bx, false);
+      if (st < 0) continue;
+      if (!busy.has(zone)) busy.set(zone, this.rsBacklog(zone) + this.zoneHeading(zone));
+      const blockers = this.yard.stacks[c.loc.bay][c.loc.row].length - 1 - c.loc.tier;
+      const score = blockers * 100 + Math.abs(this.layout.net.stands[st].x - bx) + busy.get(zone)! * 30;
+      if (!best || score < best.score || (score === best.score && c.id < best.box)) best = { box: c.id, stand: st, zone, score };
+    }
+    return best ? { box: best.box, stand: best.stand, zone: best.zone } : null;
+  }
+
+  /** Does the tractor's route pass the yard queue's entry (where it decides)? */
+  passesYardQueue(this: Sim, t: Tractor): boolean {
+    const net = this.layout.net, cell = this.layout.bufferBox;
+    return t.veh.route.some((l) => net.links[l].cells.some((c) => c.cell === cell));
+  }
+
+  /** Send an empty load tractor towards its box's zone; it takes a transfer point at the yard queue (yardArrive). */
+  sendToYard(this: Sim, t: Tractor): void {
+    const zone = this.pickupZone(t), bx = this.pickupX(t);
+    this.pickZone[t.id] = zone;
+    this.leaveStand(t);
+    t.decided = -1;
+    this.routeTo(t, this.layout.net.stands[this.zoneTp(zone, bx, false)].link, 0);
+    this.setLeg(t, 'toYard');
+    // Already past the yard queue (on the yard road, just downstream of its zone): decide now.
+    if (!this.passesYardQueue(t)) this.yardArrive(t, false);
+  }
+
+  /**
+   * A load tractor at the yard queue's entry (or deciding where it is): a free transfer point of its box's zone, else a
+   * queue bay, else round to the holding area. It never stops on the road (polish bar: no jams).
+   */
+  yardArrive(this: Sim, t: Tractor, atQueue: boolean): void {
+    const zone = this.pickupZone(t), bx = this.pickupX(t);
+    const st = this.zoneTp(zone, bx, true);
+    // Queued pickups for the same zone go first (first come, first served per zone).
+    const ahead = this.yardQueue.some((id) => { const q = this.tractors[id]; return !q.load && this.pickupZone(q) === zone; });
+    if (st >= 0 && !ahead) {
+      this.leaveStand(t);
+      this.bookStand(t, st);
+      this.loadBooked[st] = this.t;
+      const s = this.layout.net.stands[st];
+      this.routeTo(t, s.link, s.stopS);
+      this.setLeg(t, 'toPickup');
+      return;
+    }
+    const q = atQueue && this.yardQueue.length < YARD_QUEUE_CAP ? this.layout.bufferStands.find((id) => this.standFree(id)) : undefined;
+    if (q !== undefined) {
+      this.leaveStand(t);
+      this.bookStand(t, q);
+      this.yardQueue.push(t.id);
+      const s = this.layout.net.stands[q];
+      this.routeTo(t, s.link, s.stopS);
+      this.setLeg(t, 'toQueue');
+      return;
+    }
+    const p = this.layout.net.stands.find((s) => s.kind === 'pool' && this.standFree(s.id));
+    if (!p) throw new Error('holding area full');
+    this.leaveStand(t);
+    this.bookStand(t, p.id);
+    this.routeTo(t, p.link, p.stopS);
+    this.setLeg(t, 'toPool');
+  }
+
+  /** Load tractors waiting in the holding area: set off again once their zone or the yard queue has room. */
+  relaunchYardWaiters(this: Sim): void {
+    for (const t of this.tractors) {
+      if (t.leg !== 'inPool' || !this.yardWaiting(t)) continue;
+      const zone = this.pickupZone(t);
+      const room = this.yardQueue.length < YARD_QUEUE_CAP && this.layout.bufferStands.some((id) => this.standFree(id));
+      const tp = this.layout.net.stands.some((s) => s.kind === 'yard' && s.zone === zone && this.standFree(s.id));
+      if (room || tp) this.sendToYard(t);
     }
   }
 }

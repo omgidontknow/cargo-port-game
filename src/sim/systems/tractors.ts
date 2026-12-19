@@ -126,6 +126,7 @@ export class TractorSystem {
       if (this.expectedWait(c) > this.driveFromHolding(c)) this.handBack(c);
       this.releaseFront(c);
     }
+    if (this.tpOnArrival) this.relaunchYardWaiters();
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
@@ -135,7 +136,22 @@ export class TractorSystem {
       const giveUp = () => { if (!multi) return true; skip.add(cr.id); return false; };
       const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
-      if (wi.kind === 'LOAD') {
+      if (wi.kind === 'LOAD' && this.tpOnArrival) {
+        // Q1 option B: the box now, its transfer point when the tractor gets to the yard queue.
+        const pick = this.chooseLoadBoxB(wi);
+        if (!pick) { if (giveUp()) break; continue; }
+        const link = this.layout.net.stands[pick.stand].link;
+        let best = free[0], bd = Infinity;
+        for (const t of free) { const d = t.stand >= 0 && this.layout.net.stands[t.stand].zone === pick.zone && this.layout.net.stands[t.stand].kind === 'yard' ? 0 : this.routeDistance(t, link); if (d < bd) { bd = d; best = t; } }
+        const box = this.containers.get(pick.box)!;
+        box.boundWi = wi.id;
+        wi.container = pick.box;
+        wi.from = this.yard.pos((box.loc as { bay: number }).bay, (box.loc as { row: number }).row, (box.loc as { tier: number }).tier);
+        this.assign(best, wi);
+        const here = best.stand >= 0 ? this.layout.net.stands[best.stand] : null;
+        if (here && here.kind === 'yard' && here.zone === pick.zone && best.leg !== 'inPool') { this.loadBooked[here.id] = this.t; this.setLeg(best, 'atPickup'); }
+        else this.sendToYard(best);
+      } else if (wi.kind === 'LOAD') {
         const pick = this.chooseLoadBox(wi);
         if (!pick) { if (giveUp()) break; continue; }
         let best = free[0], bd = Infinity;

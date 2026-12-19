@@ -630,7 +630,7 @@ window.addEventListener('pagehide', doAutosave);
 
 // ---- side panel (TOS-style)
 function hhmmss(t: number): string { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
-const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)', toQueue: 'yard queue', inQueue: 'yard queue (first)' };
+const LEG: Record<string, string> = { idle: 'idle', toPool: '→ pool', inPool: 'parked', toPickup: '→ pick up', toYard: '→ yard (pick up)', atPickup: 'at TP (loading)', toCrane: '→ crane', atCrane: 'under crane', toDrop: '→ yard', atDrop: 'at TP (unloading)', toQueue: 'yard queue', inQueue: 'yard queue (first)' };
 
 /**
  * Text in the UI is always selectable (owner rule). Panels re-render often, so a part is not redrawn while the

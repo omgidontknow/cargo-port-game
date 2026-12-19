@@ -67,7 +67,8 @@ function events(sim: Sim, a: Snap): Ev[] {
       else if (p.leg === 'toCrane' && t.leg === 'inPool' && sim.layout.poolStandLinks.has(p.link)) evs.push({ kind: 'handback', t: i, crane: w.crane, wi: w });
     }
     // TR13: kept its job, left the crane's lane for a holding space.
-    if (t.wi >= 0 && t.wi === p.wi && p.stand !== t.stand && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'pool' && p.link === sim.cranes[sim.wis[t.wi].crane].lane)
+    // A load tractor still empty (TP_ON_ARRIVAL: sent round to holding on its way to the yard) is not a park.
+    if (t.wi >= 0 && !!t.load && t.wi === p.wi && p.stand !== t.stand && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'pool' && p.link === sim.cranes[sim.wis[t.wi].crane].lane)
       evs.push({ kind: 'park', t: i, crane: sim.wis[t.wi].crane, wi: sim.wis[t.wi] });
     if (t.wi >= 0 && t.wi !== p.wi) {
       const w = sim.wis[t.wi];
@@ -163,7 +164,9 @@ const CHECKS: Record<string, Check> = {
       const pool = freeBoth.filter((f) => a.mode !== 'fixed' || !a.multi || f.fixedTo === e.crane);
       let target: number, d0: (x: typeof t) => number;
       if (e.wi.kind === 'LOAD') {
-        const stand = t.stand, link = sim.layout.net.stands[stand].link;
+        // TP_ON_ARRIVAL (yard rules Q1 option B): no transfer point at dispatch; the target is the zone's nearest one to the box.
+        const stand = sim.tpOnArrival && (t.stand < 0 || sim.layout.net.stands[t.stand].kind !== 'yard') ? call<number>('zoneTp', sim, call<number>('pickupZone', sim, t), call<number>('pickupX', sim, t), false) : t.stand;
+        const link = sim.layout.net.stands[stand].link;
         target = link; d0 = (x) => (x.id === t.id ? (a.tr[e.t].stand === stand ? 0 : call<number>('routeDistance', sim, x, link)) : x.stand === stand ? 0 : call<number>('routeDistance', sim, x, link));
       } else { target = sim.cranes[e.crane].lane; d0 = (x) => call<number>('routeDistance', sim, x, target); }
       const mine = d0(t);
@@ -288,12 +291,12 @@ const seen = (k: string) => allReal().reduce((n, o) => n + (o.seen[k] ?? 0), 0);
 function holds(rule: string): void {
   for (const o of allReal()) {
     expect(o.error, `${o.sim.scenario.id}: ${o.error}`).toBeNull();
-    expect(o.v.filter((x) => x.startsWith(rule))).toEqual([]);
+    expect(o.v.filter((x) => x.startsWith(rule + ' '))).toEqual([]);
   }
 }
 /** A sabotaged run must be caught by the rule's watcher (or stop on the sim's own guard, named). */
 function caught(o: Out, rule: string, guard?: RegExp): void {
-  const hit = o.v.some((x) => x.startsWith(rule)) || (!!guard && !!o.error && guard.test(o.error));
+  const hit = o.v.some((x) => x.startsWith(rule + ' ')) || (!!guard && !!o.error && guard.test(o.error));
   expect(hit, `${rule} not caught: ${o.v.slice(0, 3).join(' | ')} ${o.error ?? ''}`).toBe(true);
 }
 
@@ -396,6 +399,13 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     const takeAllTPs = (s: Sim) => { for (const st of s.layout.net.stands) if (st.kind === 'yard' && st.bookedBy === -1) st.bookedBy = 9999; };
     const first = atLoad(null);
     expect(first.load).toBe(true); // a dispatch that hands out a load, with transfer points free
+    if (createSim(scenarioById('crowded-rail'), 7).tpOnArrival) {
+      // Yard rules Q1 option B: the transfer point is taken at the yard queue, so busy ones don't hold the load back.
+      expect(atLoad(first.n, takeAllTPs)).toEqual({ n: first.n, load: true });
+      // Still no load without a fitting box (must fail if the box check were skipped).
+      expect(atLoad(first.n, (s) => sabotage(s, 'fitsLoad', () => () => false))).toEqual({ n: first.n, load: false });
+      return;
+    }
     // Same moment, every transfer point taken: no load is handed out (that crane is passed over until one frees).
     expect(atLoad(first.n, takeAllTPs)).toEqual({ n: first.n, load: false });
     // Must fail: a yard that ignores busy transfer points hands out the load (or double-books a stand).
@@ -566,15 +576,15 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       const cr = s.cranes[s.wis[f!.wi].crane];
       s.dispatch({ type: 'DEV_BREAK', crane: cr.id, minutes: 90 });
       let parkedWi = -1, firstAfter = -1, errs: string[] = [];
-      const atCr = new Set<number>();
+      const atCr = new Map<number, number>(); // tractor → the job it was at the crane with
       const end = s.t + 4 * 3600;
       while (s.t < end && !errs.length) {
         const done = new Set(s.wis.filter((x) => x.crane === cr.id && x.status === 'DONE').map((x) => x.id));
         s.step();
         errs = checkInvariants(s);
         // A tractor that was loaded at this crane, back in the holding area with its box while the crane is down.
-        for (const t of s.tractors) if (t.leg === 'atCrane' && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id) atCr.add(t.id);
-        const p = s.tractors.find((t) => cr.downUntil >= 0 && atCr.has(t.id) && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id && s.wis[t.wi].kind === 'LOAD' && isPool(t) && t.waitReason === 'waiting for its turn at the crane');
+        for (const t of s.tractors) if (t.leg === 'atCrane' && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id) atCr.set(t.id, t.wi);
+        const p = s.tractors.find((t) => cr.downUntil >= 0 && atCr.get(t.id) === t.wi && t.load !== null && t.wi >= 0 && s.wis[t.wi].crane === cr.id && s.wis[t.wi].kind === 'LOAD' && isPool(t) && t.waitReason === 'waiting for its turn at the crane');
         if (parkedWi < 0 && p) parkedWi = p.wi;
         if (firstAfter < 0 && cr.downUntil < 0 && parkedWi >= 0) {
           const now = s.wis.find((x) => x.crane === cr.id && x.status === 'DONE' && !done.has(x.id));

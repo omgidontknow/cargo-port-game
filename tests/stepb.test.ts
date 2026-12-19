@@ -108,14 +108,15 @@ describe('Step B: berth supervisor, forecast, your split', () => {
     // Measured: the time a yard transfer point is taken per export box, from the tractor being sent to it until it has left.
     const sim = createSim(scenarioById('three-crane'), 3);
     const stands = sim.layout.net.stands.filter((x) => x.kind === 'yard');
-    const since = stands.map(() => -1), seen: number[] = [];
+    const since = stands.map(() => -1), by = stands.map(() => -1), seen: number[] = [];
     while (sim.t < 4.5 * 3600) {
       sim.step();
       stands.forEach((st, i) => {
         const tr = st.bookedBy >= 0 ? sim.tractors.find((t) => t.id === st.bookedBy) : undefined;
         const load = !!tr && tr.wi >= 0 && sim.wis[tr.wi].kind === 'LOAD';
-        if (since[i] < 0 && load) since[i] = sim.t;
-        if (since[i] >= 0 && st.bookedBy === -1) { seen.push(sim.t - since[i]); since[i] = -1; }
+        if (since[i] < 0 && load) { since[i] = sim.t; by[i] = tr!.id; }
+        // Counted when the tractor leaves with its box (not one that only sat there and left empty for another zone).
+        if (since[i] >= 0 && st.bookedBy === -1) { if (sim.tractors[by[i]].load) seen.push(sim.t - since[i]); since[i] = -1; }
       });
     }
     expect(seen.length).toBeGreaterThan(50);

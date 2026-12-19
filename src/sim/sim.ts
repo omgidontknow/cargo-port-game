@@ -14,7 +14,7 @@ import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
 import { Radio } from './radio';
 import { canWork, type RailMove, type RailOrder } from './quay/rail';
-import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, RAIL_MAX, distribute } from './systems/constants';
+import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, RAIL_MAX, distribute, TP_ON_ARRIVAL } from './systems/constants';
 import { ShipPlanSystem } from './systems/shipPlan';
 import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
@@ -612,6 +612,10 @@ export class Sim {
   held: { since: number; crane: number; queued: number }[] = [];
   /** Per yard stand taken for a load pickup: when its tractor was sent (for StdTimes.observeFeed, BACKLOG #52). */
   loadBooked: Record<number, number> = {};
+  /** Yard rules Q1 option B (TP_ON_ARRIVAL); a field so tests can compare both on the same seeds. */
+  tpOnArrival = TP_ON_ARRIVAL;
+  /** Per tractor: the zone of its load's box, set when it is sent (TP_ON_ARRIVAL; the box may be moved aside in its zone). */
+  pickZone: Record<number, number> = {};
   tripAvg: number[] = [];
   cycleAvg: number[] = [];
 

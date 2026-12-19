@@ -76,7 +76,7 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
       const t = sim.tractors.find((x) => x.id === p.id);
       if (!t) return null;
       const LEG: Record<string, string> = {
-        idle: 'idle', toPool: 'going to the holding area', inPool: 'waiting for work', toPickup: 'going to collect a box', atPickup: 'collecting a box',
+        idle: 'idle', toPool: 'going to the holding area', inPool: 'waiting for work', toPickup: 'going to collect a box', toYard: 'going to the yard to collect a box (transfer point not yet taken)', atPickup: 'collecting a box',
         toCrane: 'driving to the ship crane', atCrane: 'under the ship crane', toDrop: 'taking a box to the yard', atDrop: 'dropping at the yard', toQueue: 'going to the yard queue (no transfer point free yet)', inQueue: 'parked in the yard queue, waiting for a free transfer point',
       };
       return `<b>Terminal tractor ${t.name}</b><div class="dim">Moves boxes between the ship and the yard</div>

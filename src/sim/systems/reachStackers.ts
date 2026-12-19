@@ -93,6 +93,16 @@ export class ReachStackerSystem {
         } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
       }
     }
+    // Digging ahead for load tractors with no transfer point yet (TP_ON_ARRIVAL): the box is theirs, so dig it out.
+    if (this.tpOnArrival) for (const t of this.tractors) {
+      if (!this.yardWaiting(t) || this.pickupZone(t) !== r.zone) continue;
+      const w = this.wis[t.wi], box = this.containers.get(w.container ?? '');
+      if (!box || box.loc.k !== 'yard') continue;
+      const loc = box.loc, stack = this.yard.stacks[loc.bay][loc.row];
+      if (stack.length - 1 <= loc.tier) continue;
+      const top = this.containers.get(stack[stack.length - 1])!;
+      cands.push({ key: w.order - this.cranes[w.crane].releasedThrough, o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top) }) });
+    }
     if (!cands.length) return null;
     let best = cands[0];
     for (const c of cands) if (c.key < best.key) best = c;
