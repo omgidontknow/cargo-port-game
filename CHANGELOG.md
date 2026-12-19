@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- With no favourite set, pooled tractors now favour the crane that finishes last among those not broken down, and with fixed tractors a finished crane's tractors go to that crane. Before, a long repair made the broken crane the long crane, so the favour did nothing and spare tractors went to the broken crane (BACKLOG #50).
 - The long crane is now the crane with the latest forecast finish (the "done ~hh:mm" on the crane lanes), not the one with most moves left: it counts gantry moves, hatch covers, rail waits, the yard and breakdowns. Pooled tractors favour it and, with fixed tractors, a finished crane's tractors go to it (BACKLOG #46).
 - Fixed: during a long crane repair, a loaded tractor at the front of the crane's queue no longer blocks every tractor behind it. It drives on round to the holding area with its box and job, the empty ones are freed for other cranes, and it goes back first after the repair (tractor rule TR13, BACKLOG #45).
 - Codex: new entry for EDI (electronic data interchange). The COARRI and CODECO hovers now say what EDI is.

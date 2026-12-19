@@ -34,11 +34,11 @@
 - **Long crane**: the working crane with the latest forecast finish on this ship (the current split's forecast), which sets the ship's finish. *REAL* (changed 2026-12-19, BACKLOG #46; was most moves left). Worked out again when the forecast's inputs change and at least every minute. It is exact, not damped: whether a rule using it needs a margin is decided per rule (BACKLOG #49).
 - **Pooled:**
   - (a) The crane with the lowest score is served: tractors it holds ÷ its weight. A tie goes to the lower crane number.
-  - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or the long crane if the player picked none. Weight 1 for the others. *INVENTED* (A-035).
+  - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or, if the player picked none, the **longest working crane**: of the cranes on the quay with work and not broken down, the one with the latest forecast finish (*changed 2026-12-19, BACKLOG #50*: the long crane itself may be broken down). Weight 1 for the others. *INVENTED* (A-035).
   - (c) A crane already holding need + 1 goes after every crane that doesn't (a soft limit; TR4's cap, need + 2, is the hard one).
 - **Fixed:**
   - (a) Each crane has a number of tractors: the player's numbers if set, otherwise all tractors split evenly between the cranes with work.
-  - (b) A crane with no work left gives its number to the long crane.
+  - (b) A crane with no work left gives its number to the longest working crane (as in pooled (b); *changed 2026-12-19, BACKLOG #50*).
   - (b2) *Added 2026-12-18 (a test failed: CI soak, fixed tractors 5/5/1 with 10 tractors left STS3 none and the ship stalled).* If the numbers add up to more than the fleet, the biggest is cut by one until they fit (the lower crane number on a tie). Every crane with work keeps at least one while another has two or more.
   - (c) A tractor with no job moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*

@@ -389,7 +389,7 @@ export class TractorSystem {
     // crane with fewest tractors on its work (the one about to stand idle), not always the lowest-numbered one, which
     // starved the end crane when one transfer point served all the remaining loads (soak, honesty gate 2026-12-16).
     if (this.tractorMode === 'fixed') return FAIR_FIXED ? cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a)) : cands[0];
-    const fav = this.favour >= 0 ? this.favour : this.longCrane()?.id ?? -1;
+    const fav = this.favour >= 0 ? this.favour : this.longestWorking()?.id ?? -1;
     let best: Crane | null = null, bs = Infinity;
     for (const c of cands) {
       const h = this.holding(c);
@@ -411,7 +411,7 @@ export class TractorSystem {
     const n = this.tractors.length;
     if (this.fixedPlan) {
       this.fixedPlan.forEach((g, i) => { want[i] = Math.max(0, g); });
-      const long = this.longCrane();
+      const long = this.longestWorking();
       this.cranes.forEach((c, i) => { if (want[i] && !working.includes(c) && long && working.includes(long)) { want[long.id] += want[i]; want[i] = 0; } });
     } else {
       const d = distribute(n, working.length);

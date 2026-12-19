@@ -329,7 +329,7 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       sabotage(s, 'tractorCap', () => () => 99);
       sabotage(s, 'craneTakesTractors', () => () => true);
       sabotage(s, 'nextUnassigned', () => () => ({ id: 0 }));
-      sabotage(s, 'longCrane', () => () => s.cranes[opt.long ?? 2]);
+      sabotage(s, 'longestWorking', () => () => s.cranes[opt.long ?? 2]);
       s.favour = opt.favour ?? -1; s.tractorMode = opt.mode ?? 'pooled';
       return (s.pickCrane(new Set()) as { id: number } | null)?.id;
     };
@@ -366,7 +366,7 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     const h = { counts: [] as number[] };
     h.counts = fixedCounts([4, 3, 3], (f) => {
       sabotage(f, 'nextUnassigned', (orig) => (c: unknown) => ((c as { id: number }).id === 0 ? null : orig(c)));
-      sabotage(f, 'longCrane', () => () => f.cranes[2]);
+      sabotage(f, 'longestWorking', () => () => f.cranes[2]);
     });
     expect(h.counts).toEqual([0, 3, 7]); // STS1 has no tractor work: its share goes to the long crane
   });
@@ -586,7 +586,7 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     expect(park(true).parked, 'must fail: without the rule it waits at the crane').toBe(false);
   });
 
-  it('long crane: the working crane with the latest forecast finish, not the most moves left (BACKLOG #46)', () => {
+  it('long crane: the latest forecast finish (BACKLOG #46); the rules use the latest that is not broken down (#50)', () => {
     const s = createSim(scenarioById('three-crane'), 1);
     s.run(1800);
     const ends = () => cranePlans(s).map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 ? p.end : -Infinity));
@@ -601,6 +601,11 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     expect(s.longCrane()!.id, 'must fail with moves left: it has the fewest').toBe(few.id);
     const most = s.cranes.filter((c) => c.active).reduce((a, c) => (s.movesLeft(c) > s.movesLeft(a) ? c : a));
     expect(most.id).not.toBe(few.id);
+    // The tractor rules (#50) use the latest finish among cranes not broken down: never the broken long crane.
+    const e = ends(); e[few.id] = -Infinity;
+    const lw = s.longestWorking();
+    expect(lw!.id).toBe(e.indexOf(Math.max(...e)));
+    expect(lw!.id, 'must fail if the rules used the long crane').not.toBe(s.longCrane()!.id);
   });
 
   it('scope: with one crane there is no cap, no release limit and no hand-backs', () => {

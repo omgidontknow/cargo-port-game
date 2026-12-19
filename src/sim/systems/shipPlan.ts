@@ -8,7 +8,7 @@ import { V, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
 import type { Sim, Crane } from '../sim';
 
 /** The long crane, worked out again only when its inputs change (read-only cache per sim; saves and replays untouched). */
-const longMemo = new WeakMap<Sim, { key: string; id: number }>();
+const longMemo = new WeakMap<Sim, { key: string; order: number[] }>();
 
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
@@ -55,10 +55,23 @@ export class ShipPlanSystem {
    * Ties go to the lower number. No ship working, or no finish known: the crane with most moves left, as before.
    */
   longCrane(this: Sim): Crane | null {
-    const m = longMemo.get(this);
-    if (m) return m.id >= 0 ? this.cranes[m.id] : null;
-    const id = this.findLong();
+    const id = this.longOrder()[0] ?? -1;
     return id >= 0 ? this.cranes[id] : null;
+  }
+
+  /**
+   * For the tractor rules (BACKLOG #50, owner 2026-12-19): of the cranes that can take tractors (on the quay, with
+   * work, not broken down), the one with the latest forecast finish. The long crane itself stays exact (it may be the
+   * broken one); a short wait on the rail doesn't count, so the choice doesn't flicker with every rail turn.
+   */
+  longestWorking(this: Sim): Crane | null {
+    for (const id of this.longOrder()) { const c = this.cranes[id]; if (c.active && c.downUntil < 0 && this.movesLeft(c) > 0) return c; }
+    return null;
+  }
+
+  /** Cranes with work, latest forecast finish first (see longCrane); the stored order once the sim has worked it out. */
+  longOrder(this: Sim): number[] {
+    return longMemo.get(this)?.order ?? this.findLong();
   }
 
   /**
@@ -69,22 +82,22 @@ export class ShipPlanSystem {
     const key = this.longKey();
     const m = longMemo.get(this);
     if (m && m.key === key) return;
-    longMemo.set(this, { key, id: this.findLong() });
+    longMemo.set(this, { key, order: this.findLong() });
   }
 
-  findLong(this: Sim): number {
-    let best: Crane | null = null;
+  /** Active cranes with work by forecast finish, latest first (ties: lower number); no forecast: by moves left. */
+  findLong(this: Sim): number[] {
+    const live = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0);
     const call = this.calls[this.activeCall];
-    if (call && call.status === 'working') {
-      let end = -Infinity;
-      for (const p of cranePlans(this)) {
-        const cr = this.cranes[p.crane];
-        if (!cr.active || this.movesLeft(cr) === 0 || !Number.isFinite(p.end)) continue;
-        if (p.end > end + 1e-6) { end = p.end; best = cr; }
-      }
+    const end = this.cranes.map(() => -Infinity);
+    if (call && call.status === 'working') for (const p of cranePlans(this)) if (Number.isFinite(p.end)) end[p.crane] = p.end;
+    const withEnd = live.filter((c) => Number.isFinite(end[c.id]));
+    if (withEnd.length) {
+      const rest = live.filter((c) => !Number.isFinite(end[c.id])).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
+      return [...withEnd.sort((a, b) => end[b.id] - end[a.id] || a.id - b.id), ...rest].map((c) => c.id);
     }
-    if (!best) for (const cr of this.cranes) if (cr.active && (!best || this.movesLeft(cr) > this.movesLeft(best))) best = cr;
-    return best ? best.id : -1;
+    const act = this.cranes.filter((c) => c.active).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
+    return act.map((c) => c.id);
   }
 
   /** What the long crane depends on (see longCrane). */
