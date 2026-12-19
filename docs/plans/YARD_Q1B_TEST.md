@@ -71,3 +71,32 @@ Not the cause: zone balance. Raising the per-zone busy penalty in the box choice
 | uneven-ship | 297.1 | 274.2 | 274.0 |
 
 Left over: Feeder 700 +3 min (about 1%), from the RS serving discharge drops and earlier loads first while a load waits. The forecast test (FC4) now checks that a slower feed pushes the finish back, 3 h in. Under B a faster feed often changes nothing, because the feed is no longer the limit.
+
+## "Get a box" (built 2026-12-19, owner's proposal; `GET_A_BOX`, on top of B)
+A load job still goes out in the crane's order (TR1), but with **no box**. The tractor gets its box and TP together when it reaches the yard queue's entry, using main's box scoring (Y1.3) over the free TPs. A tractor already at a TP is given a box right there; one already past the queue entry chooses only among the TPs ahead of it. Rebox isn't needed.
+- **Count:** tractors are sent for a kind of box (call, weight class, size) only while there are more such boxes in the yard, not yet bound, than tractors already sent for that kind. This matters because export boxes keep arriving during the ship: the yard is short of a kind for 3–49 min per 10 h, depending on the scenario.
+- **Who gets a free TP:** the waiting load tractor (queued or in holding) whose crane needs it soonest (job order − released, as the reach stacker ranks clients); on a tie, the one waiting longest. One that can't be served keeps every zone holding a box for it from those behind it. The queue is a place to wait, not the order of service.
+  - Found while testing: served in arrival order, the last boxes of a kind (all behind one zone's single TP) went to later jobs. STS1's next load drove round to holding for 68 min while STS1 waited.
+  - Ties broken by tractor number let one crane's next load lose to another's for 28 min (backlog #58: same pattern latent on main).
+- **No proactive digging** (owner: those jobs take time and would hit the schedules).
+
+Ship minutes, seeds 1–8, 0 invariant errors (stuck, overlap, deadlock) in all 168 runs:
+
+| | A (main) | B + rebox | get a box | crane waiting for tractors, A → get a box (min) | laps per ship |
+|---|---|---|---|---|---|
+| default | 236.0 | 236.7 | 235.8 | 33 → 33 | 0 |
+| feeder700 | 370.9 | 374.0 | **365.3** | 51 → 46 | 0 |
+| starved | 325.5 | 326.1 | 326.1 | 123 → 123 | 0 |
+| three-crane | 287.2 | 259.0 | **252.1** | 181 → 93 | 6.3 |
+| crowded-rail | 210.1 | 178.7 | **170.1** | 227 → 117 | 4.0 |
+| breakdown | 295.1 | 266.4 | **256.2** | 272 → 143 | 14.0 |
+| uneven-ship | 297.1 | 274.0 | **266.8** | 176 → 109 | 4.5 |
+
+Tractor time queued on the road falls too (three-crane 47 → 21 tractor-min per ship).
+
+Open:
+- Longest wait for a box is still 10–46 min in a few runs. These are mostly the end of a ship, when the remaining boxes of a kind sit behind one zone's single TP, or a breakdown. That's a limit of the box mix in the yard, not of the rule.
+- Laps round the loop when the queue is full stay (up to 14 per ship in a breakdown).
+- Rules to sign off: TR3 (a load waits for an unclaimed fitting box, not a TP), TR5 (load target is the yard queue entry), and the yard queue's service order (urgency, not arrival).
+
+**Honesty gate with "get a box": FAILS.** Median miss 7.5 min (limit 7) and mean +4.5 min (limit ±4); 91% within 15 min, 96% inside the ±. By scenario: breakdown median 9.8, mean +5.5; Feeder 700 mean +8.1. The forecast is now pessimistic: ships finish sooner than it expects. The measured TP time per box went *up* slightly (three-crane 268 → 296 s), so the forecast's per-TP feed model no longer matches how the yard behaves. That needs working out before this could merge.

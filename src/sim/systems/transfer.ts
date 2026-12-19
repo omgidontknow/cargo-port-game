@@ -68,6 +68,7 @@ export class TransferSystem {
 
   /** The head of the yard queue takes the first transfer point that frees (the queue is served before new pickups). */
   serveYardQueue(this: Sim): void {
+    if (this.tpOnArrival && this.getABox) this.allocateBoxless();
     // Laden tractors (drops) strictly first come, first served; empty ones for a load (TP_ON_ARRIVAL) first come, first
     // served per zone, each taking a free transfer point of its box's zone. Neither waits behind the other kind.
     let dropsBlocked = false;
@@ -87,6 +88,7 @@ export class TransferSystem {
         }
         continue;
       }
+      if (this.boxless(t)) { i++; continue; } // GET_A_BOX: allocateBoxless serves these
       const zone = this.pickupZone(t);
       const st = zonesBlocked.has(zone) || moving ? -1 : this.zoneTp(zone, this.pickupX(t), true);
       if (st < 0) { zonesBlocked.add(zone); i++; continue; }
@@ -289,6 +291,103 @@ export class TransferSystem {
     return best ? { box: best.box, stand: best.stand, zone: best.zone } : null;
   }
 
+  /** GET_A_BOX: a load tractor with no box yet. */
+  boxless(this: Sim, t: Tractor): boolean { return this.yardWaiting(t) && this.wis[t.wi].container === null; }
+
+  /** GET_A_BOX: fitting boxes in the yard not yet bound, less the tractors already sent for that kind of box. */
+  boxesUnclaimed(this: Sim, wi: WI): number {
+    let n = 0;
+    for (const c of this.containers.values()) if (this.fitsLoad(c, wi)) n++;
+    const size = this.calls[wi.call].bays[wi.bay].size;
+    for (const t of this.tractors) {
+      if (!this.boxless(t)) continue;
+      const w = this.wis[t.wi];
+      if (w.call === wi.call && w.category === wi.category && this.calls[w.call].bays[w.bay].size === size) n--;
+    }
+    return n;
+  }
+
+  /** GET_A_BOX: the best transfer point and fitting box together, among the given free stands (Y1.3's scoring). */
+  chooseTpBox(this: Sim, wi: WI, stands: number[]): { box: string; stand: number } | null {
+    let best: { box: string; stand: number; score: number } | null = null;
+    const net = this.layout.net;
+    for (const c of this.containers.values()) {
+      if (!this.fitsLoad(c, wi)) continue;
+      const l = c.loc as { bay: number; row: number; tier: number };
+      const zone = this.yard.zoneOfBay(l.bay), bx = this.yard.bayX(l.bay);
+      const blockers = this.yard.stacks[l.bay][l.row].length - 1 - l.tier;
+      for (const id of stands) {
+        const st = net.stands[id];
+        if (st.zone !== zone) continue;
+        const score = blockers * 100 + Math.abs(st.x - bx) + this.rsBacklog(zone) * 30;
+        if (!best || score < best.score || (score === best.score && (c.id < best.box || (c.id === best.box && id < best.stand)))) best = { box: c.id, stand: id, score };
+      }
+    }
+    return best ? { box: best.box, stand: best.stand } : null;
+  }
+
+  /** GET_A_BOX: free transfer points this tractor can reach without going round the loop (all of them at the queue). */
+  reachableTps(this: Sim, t: Tractor, atQueue: boolean): number[] {
+    const net = this.layout.net, cell = this.layout.bufferBox, cur = this.traffic.currentLink(t.veh);
+    return net.stands.filter((s) => s.kind === 'yard' && this.standFree(s.id) && (atQueue || (() => {
+      if (cur === s.link) return true;
+      const p = net.pathTo(net.links[cur].to, s.link);
+      return !!p && !p.some((l) => net.links[l].cells.some((c) => c.cell === cell));
+    })())).map((s) => s.id);
+  }
+
+  /** How soon the tractor's crane needs its job (lower: sooner), as the reach stacker ranks clients. */
+  urgency(this: Sim, t: Tractor): number { const w = this.wis[t.wi]; return w.order - this.cranes[w.crane].releasedThrough; }
+
+  /**
+   * GET_A_BOX: free transfer points go to the boxless load tractors their cranes need soonest, queued or in holding. One
+   * that can't be served keeps every zone holding a box for it from those behind it (so the crane's next box is never
+   * overtaken by a later one: the queue is a place to wait, not the order of service).
+   */
+  allocateBoxless(this: Sim): void {
+    const waiting = this.tractors.filter((t) => this.boxless(t) && (t.leg === 'inQueue' || t.leg === 'inPool' || (t.leg === 'toQueue' && this.traffic.canReroute(t.veh))))
+      .sort((a, b) => this.urgency(a) - this.urgency(b) || (this.yardSince[a.id] ?? 0) - (this.yardSince[b.id] ?? 0) || a.id - b.id);
+    const blocked = new Set<number>();
+    for (const t of waiting) {
+      const w = this.wis[t.wi];
+      const free = this.layout.net.stands.filter((s) => s.kind === 'yard' && this.standFree(s.id) && !blocked.has(s.zone!)).map((s) => s.id);
+      const opt = this.chooseTpBox(w, free);
+      if (!opt) { for (const c of this.containers.values()) if (this.fitsLoad(c, w)) blocked.add(this.yard.zoneOfBay((c.loc as { bay: number }).bay)); continue; }
+      const qi = this.yardQueue.indexOf(t.id);
+      if (qi >= 0) this.yardQueue.splice(qi, 1);
+      this.takeTpBox(t, opt);
+    }
+  }
+
+  /** GET_A_BOX: book the transfer point, bind the box, go. */
+  takeTpBox(this: Sim, t: Tractor, opt: { box: string; stand: number }): void {
+    this.leaveStand(t);
+    this.bookStand(t, opt.stand);
+    this.loadBooked[opt.stand] = this.t;
+    this.bindBox(t, opt.box);
+    delete this.yardSince[t.id];
+    const s = this.layout.net.stands[opt.stand];
+    t.decided = -1;
+    this.routeTo(t, s.link, s.stopS);
+    this.setLeg(t, 'toPickup');
+  }
+
+  /** A more urgent boxless load tractor (queued or in holding) has a box in this zone: leave its transfer points to it. */
+  zoneOwed(this: Sim, t: Tractor, zone: number): boolean {
+    const u = this.urgency(t);
+    const since = this.yardSince[t.id] ?? this.t;
+    return this.tractors.some((o) => o !== t && this.boxless(o) && o.leg !== 'toYard' && (this.urgency(o) < u || (this.urgency(o) === u && (this.yardSince[o.id] ?? 0) < since))
+      && [...this.containers.values()].some((c) => this.fitsLoad(c, this.wis[o.wi]) && this.yard.zoneOfBay((c.loc as { bay: number }).bay) === zone));
+  }
+
+  /** GET_A_BOX: bind the chosen box to the tractor's job. */
+  bindBox(this: Sim, t: Tractor, id: string): void {
+    const w = this.wis[t.wi], box = this.containers.get(id)!, l = box.loc as { bay: number; row: number; tier: number };
+    box.boundWi = w.id;
+    w.container = id;
+    w.from = this.yard.pos(l.bay, l.row, l.tier);
+  }
+
   /**
    * TP_ON_ARRIVAL: the tractor has just taken transfer point `st`. Its box was chosen at dispatch for the zone's nearest TP;
    * if a fitting box in the same zone suits this TP better, swap to it (the RS carries less). Not once the box is moving.
@@ -325,6 +424,17 @@ export class TransferSystem {
 
   /** Send an empty load tractor towards its box's zone; it takes a transfer point at the yard queue (yardArrive). */
   sendToYard(this: Sim, t: Tractor): void {
+    if (this.boxless(t) || (t.wi >= 0 && this.getABox && this.wis[t.wi].container === null)) {
+      // GET_A_BOX: head for the yard (the last transfer point, so the route passes the queue's entry) and decide there.
+      this.yardSince[t.id] ??= this.t;
+      this.leaveStand(t);
+      t.decided = -1;
+      const tps = this.layout.net.stands.filter((s) => s.kind === 'yard');
+      this.routeTo(t, tps[tps.length - 1].link, 0);
+      this.setLeg(t, 'toYard');
+      if (!this.passesYardQueue(t)) this.yardArrive(t, false);
+      return;
+    }
     const zone = this.pickupZone(t), bx = this.pickupX(t);
     this.pickZone[t.id] = zone;
     this.leaveStand(t);
@@ -340,6 +450,12 @@ export class TransferSystem {
    * queue bay, else round to the holding area. It never stops on the road (polish bar: no jams).
    */
   yardArrive(this: Sim, t: Tractor, atQueue: boolean): void {
+    if (this.boxless(t)) {
+      // GET_A_BOX: box and transfer point together, unless one its crane (or another) needs sooner is owed that zone.
+      const tps = this.reachableTps(t, atQueue).filter((id) => !this.zoneOwed(t, this.layout.net.stands[id].zone!));
+      const opt = this.chooseTpBox(this.wis[t.wi], tps);
+      if (opt) { this.takeTpBox(t, opt); return; }
+    } else {
     const zone = this.pickupZone(t), bx = this.pickupX(t);
     const st = this.zoneTp(zone, bx, true);
     // Queued pickups for the same zone go first (first come, first served per zone).
@@ -353,6 +469,7 @@ export class TransferSystem {
       this.routeTo(t, s.link, s.stopS);
       this.setLeg(t, 'toPickup');
       return;
+    }
     }
     const q = atQueue && this.yardQueue.length < YARD_QUEUE_CAP ? this.layout.bufferStands.find((id) => this.standFree(id)) : undefined;
     if (q !== undefined) {
@@ -376,6 +493,11 @@ export class TransferSystem {
   relaunchYardWaiters(this: Sim): void {
     for (const t of this.tractors) {
       if (t.leg !== 'inPool' || !this.yardWaiting(t)) continue;
+      if (this.boxless(t)) {
+        const room = this.yardQueue.length < YARD_QUEUE_CAP && this.layout.bufferStands.some((id) => this.standFree(id));
+        if (room) this.sendToYard(t); // a free transfer point is handed out by allocateBoxless, holding included
+        continue;
+      }
       const zone = this.pickupZone(t);
       const room = this.yardQueue.length < YARD_QUEUE_CAP && this.layout.bufferStands.some((id) => this.standFree(id));
       const tp = this.layout.net.stands.some((s) => s.kind === 'yard' && s.zone === zone && this.standFree(s.id));

@@ -31,6 +31,12 @@ export const FAIR_FIXED = true;
  * free there, the tractor waits in a yard queue bay; if those are full too, it goes on round to the holding area.
  */
 export const TP_ON_ARRIVAL = true;
+/**
+ * Yard rules Q1 "get a box" (with TP_ON_ARRIVAL; experiment): a load job goes out with no box. The tractor gets its box
+ * and transfer point together at the yard queue (or where it is in the yard), as many sent per kind of box as there are
+ * such boxes in the yard not yet spoken for.
+ */
+export const GET_A_BOX = true;
 export const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 export const Z_CHASSIS = 1.5; // box bottom on a chassis
 export const Z_HATCH_SHIP = 1.0;

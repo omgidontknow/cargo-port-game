@@ -136,7 +136,20 @@ export class TractorSystem {
       const giveUp = () => { if (!multi) return true; skip.add(cr.id); return false; };
       const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
-      if (wi.kind === 'LOAD' && this.tpOnArrival) {
+      if (wi.kind === 'LOAD' && this.tpOnArrival && this.getABox) {
+        // "Get a box": only while a fitting box in the yard is not yet spoken for by a tractor on its way.
+        if (this.boxesUnclaimed(wi) <= 0) { if (giveUp()) break; continue; }
+        const qLink = this.layout.net.stands[this.layout.bufferStands[0]].link;
+        const atYard = (t: Tractor) => t.stand >= 0 && t.leg !== 'inPool' && this.layout.net.stands[t.stand].kind === 'yard';
+        let best = free[0], bd = Infinity;
+        for (const t of free) { const d = atYard(t) ? 0 : this.routeDistance(t, qLink); if (d < bd) { bd = d; best = t; } }
+        this.assign(best, wi);
+        if (atYard(best)) {
+          const here = best.stand, opt = this.chooseTpBox(wi, [here]);
+          if (opt) { this.bindBox(best, opt.box); this.loadBooked[here] = this.t; this.setLeg(best, 'atPickup'); continue; }
+        }
+        this.sendToYard(best);
+      } else if (wi.kind === 'LOAD' && this.tpOnArrival) {
         // Q1 option B: the box now, its transfer point when the tractor gets to the yard queue.
         const pick = this.chooseLoadBoxB(wi);
         if (!pick) { if (giveUp()) break; continue; }
