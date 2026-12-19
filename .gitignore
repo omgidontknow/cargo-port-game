@@ -10,3 +10,4 @@ tmp/
 site/
 test-results/
 sweep-results/
+/radio-*.png
