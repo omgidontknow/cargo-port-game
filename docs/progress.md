@@ -46,7 +46,7 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
-0. Owner reads the overnight report (`docs/reports/overnight-2026-12-18.md`): questions Q1–Q3, the architecture review, and the draft yard rules (`docs/plans/YARD_RULES.md`) to review and freeze. Then the tractor rules and the forecast spec, before step C.
+0. Before step C: review and freeze the yard rules (`docs/plans/YARD_RULES.md`, Q1–Q5, with BACKLOG #53), then freeze the forecast spec (`docs/plans/FORECAST_SPEC.md`, FC1–FC12, one test per rule). Done: overnight report Q1–Q3 (hold removed; TR13; #44 decided), tractor rules frozen 2026-12-18. Can wait until after step C: #54, #48, #47, #42.
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
