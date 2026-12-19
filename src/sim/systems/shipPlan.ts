@@ -1,11 +1,14 @@
 /** The ship's plan: crane splits, bay moves, joining cranes and the vessel lifecycle. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
-import { bestSplit } from '../quay/forecast';
+import { bestSplit, cranePlans } from '../quay/forecast';
 import { baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
 import type { Sim, Crane } from '../sim';
+
+/** The long crane, worked out again only when its inputs change (read-only cache per sim; saves and replays untouched). */
+const longMemo = new WeakMap<Sim, { key: string; id: number }>();
 
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
@@ -42,11 +45,57 @@ export class ShipPlanSystem {
     return n;
   }
 
-  /** The crane with the most work left sets when the ship finishes (the long crane, REAL). */
+  /**
+   * The long crane (REAL, BACKLOG #46): the working crane with the latest forecast finish, which sets when the ship
+   * finishes. It counts gantry moves, hatch covers, rail waits, the yard, a breakdown or a late joiner, which moves left
+   * alone missed. The current split's forecast (cranePlans, not the view's anticipated re-split, which keeps view-side
+   * memory). Exact; whoever uses it decides whether to damp a change. Worked out again when the forecast's inputs change
+   * (a move done or started, a breakdown, a repair, a join, a split, the tractor mode, a re-forecast) and at least every
+   * minute (a crane waiting longer than planned slides later), not every tick: the forecast costs ~10-20 steps (updateLong).
+   * Ties go to the lower number. No ship working, or no finish known: the crane with most moves left, as before.
+   */
   longCrane(this: Sim): Crane | null {
+    const m = longMemo.get(this);
+    if (m) return m.id >= 0 ? this.cranes[m.id] : null;
+    const id = this.findLong();
+    return id >= 0 ? this.cranes[id] : null;
+  }
+
+  /**
+   * Once a tick, at a fixed point of the step (before dispatch): work the long crane out again if its inputs changed.
+   * Only the sim writes it, so a view asking at render time never changes what the sim sees (replays stay exact).
+   */
+  updateLong(this: Sim): void {
+    const key = this.longKey();
+    const m = longMemo.get(this);
+    if (m && m.key === key) return;
+    longMemo.set(this, { key, id: this.findLong() });
+  }
+
+  findLong(this: Sim): number {
     let best: Crane | null = null;
-    for (const cr of this.cranes) if (cr.active && (!best || this.movesLeft(cr) > this.movesLeft(best))) best = cr;
-    return best;
+    const call = this.calls[this.activeCall];
+    if (call && call.status === 'working') {
+      let end = -Infinity;
+      for (const p of cranePlans(this)) {
+        const cr = this.cranes[p.crane];
+        if (!cr.active || this.movesLeft(cr) === 0 || !Number.isFinite(p.end)) continue;
+        if (p.end > end + 1e-6) { end = p.end; best = cr; }
+      }
+    }
+    if (!best) for (const cr of this.cranes) if (cr.active && (!best || this.movesLeft(cr) > this.movesLeft(best))) best = cr;
+    return best ? best.id : -1;
+  }
+
+  /** What the long crane depends on (see longCrane). */
+  longKey(this: Sim): string {
+    let k = `${this.activeCall}|${this.calls[this.activeCall]?.status}|${Math.floor(this.t / 60)}|${this.planTimesAt}|${this.tractorMode}|${this.fixedPlan?.join(',') ?? ''}|${this.splits.length}`;
+    for (const cr of this.cranes) {
+      let h = 0;
+      for (let i = cr.seqIdx; i < cr.seq.length; i++) h = (h * 31 + cr.seq[i] + 1) | 0;
+      k += `|${cr.active ? 1 : 0},${cr.downUntil},${cr.joinAt},${cr.seqIdx},${cr.seq.length},${h},${cr.wi}`;
+    }
+    return k;
   }
 
   /** Whole positions a crane hasn't touched (no tractor sent, not in hand): these can change crane. */

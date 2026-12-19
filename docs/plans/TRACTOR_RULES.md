@@ -3,7 +3,7 @@
 > Rules are numbered TR1, TR2, … (not T1, which is a tractor).
 > **Frozen 2026-12-18.** Each rule has its own test in `tests/tractor-rules.test.ts` (part of `npm run check`), with a check that must fail when the rule is broken. A rule changes only if a test fails or you change it, as with `RAIL_RULES.md`. Written from the code (rail rework R6, `src/sim/systems/tractors.ts`); writing the tests found one gap, fixed: a held crane was still sent tractors (TR3 says a stopped crane never is).
 > Not covered here: the crane rules on the rail (`RAIL_RULES.md`) and the yard side of a transfer point (`YARD_RULES.md`). The tractor rules read two things from the crane side and change neither: **is the crane stopped**, and **how long is its wait likely to be** (TR10).
-> Proposals waiting their turn: BACKLOG #46 (long crane by time), #48 (loaded tractor back to the yard on a very long repair); question Q3 (§3). Added after the freeze (owner, 2026-12-18): TR13 (BACKLOG #45). #44 decided: no sim change beyond TR13; step C's call card 7.
+> Proposals waiting their turn: BACKLOG #48 (loaded tractor back to the yard on a very long repair); question Q3 (§3). Added after the freeze (owner, 2026-12-18): TR13 (BACKLOG #45). #44 decided: no sim change beyond TR13; step C's call card 7.
 > **Scope.** TR1–TR3, TR5, TR6 and TR12 apply always. TR4, TR7–TR11 and TR13 apply only with two or more cranes on the rail; with one crane there is no cap and no release limit, and a stopped crane is not treated as stopped (its tractors queue for it).
 
 ## 1. Definitions
@@ -31,7 +31,7 @@
 > Note (not part of the rule): tractors often reach the holding area out of order, because yard waits and transfer points differ; TR2 puts them back in order before the shared road. Out of order at the crane would deadlock it: a crane works only the tractor for its current job, and a wrong one in the lane blocks the right one behind it. The sim also checks each tractor leaving holding is the next in order and stops with "release order broken" if not (a bug guard; it has never fired).
 
 **TR3 Which crane is served next.** Whenever a tractor is free, the next job handed out goes to a crane chosen as below; TR5 then picks which free tractor does it. Two modes, chosen by the player (dispatch: pooled or fixed tractors).
-- **Long crane**: the working crane with most moves left on this ship. *SIMPLIFIED*: really the crane with the latest finish, which sets the ship's finish (BACKLOG #46).
+- **Long crane**: the working crane with the latest forecast finish on this ship (the current split's forecast), which sets the ship's finish. *REAL* (changed 2026-12-19, BACKLOG #46; was most moves left). Worked out again when the forecast's inputs change and at least every minute. It is exact, not damped: whether a rule using it needs a margin is decided per rule (BACKLOG #49).
 - **Pooled:**
   - (a) The crane with the lowest score is served: tractors it holds ÷ its weight. A tie goes to the lower crane number.
   - (b) Weight 1.6 for the **favoured crane**: the one the player picked ("favour STS2"), or the long crane if the player picked none. Weight 1 for the others. *INVENTED* (A-035).
