@@ -632,3 +632,7 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **FC11**: 40 seeds (120 samples, ~4 min), median ≤ 7, ≥ 85% within 15, ≥ 70% inside ±, mean within ±4 (two-sided: pessimism fails too). Why 40: on #52, seeds 1–20 and 21–40 gave opposite verdicts for the same change. At the change: median 4.7, 94%, 97% inside, mean −0.4.
 - **FC12**: a sample with a breakdown starting after it is left out; one taken during a repair counts for the ± only (the engineer's 70–130% guess is soft information); a known breakdown counts in full. None are left out today (scheduled breakdowns end before the samples); it is in place for random breakdowns. Rejected: a hindsight forecast to score against (complex, and the model would check itself). Later: a reaction check for surprises (step C).
 - **Ship-length guard**: still on seeds 1–20 (its baselines).
+
+## 2026-12-19 · #49 closed: no margin on the long crane; fixed hand-over by need (BACKLOG #54)
+- **Owner**: an up-to-date long crane has little impact. Cranes finish once or twice a ship, and pooled priority only matters as a tractor is handed out. Flips happen only near a tie, when either choice gives about the same finish. So no margin, no damping.
+- **Instead**: fixed mode should share a finished crane's tractors by need, long crane first up to its need, rest in proportion to need (#54, not built yet). Found while checking: the player's fixed button never sets numbers per crane, so the "all to the long crane" hand-over is only reachable from the soak fuzz today; players get the even split.
