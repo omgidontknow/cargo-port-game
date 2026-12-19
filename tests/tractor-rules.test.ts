@@ -10,7 +10,7 @@ import { createSim, Sim, RELEASED, queueRoomNeeded, TRACTOR_LENGTH } from '../sr
 import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import type { WI } from '../src/sim/types';
 import { checkInvariants } from '../src/sim/invariants';
-import { cranePlans } from '../src/sim/quay/forecast';
+import { cranePlans, forecastPlans } from '../src/sim/quay/forecast';
 
 type Ref = Record<string, (...a: unknown[]) => unknown>;
 /** The sim's own functions, unaffected by a sabotage on one instance. */
@@ -476,7 +476,8 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     // stands (some are queued in the holding road behind loaded ones), so no run here makes one (finding, TR9 note).
     holds('TR9');
     // Must fail: hand back whatever is in the holding area for a crane that is working.
-    const o = run('three-crane', 6, 3, ['TR9'], { setup: (s) => sabotage(s, 'dispatchTractors', (orig) => () => {
+    // (The first seed where a working crane has an empty parked in holding; the trajectory moves with other rules.)
+    const tryRun = (sc: string, seed: number) => run(sc, seed, 3, ['TR9'], { setup: (s) => sabotage(s, 'dispatchTractors', (orig) => () => {
       for (const t of s.tractors) {
         if (t.wi < 0 || t.leg !== 'toCrane' || t.stand < 0 || !s.layout.poolStandLinks.has(s.traffic.currentLink(t.veh))) continue;
         const wi = s.wis[t.wi];
@@ -488,6 +489,9 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
       }
       orig();
     }) });
+    const hit = (o: Out) => o.v.some((x) => x.startsWith('TR9')) || /release order/.test(o.error ?? '');
+    let o = tryRun('three-crane', 6);
+    for (const [sc, seed] of [['three-crane', 1], ['crowded-rail', 3], ['three-crane', 2], ['crowded-rail', 7]] as const) { if (hit(o)) break; o = tryRun(sc, seed); }
     caught(o, 'TR9', /release order/);
   });
 
@@ -588,6 +592,7 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
 
   it('long crane: the latest forecast finish (BACKLOG #46); the rules use the latest that is not broken down (#50)', () => {
     const s = createSim(scenarioById('three-crane'), 1);
+    s.supervisor = false; // no expected re-split: the forecast is the split as it stands (#51 is tested below)
     s.run(1800);
     const ends = () => cranePlans(s).map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 ? p.end : -Infinity));
     const latest = () => { const e = ends(); return e.indexOf(Math.max(...e)); };
@@ -606,6 +611,27 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     const lw = s.longestWorking();
     expect(lw!.id).toBe(e.indexOf(Math.max(...e)));
     expect(lw!.id, 'must fail if the rules used the long crane').not.toBe(s.longCrane()!.id);
+  });
+
+  it('one forecast (BACKLOG #51): the long crane follows the forecast the lanes show; screens reading it change nothing', () => {
+    // Supervisor on, a crane broken down: the forecast includes the supervisor's expected re-split.
+    const go = (view: boolean) => {
+      const s = createSim(scenarioById('breakdown'), 2);
+      let agree = 0, checks = 0;
+      while (s.t < 4 * 3600) {
+        s.step();
+        if (view) forecastPlans(s); // as the lanes do every frame
+        if (s.tick % 60 === 0 && s.calls[s.activeCall]?.status === 'working') {
+          const f = forecastPlans(s).map((p) => (s.cranes[p.crane].active && s.movesLeft(s.cranes[p.crane]) > 0 ? p.end : -Infinity));
+          checks++; if (s.longCrane()?.id === f.indexOf(Math.max(...f))) agree++;
+        }
+      }
+      return { fp: s.fingerprint(), agree, checks, down: s.splits.length };
+    };
+    const a = go(false), b = go(true);
+    expect(a.checks).toBeGreaterThan(100);
+    expect(a.agree).toBe(a.checks);
+    expect(b.fp, 'a screen reading the forecast must not change the sim').toBe(a.fp);
   });
 
   it('scope: with one crane there is no cap, no release limit and no hand-backs', () => {
