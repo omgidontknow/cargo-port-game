@@ -126,9 +126,14 @@
   main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
   main > section { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-left: 1px solid var(--line); }
   #colA { padding: 0; gap: 0; border-left: 0; overflow: hidden; }
-  #wrap { position: relative; flex: 1 1 auto; min-height: 220px; border-top: 0; }
+  #wrap { position: relative; flex: 1 1 auto; min-height: 300px; border-top: 0; background: #0e1820; }
   #wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .clbl { position: absolute; font-size: 12px; white-space: nowrap; overflow: hidden; max-width: calc(100% - 60px); text-overflow: ellipsis; }
+  .clbl { position: absolute; left: 14px; right: 14px; height: 20px; display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; z-index: 1; }
+  .clbl > b { font-weight: 650; letter-spacing: .01em; } .clbl > .sb { font-size: 11px; color: var(--dim); }
+  .clbl .lgs { margin-left: auto; flex-wrap: nowrap; gap: 10px; } .clbl .lg { font-size: 11px; color: #b4c2cd; }
+  .sw { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid var(--c); vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .sw.d { border-top-style: dashed; border-top-width: 2px; } .sw.b { width: 8px; height: 10px; border: 0; background: var(--c); vertical-align: -1px; }
+  @media (max-width: 520px) { .clbl > .sb { display: none; } .clbl .lgs { gap: 7px; } .clbl .lg { font-size: 10px; } .sw { width: 10px; margin-right: 3px; } }
   #play { position: absolute; inset: 0; z-index: 2; background: #10283a; display: flex; flex-direction: column; }
   #play[hidden] { display: none; }
   #phead { flex: none; display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: #12202b; font-size: 13px; } #phead .seg { margin-left: auto; }
@@ -141,7 +146,6 @@
   #preport .t { font-weight: 700; font-size: 15px; } #preport .nums { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 0; } #preport .news { font-size: 12px; margin-top: 4px; } #preport .news div { padding: 2px 0; }
   .okt { color: var(--ok); } .warnt { color: var(--warn); }
   #week { position: relative; } #wkCur { position: fixed; width: 2px; background: #ffffffcc; box-shadow: 0 0 6px #fff8; pointer-events: none; z-index: 1; } #wkCur[hidden] { display: none; }
-  #chartHead { flex: none; padding: 5px 8px 3px; font-size: 13px; background: #12202b; } #chartHead .sb { font-size: 11px; }
   .lgs { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 1px; } .lg { font-size: 12px; } .lg i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
   #week { flex: none; padding: 5px 8px 2px; }
   #radioBox { flex: 0 1 25%; min-height: 90px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--panel); padding: 4px 8px; }
@@ -172,7 +176,7 @@
     header { flex-wrap: wrap; } header .kpis { flex-wrap: wrap; order: 5; width: 100%; }
     main { display: flex; flex-direction: column; }
     main > section, #colA { display: contents; }
-    #chartHead { order: 0; } #wrap { order: 1; height: 340px; flex: none; } #week { order: 2; } #event { order: 3; } #tenders { order: 4; } #lines { order: 5; } #order { order: 6; } #orders { order: 7; } #bank { order: 8; } #money { order: 9; } #radioBox { order: 10; flex: none; max-height: 340px; }
+    #wrap { order: 1; height: 440px; flex: none; } #week { order: 2; } #event { order: 3; } #tenders { order: 4; } #lines { order: 5; } #order { order: 6; } #orders { order: 7; } #bank { order: 8; } #money { order: 9; } #radioBox { order: 10; flex: none; max-height: 340px; }
     #event, #tenders, #lines, #order, #orders, #bank, #money { margin: 6px 8px 0; }
     header h1 .dim { display: none; } header h1 { font-size: 14px; }
     .kpi { padding: 2px 6px; } .kpi b { font-size: 13px; } .kpi.wide { display: none; }
@@ -191,8 +195,7 @@
 </header>
 <main>
   <section id="colA">
-    <div id="chartHead"></div>
-    <div id="wrap"><canvas id="cv"></canvas><div id="play" hidden><div id="phead"></div><canvas id="pcv"></canvas><div id="pbanner"></div><div id="preport" class="card" hidden></div></div><div id="monLbl" class="clbl"><b>Each month</b> <span class="sb"><span style="color:var(--ok)">revenue</span> · <span style="color:var(--bad)">costs</span> (labour, upkeep, interest, events) · dashed: forecast</span></div><div id="cashLbl" class="clbl"><b>Cash</b> <span class="sb">at month end · dashed: forecast if every bid wins, no events <span class="ti" data-tip="Red dashes: your overdraft limit. Red below £0: kit balances due on delivery.">ⓘ</span></span></div></div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="demLbl" class="clbl"></div><div id="play" hidden><div id="phead"></div><canvas id="pcv"></canvas><div id="pbanner"></div><div id="preport" class="card" hidden></div></div><div id="monLbl" class="clbl"></div><div id="cashLbl" class="clbl"></div></div>
     <div id="week"></div><div id="wkCur" hidden></div>
     <div id="radioBox"><h3>Radio</h3><div id="radio"></div></div>
   </section>

@@ -44,85 +44,104 @@ function fit(): void {
 addEventListener('resize', () => { fit(); draw(); });
 // The chart's box changes size when the week strip or the radio does: refit then.
 new ResizeObserver(() => { fit(); draw(); }).observe(cv.parentElement!);
-/** The chart's title, key and legend: selectable text above the canvas (owner). */
-function chartHead(): string {
-  const key = (k: 'quay' | 'yard' | 'gate', t: string, tp: string) => `<span class="lg" data-tip="${tp}"><i style="background:${COL[k]}"></i>${t}</span>`;
-  return `<b>Demand, as % of capacity</b> <span class="sb">solid: what happened · dashed: forecast (trend growth, your orders, the tenders you're bidding for)</span>
-    <div class="lgs">${key('quay', 'Quay', 'Berth and crane hours needed ÷ available')}${key('yard', 'Yard', 'Boxes ÷ space')}${key('gate', 'Gate', 'Trucks ÷ lane capacity')}<span class="sb">◆ a service starts · ▲ kit arrives</span></div>`;
+/** The three chart headers: selectable text laid over the canvas, one style, one left edge (owner: "the titles don't even align"). */
+const sw = (col: string, dash = false, bar = false) => `<i class="sw${dash ? ' d' : ''}${bar ? ' b' : ''}" style="--c:${col}"></i>`;
+function chartHeads(): void {
+  const lg = (s: string, t: string, tp = '') => `<span class="lg"${tp ? ` data-tip="${tp}"` : ''}>${s}${t}</span>`;
+  put($('demLbl'), `<b>Demand</b><span class="sb">% of capacity</span><span class="lgs">${lg(sw(COL.quay), 'Quay', 'Berth and crane hours needed ÷ available')}${lg(sw(COL.yard), 'Yard', 'Boxes ÷ space')}${lg(sw(COL.gate), 'Gate', 'Trucks ÷ lane capacity')}${lg(sw(COL.dim, true), 'forecast')}${tip('Solid: what happened. Dashed: the forecast from trend growth, your orders and the tenders you are bidding for. ◆ a service starts, ▲ kit arrives. Green band: comfortable. Amber: waits build. Red, above 100%: demand you cannot serve.')}</span>`);
+  put($('monLbl'), `<b>Revenue vs costs</b><span class="sb">each month</span><span class="lgs">${lg(sw(COL.ok), 'Revenue')}${lg(sw(COL.bad), 'Costs', 'Labour, running costs, kit upkeep, interest and events')}${lg(sw(COL.dim, true), 'forecast')}${tip('The shading between the lines is the month\'s profit (green) or loss (red). The forecast assumes every bid wins and nothing happens.')}</span>`);
+  put($('cashLbl'), `<b>Cash</b><span class="sb">at month end</span><span class="lgs">${lg(sw('#3f9c6d', false, true), 'Balance')}${lg(sw(COL.cash, true), 'forecast')}${lg(sw(COL.bad, true), 'overdraft limit')}${tip('Red below £0: kit balances due on delivery. The forecast assumes every bid wins and nothing happens.')}</span>`);
+}
+/** A rounded label with a dark backing so it never fights the lines under it. */
+function pill(t: string, x: number, y: number, col: string, align: 'l' | 'r' = 'l'): void {
+  const w = ctx.measureText(t).width + 10, h = 16, x0 = align === 'r' ? x - w : x;
+  ctx.fillStyle = '#0d1820e6'; ctx.beginPath(); ctx.roundRect(x0, y - h / 2, w, h, 8); ctx.fill();
+  ctx.strokeStyle = col + '66'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = col; ctx.fillText(t, x0 + 5, y + 4);
 }
 function draw(): void {
   ctx.clearRect(0, 0, W, H);
-  const narrow = W < 600, L = narrow ? 34 : 46, R = 12, T = 8, chartH = (H - T - 30) * 0.54;
-  const monT = T + chartH + 40, monH = (H - monT - 40) * 0.46, cashT = monT + monH + 30, cashH = H - cashT - 8;
+  const narrow = W < 600, O = 4, GAP = 8, HEAD = 24, L = narrow ? 44 : 54, R = 14;
+  const avail = Math.max(150, H - 164); // what's left after the headers, axis, gaps and padding
+  const chartH = avail * 0.47, monH = avail * 0.23;
+  // Three panels, each a card with its header on top; they share the month axis.
+  const p1 = O, T = p1 + HEAD + 8, b1 = T + chartH + 22;
+  const p2 = b1 + GAP, monT = p2 + HEAD + 8, b2 = monT + monH + 8;
+  const p3 = b2 + GAP, cashT = p3 + HEAD + 10, b3 = H - O, cashH = Math.max(30, b3 - 10 - cashT);
   const x = (m: number) => L + (m / MONTHS) * (W - L - R);
   const y = (v: number) => T + chartH - Math.min(1.3, v) / 1.3 * chartH;
-  ctx.font = `${narrow ? 11 : 12}px system-ui`;
-  // Bands: comfortable, busy, over.
-  ctx.fillStyle = '#1b2a1f'; ctx.fillRect(L, y(0.7), W - L - R, y(0) - y(0.7));
-  ctx.fillStyle = '#2b2614'; ctx.fillRect(L, y(1), W - L - R, y(0.7) - y(1));
-  ctx.fillStyle = '#2d1914'; ctx.fillRect(L, y(1.3), W - L - R, y(1) - y(1.3));
+  const card = (top: number, bot: number) => { ctx.fillStyle = '#152430'; ctx.strokeStyle = '#22384a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(O + 0.5, top + 0.5, W - 2 * O - 1, bot - top - 1, 8); ctx.fill(); ctx.stroke(); };
+  card(p1, b1); card(p2, b2); card(p3, b3);
+  for (const [id, top] of [['demLbl', p1], ['monLbl', p2], ['cashLbl', p3]] as const) $(id).style.top = `${top + 4}px`;
+  ctx.font = `${narrow ? 10 : 11}px system-ui`; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const yl = (t: string, yy: number) => { ctx.fillStyle = COL.dim; ctx.fillText(t, L - 6 - ctx.measureText(t).width, yy + 4); };
+  // Shared month grid: faint verticals every 6 months through all three plots.
+  ctx.strokeStyle = '#ffffff0d';
+  for (let m = 0; m <= MONTHS; m += 6) for (const [a, b] of [[T, T + chartH], [monT, monT + monH], [cashT, cashT + cashH]]) { ctx.beginPath(); ctx.moveTo(x(m), a); ctx.lineTo(x(m), b); ctx.stroke(); }
+  // ---- Demand.
+  const band = (lo: number, hi: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(L, y(hi), W - L - R, y(lo) - y(hi)); };
+  band(0, 0.7, '#1a2d24'); band(0.7, 1, '#2c2817'); band(1, 1.3, '#2f1b17');
+  for (const v of [0, 0.35, 0.7, 1, 1.3]) { yl(`${Math.round(v * 100)}%`, y(v)); ctx.strokeStyle = '#ffffff14'; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
   ctx.fillStyle = COL.dim;
-  for (const v of [0, 0.35, 0.7, 1, 1.3]) { ctx.fillText(`${Math.round(v * 100)}%`, 4, y(v) + 4); ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, y(v)); ctx.lineTo(W - R, y(v)); ctx.stroke(); }
-  for (let m = 0; m <= MONTHS; m += 6) { const t = W < 700 ? `m${m}` : `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 14); }
-  const right = (t: string, yy: number) => ctx.fillText(t, W - R - 4 - ctx.measureText(t).width, yy);
-  ctx.fillStyle = COL.warn; right(`${Math.round(BUSY * 100)}%: waits start to build`, y(BUSY) - 4);
-  // Above 100% is demand, not use: no port runs past full; the excess is ships waiting and an overflowing yard.
-  ctx.fillStyle = COL.bad; right(narrow ? '100%: all there is · above: unserved' : '100%: all the capacity there is · above: demand you can\'t serve', y(1) - 4);
-  // Now.
-  ctx.strokeStyle = '#ffffff55'; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x(sim.m), T); ctx.lineTo(x(sim.m), H - 20); ctx.stroke(); ctx.setLineDash([]);
-  // Deliveries due and tender starts.
-  for (const o of sim.orders) { ctx.fillStyle = COL.ok; ctx.beginPath(); ctx.moveTo(x(o.arrives), T + chartH - 2); ctx.lineTo(x(o.arrives) - 5, T + chartH + 6); ctx.lineTo(x(o.arrives) + 5, T + chartH + 6); ctx.fill(); }
-  for (const t of sim.tenders) if (t.result === 'won' || (t.bid && !t.result)) { const m = t.closes + t.startsIn; ctx.fillStyle = t.result === 'won' ? COL.text : COL.dim; ctx.fillText(t.result === 'won' ? `◆ ${t.name}` : `◇ ${t.name}?`, x(m) + 3, T + 12 + (t.id % 2) * 12); ctx.strokeStyle = '#ffffff33'; ctx.beginPath(); ctx.moveTo(x(m), T); ctx.lineTo(x(m), T + chartH); ctx.stroke(); }
-  // Lines.
+  for (let m = 0; m <= MONTHS; m += 6) { const t = W < 700 ? `m${m}` : `month ${m}`, w = ctx.measureText(t).width; ctx.fillText(t, Math.min(W - R - w, Math.max(L, x(m) - w / 2)), T + chartH + 15); }
+  ctx.font = `${narrow ? 10 : 11}px system-ui`;
+  pill(narrow ? '100%: full' : '100%: all the capacity there is', W - R - 4, y(1), COL.bad, 'r');
+  pill(`${Math.round(BUSY * 100)}%: waits build`, W - R - 4, y(BUSY), COL.warn, 'r');
+  for (const o of sim.orders) { ctx.fillStyle = COL.ok; ctx.beginPath(); ctx.moveTo(x(o.arrives), T + chartH - 3); ctx.lineTo(x(o.arrives) - 5, T + chartH + 5); ctx.lineTo(x(o.arrives) + 5, T + chartH + 5); ctx.fill(); }
+  for (const t of sim.tenders) if (t.result === 'won' || (t.bid && !t.result)) { const m = t.closes + t.startsIn; ctx.strokeStyle = '#ffffff33'; ctx.beginPath(); ctx.moveTo(x(m), T); ctx.lineTo(x(m), T + chartH); ctx.stroke(); ctx.fillStyle = t.result === 'won' ? COL.text : COL.dim; ctx.fillText(t.result === 'won' ? `◆ ${t.name}` : `◇ ${t.name}?`, x(m) + 4, T + 12 + (t.id % 2) * 13); }
   const fc = sim.done ? [] : sim.forecast(true);
   for (const key of ['quay', 'yard', 'gate'] as const) {
-    ctx.strokeStyle = COL[key]; ctx.lineWidth = 2.5;
-    // Stepped: a month's value holds until the next month starts, so a new service lifts the line at its own month,
-    // not on a slope through the month before.
     const steps = (pts: Pick<Month, 'm' | 'quay' | 'yard' | 'gate'>[]) => { ctx.beginPath(); pts.forEach((h, i) => { if (!i) ctx.moveTo(x(h.m), y(h[key])); else { ctx.lineTo(x(h.m), y(pts[i - 1][key])); ctx.lineTo(x(h.m), y(h[key])); } }); ctx.stroke(); };
-    steps(sim.history);
-    ctx.setLineDash([5, 4]); ctx.lineWidth = 1.8;
-    steps(fc);
-    ctx.setLineDash([]); ctx.lineWidth = 1;
+    ctx.strokeStyle = COL[key]; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.75; ctx.setLineDash([5, 4]); steps(fc);
+    ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineWidth = 2.5; ctx.shadowColor = COL[key]; ctx.shadowBlur = 6; steps(sim.history); ctx.shadowBlur = 0;
+    const last = sim.history[sim.history.length - 1]; ctx.fillStyle = COL[key]; ctx.beginPath(); ctx.arc(x(last.m), y(last[key]), 3.5, 0, 7); ctx.fill();
   }
-  // Money each month: revenue against costs, what happened (solid) and the forecast (dashed), stepped like the demand.
+  ctx.lineWidth = 1;
+  // ---- Revenue vs costs, stepped like the demand, profit shaded between.
   const mf = sim.done ? [] : sim.moneyForecast(true);
-  const past = sim.history.slice(1).map((h) => { const r = h.money!.rev.reduce((a, x) => a + x.amount, 0); return { m: h.m - 1, rev: r, cost: r - h.profit }; });
+  const past = sim.history.slice(1).map((h) => { const r = h.money!.rev.reduce((a, q) => a + q.amount, 0); return { m: h.m - 1, rev: r, cost: r - h.profit }; });
   const fut = mf.slice(1).map((f) => ({ m: f.m - 1, rev: f.rev, cost: f.cost }));
-  const mmax = Math.max(0.5, ...past.map((p) => Math.max(p.rev, p.cost)), ...fut.map((p) => Math.max(p.rev, p.cost))) * 1.1;
-  const my = (v: number) => monT + monH - (v / mmax) * monH;
-  const ml = $('monLbl'); ml.style.top = `${monT - 22}px`; ml.style.left = `${L}px`;
-  ctx.font = `${narrow ? 10 : 11}px system-ui`;
-  ctx.strokeStyle = COL.line; for (const v of [0, mmax / 1.1]) { ctx.beginPath(); ctx.moveTo(L, my(v)); ctx.lineTo(W - R, my(v)); ctx.stroke(); }
-  ctx.fillStyle = COL.dim; ctx.fillText('£0', 4, my(0) + 4); ctx.fillText(`£${(mmax / 1.1).toFixed(1)}m`, 2, my(mmax / 1.1) + 4);
+  const top = Math.max(0.5, ...past.map((p) => Math.max(p.rev, p.cost)), ...fut.map((p) => Math.max(p.rev, p.cost)));
+  const nice = top <= 1 ? Math.ceil(top * 4) / 4 : top <= 3 ? Math.ceil(top * 2) / 2 : Math.ceil(top);
+  const my = (v: number) => monT + monH - (v / nice) * monH;
+  for (const v of [0, nice / 2, nice]) { ctx.strokeStyle = '#ffffff14'; ctx.beginPath(); ctx.moveTo(L, my(v)); ctx.lineTo(W - R, my(v)); ctx.stroke(); yl(v ? `£${v.toFixed(nice < 2 ? 2 : 1).replace(/0$/, '')}m` : '£0', my(v)); }
+  const shade = (pts: { m: number; rev: number; cost: number }[], a: string) => { for (const p of pts) { ctx.fillStyle = (p.rev >= p.cost ? COL.ok : COL.bad) + a; const y0 = my(Math.max(p.rev, p.cost)), y1 = my(Math.min(p.rev, p.cost)); ctx.fillRect(x(p.m), y0, x(p.m + 1) - x(p.m), y1 - y0); } };
+  shade(past, '33'); shade(fut, '14');
   const stepLine = (pts: { m: number; v: number }[], col: string, dash: boolean) => {
     if (!pts.length) return;
-    ctx.strokeStyle = col; ctx.lineWidth = dash ? 1.8 : 2.5; ctx.setLineDash(dash ? [5, 4] : []);
-    ctx.beginPath(); pts.forEach((p, i) => { if (!i) ctx.moveTo(x(p.m), my(p.v)); else ctx.lineTo(x(p.m), my(pts[i - 1].v)), ctx.lineTo(x(p.m), my(p.v)); ctx.lineTo(x(p.m + 1), my(p.v)); }); ctx.stroke();
-    ctx.setLineDash([]); ctx.lineWidth = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = dash ? 1.6 : 2.5; ctx.setLineDash(dash ? [5, 4] : []); ctx.globalAlpha = dash ? 0.75 : 1;
+    if (!dash) { ctx.shadowColor = col; ctx.shadowBlur = 6; }
+    ctx.beginPath(); pts.forEach((p, i) => { if (!i) ctx.moveTo(x(p.m), my(p.v)); else { ctx.lineTo(x(p.m), my(pts[i - 1].v)); ctx.lineTo(x(p.m), my(p.v)); } ctx.lineTo(x(p.m + 1), my(p.v)); }); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   };
-  stepLine(past.map((p) => ({ m: p.m, v: p.rev })), COL.ok, false); stepLine(past.map((p) => ({ m: p.m, v: p.cost })), COL.bad, false);
   stepLine(fut.map((p) => ({ m: p.m, v: p.rev })), COL.ok, true); stepLine(fut.map((p) => ({ m: p.m, v: p.cost })), COL.bad, true);
+  stepLine(past.map((p) => ({ m: p.m, v: p.rev })), COL.ok, false); stepLine(past.map((p) => ({ m: p.m, v: p.cost })), COL.bad, false);
   const lastP = past[past.length - 1];
-  if (lastP) { ctx.fillStyle = COL.ok; ctx.fillText(`£${lastP.rev.toFixed(2)}m`, x(lastP.m + 1) + 3, my(lastP.rev) - 2); ctx.fillStyle = COL.bad; ctx.fillText(`£${lastP.cost.toFixed(2)}m`, x(lastP.m + 1) + 3, my(lastP.cost) + 11); }
-  // Cash, below: bars for what happened, a dashed line for the forecast.
+  if (lastP) {
+    const xr = x(lastP.m + 1) + 6, up = lastP.rev >= lastP.cost;
+    pill(`£${lastP.rev.toFixed(2)}m`, xr, Math.max(monT + 8, my(lastP.rev) - (up ? 8 : -8)), COL.ok);
+    pill(`£${lastP.cost.toFixed(2)}m`, xr, Math.min(monT + monH - 6, my(lastP.cost) + (up ? 8 : -8)), COL.bad);
+  }
+  // ---- Cash: bars for what happened, a dashed line for the forecast.
   const cvals = [...sim.history.map((h) => h.cash), ...mf.map((f) => f.cash)];
-  const cmin = Math.min(-sim.overdraft() - 2, ...cvals), cmax = Math.max(10, ...cvals);
+  const cmin = Math.min(-sim.overdraft() - 1, ...cvals), cmax = Math.max(8, ...cvals) * 1.08;
   const cy = (v: number) => cashT + cashH - ((v - cmin) / (cmax - cmin)) * cashH;
-  // The titles are selectable text laid over the canvas, placed here.
-  const cl = $('cashLbl'); cl.style.top = `${cashT - 22}px`; cl.style.left = `${L}px`;
-  ctx.strokeStyle = COL.line; ctx.beginPath(); ctx.moveTo(L, cy(0)); ctx.lineTo(W - R, cy(0)); ctx.stroke();
-  ctx.strokeStyle = COL.bad; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(L, cy(-sim.overdraft())); ctx.lineTo(W - R, cy(-sim.overdraft())); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = COL.bad; ctx.fillText('overdraft limit', W - R - 80, cy(-sim.overdraft()) + 12);
-  ctx.fillStyle = COL.dim; ctx.fillText('£0', 4, cy(0) + 4);
-  const bw = Math.max(2, (W - L - R) / MONTHS - 2);
-  for (const h of sim.history) { ctx.fillStyle = h.cash >= 0 ? '#2f7a55' : COL.bad; const y0 = cy(0), y1 = cy(h.cash); ctx.fillRect(x(h.m) - bw / 2, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0))); }
-  if (mf.length > 1) { ctx.strokeStyle = COL.cash; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.beginPath(); mf.forEach((f, i) => (i ? ctx.lineTo(x(f.m), cy(f.cash)) : ctx.moveTo(x(f.m), cy(f.cash)))); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; }
+  ctx.strokeStyle = '#ffffff22'; ctx.beginPath(); ctx.moveTo(L, cy(0)); ctx.lineTo(W - R, cy(0)); ctx.stroke(); yl('£0', cy(0));
+  const step = cmax > 40 ? 20 : cmax > 16 ? 10 : 5;
+  for (let v = step; v < cmax; v += step) { ctx.strokeStyle = '#ffffff0f'; ctx.beginPath(); ctx.moveTo(L, cy(v)); ctx.lineTo(W - R, cy(v)); ctx.stroke(); yl(`£${v}m`, cy(v)); }
+  ctx.strokeStyle = COL.bad; ctx.globalAlpha = 0.7; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(L, cy(-sim.overdraft())); ctx.lineTo(W - R, cy(-sim.overdraft())); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  const bw = Math.max(2, (W - L - R) / MONTHS - 3);
+  const g = ctx.createLinearGradient(0, cy(cmax), 0, cy(0)); g.addColorStop(0, '#5fd39a'); g.addColorStop(1, '#2a6e4e');
+  for (const h of sim.history) { const y0 = cy(0), y1 = cy(h.cash); ctx.fillStyle = h.cash >= 0 ? g : COL.bad; ctx.beginPath(); ctx.roundRect(x(h.m) - bw / 2, Math.min(y0, y1), bw, Math.max(1, Math.abs(y1 - y0)), h.cash >= 0 ? [2, 2, 0, 0] : [0, 0, 2, 2]); ctx.fill(); }
+  for (const o of sim.orders) { ctx.fillStyle = '#e8643c88'; ctx.fillRect(x(o.arrives) - bw / 2, cy(0), bw, Math.max(1, cy(-o.balance) - cy(0))); }
+  if (mf.length > 1) { ctx.strokeStyle = COL.cash; ctx.globalAlpha = 0.8; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.beginPath(); mf.forEach((f, i) => (i ? ctx.lineTo(x(f.m), cy(f.cash)) : ctx.moveTo(x(f.m), cy(f.cash)))); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; ctx.globalAlpha = 1; }
   const lastH = sim.history[sim.history.length - 1];
-  ctx.fillStyle = COL.text; ctx.fillText(gbp(lastH.cash), x(lastH.m) + bw / 2 + 4, Math.min(cy(lastH.cash), cy(0)) + 10);
-  if (mf.length > 1) { const e = mf[mf.length - 1]; ctx.fillStyle = e.cash < -sim.overdraft() ? COL.bad : COL.dim; const t = `${gbp(e.cash)} forecast`; ctx.fillText(t, W - R - ctx.measureText(t).width, cy(e.cash) - 4); }
-  // Balances due on delivery, as red ticks below the axis.
-  for (const o of sim.orders) { ctx.fillStyle = '#e8643c99'; ctx.fillRect(x(o.arrives) - bw / 2, cy(0), bw, Math.max(1, cy(-o.balance) - cy(0))); }
+  pill(gbp(lastH.cash), x(lastH.m) + bw / 2 + 6, Math.max(cashT + 8, Math.min(cy(lastH.cash), cy(0) - 8)), COL.text);
+  if (mf.length > 1) { const e = mf[mf.length - 1]; pill(`${gbp(e.cash)} at m${e.m}`, W - R - 2, Math.max(cashT + 8, Math.min(cashT + cashH - 8, cy(e.cash) - 10)), e.cash < -sim.overdraft() ? COL.bad : COL.cash, 'r'); }
+  // ---- Now: one line through all three, with a tag.
+  ctx.strokeStyle = '#ffffff66'; ctx.setLineDash([2, 3]);
+  for (const [a, b] of [[T, T + chartH], [monT, monT + monH], [cashT, cashT + cashH]]) { ctx.beginPath(); ctx.moveTo(x(sim.m), a); ctx.lineTo(x(sim.m), b); ctx.stroke(); }
+  ctx.setLineDash([]);
 }
 
 // ------------------------------------------------------------------ panels
@@ -315,7 +334,7 @@ function radio(): string { return sim.radio.slice(-30).reverse().map((r) => `<di
 function refresh(): void {
   if (playing) return; // the panels wait for the month report, so the week isn't given away
   put($('kpiBar'), kpis());
-  put($('chartHead'), chartHead());
+  chartHeads();
   put($('event'), eventCard());
   put($('tenders'), tendersCard());
   put($('bank'), bankCard());
