@@ -43,7 +43,8 @@ export class CraneSystem {
     if (r.waited > 0) {
       if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
       if (cr.yielding || r.reason === CLOSE_UP) { /* moving aside, or closing up in a convoy: not a wait of the ship's */ }
-      else if (r.reason === YARD_WAIT) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
+      // YARD_RULES Q7 (reporting only): a load whose tractor waits for a TP or the hand-over is a wait for the yard.
+      else if (r.reason === YARD_WAIT || (!cr.railWait && r.reason?.startsWith('waiting for tractor') && (this.loadWait(cr) === 'noTP' || this.loadWait(cr) === 'handover'))) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
       else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
       else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; }
     } else this.lastProgressT = this.t;

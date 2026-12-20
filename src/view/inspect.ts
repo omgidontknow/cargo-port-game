@@ -14,10 +14,10 @@ export type Pick =
   | { kind: 'stand'; id: number };
 
 const box = (id: string | null | undefined) => (id ? formatContainerNumber(id) : '');
-/** A crane's wait reason, with why a load can't be handed out yet (TR3). */
+/** A crane's wait reason, with why its next load isn't on its way yet (TR3; yard-caused waits are "waiting for yard", Q7). */
 const waitText = (sim: Sim, c: Sim['cranes'][number]) => {
   const lw = c.waitReason?.startsWith('waiting for tractor') ? sim.loadWait(c) : null;
-  return lw === 'noTP' ? 'waiting for tractor: no free TP for its next load' : lw === 'noBox' ? 'waiting for tractor: its next export box is not in the yard yet' : c.waitReason;
+  return lw === 'noTP' ? 'waiting for yard: its next load\'s tractor has no free TP yet' : lw === 'handover' ? 'waiting for yard: its next load\'s tractor is at the TP, waiting for the box' : lw === 'noBox' ? 'waiting for tractor: its next export box is not in the yard yet' : c.waitReason;
 };
 const mins = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min`);
 

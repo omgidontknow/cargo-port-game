@@ -24,25 +24,14 @@ export const CONVOY = true;
 RAIL_CFG.behind = CONVOY;
 /** Fixed tractors: serve the crane with fewest tractors on its work first. On again in rail rework R6. */
 export const FAIR_FIXED = true;
-/**
- * Yard rules Q1 option B (BACKLOG #53): a load's transfer point is taken when its tractor reaches the yard queue (the
- * last place before the yard road where it can wait off the road), not when it is dispatched. The box is still chosen
- * at dispatch, so the reach stacker digs it out while the tractor drives. If no transfer point of the box's zone is
- * free there, the tractor waits in a yard queue bay; if those are full too, it goes on round to the holding area.
- */
-export const TP_ON_ARRIVAL = true;
-/**
- * Yard rules Q1 "get a box" (with TP_ON_ARRIVAL; experiment): a load job goes out with no box. The tractor gets its box
- * and transfer point together at the yard queue (or where it is in the yard), as many sent per kind of box as there are
- * such boxes in the yard not yet spoken for.
- */
-export const GET_A_BOX = true;
 export const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 export const Z_CHASSIS = 1.5; // box bottom on a chassis
 export const Z_HATCH_SHIP = 1.0;
 export const RS_CARRY_Z = 1.0;
 /** A reach-stacker order: the same vocabulary for the player and the automatic driver. */
 /** Crane wait reason when the yard queue is full (A-033). */
+/** YARD_RULES Q5: stack-choice cost per box due soon that a box not due soon would bury (INVENTED, A-044). */
+export const DUE_SOON_COST = 600;
 export const YARD_WAIT = 'waiting for yard (yard queue full)';
 /** Laden tractors that may queue on the crane lane for a transfer point (INVENTED size, A-033). */
 export const YARD_QUEUE_CAP = 4;

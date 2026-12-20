@@ -113,7 +113,7 @@ describe('Step B: berth supervisor, forecast, your split', () => {
     while (sim.t < 4.5 * 3600) {
       sim.step();
       // The forecast uses it, checked 3 h in (loads still to come): a yard twice as slow per box pushes the last box back.
-      // (A quicker one need not bring it forward: with TP_ON_ARRIVAL the feed is often not the limit.)
+      // (A quicker one need not bring it forward: with the TP taken at the yard the feed is often not the limit.)
       if (sim.t === 3 * 3600) {
         now = lastBox(cranePlans(sim));
         const saved = sim.planTimes.feed;
@@ -125,8 +125,8 @@ describe('Step B: berth supervisor, forecast, your split', () => {
         const tr = st.bookedBy >= 0 ? sim.tractors.find((t) => t.id === st.bookedBy) : undefined;
         const load = !!tr && tr.wi >= 0 && sim.wis[tr.wi].kind === 'LOAD';
         if (since[i] < 0 && load) { since[i] = sim.t; by[i] = tr!.id; }
-        // GET_A_BOX: timed from the tractor's arrival at the stand (the booking can be made while it is still in holding).
-        if (since[i] >= 0 && sim.getABox && sim.tpOnArrival && tr && tr.id === by[i] && tr.leg === 'atPickup' && !tr.load && arrived[i] < 0) { arrived[i] = sim.t; since[i] = sim.t; }
+        // Timed from the tractor's arrival at the stand (the booking can be made while it is still in holding).
+        if (since[i] >= 0 && tr && tr.id === by[i] && tr.leg === 'atPickup' && !tr.load && arrived[i] < 0) { arrived[i] = sim.t; since[i] = sim.t; }
         // Counted when the tractor leaves with its box (not one that only sat there and left empty for another zone).
         if (since[i] >= 0 && st.bookedBy === -1) { if (sim.tractors[by[i]].load) seen.push(sim.t - since[i]); since[i] = -1; arrived[i] = -1; }
       });

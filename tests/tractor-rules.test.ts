@@ -67,7 +67,7 @@ function events(sim: Sim, a: Snap): Ev[] {
       else if (p.leg === 'toCrane' && t.leg === 'inPool' && sim.layout.poolStandLinks.has(p.link)) evs.push({ kind: 'handback', t: i, crane: w.crane, wi: w });
     }
     // TR13: kept its job, left the crane's lane for a holding space.
-    // A load tractor still empty (TP_ON_ARRIVAL: sent round to holding on its way to the yard) is not a park.
+    // A load tractor still empty (YARD_RULES §P: sent round to holding on its way to the yard) is not a park.
     if (t.wi >= 0 && !!t.load && t.wi === p.wi && p.stand !== t.stand && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'pool' && p.link === sim.cranes[sim.wis[t.wi].crane].lane)
       evs.push({ kind: 'park', t: i, crane: sim.wis[t.wi].crane, wi: sim.wis[t.wi] });
     if (t.wi >= 0 && t.wi !== p.wi) {
@@ -163,16 +163,11 @@ const CHECKS: Record<string, Check> = {
       const t = sim.tractors[e.t];
       const pool = freeBoth.filter((f) => a.mode !== 'fixed' || !a.multi || f.fixedTo === e.crane);
       let target: number, d0: (x: typeof t) => number;
-      if (e.wi.kind === 'LOAD' && sim.tpOnArrival && sim.getABox) {
-        // Yard rules Q1 "get a box": no box at dispatch; the target is the yard queue's entry (0 for one already at a TP).
+      if (e.wi.kind === 'LOAD') {
+        // Yard rules §P "get a box": no box at dispatch; the target is the yard queue's entry (0 for one already at a TP).
         const link = sim.layout.net.stands[sim.layout.bufferStands[0]].link;
         const atYard = (stand: number, leg: string) => stand >= 0 && leg !== 'inPool' && sim.layout.net.stands[stand].kind === 'yard';
         target = link; d0 = (x) => (x.id === t.id ? (atYard(a.tr[e.t].stand, a.tr[e.t].leg) ? 0 : call<number>('routeDistance', sim, x, link)) : atYard(x.stand, x.leg) ? 0 : call<number>('routeDistance', sim, x, link));
-      } else if (e.wi.kind === 'LOAD') {
-        // TP_ON_ARRIVAL (yard rules Q1 option B): no transfer point at dispatch; the target is the zone's nearest one to the box.
-        const stand = sim.tpOnArrival && (t.stand < 0 || sim.layout.net.stands[t.stand].kind !== 'yard') ? call<number>('zoneTp', sim, call<number>('pickupZone', sim, t), call<number>('pickupX', sim, t), false) : t.stand;
-        const link = sim.layout.net.stands[stand].link;
-        target = link; d0 = (x) => (x.id === t.id ? (a.tr[e.t].stand === stand ? 0 : call<number>('routeDistance', sim, x, link)) : x.stand === stand ? 0 : call<number>('routeDistance', sim, x, link));
       } else { target = sim.cranes[e.crane].lane; d0 = (x) => call<number>('routeDistance', sim, x, target); }
       const mine = d0(t);
       for (const f of pool) if (d0(f) < mine - 1) { bad(out, 'TR5', `${t.name} sent ${Math.round(mine)} m for ${e.wi.kind} ${sim.cranes[e.crane].name}; ${f.name} was ${Math.round(d0(f))} m`); break; }
@@ -404,17 +399,10 @@ describe('tractor rules (TRACTOR_RULES.md, frozen)', () => {
     const takeAllTPs = (s: Sim) => { for (const st of s.layout.net.stands) if (st.kind === 'yard' && st.bookedBy === -1) st.bookedBy = 9999; };
     const first = atLoad(null);
     expect(first.load).toBe(true); // a dispatch that hands out a load, with transfer points free
-    if (createSim(scenarioById('crowded-rail'), 7).tpOnArrival) {
-      // Yard rules Q1 option B: the transfer point is taken at the yard queue, so busy ones don't hold the load back.
-      expect(atLoad(first.n, takeAllTPs)).toEqual({ n: first.n, load: true });
-      // Still no load without a fitting box (must fail if the box check were skipped).
-      expect(atLoad(first.n, (s) => sabotage(s, 'fitsLoad', () => () => false))).toEqual({ n: first.n, load: false });
-      return;
-    }
-    // Same moment, every transfer point taken: no load is handed out (that crane is passed over until one frees).
-    expect(atLoad(first.n, takeAllTPs)).toEqual({ n: first.n, load: false });
-    // Must fail: a yard that ignores busy transfer points hands out the load (or double-books a stand).
-    expect(atLoad(first.n, (s) => { takeAllTPs(s); sabotage(s, 'standFree', () => () => true); }).load).toBe(true);
+    // Yard rules §P: the transfer point is taken at the yard, so busy ones don't hold the load back.
+    expect(atLoad(first.n, takeAllTPs)).toEqual({ n: first.n, load: true });
+    // Still no load without a fitting box (must fail if the box check were skipped).
+    expect(atLoad(first.n, (s) => sabotage(s, 'fitsLoad', () => () => false))).toEqual({ n: first.n, load: false });
   });
 
   it('TR4 cap: need + 2, and at most (N − 1) ÷ (W − 1) when several cranes work; never given past it', () => {

@@ -14,7 +14,7 @@ import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
 import { Radio } from './radio';
 import { canWork, type RailMove, type RailOrder } from './quay/rail';
-import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, RAIL_MAX, distribute, TP_ON_ARRIVAL, GET_A_BOX } from './systems/constants';
+import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, RAIL_MAX, distribute, DUE_SOON_COST } from './systems/constants';
 import { ShipPlanSystem } from './systems/shipPlan';
 import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
@@ -612,15 +612,9 @@ export class Sim {
   held: { since: number; crane: number; queued: number }[] = [];
   /** Per yard stand taken for a load pickup: when its tractor was sent (for StdTimes.observeFeed, BACKLOG #52). */
   loadBooked: Record<number, number> = {};
-  /** Yard rules Q1 option B (TP_ON_ARRIVAL); a field so tests can compare both on the same seeds. */
-  tpOnArrival = TP_ON_ARRIVAL;
-  /** Per tractor: the zone of its load's box, set when it is sent (TP_ON_ARRIVAL; the box may be moved aside in its zone). */
-  pickZone: Record<number, number> = {};
-  /** TP_ON_ARRIVAL: on taking a transfer point, swap to the fitting box that suits it best (experiment). */
-  reboxOnArrival = true;
-  /** GET_A_BOX (needs tpOnArrival): box and transfer point chosen together when the tractor gets to the yard. */
-  getABox = GET_A_BOX;
-  /** GET_A_BOX: when each boxless load tractor was first sent to the yard (ties in urgency: longest waiting first). */
+  /** Q5 stack-choice cost per box due soon buried (a field for tests). */
+  dueSoonCost = DUE_SOON_COST;
+  /** When each boxless load tractor was first sent to the yard (YARD_RULES P5: ties in urgency, longest waiting first). */
   yardSince: Record<number, number> = {};
   tripAvg: number[] = [];
   cycleAvg: number[] = [];

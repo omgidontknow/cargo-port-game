@@ -30,7 +30,7 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   const w = c.waitReason ?? '';
   if (w.startsWith('waiting for tractor')) {
     const lw = sim.loadWait(c);
-    return { text: lw === 'noTP' ? 'waiting: no free TP' : lw === 'noBox' ? 'waiting: box not in yard' : 'waiting: tractor', color: WARN };
+    return { text: lw === 'noTP' ? 'waiting: yard (no free TP)' : lw === 'handover' ? 'waiting: yard (box)' : lw === 'noBox' ? 'waiting: box not in yard' : 'waiting: tractor', color: WARN };
   }
   if (w.startsWith('waiting for yard')) return { text: 'waiting: yard', color: WARN };
   const act = c.program.current?.label ?? '';
