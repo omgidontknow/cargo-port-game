@@ -6,7 +6,7 @@ import { Traffic } from './traffic';
 import { Program } from './program';
 import { YardBlock } from './yard';
 import { StdTimes } from './quay/stdtimes';
-import { CHECK_EVERY, supervise, SplitWhy } from './quay/supervisor';
+import { CHECK_EVERY, hhmm, supervise, SplitWhy } from './quay/supervisor';
 import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
@@ -53,7 +53,13 @@ export type Command =
   /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
   | { type: 'DEV_SUPERVISOR'; on: boolean }
   /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or fixed (numbers per crane, or even). */
-  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[] };
+  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[] }
+  /** Player (step C, C1): feed this crane first (pooled tractors: TR3 (b)'s favoured crane); -1: the long crane, as by default. */
+  | { type: 'FEED_FIRST'; crane: number }
+  /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
+  | { type: 'CALL_CRANE'; crane: number }
+  /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
+  | { type: 'RELEASE_CRANE'; crane: number };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -110,7 +116,9 @@ export interface Crane {
   wiWait: number;
   /** Seconds of the move in hand spent waiting for a neighbour on the rail (not part of a move's standard time). */
   wiRail: number;
-  stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number };
+  stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number; gang: number; gangIdle: number; shifts: number };
+  /** The shift its gang was last paid for (shiftIndex), or null. */
+  gangShift: number | null;
 }
 
 export interface RS {
@@ -149,6 +157,11 @@ export interface Kpi {
   createdBoxes: number;
   /** Seconds a vehicle stood ready at a transfer point waiting for the reach stacker, per yard zone. */
   tpWait: number[];
+  /** Crane gang seconds paid (a crane working a ship, from its start or call until its release or the last box), and of those, seconds with no bays left (step C, C1). */
+  gang: number;
+  gangIdle: number;
+  /** Gang shifts paid: a crane on the ship at any time in a shift needs a gang for that whole shift (REAL, domain §labour). */
+  gangShifts: number;
 }
 
 /** Snapshot taken when the player takes over, so the debrief counts only the stint. */
@@ -209,7 +222,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0] };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0 };
   commandLog: { t: number; cmd: Command }[] = [];
   pendingCmds: Command[] = [];
   serial = 100000;
@@ -250,7 +263,7 @@ export class Sim {
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
-        stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0 },
+        stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0 }, gangShift: null,
       });
     }
 
@@ -285,6 +298,7 @@ export class Sim {
     this.vesselLifecycle();
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.stepCrane(cr);
+    this.gangTick();
     for (const r of this.rs) this.stepRS(r);
     this.updateForecast(); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
     if (!this.scenario.instantLandside) this.dispatchTractors();
@@ -359,12 +373,24 @@ export class Sim {
       cr.breakPending = Math.max(1, Math.min(600, c.minutes));
       this.log('ops', `Dev: ${cr.name} will break down after its current move`);
     }
-    if (c.type === 'DEV_CALL_CRANE') {
+    if (c.type === 'DEV_CALL_CRANE' || c.type === 'CALL_CRANE') {
       const cr = this.cranes[c.crane];
       const call = this.calls[this.activeCall];
       if (!cr || cr.active) return this.reject(cr ? `${cr.name} is already working` : 'no such crane');
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
+      if (c.type === 'CALL_CRANE') this.log('ops', `Controller: ${cr.name} called to ${call.name}; its gang is on from ${hhmm(this.t)}`);
       this.joinCrane(cr);
+    }
+    if (c.type === 'RELEASE_CRANE') {
+      const err = this.releaseCrane(c.crane);
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'FEED_FIRST') {
+      if (this.tractorMode !== 'pooled') return this.reject('feed first needs pooled tractors (fixed: give the crane more with +)');
+      const cr = c.crane >= 0 ? this.cranes[c.crane] : null;
+      if (c.crane >= 0 && (!cr || !cr.active)) return this.reject(cr ? `${cr.name} is not working this ship` : 'no such crane');
+      this.favour = cr ? cr.id : -1;
+      this.log('ops', `Controller: ${cr ? `feed ${cr.name} first` : 'feed the long crane first (as usual)'}`);
     }
     if (c.type === 'DEV_MOVE_POS' || c.type === 'MOVE_POS') {
       const err = this.movePosition(c.pos, c.crane, c.type === 'MOVE_POS', c.type === 'MOVE_POS' ? c.at : undefined);

@@ -1,6 +1,6 @@
 # Step C plan: the quay supervisor stint ("Night shift, berth 1")
 
-> Status: **answered, ready to build** (2026-12-16); **revised after the pre-step C review (2026-12-20, §10 overrides earlier sections where they differ)**. Nothing here is built yet.
+> Status: **building** (C1 built 2026-12-20: feed first, call / release a crane, gang shifts, fixed − / + and #54; see §11); **answered** (2026-12-16); **revised after the pre-step C review (2026-12-20, §10 overrides earlier sections where they differ)**. Nothing here is built yet.
 > Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `PHASE2_PLAN.md` §2–§6, `STEP_B_PLAN.md` (built: split engine, berth supervisor, honest forecast, lanes, drag a bay anywhere, Watch view).
 > Sources: pillars (00) §2, §3.6, §7, §8; domain (02) §3 (the operations controller handles exceptions live), §6.2–6.4, §13 (misconceptions 2 and 5); the quay demo (`demos/quay/`: calls, cards, previews, debrief); BACKLOG #28–#31, #35, #36.
 
@@ -114,3 +114,6 @@ Source: `docs/reports/pre-step-c-review.md`.
 - **C3 starts by splitting** `src/view/main.ts` and `src/view/consoles.ts` (`docs/file-size-reviewed.md`).
 - **Rough size:** about 5 sessions (was 3–4).
 
+
+## 11. Build log
+- **C1 (2026-12-20).** Player commands `FEED_FIRST {crane}` (pooled only; -1 = the long crane), `CALL_CRANE {crane}` (a parked or joining crane joins now), `RELEASE_CRANE {crane}` (only with no bays left; it parks, its gang stands down). Gang cost: a crane on the ship at any time in a shift costs a gang for that shift (`kpi.gangShifts`, per crane `stats.shifts`), plus gang hours and idle gang hours as measures. Fixed tractors: − / + per crane (sets the numbers, TR3 fixed (a)); TR3 fixed (b3), #54. Lanes: Feed first / Fed first, − n +, Call STS3 (also on a parked crane's one-line lane), Release with "gang idle N min", and a "tractors pooled / fixed" switch. Tests: `tests/step-c1.test.ts`. Realism: A-045.

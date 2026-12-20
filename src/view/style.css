@@ -524,3 +524,14 @@ body.isPaused #pausePill { display: block; }
 .watch .rsbtns, .watch .qm, .watch .qx, .watch h3 button, .watch .orow button { display: none; }
 .watch [data-action] { cursor: default; }
 .watch .stk { pointer-events: none; }
+/* Step C, C1: crane controls on the lanes (call, release, feed first, fixed − / +). */
+.lane .lct { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+#lanes .lct button.small { padding: 1px 8px; font-size: 11px; min-height: 22px; }
+#lanes .lct button.on { background: #2a3d1d; border-color: #7fbf4f; color: #cfeab0; }
+.lane .lct.tn b { min-width: 1.4em; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+.lane .lct.tn { color: var(--dim); font-size: 11px; }
+.lane .lct .gi { color: #f2d08a; font-size: 11px; }
+.lane.parked { opacity: .85; }
+.lane.parked .lhd { margin-bottom: 0; padding: 3px 0; border-top: 1px dashed var(--line); }
+#lanes .tmode { margin-right: 4px; }
+@media (max-width: 640px) { .lane .lhd { flex-wrap: wrap; white-space: normal; } #lanes .lct button.small { min-height: 30px; padding: 3px 10px; } }

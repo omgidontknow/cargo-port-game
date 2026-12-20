@@ -40,13 +40,14 @@
   - (a) Each crane has a number of tractors: the player's numbers if set, otherwise all tractors split evenly between the cranes with work.
   - (b) A crane with no work left gives its number to the longest working crane (as in pooled (b); *changed 2026-12-19, BACKLOG #50*).
   - (b2) *Added 2026-12-18 (a test failed: CI soak, fixed tractors 5/5/1 with 10 tractors left STS3 none and the ship stalled).* If the numbers add up to more than the fleet, the biggest is cut by one until they fit (the lower crane number on a tie). Every crane with work keeps at least one while another has two or more.
+  - (b3) *Added 2026-12-20 (step C, BACKLOG #54).* Once a crane on this ship has finished (no work left) and two or more cranes still have work, the player's numbers and the even split give way: the long crane gets tractors up to its need (round trip ÷ cycle, rounded up), and the rest go to the other working cranes in proportion to their need (largest remainder; a tie to the lower crane number). With one crane left working, it gets them all. (b2) still applies. *INVENTED* (A-045).
   - (c) A tractor with no job moves to the crane furthest below its number. A tractor changes crane only when free, never mid-job.
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*
   - (e) Switching from pooled to fixed: every tractor with a job (driving to the yard or crane, parked in holding, queued in the lane or under the crane) joins the crane that job is for. Tractors with no job are shared out by (a)–(c) above, so a crane already over its number gets none until it drops below.
 - Either mode: a crane is served only if it is on the quay and not stopped, has a job without a tractor, and holds fewer than its cap (TR4).
 - Either mode: a crane whose next job is a load is passed over until the yard holds more boxes that fit it (same ship, weight class and size, not given to another job) than tractors already sent for that kind of box (`YARD_RULES.md` P2). *Changed 2026-12-20 (yard rules §P, owner sign-off): a free transfer point is no longer needed; the tractor takes one at the yard.* By TR1 the crane's later jobs wait too. The crane's status says why: "waiting: box not in yard" (the late box, step C card 3) while no tractor has the job; once one has it, "waiting: yard (no free TP)" or "waiting: yard (box)" (P4, P5; counted as waiting for yard, Q7).
 
-> Note (not part of the rule): **feed first** (step C plan) is the player's version of the favoured crane: a priority "capped at need". Not built yet; when it is, it replaces (b) and this rule is amended.
+> Note (not part of the rule): **feed first** (step C, built 2026-12-20) is the player's pick of the favoured crane in pooled (b): the same weight 1.6 and caps, no new rule (owner, pre-step C review). With fixed tractors the player sets numbers with − / + instead (fixed (a)).
 
 **TR4 Cap.** A crane *holds* every tractor with a job for it: driving to it, queued, under it, or taking its box to the yard. It is given no more tractors once it holds its cap:
 - (a) its need, rounded up, + 2;
@@ -96,6 +97,8 @@ Otherwise it goes back to the holding area as usual. This is the one exception t
 - ~~Q4~~ Closed 2026-12-18 (hold button removed; a held crane's own wait is now unknown too). Was: **a held crane is two things at once.** To the cranes waiting behind it, its hold is endless (TR10), so they give tractors back. To itself, its own wait is 0, so tractors keep being released to it (TR7(a)) and it never hands any back (TR9, TR11). Both can't be right. Options: (a) one estimate for both, "unknown" (it keeps what it has, gets no more); (b) decide with Q1 when a real hold control arrives in step C.
 
 ## 4. Tests (`tests/tractor-rules.test.ts`)
+Fixed (b3) and feed first: `tests/step-c1.test.ts` (each with a must-fail check).
+
 A watcher checks every decision, tick by tick, on six real runs (pooled, fixed, a breakdown, a switch to fixed, a favoured crane, one crane, and a crane broken down twice while discharging), judging each against the sim's own unbroken functions. Rules with a formula (TR3 crane choice, TR4 cap, TR10 expected wait) are also tested on set-up cases. Every rule has a must-fail run that breaks it on purpose; the test fails if the watcher misses it.
 
 **Findings while writing them (not changes):**

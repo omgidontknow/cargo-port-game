@@ -269,6 +269,13 @@ Confidence: medium for the shape, low for every number
 Update 2026-12-20 (forecast review): one-crane ships use the same stored forecast and 10-minute re-forecast (R1); the ± band (25% of the time left, 5 min steps, at least 10 min; INVENTED) now lives on the sim side and is shared by the screen and the gate (FC13).
 Status: open
 
+## A-045 Player crane and tractor controls (step C, C1)
+Tag: REAL (controllers call extra cranes, stand gangs down, feed the long crane first, and run pooled or dedicated tractors; a gang is paid for the whole shift), SIMPLIFIED (feed first is the pooled favour, weight 1.6 with the need + 1 soft cap, TR3 (b); a called crane joins at once, with no travel or call-out notice; a released crane parks where it is; gang cost counted as shifts, plus hours and idle hours as measures; fixed tractors − / + move one tractor's number between cranes), INVENTED (the 1.6 weight, A-035; once a crane finishes, fixed tractors go to the long crane up to its need, the rest by need, BACKLOG #54).
+Real world: gang call-out notice, minimum paid hours and whether an idle gang can be stood down mid-shift vary by port and agreement (unverified for Coldharbour).
+Game: crane lanes: Feed first (pooled), − n + (fixed), Call STS3 (parked or joining), Release (a crane with no bays), "tractors pooled / fixed" switch. KPIs: gang seconds, idle gang seconds, gang shifts.
+Confidence: medium for the shape, low for the numbers
+Status: open
+
 ## A-044 Don't bury boxes due soon (yard rules Q5)
 Tag: SIMPLIFIED (due soon is the yard's own due-out list: one of the next 6 loads' weight classes, or an import whose truck is booked within 30 min, A-032), INVENTED (the weight: +600 per box due soon in a stack, between "another ship's export under an import" (+300) and "booked" (+10,000))
 Real world: yard planners and reach-stacker drivers avoid stacking on boxes about to leave (common practice; exact rules unverified).
