@@ -19,7 +19,7 @@ const kindOf = (s: Sim, wi: number) => { const w = s.wis[wi]; return `${w.catego
 function stock(s: Sim): Map<string, number> {
   const m = new Map<string, number>(), id = s.calls[s.activeCall].id;
   for (const c of s.containers.values()) {
-    if (c.outCall !== id || c.boundWi >= 0 || c.loc.k !== 'yard') continue;
+    if (c.outCall !== id || c.boundWi >= 0 || (c.loc.k !== 'yard' && c.loc.k !== 'rs')) continue;
     const k = `${c.wclass}|${boxFeet(c.iso)}`;
     m.set(k, (m.get(k) ?? 0) + 1);
   }
@@ -211,13 +211,14 @@ describe('forecast rules (FORECAST_SPEC)', () => {
     expect(s.forecastNow()).toBe(s.forecastNow());
   });
 
-  test('R2: a load whose box is not in the yard is marked, only when none is there (must fail with no mark)', () => {
-    let marked = 0;
+  test('R2: a load whose box is not in the yard is marked, only when none is there (must fail with no mark, or a false one)', () => {
+    let marked = 0, samples = 0;
     for (const seed of [1, 2]) {
       const s = createSim(scenarioById('three-crane'), seed);
       for (let k = 0; k < 90 && s.t < 10 * 3600; k++) {
         s.run(300);
         if (!working(s)) continue;
+        samples++;
         const have = stock(s);
         // Unbound loads still to fetch, by kind (every crane).
         const need = new Map<string, number>();
@@ -232,7 +233,10 @@ describe('forecast rules (FORECAST_SPEC)', () => {
         }
       }
     }
-    expect(marked).toBeGreaterThan(0);
+    // Every export is in the yard before work starts, so a natural run has no mark: a box a reach stacker is moving aside
+    // still counts, and so does a load whose box the crane already has (both once marked it falsely, 26 of 178 samples).
+    expect(samples).toBeGreaterThan(50);
+    expect(marked).toBe(0);
     // Set-up: take every unbound box out of the ship's exports; each crane with a load to fetch is then marked.
     const s = createSim(scenarioById('three-crane'), 1);
     while (!(working(s) && s.cranes.some((c) => c.seq.slice(c.seqIdx).some((id) => s.wis[id].kind === 'LOAD' && !s.wis[id].container)))) s.run(300);

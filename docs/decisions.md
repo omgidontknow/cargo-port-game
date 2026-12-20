@@ -690,3 +690,8 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - **Cleanup**: the always-on switches `CONVOY`, `FAIR_FIXED` and `FEED_LIMIT` removed (their "off" paths were dead since rail rework R6); no change in play. The yard's "Why this box?" text corrected to the "get a box" rule.
 - **Live site** keeps publishing after main's quick checks (main only gets code whose branch soak passed).
 
+
+## 2026-12-20: export cut-off (#60) not built; false "box?" marks fixed
+- **Found:** #60 rested on a wrong measurement. A ship's exports are all in the yard before work starts (pre-stacked when the call is made), and in the default game export trucks bring boxes for the next ship. Measured over 5 ship scenarios × 10 h: no crane ever waited "box not in yard". The old 3–49 min counted `loadWait` on cranes that weren't waiting.
+- **The "box?" marks (about 15% of 5-min samples in multi-crane scenarios) were false**, from two forecast bugs: a free export box on a reach stacker (moved aside in a dig) wasn't counted as stock, and a load whose box was already with the crane (or set on the ship, the job not yet done) still drew a box from the stock. Both fixed in `forecast.ts`; R2's test now also requires no mark in a natural run (fails on the old code).
+- **Decision:** no cut-off now (nothing for it to change). #60 stays open for when trucks deliver exports for the ship being worked. Step C's late box is a scripted event. YARD_RULES P2 text corrected (rule unchanged).

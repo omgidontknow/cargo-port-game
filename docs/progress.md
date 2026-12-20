@@ -3,7 +3,7 @@
 _Updated before every merge to `main`._
 
 ## Current phase
-**Phase 2 (running the ship), between step B and step C.** Steps A and B are built and on main. The rail, tractor, yard and forecast rules are frozen, each rule with a test. Pre-step C review done 2026-12-20 (`docs/reports/pre-step-c-review.md`). Next: the export cut-off (BACKLOG #60), then step C (`docs/plans/STEP_C_PLAN.md`, revised §10).
+**Phase 2 (running the ship), between step B and step C.** Steps A and B are built and on main. The rail, tractor, yard and forecast rules are frozen, each rule with a test. Pre-step C review done 2026-12-20 (`docs/reports/pre-step-c-review.md`). #60 export cut-off re-measured: not needed now (exports are all in the yard before work starts); the false "box?" marks it was meant to fix were forecast bugs, now fixed. Next: step C (`docs/plans/STEP_C_PLAN.md`, revised §10).
 
 ## Done
 - Step A: up to three ship cranes on one rail (gap, order, rail waits, late joiner, breakdowns), pooled or gang tractors, per-crane status, test scenarios (`docs/plans/STEP_A_PLAN.md`).
@@ -26,6 +26,7 @@ _Updated before every merge to `main`._
 - Yard rules draft reviewed against the code (2026-12-19): 10 corrections (§0), new Q6 (auto housekeeping) and Q7 (load waits counted as yard waits).
 - Yard rules frozen 2026-12-20 (`docs/plans/YARD_RULES.md`, tests `tests/yard-rules.test.ts` with must-fail checks): loads "get a box" (box and TP chosen at the yard, in the crane's order; BACKLOG #53), drops first come, first served (Q4: crane order tried, no better), reach stackers don't bury boxes due soon (Q5), yard-caused load waits counted as waiting for yard (Q7), longest-waiting tie-break (#58), no allowance for one-crane forecasts (#55). TR3/TR5 reworded.
 - #57 TP wait timers and calls count only past a normal hand-over (learnt per kind); #56 Vessel tile with crane lines beside the forecast and a fixed height.
+- #60 export cut-off re-measured 2026-12-20: no crane waits for a missing box (exports pre-stacked); false "box?" marks fixed (box on a reach stacker; box already with the crane). Not built; open for when trucks feed the worked ship.
 - Forecast spec frozen 2026-12-20: every rule FC1–FC14 has a test that fails when the rule is broken (checked by breaking each in the code).
 - Forecast review built 2026-12-20 (FORECAST_SPEC §0, `tests/forecast-rules.test.ts`): one crane on the stored forecast (R1); "box?" / "or later" mark when the yard has no box left for a load (R2, owner option 1); a load at its TP counts only what's left (R3); ± band FC13 on the sim side; shift line FC14. Export cut-off logged as #60.
 - #49 closed (no margin); #54 logged (fixed tractors shared by need once a crane finishes).
@@ -48,7 +49,6 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
-1. **Export cut-off** (BACKLOG #60, owner: before step C): exports for a ship accepted only up to a cut-off before work starts, so a missing box becomes a rare event (the step C "late box" card). Shifts ship times: refresh baselines; gate and soak must pass.
-2. **Step C** (`docs/plans/STEP_C_PLAN.md`, §10 overrides): C1 feed first (the TR3 favour, as a player control; no previewed number) and fixed − / + with #54; C2 call engine (six cards, no restow; seeded random breakdowns, FC12 check); C3 starts by splitting `main.ts` and `consoles.ts`; C4 the stint (with #41); C5 debrief; about 5 sessions.
-3. Owner playtests whenever ready: `docs/playtest/STEP_B.md` (step B and "New since 16 Dec"), and the older lists (`docs/playtest/PHASE1.md`) and demos on the branch preview.
+1. **Step C** (`docs/plans/STEP_C_PLAN.md`, §10 overrides): C1 feed first (the TR3 favour, as a player control; no previewed number) and fixed − / + with #54; C2 call engine (six cards, no restow; seeded random breakdowns, FC12 check); C3 starts by splitting `main.ts` and `consoles.ts`; C4 the stint (with #41); C5 debrief; about 5 sessions.
+2. Owner playtests whenever ready: `docs/playtest/STEP_B.md` (step B and "New since 16 Dec"), and the older lists (`docs/playtest/PHASE1.md`) and demos on the branch preview.
 - Can wait until after step C: #28, #29, #39, #42, #47, #48, #59, #61 (restow card).

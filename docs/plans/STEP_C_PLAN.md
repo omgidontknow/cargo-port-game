@@ -108,7 +108,7 @@ Source: `docs/reports/pre-step-c-review.md`.
 - **Feed first = the existing pooled favour** (TRACTOR_RULES TR3 (b): weight 1.6, soft cap need + 1, hard cap need + 2), exposed as a player control. No new "priority, capped at need" rule. Its card answer shows **no previewed number** ("effect not forecast"): the forecast doesn't model the favour (FORECAST_SPEC FC3, Q1). The best-preview bot skips answers with no preview.
 - **Fixed tractors:** offered, with − / + per crane (the sim's `TRACTOR_MODE sizes`), and BACKLOG #54 (a finished crane's tractors shared by need). Replaces C1's "fixed: not offered".
 - **Cards in the first build:** breakdown, slow yard, late box, crane held by its neighbour, gang past shift change (#30, simple), crane with no tractors (#44). **Restow left out** (backlog).
-- **Late box** relies on the export cut-off (BACKLOG #60), built **before** step C.
+- **Late box**: every export is already in the yard before work starts (#60 re-measured 2026-12-20; no cut-off needed), so a missing box never happens by itself. The card is a scripted event: one export box held back (e.g. still at the gate) for a set time.
 - **Breakdowns:** seeded random ones added (the scenario can still place them); the forecast's surprise rule FC12 gets its own check, as FC12 already plans.
 - **Also in step C:** #41 (on a long breakdown the supervisor re-splits the broken crane's bays). #39 and #48 stay after C.
 - **C3 starts by splitting** `src/view/main.ts` and `src/view/consoles.ts` (`docs/file-size-reviewed.md`).

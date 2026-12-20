@@ -164,7 +164,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const zones = sim.layout.block.zones.length;
   for (const c of sim.containers.values()) {
     if (c.outCall !== call.id) continue;
-    const z = c.loc.k === 'yard' ? sim.yard.zoneOfBay(c.loc.bay) : -1;
+    // A box a reach stacker is moving aside (a dig or housekeeping) is still in the yard, in that stacker's zone.
+    const z = c.loc.k === 'yard' ? sim.yard.zoneOfBay(c.loc.bay) : c.loc.k === 'rs' ? sim.rs[c.loc.id].zone : -1;
     if (c.boundWi >= 0) { boundZone.set(c.boundWi, z); continue; }
     if (z < 0) continue;
     const key = `${c.wclass}|${boxFeet(c.iso)}`;
@@ -214,7 +215,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     const w = sim.wis[id];
     const { work, floor, wait } = jobTimes(sim, w, cr);
     // A load not yet fetched draws a box of its kind from the yard (FC4); one already booked comes from its zone.
-    const bound = w.kind === 'LOAD' ? boundZone.get(w.id) : undefined;
+    // A load whose box is already with the crane (or set on the ship, the job not yet done) draws nothing.
+    const bound = w.kind === 'LOAD' ? boundZone.get(w.id) ?? (w.container !== null ? -1 : undefined) : undefined;
     const load = w.kind === 'LOAD' && bound !== -1 ? `${w.category}|${call.bays[w.bay].size}` : null;
     return { id, short: false, pos: posOf(id), work, floor, wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
   }));
