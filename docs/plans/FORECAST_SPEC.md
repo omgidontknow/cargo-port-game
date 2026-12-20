@@ -23,7 +23,7 @@ Read against `forecast.ts`, `shipPlan.ts`, `stdtimes.ts`, `sim.ts` and the view 
 - To add: FC1 (changing what the planner can't know, the true repair time, the RNG, how deep a box is buried, changes nothing), FC2 (a set-up crane: move time by the formula, allowance off for one crane), FC3 (nw per mode), FC5 (forecast rail waits match the sim's on a crossing case), FC6 (available times), FC7 (sticky re-split, 5 min rule), FC13 (± band).
 
 **New question**
-- **Q5: show the last box for a one-crane ship?** Today the Vessel tile shows "last box ~hh:mm ±" only with several cranes. With R1 done it would be honest for one crane too (Feeder 700 median miss 2 min).
+- **Q5: show the last box for a one-crane ship?** Today the Vessel tile shows "last box ~hh:mm ±" only with several cranes. With R1 done it would be honest for one crane too (Feeder 700 median miss 2 min). **Owner 2026-12-20: no, keep it hidden for one crane.**
 
 ## 1. Definitions
 - **Forecast**: for each crane, its remaining jobs in order, grouped by position (the lane "chips"), each with a start and an end time, plus the crane's waits on the rail. The ship's **last box** is the latest crane end.
