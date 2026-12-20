@@ -113,3 +113,39 @@ Open:
 | get a box, seeds 41–80 | 5.7 | 93% | 0.0 | 94% |
 
 Feeder 700's median went from 7.6 to 2.1. Breakdown is the weakest (median ~9.5) but within the marks.
+
+## 2026-12-20 · Q4 drops by crane order, Q5 due-soon stacking (after the freeze cleanup)
+Seeds 1–8, ship minutes (first to last move), mean crane wait for yard / for tractor (min), digging moves per ship. 0 invariant errors in all 224 runs. fcfs = drops first come, first served; crane = the long crane's drop first; Q5 = +600 per box due soon buried.
+
+| scenario | variant | ship min | wait yard | wait tractor | digs |
+|---|---|---|---|---|---|
+| breakdown | crane-Q5 | 254.0 | 74.5 | 88.2 | 30.4 |
+| breakdown | crane-noQ5 | 254.4 | 74.2 | 86.0 | 33.8 |
+| breakdown | fcfs-Q5 | 257.5 | 72.9 | 89.2 | 28.8 |
+| breakdown | fcfs-noQ5 | 257.4 | 71.8 | 89.4 | 32.8 |
+| crowded-rail | crane-Q5 | 163.2 | 37.8 | 77.6 | 11.9 |
+| crowded-rail | crane-noQ5 | 167.6 | 40.3 | 79.7 | 15.3 |
+| crowded-rail | fcfs-Q5 | 166.9 | 42.2 | 76.7 | 12.6 |
+| crowded-rail | fcfs-noQ5 | 168.5 | 43.4 | 78.6 | 15.3 |
+| default | crane-Q5 | 233.8 | 11.4 | 21.4 | 2.4 |
+| default | crane-noQ5 | 234.1 | 11.4 | 21.7 | 2.5 |
+| default | fcfs-Q5 | 233.8 | 11.4 | 21.4 | 2.4 |
+| default | fcfs-noQ5 | 234.1 | 11.4 | 21.7 | 2.5 |
+| feeder700 | crane-Q5 | 363.7 | 15.1 | 30.4 | 11.0 |
+| feeder700 | crane-noQ5 | 363.7 | 15.0 | 30.6 | 11.3 |
+| feeder700 | fcfs-Q5 | 363.7 | 15.1 | 30.4 | 11.0 |
+| feeder700 | fcfs-noQ5 | 363.7 | 15.0 | 30.6 | 11.3 |
+| starved | crane-Q5 | 324.5 | 63.1 | 60.2 | 1.9 |
+| starved | crane-noQ5 | 324.5 | 63.1 | 60.2 | 1.9 |
+| starved | fcfs-Q5 | 324.5 | 63.1 | 60.2 | 1.9 |
+| starved | fcfs-noQ5 | 324.5 | 63.1 | 60.2 | 1.9 |
+| three-crane | crane-Q5 | 250.0 | 39.4 | 61.0 | 30.6 |
+| three-crane | crane-noQ5 | 258.0 | 48.2 | 66.6 | 33.0 |
+| three-crane | fcfs-Q5 | 248.8 | 35.0 | 58.9 | 30.4 |
+| three-crane | fcfs-noQ5 | 247.7 | 35.8 | 57.5 | 30.0 |
+| uneven-ship | crane-Q5 | 255.2 | 38.2 | 60.0 | 30.5 |
+| uneven-ship | crane-noQ5 | 259.8 | 42.8 | 61.6 | 32.8 |
+| uneven-ship | fcfs-Q5 | 253.2 | 35.7 | 56.2 | 30.0 |
+| uneven-ship | fcfs-noQ5 | 260.1 | 43.0 | 62.5 | 31.4 |
+
+Result: crane order no better (three-crane +1 to +10 min), so drops stay first come, first served. Q5 kept: fewer digs in 5 of 7, ship times within ±2 min, uneven-ship −7 min.

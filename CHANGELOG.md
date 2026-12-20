@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard rules frozen. A tractor sent for an export box now gets its box and transfer point once it reaches the yard, in the crane's order, so a transfer point is no longer held through its drive. Multi-crane test ships finish about 40 min sooner. Reach stackers avoid stacking boxes on ones due out soon. A crane waiting because the yard can't hand over its next box counts as "waiting for yard". One-crane forecasts are no longer padded.
 - Fixed: in the two-reach-stacker yard (default, Feeder 700, the stints), the forecast no longer thinks the yard can only hand out one box at a time per reach stacker area; each transfer point counts.
 - The forecast honesty check is stricter (40 seeds, tighter marks) and no longer counts a breakdown it could not have known about against the forecast.
 - The crane lanes' finish times are more honest near the end of a ship: the planner now times how long the yard takes to hand out each export box, which is longer than the reach stacker's own cycle. The long crane (and so the tractor favour) now follows the lanes' forecast, including the re-split the supervisor is expected to make when a crane joins or is repaired (BACKLOG #52).
