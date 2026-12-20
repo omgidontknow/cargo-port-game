@@ -26,6 +26,7 @@ _Updated before every merge to `main`._
 - Yard rules draft reviewed against the code (2026-12-19): 10 corrections (§0), new Q6 (auto housekeeping) and Q7 (load waits counted as yard waits).
 - Yard rules frozen 2026-12-20 (`docs/plans/YARD_RULES.md`, tests `tests/yard-rules.test.ts` with must-fail checks): loads "get a box" (box and TP chosen at the yard, in the crane's order; BACKLOG #53), drops first come, first served (Q4: crane order tried, no better), reach stackers don't bury boxes due soon (Q5), yard-caused load waits counted as waiting for yard (Q7), longest-waiting tie-break (#58), no allowance for one-crane forecasts (#55). TR3/TR5 reworded.
 - #57 TP wait timers and calls count only past a normal hand-over (learnt per kind); #56 Vessel tile with crane lines beside the forecast and a fixed height.
+- Forecast spec frozen 2026-12-20: every rule FC1–FC14 has a test that fails when the rule is broken (checked by breaking each in the code).
 - Forecast review built 2026-12-20 (FORECAST_SPEC §0, `tests/forecast-rules.test.ts`): one crane on the stored forecast (R1); "box?" / "or later" mark when the yard has no box left for a load (R2, owner option 1); a load at its TP counts only what's left (R3); ± band FC13 on the sim side; shift line FC14. Export cut-off logged as #60.
 - #49 closed (no margin); #54 logged (fixed tractors shared by need once a crane finishes).
 - Forecast spec (`docs/plans/FORECAST_SPEC.md`, FC1–FC12), draft for owner review; gate raised to 40 seeds × 4 scenarios (Feeder 700 added) and tighter marks, surprises left out (FC11, FC12); yard feed per transfer point. #52 built: measured yard feed (FC4), long crane follows the lanes (FC10); honesty gate 92–97% within 15 min, mean about 0.
@@ -50,7 +51,7 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
-0. Before step C: review and freeze the yard rules (`docs/plans/YARD_RULES.md`, Q1–Q5, with BACKLOG #53), then freeze the forecast spec (`docs/plans/FORECAST_SPEC.md`, FC1–FC14; review built 2026-12-20, tests still to add: FC1, FC2, FC3, FC5, FC6, FC7). Done: overnight report Q1–Q3 (hold removed; TR13; #44 decided), tractor rules frozen 2026-12-18. Can wait until after step C: #54, #48, #47, #42.
+0. Before step C: review and freeze the yard rules (`docs/plans/YARD_RULES.md`, Q1–Q5, with BACKLOG #53), forecast spec frozen 2026-12-20 (`docs/plans/FORECAST_SPEC.md`, FC1–FC14, `tests/forecast-rules.test.ts`). Done: overnight report Q1–Q3 (hold removed; TR13; #44 decided), tractor rules frozen 2026-12-18. Can wait until after step C: #54, #48, #47, #42.
 1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
 2. Owner playtests the yard changes.
 3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
