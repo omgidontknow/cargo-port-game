@@ -663,5 +663,5 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **Kept in the radio** (read-only observer), so replays and the events hash are unchanged.
 
 ## 2026-12-20 · Vessel tile: crane lines beside the forecast, fixed height (BACKLOG #56)
-- **Layout**: the per-crane lines move to a column on the right of the Vessel tile, using the map tag's short status ("⏳ tractor", "▶ 07"; the full status on hover). With several cranes the tile has a fixed height (label, value and three lines), so the bar no longer jumps as the forecast and shift lines come and go. One-crane ships keep the short tile.
+- **Layout**: label and value span the Vessel tile; under them the per-crane lines sit in a column beside the forecast lines, STS1 level with "last box" (owner, 2026-12-20), using the map tag's short status ("⏳ tractor", "▶ 07"; the full status on hover). With several cranes the tile has a fixed height (label, value and three lines), so the bar no longer jumps as the forecast and shift lines come and go. One-crane ships keep the short tile.
 - **Phone**: the forecast gets most of the width; each crane shows only its name, "long" and what it is doing (moves and rate hidden).

@@ -419,10 +419,9 @@ body.isPaused #pausePill { display: block; }
 .prog i { display: block; height: 100%; background: var(--accent); }
 /* BACKLOG #56: with several cranes, a fixed height (label, value and three lines); crane lines in a column beside the Vessel tile's own. */
 .pt.k-ship.fixh { height: 87px; box-sizing: border-box; overflow: hidden; }
-.pt.pside2 { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 10px; }
+.pt .pcols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 10px; }
 .pt .pmain, .pt .pside { min-width: 0; }
-.pt .pside { border-left: 1px solid var(--line); padding-left: 8px; align-self: center; }
-.pt .pside .ps { line-height: 1.55; }
+.pt .pside { border-left: 1px solid var(--line); padding-left: 8px; }
 .crl { white-space: nowrap; }
 .crl i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .pfold { position: absolute; top: 5px; right: 5px; bottom: 5px; width: 28px; min-height: 0; padding: 0; font-size: 12px; }
@@ -440,7 +439,7 @@ body.isPaused #pausePill { display: block; }
   .pt.k-ship { grid-column: span 2; }
   /* #56: on a phone the forecast gets the room; beside it each crane shows only its name and what it is doing. */
   .crl .crr { display: none; }
-  .pt.pside2 { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); column-gap: 6px; }
+  .pt .pcols { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); column-gap: 6px; }
   .pt .pside { padding-left: 6px; }
 }
 .q { min-height: 30px; box-sizing: border-box; }

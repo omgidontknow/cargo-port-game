@@ -141,10 +141,12 @@ export function pulseHtml(sim: Sim, open: boolean): string {
   // The explanation covers the whole tile except the terms, which have their own pop-up.
   const tip = (t: Tile) => (t.title ? ` title="${t.title}"` : '');
   // BACKLOG #56: the Vessel tile's crane lines sit in a column beside its own lines, so the bar keeps one fixed height.
-  const main = (t: Tile) => `<div class="pl">${t.label}</div>
-    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark ? `<span class="psw">${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}`;
-  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}${t.side?.length ? ' pside2' : ''}${t.key === 'ship' && sim.cranes.length > 1 ? ' fixh' : ''}"${tip(t)}>${t.side?.length
-    ? `<div class="pmain">${main(t)}</div><div class="pside">${t.side.map((s) => `<div class="ps">${s}</div>`).join('')}</div>` : main(t)}</div>`).join('');
+  // (Owner, 2026-12-20: the first crane line sits level with the first forecast line, so label and value span the tile.)
+  const head = (t: Tile) => `<div class="pl">${t.label}</div>
+    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark ? `<span class="psw">${t.spark}</span>` : ''}</div>`;
+  const lines = (xs: string[]) => xs.map((s) => `<div class="ps">${s}</div>`).join('');
+  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}${t.key === 'ship' && sim.cranes.length > 1 ? ' fixh' : ''}"${tip(t)}>${head(t)}${t.side?.length
+    ? `<div class="pcols"><div class="pmain">${lines(t.sub)}</div><div class="pside">${lines(t.side)}</div></div>` : lines(t.sub)}</div>`).join('');
   const cols = ts.map((t) => (t.key === 'ship' ? (t.side?.length ? 'minmax(0,3.6fr)' : 'minmax(0,1.9fr)') : 'minmax(0,1fr)')).join(' ');
   return `<div class="ptiles" style="--cols:${cols}">${body}</div><button class="pfold" data-action="ui.pulse" title="Fold the terminal bar" aria-label="Fold the terminal bar">▴</button>`;
 }
