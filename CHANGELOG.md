@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: the crane lanes' "box?" mark no longer shows when the box is just being moved aside by a reach stacker, or is already in the crane's hands. Every export box is in the yard before a ship starts, so the mark is now rare.
 - Fixed: the yard's "Why this box?" note now explains the current rule: a load tractor comes with no box, and the box and its transfer point are chosen together when it reaches the yard.
 - The crane lanes now say when the forecast can't know: if the yard has no export box left for a crane's load, a "box?" mark shows where it is needed, and that crane's finish (and the ship's last box, if it is the long crane) reads "~hh:mm+", meaning or later. The forecast for a load already at its transfer point counts only what's left of the hand-over.
 - The Vessel box keeps the terminal bar short: each crane's line now sits beside the forecast, and the bar no longer changes height as lines come and go. Timers over tractors and trucks at transfer points now show only when the wait is longer than a normal hand-over, so you see far fewer of them, and the ones you see matter.
