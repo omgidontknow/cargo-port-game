@@ -4,6 +4,7 @@
 > It describes **what the code does today** (`src/sim/systems/transfer.ts`, `reachStackers.ts`, `tractors.ts`, `src/sim/landside.ts`), so you can say what's wrong.
 > Nothing is built from this draft. Questions for you are marked **Q**.
 > **Reviewed against the code 2026-12-19.** Corrections are marked ✎ and listed in §0. Two are new questions (Q6, Q7).
+> **2026-12-20:** Q1 has a proposed answer, "get a box" (§P, tested on the branch, `docs/plans/YARD_Q1B_TEST.md`). Q6 answered by the owner. Still to agree: §P itself, Q2–Q5, Q7.
 
 ## 0. Review 2026-12-19: what the draft got wrong or left out
 1. ✎ **Block vs zone.** There is one yard block (rows A-01…), split into **zones**, one per reach stacker. The draft said "block" where the code means zone. Fixed throughout.
@@ -18,13 +19,27 @@
 10. ✎ Q2 belongs to Y2.2 (the 15-min truck rule), not Y2.3.
 
 ## Open questions (summary)
-- **Q1 (Y1.3, with #53):** should the load box be chosen when the tractor is dispatched (as now), or as late as possible? And should its transfer point be taken at dispatch (as now), or only when the tractor arrives?
+- **Q1 (Y1.3, with #53):** should the load box be chosen when the tractor is dispatched (as now), or as late as possible? And should its transfer point be taken at dispatch (as now), or only when the tractor arrives? → **Proposed: "get a box" (§P). For sign-off.**
 - **Q2 (Y2.2):** should a reach stacker serve a waiting truck before the crane's next tractor after 15 min?
 - **Q3 (Y3.2):** should a discharged box go to the emptiest zone, or to the zone of its onward journey?
-- **Q4 (Y4.2):** should the yard queue (4 places) be first come, first served, or follow the crane's order?
+- **Q4 (Y4.2):** should the yard queue (4 places) be first come, first served, or follow the crane's order? → **For pickups, answered by §P (P5: the crane's order). Drops still to decide.**
 - **Q5 (Y2.4):** should digging out put the moved box somewhere it won't be in the way again?
-- **Q6 (Y2.6):** should the automatic reach stacker housekeep when idle (dig out boxes due soon)?
+- **Q6 (Y2.6):** should the automatic reach stacker housekeep when idle (dig out boxes due soon)? → **Answered (owner, 2026-12-19): no.** Those moves take time and would hit the schedules. Y2.6 stands; only the player housekeeps.
 - **Q7 (Y4.3):** should a crane waiting for a load because the yard can't hand it out count as "waiting for yard"?
+
+## §P. Proposed answer to Q1: "get a box" (for sign-off; replaces Y1.3, Y1.4, Y2.3's dig-ahead for loads, Y3.3 and, for pickups, Y4.2)
+Tested on the branch against today's rules and option B (transfer point on arrival, box at dispatch): fastest in every multi-crane scenario (three-crane 287 → 252 min, crowded-rail 210 → 170), never slower, 0 stuck or overlapping vehicles in 168 runs, honesty gate passed on seeds 1–40 and 41–80. Numbers: `docs/plans/YARD_Q1B_TEST.md`.
+1. **P1 A load job is handed out with no box.** It still goes to a tractor in the crane's strict order (TR1), the nearest free tractor to the yard queue entry (one already at a transfer point counts as 0). SIMPLIFIED.
+2. **P2 Only as many as there are boxes.** A tractor is sent for a load only while the yard holds more fitting boxes (Y1.1, not yet bound) than tractors already sent for that kind of box. Export boxes keep arriving during a ship, so a crane can be short of a kind for a while; the crane's panel says "no box" (as `loadWait` does today). SIMPLIFIED.
+3. **P3 Box and transfer point are chosen together, where the tractor decides:** at the yard queue entry; at its transfer point, if it is already at one; or on the yard road past the queue, among the transfer points still ahead of it (the road is one-way). Y1.3's score is used over the free transfer points: blockers × 100 + carry (m) + vehicles at that zone's transfer points × 30. The box is booked from then until it is loaded (as Y1.4). SIMPLIFIED.
+4. **P4 No free transfer point:** the tractor waits in a yard queue bay; with the queue full, it goes round to the holding area and is sent again when a bay frees. It never stops on the road. INVENTED (the queue size stays 4, Y4.1).
+5. **P5 Who gets a freed transfer point:** the waiting load tractor (in the queue or in holding) whose crane needs it soonest, by its job's place in the crane's order (`order − releasedThrough`, the reach stacker's own key, Y2.2). On a tie, the one that has waited longest (BACKLOG #58). One that can't use any free transfer point (none in a zone holding its kind) keeps every zone holding its kind from those behind it, so a crane's next box is never overtaken by a later one. The queue is where tractors wait, not the order they're served in. SIMPLIFIED.
+   - Found testing: served in arrival order, the last boxes of a kind went to later jobs and one crane waited 68 min for its next load.
+6. **P6 No digging ahead for loads.** With no box named until the transfer point is taken, the reach stacker has nothing to dig for in advance; Q6 (no housekeeping) stands. In the tests this cost little: 2–9 digging moves per ship.
+7. **P7 The forecast follows it** (forecast spec FC4): a transfer point's cycle is timed from the tractor's arrival until it leaves with the box, and a ship worked by one crane gets no bunching allowance (BACKLOG #55).
+- **Tractor rules this changes (need your sign-off):** TR3 (a load waits for an unclaimed fitting box, not a free transfer point) and TR5 (a load's target is the yard queue entry, not a transfer point).
+- **Realism: unverified.** I haven't confirmed how real terminal systems time the box choice for a load (at dispatch, or late, once the vehicle is in the yard). Marked unverified until checked.
+- **Not decided here:** drops (discharges) keep Y3.2 and first come, first served in the queue (Q4, drops).
 
 ## Y1. Which box a load takes, and when (#38)
 1. **Y1.1 A load job names a class, not a box.**
