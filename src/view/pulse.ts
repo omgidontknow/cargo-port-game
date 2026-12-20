@@ -1,6 +1,6 @@
 import type { Sim } from '../sim/sim';
 import type { HealthSample, Level } from '../sim/radio';
-import { CRANE_TINT, craneStatus } from './cranes';
+import { CRANE_TINT, craneStatus, craneTag } from './cranes';
 import { lanesWanted, lastBoxText, plansNow, shiftText, shiftView, slackLevel } from './lanes';
 import { lastBox } from '../sim/quay/forecast';
 
@@ -21,6 +21,8 @@ interface Tile {
   value: string;
   unit: string;
   level: Level;
+  /** Lines in a column beside the tile's own (the Vessel tile's cranes, BACKLOG #56). */
+  side?: string[];
   roles: string[];
   spark: string;
   /** Lines under the value (HTML). */
@@ -65,9 +67,9 @@ function craneLines(sim: Sim): string[] {
   return sim.cranes.map((c) => {
     const n = c.seq.filter((id) => sim.wis[id].order >= 0).length;
     const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
-    const st = craneStatus(sim, c);
+    const st = craneStatus(sim, c), tag = craneTag(sim, c); // short form in the bar (#56); the full one on hover
     const isLong = long && long.id === c.id && sim.movesLeft(c) > 0;
-    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: it finishes last on the forecast, so it sets when the ship finishes">long</b>' : ''} ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} · <span style="color:${st.color}">${st.text}</span></span>`;
+    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: it finishes last on the forecast, so it sets when the ship finishes">long</b>' : ''}<span class="crr"> ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} ·</span> <span style="color:${st.color}" title="${st.text}">${tag.text}</span></span>`;
   });
 }
 
@@ -93,7 +95,8 @@ function tiles(sim: Sim): Tile[] {
       title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
       level: working ? lvl(now.craneWait, 25, 50) : 'info',
       spark: spark(rates, 30),
-      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`, ...[shiftText(sim, shiftView(sim, plansNow(sim)))].filter(Boolean).map((x) => `<span class="lbx">${x}</span>`)] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`, ...craneLines(sim)],
+      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`, ...[shiftText(sim, shiftView(sim, plansNow(sim)))].filter(Boolean).map((x) => `<span class="lbx">${x}</span>`)] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`],
+      side: craneLines(sim),
     });
   }
   if (sim.landside) {
@@ -137,8 +140,11 @@ export function pulseHtml(sim: Sim, open: boolean): string {
   }
   // The explanation covers the whole tile except the terms, which have their own pop-up.
   const tip = (t: Tile) => (t.title ? ` title="${t.title}"` : '');
-  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}"${tip(t)}><div class="pl">${t.label}</div>
-    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark ? `<span class="psw">${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}</div>`).join('');
-  const cols = ts.map((t) => (t.key === 'ship' ? 'minmax(0,1.9fr)' : 'minmax(0,1fr)')).join(' ');
+  // BACKLOG #56: the Vessel tile's crane lines sit in a column beside its own lines, so the bar keeps one fixed height.
+  const main = (t: Tile) => `<div class="pl">${t.label}</div>
+    <div class="pr"><div class="pv">${t.value}<small> ${t.unit}</small></div>${t.spark ? `<span class="psw">${t.spark}</span>` : ''}</div>${t.sub.map((s) => `<div class="ps">${s}</div>`).join('')}`;
+  const body = ts.map((t) => `<div class="pt lv-${t.level}${mine(t)} k-${t.key}${t.side?.length ? ' pside2' : ''}${t.key === 'ship' && sim.cranes.length > 1 ? ' fixh' : ''}"${tip(t)}>${t.side?.length
+    ? `<div class="pmain">${main(t)}</div><div class="pside">${t.side.map((s) => `<div class="ps">${s}</div>`).join('')}</div>` : main(t)}</div>`).join('');
+  const cols = ts.map((t) => (t.key === 'ship' ? (t.side?.length ? 'minmax(0,3.6fr)' : 'minmax(0,1.9fr)') : 'minmax(0,1fr)')).join(' ');
   return `<div class="ptiles" style="--cols:${cols}">${body}</div><button class="pfold" data-action="ui.pulse" title="Fold the terminal bar" aria-label="Fold the terminal bar">▴</button>`;
 }
