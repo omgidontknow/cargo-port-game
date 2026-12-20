@@ -17,6 +17,8 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
   const sim = createSim(sc, seed);
   const end = (opts.hours ?? 12) * 3600;
   const fuzz = opts.fuzz ? Rng.create(`fuzz${seed}`) : null;
+  // Step C, C1 player controls, on their own stream so the older fuzz (and its regression seeds) replay unchanged.
+  const fuzzC = opts.fuzz ? Rng.create(`fuzzC1${seed}`) : null;
   let violations: string[] = [];
   const bot = opts.bot ? makeBot(opts.bot, seed) : null;
   const send = (c: Parameters<typeof sim.dispatch>[0]) => sim.dispatch(c);
@@ -35,6 +37,17 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
       else if (r < 0.7) sim.dispatch({ type: 'TRACTOR_MODE', mode: fuzz.next() < 0.5 ? 'pooled' : 'fixed', favour: fuzz.int(-1, sim.cranes.length - 1), sizes: fuzz.next() < 0.5 ? [] : sim.cranes.map(() => fuzz.int(1, 5)) });
       else if (r < 0.8) sim.dispatch({ type: 'DEV_BREAK', crane: k, minutes: fuzz.int(5, 40) });
       else sim.dispatch({ type: 'DEV_CALL_CRANE', crane: k });
+    }
+    if (fuzzC && sim.cranes.length > 1 && fuzzC.next() < 0.0004 * (opts.fuzzRate ?? 1)) {
+      const r = fuzzC.next(), k = fuzzC.int(0, sim.cranes.length - 1);
+      if (r < 0.35) sim.dispatch({ type: 'FEED_FIRST', crane: fuzzC.int(-1, sim.cranes.length - 1) });
+      else if (r < 0.6) sim.dispatch({ type: 'RELEASE_CRANE', crane: k });
+      else if (r < 0.8) sim.dispatch({ type: 'CALL_CRANE', crane: k });
+      else {
+        // Fixed − / +: the view's way, one tractor's number moved between two cranes.
+        const want = sim.fixedWant(), j = fuzzC.int(0, sim.cranes.length - 1);
+        if (want && j !== k && want[j] > 1) { want[j]--; want[k]++; sim.dispatch({ type: 'TRACTOR_MODE', mode: 'fixed', sizes: want }); }
+      }
     }
     try { sim.step(); } catch (e) { violations = [`exception at t=${sim.t}: ${(e as Error).message}`]; break; }
     opts.onTick?.(sim);
