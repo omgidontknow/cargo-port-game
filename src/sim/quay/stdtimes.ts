@@ -59,10 +59,9 @@ export class StdTimes {
   nWait: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
 
   /**
-   * Seconds a yard transfer point is taken per export box (BACKLOG #52): from the moment a tractor is sent to it for a
-   * load until it has left with the box, measured like the standard times. One transfer point per zone, so this is how
-   * fast a zone can feed the ship (the forecast's yard feed, FC4). Taking the stand from dispatch, not arrival, is the
-   * sim's booking rule; the planner times what the yard really does.
+   * Seconds a yard transfer point is taken per export box (BACKLOG #52): from the tractor's arrival at the stand until
+   * it has left with the box (YARD_RULES P7), measured like the standard times. Each transfer point feeds one box per
+   * cycle, so this sets how fast a zone can feed the ship (the forecast's yard feed, FC4).
    */
   feed = FEED_PRIOR;
   nFeed = 0;
