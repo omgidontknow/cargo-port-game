@@ -4,7 +4,7 @@
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import { CRANE_GAP, type Sim } from '../sim/sim';
-import { cranePlans, forecastPlans, lastBox, type CranePlan } from '../sim/quay/forecast';
+import { cranePlans, forecastPlans, lastBox, spreadSecs as fcSpread, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
@@ -67,23 +67,38 @@ export function slackLevel(last: number, deadline: number): 'good' | 'warn' | 'b
   return s < 0 ? 'bad' : s < 15 * 60 ? 'warn' : 'good';
 }
 
-/**
- * How sure the forecast is: ±25% of the time left, in 5 min steps, at least 10 min (INVENTED, A-036: from the
- * measured errors; an hour out it is ~±10 min, four hours out ~±60).
- */
-/** The forecast's ± for a time, s: 25% of the time left in 5 min steps, at least 10 min. */
-export function spreadSecs(sim: Sim, t: number): number { return Math.max(600, Math.round((0.25 * (t - sim.t)) / 300) * 300); }
+/** The forecast's ± for a time, s (FORECAST_SPEC FC13, worked out on the sim side). */
+export function spreadSecs(sim: Sim, t: number): number { return fcSpread(sim.t, t); }
 
 export function spread(sim: Sim, last: number): string {
   const m = mins(spreadSecs(sim, last));
   return `<span class="spr" title="How sure: the forecast is usually within this. It firms up as the ship nears done."> ±${m}</span>`;
 }
 
+const WEIGHT: Record<string, string> = { L: 'light', M: 'medium', H: 'heavy' };
+/** "medium 40 ft" from a forecast load kind ("M|40"). */
+export function loadKind(load: string): string { const [w, ft] = load.split('|'); return `${WEIGHT[w] ?? w} ${ft} ft`; }
+
+/** Why a load is marked (R2): the yard has too few boxes of its kind for the loads still to fetch. */
+function boxGap(nm: string, load: string, bay: string): string {
+  return `The yard has no ${loadKind(load)} export box left for ${nm}'s load at bay ${bay}: those there go to earlier loads. Trucks bring exports in, and nobody knows when the next one that fits will arrive.`;
+}
+
+/** The "or later" mark (FORECAST_SPEC R2): a crane's next export box of a kind isn't in the yard, so no time is known. */
+export function laterMark(sim: Sim, p: CranePlan, ship = false): string {
+  const s = p.short;
+  if (!s) return '';
+  const call = sim.calls[sim.activeCall], nm = sim.cranes[p.crane].name;
+  const why = `${boxGap(nm, s.load, call ? posLabel(call, s.pos) : '?')} The forecast assumes it is here in time`;
+  return `<b class="ltr" title="${why}, so ${ship ? 'the ship' : nm} may finish later.">+</b>`;
+}
+
 /** "last box ~03:40 · by 04:00" for the Ship tile and the lanes' summary. */
-export function lastBoxText(sim: Sim, last = lastBox(plansNow(sim))): string {
+export function lastBoxText(sim: Sim, last = lastBox(plansNow(sim)), plans = plansNow(sim)): string {
   const call = sim.calls[sim.activeCall];
   if (!call) return '';
-  const lb = last === Infinity ? 'last box: no crane can reach some bays' : Number.isFinite(last) ? `last box ~${hhmm(last)}${spread(sim, last)}` : 'last box done';
+  const long = Number.isFinite(last) ? plans.find((p) => p.end === last && p.short) : undefined;
+  const lb = last === Infinity ? 'last box: no crane can reach some bays' : Number.isFinite(last) ? `last box ~${hhmm(last)}${long ? laterMark(sim, long, true) : ''}${spread(sim, last)}` : 'last box done';
   if (call.deadline < 0 || !Number.isFinite(last)) return lb;
   const s = mins(call.deadline - last);
   return `${lb} · by ${hhmm(call.deadline)} <span class="slk">${s >= 0 ? `${s} min spare` : `${-s} min late`}</span>`;
@@ -145,7 +160,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const lv = slackLevel(last, call.deadline);
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
-  h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
+  h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
   if (!ui.open && !ui.watch) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
@@ -180,7 +195,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     if (!cr.active && cr.joinAt < 0 && !p.chips.length) continue;
     const st = craneStatus(sim, cr);
     const down = cr.downUntil >= 0 && sim.t < cr.downUntil;
-    const done = !p.chips.length ? (cr.active ? 'no bays left' : '') : `done ~${hhmm(p.end)}`;
+    const done = !p.chips.length ? (cr.active ? 'no bays left' : '') : `done ~${hhmm(p.end)}${Number.isFinite(p.end) ? laterMark(sim, p) : ''}`;
     const d = pv && Number.isFinite(plans[cr.id].end) && Number.isFinite(p.end) ? mins(p.end - plans[cr.id].end) : 0;
     const isLong = Number.isFinite(p.end) && p.end === lastBox(shown) && shown.filter((q) => q.chips.length).length > 1;
     const gang = sv && !sv.past ? (sv.over.includes(cr.id) ? 'over' : sv.maybe.includes(cr.id) ? 'maybe' : '') : '';
@@ -221,6 +236,11 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const l = pct(f.start), r = pct(f.end);
       if (r - l < 0.5) continue;
       h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name}'s loads wait ~${mins(f.end - f.start)} min for the yard: their boxes come from RS${f.zone + 1}'s zone, one transfer point, about one box every ${Math.round(sim.planTimes.feed / 60 * 10) / 10} min"><span>${r - l >= 9 ? `yard RS${f.zone + 1}` : ''}</span></div>`;
+    }
+    // A load whose box isn't in the yard yet (R2): no time can be given for it, so a mark, not a band of made-up length.
+    if (p.short && cr.active) {
+      const why = `${boxGap(cr.name, p.short.load, posLabel(call, p.short.pos))} The forecast assumes it is here in time, so ${cr.name} may finish later.`;
+      h += `<div class="band nb" style="left:${Math.min(pct(p.short.at), 90)}%" title="${why}"><span>box?</span></div>`;
     }
     p.chips.forEach((c, k) => {
       // True times (owner: a 1-box bay drawn 12% wide looked like 20 min and pushed the next bay late). A sliver too

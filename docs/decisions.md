@@ -665,3 +665,12 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 ## 2026-12-20 · Vessel tile: crane lines beside the forecast, fixed height (BACKLOG #56)
 - **Layout**: label and value span the Vessel tile; under them the per-crane lines sit in a column beside the forecast lines, STS1 level with "last box" (owner, 2026-12-20), using the map tag's short status ("⏳ tractor", "▶ 07"; the full status on hover). With several cranes the tile has a fixed height (label, value and three lines), so the bar no longer jumps as the forecast and shift lines come and go. One-crane ships keep the short tile.
 - **Phone**: the forecast gets most of the width; each crane shows only its name, "long" and what it is doing (moves and rate hidden).
+
+## 2026-12-20 · Forecast review built (FORECAST_SPEC §0: R1–R8)
+- **R1**: one crane uses the same stored forecast and 10-minute re-forecast as several (`sim.ts` step). Display only today (one-crane ships show no forecast, owner Q5), but the gate's Feeder 700 part now tests the planner learning, not the priors.
+- **R2, owner option 1: mark, don't guess.** Booked truck arrivals can't be used: only the yard stint books trucks ahead. A load the yard has no box left for keeps no wait in the numbers (so the supervisor and split engine decide as before) and is marked: "box?" on the lane, "done ~hh:mm+" and "last box ~hh:mm+". "Or later" rather than a wider ±, because a missing box can only make the ship later. The cause (exports still arriving during loading) is BACKLOG #60, an export cut-off.
+- **R3**: a load at its TP reserves that TP until arrival + cycle (not a fresh full cycle). Greedy zone choice means one sample can move a few seconds either way; on average the forecast is ~30 s earlier at those moments, as it should be.
+- **R4**: the ± is FC13, one function in `forecast.ts`; the gate no longer has its own copy of the formula.
+- **R5–R8**: spec text (FC2, FC3, FC14 shift line); Q2 closed.
+- Gate seeds 1–40 after: median 6.6, 93% within 15, 94% inside ±, mean +1.5 (before: 6.2, 93%, mean +1.7).
+

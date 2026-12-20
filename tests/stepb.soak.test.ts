@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { writeFileSync, mkdirSync } from 'fs';
 import { createSim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
-import { forecastPlans, lastBox } from '../src/sim/quay/forecast';
+import { forecastPlans, lastBox, spreadSecs } from '../src/sim/quay/forecast';
 import BASE from './baselines/ship-durations.json';
 
 /**
@@ -56,7 +56,7 @@ describe('Step B honesty gate', () => {
             if (p && !surprise(p.t)) { if (p.down) excluded.repair++; else errs.push((p.f - last) / 60); } else if (p) excluded.surprise++;
             for (const h of [1, 2, 3, 4]) {
               const q = fc.find((x) => x.t >= last - h * 3600);
-              if (q && q.t < last - (h - 0.5) * 3600 && !surprise(q.t)) inSpread.push(Math.abs(q.f - last) <= Math.max(600, Math.round((0.25 * (q.f - q.t)) / 300) * 300));
+              if (q && q.t < last - (h - 0.5) * 3600 && !surprise(q.t)) inSpread.push(Math.abs(q.f - last) <= spreadSecs(q.t, q.f));
             }
           }
         }

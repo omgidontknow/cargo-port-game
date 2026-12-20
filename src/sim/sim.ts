@@ -286,7 +286,7 @@ export class Sim {
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.stepCrane(cr);
     for (const r of this.rs) this.stepRS(r);
-    if (this.cranes.length > 1) this.updateForecast();
+    this.updateForecast(); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
     if (!this.scenario.instantLandside) this.dispatchTractors();
     this.landside?.beforeTraffic();
     this.traffic.step(this.t, {
@@ -308,7 +308,7 @@ export class Sim {
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
-    if (this.cranes.length > 1 && this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
+    if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
     if (this.cranes.length > 1 && this.supervisor) supervise(this);
     this.radio.step();
     this.tick++;
