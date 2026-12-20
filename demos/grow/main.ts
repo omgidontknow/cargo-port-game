@@ -415,7 +415,7 @@ addEventListener('keydown', (e) => { if (e.key === 'n' && $('sheet').hidden && !
 /** Next month: play the month that ends; pressed during the playback it skips to the report; on the report it goes on. */
 function nextMonth(): void {
   if (playing) { playH = 167.999; return; }
-  if (reportOpen) closeReport();
+  if (reportOpen) { closeReport(); return; } // Done: back to the terminal to decide; the next month waits for you
   if (sim.done) return;
   const err = sim.command({ c: 'next' });
   if (err) { toast(err, true); return; }
@@ -442,7 +442,7 @@ function startPlay(p: Played): void {
       : `${e.title}: ${e.label}.`;
     banners.push({ at, text, tone: e.damage || (e.kind === 'breakdown' && e.answer !== 'express') ? 'bad' : 'warn' });
   }
-  $('play').hidden = false; $('preport').hidden = true; $('wkCur').hidden = false;
+  $('playModal').hidden = false; $('preport').hidden = true; lock(true);
   put($('phead'), playHead());
   fitPlay(); requestAnimationFrame(tick);
 }
@@ -469,8 +469,10 @@ function endPlay(): void {
   refresh();
   put($('preport'), reportHtml()); $('preport').hidden = false;
 }
+/** While a month plays, the rest of the page is locked: no clicks, no keyboard focus (owner). */
+function lock(on: boolean): void { for (const el of [document.querySelector('header'), document.querySelector('main')]) if (el) (el as HTMLElement).inert = on; }
 function closeReport(): void {
-  reportOpen = false; $('play').hidden = true; $('preport').hidden = true;
+  reportOpen = false; $('playModal').hidden = true; $('preport').hidden = true; lock(false);
   if (sim.done) debrief();
 }
 function reportHtml(): string {
@@ -486,7 +488,7 @@ function reportHtml(): string {
     <p class="sb">${waited ? `Waited at anchor: ${waited}.` : 'No ship waited at anchor.'} ${under ? `<span class="badt">Under their promise (moves an hour): ${under}.</span>` : 'Every ship got the moves an hour she was promised.'}${p.plugsShort > 0.02 ? ` <span class="badt">${Math.round(p.plugsShort * 100)}% of reefers turned away.</span>` : ''}</p>
     <table class="cat">${lines}</table>
     ${news.length ? `<div class="news">${news.map((r) => `<div><b>${r.who}</b> <span class="${r.tone === 'ok' ? 'okt' : r.tone === 'bad' ? 'badt' : r.tone === 'warn' ? 'warnt' : ''}">${r.text}</span></div>`).join('')}</div>` : ''}
-    <div class="row"><button class="primary" data-close>${sim.done ? 'See the debrief' : 'Back to the chart'}</button>${sim.done ? '' : '<span class="sb">or Next month ▶</span>'}</div>`;
+    <div class="row"><button class="primary" data-close>Done</button></div>`;
 }
 function drawPlay(): void {
   const r = pcv.getBoundingClientRect(), W2 = r.width, H2 = r.height, c = pctx, p = played!;

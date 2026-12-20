@@ -144,10 +144,12 @@
   .sw { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid var(--c); vertical-align: middle; margin-right: 5px; border-radius: 2px; }
   .sw.d { border-top-style: dashed; border-top-width: 2px; } .sw.b { width: 8px; height: 10px; border: 0; background: var(--c); vertical-align: -1px; }
   @media (max-width: 520px) { .clbl > .sb { display: none; } .clbl .lgs { gap: 7px; } .clbl .lg { font-size: 10px; } .sw { width: 10px; margin-right: 3px; } }
-  #play { position: absolute; inset: 0; z-index: 2; background: #10283a; display: flex; flex-direction: column; }
-  #play[hidden] { display: none; }
-  #phead { flex: none; display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: #12202b; font-size: 13px; } #phead .seg { margin-left: auto; }
-  #wrap #pcv { position: static; inset: auto; height: auto; flex: 1; width: 100%; min-height: 0; }
+  #playModal { position: fixed; inset: 0; z-index: 25; background: rgba(5,8,10,.72); backdrop-filter: blur(2px); display: grid; place-items: center; padding: 12px; }
+  #playModal[hidden] { display: none; }
+  #play { position: relative; width: min(1000px, 100%); height: min(580px, 100%); background: #10283a; display: flex; flex-direction: column; border: 1px solid #3a4853; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 60px #000c; }
+  @media (max-width: 600px) { #playModal { padding: 6px; } #play { height: min(560px, 100%); } #phead > .sb { display: none; } }
+  #phead { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 12px; font-size: 14px !important; background: #12202b; font-size: 13px; } #phead .seg { margin-left: auto; }
+  #pcv { position: static; height: auto; flex: 1; width: 100%; min-height: 0; }
   #pbanner { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: min(92%, 520px); pointer-events: none; }
   #pbanner div { background: #2a2412; border: 1px solid var(--warn); color: #ffe2a6; border-radius: 6px; padding: 6px 10px; margin-bottom: 4px; font-size: 13px; box-shadow: 0 2px 10px #0009; }
   #pbanner div.bad { background: #2c1810; border-color: var(--bad); color: #ffc3ad; }
@@ -205,7 +207,7 @@
 </header>
 <main>
   <section id="colA">
-    <div id="wrap"><canvas id="cv"></canvas><div id="demLbl" class="clbl"></div><div id="play" hidden><div id="phead"></div><canvas id="pcv"></canvas><div id="pbanner"></div><div id="preport" class="card" hidden></div></div><div id="monLbl" class="clbl"></div><div id="cashLbl" class="clbl"></div></div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="demLbl" class="clbl"></div><div id="monLbl" class="clbl"></div><div id="cashLbl" class="clbl"></div></div>
     <div id="week"></div><div id="wkCur" hidden></div>
     <div id="radioBox"><h3>Radio</h3><div id="radio"></div></div>
   </section>
@@ -221,6 +223,7 @@
     <div id="money"></div>
   </section>
 </main>
+<div id="playModal" hidden><div id="play"><div id="phead"></div><canvas id="pcv"></canvas><div id="pbanner"></div><div id="preport" class="card" hidden></div></div></div>
 <div id="toast"></div><div id="bubble" role="alert" hidden></div>
 <div id="tip" class="hovtip" hidden></div>
 <div id="sheet" hidden><div class="box" id="sheetBox"></div></div>
