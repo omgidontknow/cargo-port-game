@@ -2,7 +2,6 @@ import type { WI } from '../types';
 
 /** Kinds of crane move the planner times separately (hold work is deeper and slower; covers are their own lift). */
 export type MoveCat = 'DSCH_DECK' | 'DSCH_HOLD' | 'LOAD_DECK' | 'LOAD_HOLD' | 'HATCH';
-export const MOVE_CATS: MoveCat[] = ['DSCH_DECK', 'DSCH_HOLD', 'LOAD_DECK', 'LOAD_HOLD', 'HATCH'];
 
 export function moveCat(w: Pick<WI, 'kind' | 'deck'>): MoveCat {
   if (w.kind === 'HATCH_OFF' || w.kind === 'HATCH_ON') return 'HATCH';

@@ -1,7 +1,7 @@
 /** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (rail rework R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import type { Tractor, TractorLeg, WI } from '../types';
-import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAIR_FIXED, FAVOUR_WEIGHT, distribute } from './constants';
+import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAVOUR_WEIGHT, distribute } from './constants';
 import type { Sim, Crane } from '../sim';
 
 export class TractorSystem {
@@ -395,7 +395,7 @@ export class TractorSystem {
     // Fixed: each crane has its own tractors, but cranes still share yard transfer points and boxes. Ask first for the
     // crane with fewest tractors on its work (the one about to stand idle), not always the lowest-numbered one, which
     // starved the end crane when one transfer point served all the remaining loads (soak, honesty gate 2026-12-16).
-    if (this.tractorMode === 'fixed') return FAIR_FIXED ? cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a)) : cands[0];
+    if (this.tractorMode === 'fixed') return cands.reduce((a, c) => (this.holding(c) < this.holding(a) ? c : a)); // TR3 fixed (d)
     const fav = this.favour >= 0 ? this.favour : this.longestWorking()?.id ?? -1;
     let best: Crane | null = null, bs = Infinity;
     for (const c of cands) {

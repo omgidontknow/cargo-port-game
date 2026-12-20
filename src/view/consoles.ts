@@ -553,7 +553,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     const call = sim.calls[w.call], cr = sim.cranes[w.crane];
     const bay = String(call.bays[w.bay].bayNo).padStart(2, '0');
     const above = c.loc.k === 'yard' ? sim.yard.stacks[c.loc.bay][c.loc.row].length - 1 - c.loc.tier : 0;
-    return `<div class="whybox"><b>Why this box?</b> ${cr ? `${cr.name}'s` : 'The'} next ${c.wclass} load (bay ${bay}) takes any ${c.wclass} box for this ship. When the tractor was sent, the yard system booked this one to it (fewest boxes on top, then nearest a free TP, then least busy yard machine)${above > 0 ? `; ${above} on top of it now: dig it out` : ''}. From then on only this box will do.</div>`;
+    return `<div class="whybox"><b>Why this box?</b> ${cr ? `${cr.name}'s` : 'The'} next ${c.wclass} load (bay ${bay}) takes any ${c.wclass} box for this ship. The tractor came with no box; when it reached the yard, the yard system picked this box and its TP together (fewest boxes on top, then the shortest carry for the reach stacker, then the zone with fewest vehicles waiting)${above > 0 ? `; ${above} on top of it now: dig it out` : ''}. From then on only this box will do.</div>`;
   })();
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {

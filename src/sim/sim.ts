@@ -20,7 +20,7 @@ import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
 import { TransferSystem } from './systems/transfer';
 import { ReachStackerSystem } from './systems/reachStackers';
-export { RELEASED, queueRoomNeeded, TRACTOR_LENGTH, RAIL_CFG, CONVOY, FAIR_FIXED, YARD_WAIT, YARD_QUEUE_CAP, CRANE_GAP, REFORECAST_EVERY, RAIL_MIN, RAIL_MAX, PORTAL_HALF, FAVOUR_WEIGHT } from './systems/constants';
+export { RELEASED, queueRoomNeeded, TRACTOR_LENGTH, RAIL_CFG, YARD_WAIT, YARD_QUEUE_CAP, CRANE_GAP, REFORECAST_EVERY, RAIL_MIN, RAIL_MAX, PORTAL_HALF } from './systems/constants';
 
 export type Spot = { bay: number; row: number };
 

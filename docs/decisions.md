@@ -680,3 +680,13 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **FC7 (b) is tested on a set-up**: in the scenarios a repaired crane's re-split never differs from the split as it stands, so the test piles two bays onto one crane first. A gain between 0 and 5 min never comes up naturally, so the 5-minute threshold is tested on `useResplit` directly.
 - **FC5 agreement**: a crane held on the rail in the sim is forecast held by the same crane 99–100% of the time in three-crane.
 
+## 2026-12-20 · Pre-step C review answers (owner)
+Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
+- **Feed first** is the existing TR3 favour, exposed to the player, with **no previewed number** (the forecast doesn't model the favour; modelling it failed the gate on 2026-12-19). No new rule.
+- **Fixed tractors** get − / + per crane in step C, with #54.
+- **Export cut-off (#60)** before step C, so the "late box" card is a real, rare event.
+- **Restow card** out of the first step C build (#61). **Random breakdowns** in (seeded), with the FC12 surprise check.
+- **#41 and #44** into step C; #39 and #48 after.
+- **Cleanup**: the always-on switches `CONVOY`, `FAIR_FIXED` and `FEED_LIMIT` removed (their "off" paths were dead since rail rework R6); no change in play. The yard's "Why this box?" text corrected to the "get a box" rule.
+- **Live site** keeps publishing after main's quick checks (main only gets code whose branch soak passed).
+

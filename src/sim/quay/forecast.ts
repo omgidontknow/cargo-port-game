@@ -12,12 +12,11 @@ import { baysAt, boxFeet, posLabel } from '../vessel';
 import { gantrySeconds, runCost, splitPositions, SplitCrane, SplitPos, SplitResult } from './split';
 import { MIN_SAVING } from './supervisor';
 
-/**
- * The yard feed limit (BACKLOG #37): each transfer point hands out one export box per cycle (taken from the tractor
- * being sent until it leaves with the box: measured, StdTimes.feed, BACKLOG #52; a zone has one or two), so when
- * the remaining loads of a kind all sit in one zone the cranes loading them go at the yard's pace. On since rail rework R6.
+/*
+ * The yard feed (FC4, BACKLOG #37): each transfer point hands out one export box per cycle (timed from the tractor's
+ * arrival until it leaves with the box: measured, StdTimes.feed; a zone has one or two), so when the remaining loads of
+ * a kind all sit in one zone the cranes loading them go at the yard's pace.
  */
-export const FEED_LIMIT = true;
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
@@ -39,7 +38,7 @@ export interface CranePlan {
   avail: number;
   /** Times it waits for a neighbour to clear the rail (cranes keep CRANE_GAP apart), and who it waits for. */
   waits: { start: number; end: number; by: number }[];
-  /** Times its loads wait on the yard feed (FEED_LIMIT), and which zone they come from. */
+  /** Times its loads wait on the yard feed (FC4), and which zone they come from. */
   feed: { start: number; end: number; zone: number }[];
   /**
    * The first of its loads whose box isn't in the yard (FC4, R2): no box of its kind on a stack or booked to it. The
@@ -163,7 +162,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   // The yard as the planner knows it: export boxes of each kind per zone; a booked box's zone (-1: already off the stack).
   const stock = new Map<string, number[]>(), boundZone = new Map<number, number>();
   const zones = sim.layout.block.zones.length;
-  if (FEED_LIMIT) for (const c of sim.containers.values()) {
+  for (const c of sim.containers.values()) {
     if (c.outCall !== call.id) continue;
     const z = c.loc.k === 'yard' ? sim.yard.zoneOfBay(c.loc.bay) : -1;
     if (c.boundWi >= 0) { boundZone.set(c.boundWi, z); continue; }
@@ -179,7 +178,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const zoneFree = tpFree.map((f) => Math.min(...f));
   // R3: a load whose tractor is already at its transfer point gets only what's left of its cycle (timed from arrival).
   const atTp = new Map<number, number>();
-  if (FEED_LIMIT) for (const tr of sim.tractors) {
+  for (const tr of sim.tractors) {
     const since = tr.leg === 'atPickup' ? sim.loadBooked[tr.stand] : undefined, z = boundZone.get(tr.wi);
     if (since === undefined || z === undefined || z < 0) continue;
     const f = tpFree[z];
@@ -191,7 +190,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   }
   /** The time the yard can have this load's box at the crane: the first transfer point free in a zone with a box of its kind. */
   const feedReady = (it: Item, now: number): number => {
-    if (!FEED_LIMIT || !it.load) return -Infinity;
+    if (!it.load) return -Infinity;
     const there = atTp.get(it.id);
     if (there !== undefined) return there;
     let z = it.zone;
@@ -214,7 +213,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const items: Item[][] = sim.cranes.map((cr, k) => lists[k].map((id) => {
     const w = sim.wis[id];
     const { work, floor, wait } = jobTimes(sim, w, cr);
-    // A load not yet fetched draws a box of its kind from the yard (FEED_LIMIT); one already booked comes from its zone.
+    // A load not yet fetched draws a box of its kind from the yard (FC4); one already booked comes from its zone.
     const bound = w.kind === 'LOAD' ? boundZone.get(w.id) : undefined;
     const load = w.kind === 'LOAD' && bound !== -1 ? `${w.category}|${call.bays[w.bay].size}` : null;
     return { id, short: false, pos: posOf(id), work, floor, wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
@@ -296,7 +295,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       const chip = startOf(k, t);
       frac[k] = Math.min(1, frac[k] + dt / dur(it, k));
       if (frac[k] >= 1 - 1e-9 && t + dt < it.ready - 1e-6) {
-        // Its own work is done but the yard hasn't fed the box yet: a wait on the yard (FEED_LIMIT).
+        // Its own work is done but the yard hasn't fed the box yet: a wait on the yard (FC4).
         const f = plans[k].feed[plans[k].feed.length - 1];
         if (f && f.zone === it.zone && Math.abs(f.end - (t + dt)) < 1e-6) f.end = it.ready; else plans[k].feed.push({ start: t + dt, end: it.ready, zone: it.zone });
       }

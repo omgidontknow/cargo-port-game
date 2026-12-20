@@ -96,9 +96,9 @@ Status: needs-review
 ## A-012 All boxes 40', all treated as 8'6" high
 Tag: SIMPLIFIED
 Real world: 20' and 40' boxes, standard (8'6") and high-cube (9'6") heights; 20' bays and twin lifts.
-Game: Phase 0 uses 40' boxes only (ISO codes 42G1/45G1); stacking height counts tiers, not metres.
+Game: Phase 0 used 40' boxes only. Since step A (2026-12-15), ships have mixed 20' and 40' bays and the yard holds both (a load takes a box of its bay's length); still no twin lifts, and every box counts as 8'6": stacking height counts tiers, not metres.
 Confidence: high (known simplification)
-Status: open
+Status: open (updated 2026-12-20: 20' boxes exist; heights and twin lifts still simplified)
 
 ## A-013 Fictional owner codes
 Tag: INVENTED
@@ -112,6 +112,7 @@ Tag: SIMPLIFIED
 Real world: a TOS dispatches work instructions to tractors and yard machines; yard planners set stacking rules.
 Game: Phase 0 dispatches tractors automatically in crane order (nearest free tractor) and reach stackers serve the lowest crane order first. Yard slot choice is a heuristic: avoid burying boxes due out, stay near the transfer point, keep stacks low. The player takes over slot choice in Phase 1 and tractor dispatch in Phase 2.
 Confidence: medium
+Update 2026-12-20: superseded in detail by `docs/plans/TRACTOR_RULES.md` (which crane is served, which tractor) and `docs/plans/YARD_RULES.md` (which box, which TP, where a box is set down), both frozen with tests.
 Status: open
 
 ## A-015 GCR definition
