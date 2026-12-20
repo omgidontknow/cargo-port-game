@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The crane lanes now say when the forecast can't know: if the yard has no export box left for a crane's load, a "box?" mark shows where it is needed, and that crane's finish (and the ship's last box, if it is the long crane) reads "~hh:mm+", meaning or later. The forecast for a load already at its transfer point counts only what's left of the hand-over.
 - The Vessel box keeps the terminal bar short: each crane's line now sits beside the forecast, and the bar no longer changes height as lines come and go. Timers over tractors and trucks at transfer points now show only when the wait is longer than a normal hand-over, so you see far fewer of them, and the ones you see matter.
 - Yard rules frozen. A tractor sent for an export box now gets its box and transfer point once it reaches the yard, in the crane's order, so a transfer point is no longer held through its drive. Multi-crane test ships finish about 40 min sooner. Reach stackers avoid stacking boxes on ones due out soon. A crane waiting because the yard can't hand over its next box counts as "waiting for yard". One-crane forecasts are no longer padded.
 - Fixed: in the two-reach-stacker yard (default, Feeder 700, the stints), the forecast no longer thinks the yard can only hand out one box at a time per reach stacker area; each transfer point counts.

@@ -22,6 +22,12 @@ export const FEED_LIMIT = true;
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
 
+/**
+ * FC13: how sure the forecast is, the ± shown with it: 25% of the time left, in 5 min steps, at least 10 min
+ * (INVENTED, A-036: from the measured errors; an hour out ~±15 min, four hours out ~±60). The screen and the gate both use it.
+ */
+export function spreadSecs(now: number, t: number): number { return Math.max(600, Math.round((0.25 * (t - now)) / 300) * 300); }
+
 /** One bay position on a crane's lane: when the planner expects it to start (gantry included) and finish. */
 export interface Chip { pos: number; label: string; start: number; end: number; moves: number }
 export interface CranePlan {
@@ -35,6 +41,11 @@ export interface CranePlan {
   waits: { start: number; end: number; by: number }[];
   /** Times its loads wait on the yard feed (FEED_LIMIT), and which zone they come from. */
   feed: { start: number; end: number; zone: number }[];
+  /**
+   * The first of its loads whose box isn't in the yard (FC4, R2): no box of its kind on a stack or booked to it. The
+   * forecast counts no wait for it (nobody knows when the next one comes in), so its finish may be later: "or later".
+   */
+  short?: { at: number; pos: number; load: string };
 }
 
 /** Remaining work instructions of a crane, in its order. */
@@ -63,7 +74,7 @@ export function availAt(sim: Sim, cr: Crane): number {
 }
 
 /** One job of a crane's plan, at its position (bay x). */
-interface Item { pos: number; work: number; floor: number; wait: number; move: boolean; x: number; load: string | null; zone: number; ready: number }
+interface Item { id: number; short: boolean; pos: number; work: number; floor: number; wait: number; move: boolean; x: number; load: string | null; zone: number; ready: number }
 
 /**
  * Each crane's lane as it stands (the supervisor's or your split), position by position.
@@ -137,16 +148,30 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   for (const st of sim.layout.net.stands) if (st.kind === 'yard' && st.zone !== undefined && st.zone >= 0) tps[st.zone]++;
   const tpFree: number[][] = tps.map((n) => new Array(Math.max(1, n)).fill(sim.t));
   const zoneFree = tpFree.map((f) => Math.min(...f));
+  // R3: a load whose tractor is already at its transfer point gets only what's left of its cycle (timed from arrival).
+  const atTp = new Map<number, number>();
+  if (FEED_LIMIT) for (const tr of sim.tractors) {
+    const since = tr.leg === 'atPickup' ? sim.loadBooked[tr.stand] : undefined, z = boundZone.get(tr.wi);
+    if (since === undefined || z === undefined || z < 0) continue;
+    const f = tpFree[z];
+    let j = 0;
+    for (let k = 1; k < f.length; k++) if (f[k] < f[j]) j = k;
+    f[j] = Math.max(f[j], since + sim.planTimes.feed);
+    zoneFree[z] = Math.min(...f);
+    atTp.set(tr.wi, f[j]);
+  }
   /** The time the yard can have this load's box at the crane: the first transfer point free in a zone with a box of its kind. */
   const feedReady = (it: Item, now: number): number => {
     if (!FEED_LIMIT || !it.load) return -Infinity;
+    const there = atTp.get(it.id);
+    if (there !== undefined) return there;
     let z = it.zone;
     if (z < 0) {
+      // None in the yard: the sim waits for it too, but the planner can't say when (R2: marked, not guessed).
       const st = stock.get(it.load);
-      if (!st) return -Infinity; // none in the yard: the sim waits for it too, but the planner can't say when
-      for (let k = 0; k < zones; k++) if (st[k] > 0 && (z < 0 || zoneFree[k] < zoneFree[z])) z = k;
-      if (z < 0) return -Infinity;
-      st[z]--; it.zone = z;
+      if (st) for (let k = 0; k < zones; k++) if (st[k] > 0 && (z < 0 || zoneFree[k] < zoneFree[z])) z = k;
+      if (z < 0) { it.short = true; return -Infinity; }
+      st![z]--; it.zone = z;
     }
     // Tractors are sent a few moves ahead, so an idle zone can have about two boxes on their way already.
     const F = sim.planTimes.feed, f = tpFree[z];
@@ -167,7 +192,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // The move in hand: only what's left of it (its share of the standard time still to run).
     const left = cr.wi === id ? Math.min(1, work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : 1;
     const wait = w.kind === 'DSCH' || w.kind === 'LOAD' ? sim.planTimes.waitOf(w) * (1 + ALLOWANCE) * left : 0;
-    return { pos: posOf(id), work, floor: Math.min(work, own * left), wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
+    return { id, short: false, pos: posOf(id), work, floor: Math.min(work, own * left), wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
   }));
   // Cranes drawing on the tractors and the yard. Pooled: a crane that is down or not here yet takes none. Fixed: a crane
   // keeps its tractors while it has work (down included). With set numbers the yard is still shared, so waits scale too.
@@ -214,7 +239,12 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       if (!waits && waitFrom[k] >= 0) { if (t > waitFrom[k] + 1) plans[k].waits.push({ start: waitFrom[k], end: t, by: waitBy[k] }); waitFrom[k] = -1; }
     });
     // A load starting: when can the yard have its box here (its own cycle's second half runs after the box arrives)?
-    sim.cranes.forEach((_, k) => { const it = items[k][idx[k]]; if (working[k] && frac[k] === 0 && it.ready === -Infinity) it.ready = feedReady(it, t) + it.floor / 2; });
+    sim.cranes.forEach((_, k) => {
+      const it = items[k][idx[k]];
+      if (!working[k] || frac[k] !== 0 || it.ready !== -Infinity) return;
+      it.ready = feedReady(it, t) + it.floor / 2;
+      if (it.short && !plans[k].short) plans[k].short = { at: t, pos: it.pos, load: it.load! };
+    });
     const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
     // Only the waiting part of a move scales; its own cycle doesn't. (Tried in R6: scaling by each crane's measured
     // need, as the sim's cap does. It made the forecast worse; see decisions.md.)

@@ -265,6 +265,7 @@ Tag: REAL (a shift or operations controller re-splits the ship between cranes li
 Real world: crane split and sequence planning is a vessel planner's job; on the night the controller moves bays between cranes. Exact rules and thresholds vary by terminal (unverified for Coldharbour).
 Game: crane lanes in the panel (several cranes), Ship tile "last box ~hh:mm · by hh:mm", Supervisor calls on the radio, drag or tap a bay to the next crane ("Your split", Hand back). Forecast an hour out over 60 test runs (R6): median error 7.5 min, 78% within 15 min (82% on seeds 21–40), mean 5 min optimistic; 1–4 h out, 90% of forecasts land inside the ± shown (hours out around a breakdown it can be an hour off). The supervisor's split ties step A's even split on the test ships (within 2 min).
 Confidence: medium for the shape, low for every number
+Update 2026-12-20 (forecast review): one-crane ships use the same stored forecast and 10-minute re-forecast (R1); the ± band (25% of the time left, 5 min steps, at least 10 min; INVENTED) now lives on the sim side and is shared by the screen and the gate (FC13).
 Status: open
 
 ## A-044 Don't bury boxes due soon (yard rules Q5)
@@ -300,6 +301,7 @@ Tag: SIMPLIFIED. The forecast assumes each transfer point hands out one export b
 Real world: yard equipment rates vary widely with stack depth and rehandles (unverified figure; tuned to the sim, not a source).
 Game: on since rail rework R6 (`FEED_LIMIT = true`).
 Confidence: low
+Update 2026-12-20 (forecast review R2, R3): a load whose tractor is already at its TP gets only what's left of its cycle (SIMPLIFIED); a load the yard has no box left for gets no wait and is marked "box?" / "or later" instead (SIMPLIFIED: a planner sees a late gate-in the same way, as not here, time unknown; the cause is BACKLOG #60).
 Status: open
 
 ## A-038 Cranes take turns on the rail (bays move anywhere)
