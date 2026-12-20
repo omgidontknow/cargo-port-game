@@ -1,6 +1,6 @@
 # Step C plan: the quay supervisor stint ("Night shift, berth 1")
 
-> Status: **answered, ready to build** (2026-12-16). Nothing here is built yet.
+> Status: **answered, ready to build** (2026-12-16); **revised after the pre-step C review (2026-12-20, §10 overrides earlier sections where they differ)**. Nothing here is built yet.
 > Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `PHASE2_PLAN.md` §2–§6, `STEP_B_PLAN.md` (built: split engine, berth supervisor, honest forecast, lanes, drag a bay anywhere, Watch view).
 > Sources: pillars (00) §2, §3.6, §7, §8; domain (02) §3 (the operations controller handles exceptions live), §6.2–6.4, §13 (misconceptions 2 and 5); the quay demo (`demos/quay/`: calls, cards, previews, debrief); BACKLOG #28–#31, #35, #36.
 
@@ -77,7 +77,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 4. **Soft information**: engineer's and yard's guesses; previews are estimates; the line's restow price vs the time it costs.
 5. **Seeing it go wrong**: lane forecasts against the deadline line, rail-wait bands, the Ship tile's slack colour.
 6. **Tracing it back**: causal traces in the debrief (C5).
-7. **Automation**: the supervisor and dispatcher are rule-based, overridable (your split, feed first) and imperfect (blind to rail waits today, BACKLOG #35; trusts the engineer).
+7. **Automation**: the supervisor and dispatcher are rule-based, overridable (your split, feed first) and imperfect (blind to the yard and to the true repair time; trusts the engineer).
 8. **Decision density**: 6–12 weighty calls a night plus continuous re-planning; quiet stretches fast-forward.
 9. **Calm to pressure**: two cranes and slack; STS3 call; breakdown and slow yard stack up; the long crane decides.
 10. **Realism**: §7.
@@ -102,3 +102,15 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 
 ## 9. Rough size
 About 3–4 sessions: C1–C2 sim (1–1.5), C3 cards and phone (1), C4–C5 stint and debrief (1), tuning (0.5).
+
+## 10. Revisions after the pre-step C review (2026-12-20, owner)
+Source: `docs/reports/pre-step-c-review.md`.
+- **Feed first = the existing pooled favour** (TRACTOR_RULES TR3 (b): weight 1.6, soft cap need + 1, hard cap need + 2), exposed as a player control. No new "priority, capped at need" rule. Its card answer shows **no previewed number** ("effect not forecast"): the forecast doesn't model the favour (FORECAST_SPEC FC3, Q1). The best-preview bot skips answers with no preview.
+- **Fixed tractors:** offered, with − / + per crane (the sim's `TRACTOR_MODE sizes`), and BACKLOG #54 (a finished crane's tractors shared by need). Replaces C1's "fixed: not offered".
+- **Cards in the first build:** breakdown, slow yard, late box, crane held by its neighbour, gang past shift change (#30, simple), crane with no tractors (#44). **Restow left out** (backlog).
+- **Late box** relies on the export cut-off (BACKLOG #60), built **before** step C.
+- **Breakdowns:** seeded random ones added (the scenario can still place them); the forecast's surprise rule FC12 gets its own check, as FC12 already plans.
+- **Also in step C:** #41 (on a long breakdown the supervisor re-splits the broken crane's bays). #39 and #48 stay after C.
+- **C3 starts by splitting** `src/view/main.ts` and `src/view/consoles.ts` (`docs/file-size-reviewed.md`).
+- **Rough size:** about 5 sessions (was 3–4).
+

@@ -45,9 +45,6 @@ const mins = (s: number) => {
   return m === 1 ? 'a minute' : `${m} minutes`;
 };
 
-/** A truck peak window for the planner's heads-up (from the landside config). */
-export interface Peak { from: number; to: number; mult: number }
-
 export class Radio {
   calls: RadioCall[] = [];
   health: HealthSample[] = [];

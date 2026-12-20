@@ -96,7 +96,21 @@ Main at `7e2bf0e`. Checked against `docs/plans/STEP_C_PLAN.md` (written 2026-12-
 - [ ] **Timers over tractors and trucks at TPs:** only on waits longer than normal. Too few now, or about right?
 - [ ] **Shift line:** "shift 04:00: STS1 runs over · +1 gang". Does it match the lanes?
 
-## Questions for you
+## Owner's answers (2026-12-20)
+1. **Feed first preview:** no number; the card says "effect not forecast" (H1 (b)).
+2. **Feed first rule:** the existing TR3 favour, exposed to the player. No new rule.
+3. **Fixed tractors:** − / + per crane in step C, with #54.
+4. **Export cut-off (#60):** before step C, as its own merge.
+5. **Restow card:** left out of the first step C build (backlog).
+6. **Breakdowns:** add seeded random ones in step C (extend the FC12 surprise check).
+7. **Small fixes (M1–M3, L1–L2):** now, one merge.
+8. **Playtest:** checklist added to `STEP_B.md`; step C work doesn't wait for it.
+9. **File split:** `main.ts` and `consoles.ts` split first, at the start of C3.
+10. **Into step C:** #41 (long-breakdown re-split), #44 (crane with no tractors card), with #30 and #54. #39 and #48 stay after C.
+11. **#25:** closed.
+12. **Live site:** publishes as now (doesn't wait for main's soak).
+
+## Questions (asked)
 1. **H1:** feed first with no previewed number in step C (b)? Or model the favour first (a)?
 2. **H2:** build the export cut-off (#60) with step C so the late box is a real event? Restow: a small C2 piece, or leave it out of the first build?
 3. **H3:** feed first = the existing favour (no new rule), and fixed mode gets − / + per crane (with #54)?

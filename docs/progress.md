@@ -3,7 +3,7 @@
 _Updated before every merge to `main`._
 
 ## Current phase
-**Phase 1 (Act I stints) built, ready for playtest.** Next: owner playtest, then Phase 2 plan.
+**Phase 2 (running the ship), between step B and step C.** Steps A and B are built and on main. The rail, tractor, yard and forecast rules are frozen, each rule with a test. Pre-step C review done 2026-12-20 (`docs/reports/pre-step-c-review.md`). Next: the export cut-off (BACKLOG #60), then step C (`docs/plans/STEP_C_PLAN.md`, revised §10).
 
 ## Done
 - Step A: up to three ship cranes on one rail (gap, order, rail waits, late joiner, breakdowns), pooled or gang tractors, per-crane status, test scenarios (`docs/plans/STEP_A_PLAN.md`).
@@ -36,11 +36,8 @@ _Updated before every merge to `main`._
 - **Phase 1**: gate clerk stint and yard operator stint, with brief, debrief, score, codex v1 (34 terms), bots, fixtures, harness. Playtest guide: `docs/playtest/PHASE1.md`.
 
 ## In progress
-- Overnight run 2026-12-18 (`docs/plans/OVERNIGHT.md`, report `docs/reports/overnight-2026-12-18.md`): deep sweeps, invariant audit, quay code review, architecture review, yard rules draft (`docs/plans/YARD_RULES.md`), `sim.ts` split into `src/sim/systems/`.
-- Rail rework (`docs/plans/RAIL_REWORK_PLAN.md`, rules `docs/plans/RAIL_RULES.md`): R1–R6 done and on main (`722126d`): rail rules module, convoys, fixed-tractor fairness, yard feed limit, tractors to the quay (measured need, safe spot, queue limit, release when ready, front release; A-041), forecast fix (own cycle plus a wait per crane working; gate 78% / 82%). Next: "lights out" (`docs/plans/OVERNIGHT.md`: wider deep sweep, invariant audit, yard rules draft, sim.ts split), then tractor rules and a forecast spec before step C.
-- Step A (several cranes on the real map): built, watch-only.
-- Step B (crane lanes, berth supervisor, honest forecast, drag a bay with Your split / Hand back; `docs/plans/STEP_B_PLAN.md`): built, on main (64c4761). Steadier forecast (re-forecast every 10 min and on events) after owner feedback; fixed-scale sliding time line; gang shift changes; bays next to a working crane can be dragged (the forecast shows rail waits as "waits STSn"); bays drawn at their true times; Watch view (Menu → Watch view, `?watch=1`); tractor mode "gangs" renamed "fixed tractors"; bays move anywhere (any crane, any point, reorder), cranes take turns on the rail and the forecast shows the waits. Then (owner): the split counts rail waits (#35), a crane joining your split takes its share (#36), cranes travel in convoy (#26, built but switched off until #37), yard next-loads and drop/collect cues (#22, #24); playtest checklist `docs/playtest/STEP_B.md`. Next: owner playtest, then step C (`docs/plans/STEP_C_PLAN.md`, answered, ready to build). Calls, cards and grades come in step C.
-- Impact proposal v2 (`docs/plans/IMPACT_PROPOSAL.md`): parts 1 (yard) and 2 (radio, signals, health, waves) built; next part 3 (gate as flow). C2 (more kinds of misread) parked (BACKLOG #20); C3 (typed correction) is built.
+- Nothing mid-build. Owner playtest of this week's changes: `docs/playtest/STEP_B.md`, "New since 16 Dec" (step C doesn't wait for it).
+- Earlier work now finished: overnight run 2026-12-18 (`docs/reports/overnight-2026-12-18.md`); rail rework R1–R6 (`docs/plans/RAIL_REWORK_PLAN.md`); step A (several cranes); step B (crane lanes, berth supervisor, honest forecast, drag a bay; `docs/plans/STEP_B_PLAN.md`); impact proposal parts 1–2 (part 3, gate as flow, parked by the owner).
 
 ## Known issues
 - On a phone the whole-map view is small; use My area or pinch. Wide screens get the flow schematic (yard between ship and gate); its lower-left corner is empty.
@@ -51,10 +48,7 @@ _Updated before every merge to `main`._
 - When the yard is slow, the holding area fills and admitted trucks wait in their gate lane (realistic; no gate metering yet).
 
 ## Next steps
-0. Before step C: review and freeze the yard rules (`docs/plans/YARD_RULES.md`, Q1–Q5, with BACKLOG #53), forecast spec frozen 2026-12-20 (`docs/plans/FORECAST_SPEC.md`, FC1–FC14, `tests/forecast-rules.test.ts`). Done: overnight report Q1–Q3 (hold removed; TR13; #44 decided), tractor rules frozen 2026-12-18. Can wait until after step C: #54, #48, #47, #42.
-1. Owner playtests round 2 (`docs/playtest/PHASE1.md`), starting with the guided first shift.
-2. Owner playtests the yard changes.
-3. Owner playtests the radio, signals, the yard stint's truck wave, and the yard's due-out cues and housekeeping list. Then part 3 (gate as flow), then `v0.2-playtest`.
-4. Owner explores two new demos on the branch preview, each with its questions: `demos/bay/` (crane seat) and the quay demo's tractor gangs. Then answers plan Q3 (fold 2a into 2b?) and Q4 (keep, fold in or drop the crane and dispatcher stints).
-5. Owner tries the shift manager demo (`demos/berths/`, branch preview): two ships, one rail of cranes, three gangs; its brief lists 5 questions.
-6. Phase 2 plan revised to "running the ship" (owner liked the quay supervisor demo's mechanic; build it into the game, don't merge the demo): `docs/plans/PHASE2_PLAN.md`, Q1 (ships vary) and Q2 (yes) answered; Q3 and Q4 wait for the demos. Demo stays on the branch preview (`demos/quay/`). Gate part 3 parked by the owner ("it has its charms").
+1. **Export cut-off** (BACKLOG #60, owner: before step C): exports for a ship accepted only up to a cut-off before work starts, so a missing box becomes a rare event (the step C "late box" card). Shifts ship times: refresh baselines; gate and soak must pass.
+2. **Step C** (`docs/plans/STEP_C_PLAN.md`, §10 overrides): C1 feed first (the TR3 favour, as a player control; no previewed number) and fixed − / + with #54; C2 call engine (six cards, no restow; seeded random breakdowns, FC12 check); C3 starts by splitting `main.ts` and `consoles.ts`; C4 the stint (with #41); C5 debrief; about 5 sessions.
+3. Owner playtests whenever ready: `docs/playtest/STEP_B.md` (step B and "New since 16 Dec"), and the older lists (`docs/playtest/PHASE1.md`) and demos on the branch preview.
+- Can wait until after step C: #28, #29, #39, #42, #47, #48, #59, #61 (restow card).
