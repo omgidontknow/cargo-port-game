@@ -64,7 +64,7 @@ describe('grow Coldharbour demo', () => {
     expect(s.command({ c: 'order', kind: 'dredge' })).toMatch(/already/);
     let e: string | null = null;
     for (let i = 0; i < 10 && !e; i++) e = s.command({ c: 'order', kind: 'crane' });
-    expect(e).toMatch(/not enough cash/);
+    expect(e).toMatch(/not enough cash/i);
     expect(s.command({ c: 'bid', tender: 0, level: 'low' })).toMatch(/not open/);
   });
   it('the forecast can\'t see a slump coming', () => {
