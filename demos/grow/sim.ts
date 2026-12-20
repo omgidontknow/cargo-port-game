@@ -185,6 +185,12 @@ export class GrowSim {
     if (!s || s.leaving === -2 || s.leaving >= 0) return 0;
     return Math.floor((s.moves * 52 * (s.price - this.labourPerMove) / 1e6) * LOAN.cover * 2) / 2;
   }
+  /** What the bank would lend against an open tender if it were won at the price bid (or the fair price): the same rule as loanLimit. */
+  loanIfWon(t: Tender): number {
+    if (t.result) return 0;
+    const price = t.bid ? PRICE[t.bid] : PRICE.fair;
+    return Math.floor((t.moves * 52 * (price - this.labourPerMove) / 1e6) * LOAN.cover * 2) / 2;
+  }
   /** Monthly payment (interest and principal) on a loan of `p` £m. */
   static payment(p: number): number { const r = LOAN.rate / 12, n = LOAN.years * 12; return (p * r) / (1 - (1 + r) ** -n); }
   debt(): number { return this.loans.reduce((a, l) => a + l.balance, 0); }

@@ -207,15 +207,20 @@ function eventCard(): string {
 }
 /** The bank: a term loan against each signed service, and what's owed. */
 function bankCard(): string {
-  const can = sim.tenders.filter((t) => sim.loanLimit(t) > 0 && !sim.done);
-  if (!can.length && !sim.loans.length) return '';
+  if (sim.done) return '';
+  const can = sim.tenders.filter((t) => sim.loanLimit(t) > 0);
   const offers = can.map((t) => {
     const lim = sim.loanLimit(t), half = Math.floor(lim) / 2;
     const btn = (a: number) => `<button data-loan="${t.id}" data-amt="${a}" data-tip="£${GrowSim.payment(a).toFixed(2)}m a month for ${LOAN.years} years">Borrow £${a.toFixed(1)}m</button>`;
-    return `<div class="row"><span class="lbl">${t.name}</span>${btn(lim)}${half >= 0.5 && half < lim ? btn(half) : ''}</div>`;
+    return `<div class="row"><span class="lbl">Against <b>${t.name}</b></span>${btn(lim)}${half >= 0.5 && half < lim ? btn(half) : ''}</div>`;
   }).join('');
+  const open = sim.tenders.filter((t) => !t.result && sim.m >= t.opens && sim.m <= t.closes);
+  const could = !offers ? `<div class="sb bk">${open.length ? open.map((t) => `Win <b>${t.name}</b> and you can borrow up to about <b>£${sim.loanIfWon(t).toFixed(1)}m</b> against it.`).join(' ') : 'No tender is open. Win one and you can borrow against it here.'}</div>` : '';
+  const used = Math.max(0, -sim.cash), od = sim.overdraft();
+  const bar = `<div class="od"><span>Overdraft</span><div class="odb"><i style="width:${Math.min(100, (used / od) * 100)}%;background:${used / od > 0.75 ? COL.bad : used > 0 ? COL.warn : COL.ok}"></i></div><span class="sb">${used > 0 ? `${gbp(used)} of ${gbp(od)} used` : `${gbp(od)} free`} · 1.5% a month</span></div>`;
   const owed = sim.loans.map((l) => `<tr><td>${l.name}<span class="sb"> · £${l.payment.toFixed(2)}m a month</span></td><td class="n">${gbp(l.balance)} owed</td></tr>`).join('');
-  return `<div class="card"><b>Bank</b> <span class="sb">${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%</span> ${tip(`Term loans: the bank lends once against each service you've signed (contracted volume), up to ${LOAN.cover} years of what she earns after labour. Repaid monthly. Cheaper than the overdraft (1.5% a month, about 20% a year). What's still owed at the end comes off the terminal's value.`)}${offers}${owed ? `<table class="cat">${owed}</table>` : ''}</div>`;
+  return `<div class="card"><b>Bank</b> <span class="sb">term loans: ${LOAN.years} years at ${(LOAN.rate * 100).toFixed(0)}%</span> ${tip(`Term loans: the bank lends once against each service you've won (contracted volume), up to ${LOAN.cover} years of what she earns after labour. Repaid monthly. Cheaper than the overdraft (1.5% a month, about 20% a year). What's still owed at the end comes off the terminal's value.`)}
+    ${bar}${offers}${could}${owed ? `<table class="cat">${owed}</table>` : ''}</div>`;
 }
 const day = (h: number) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][Math.floor((((h % 168) + 168) % 168) / 24)]} ${String(Math.floor(((h % 24) + 24) % 24)).padStart(2, '0')}:00`;
 /** Kit: what the ships due need, what you have, when you run short, and the order buttons, one compact row each. */

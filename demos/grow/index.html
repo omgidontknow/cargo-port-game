@@ -44,6 +44,9 @@
   #bubble::after { content: ''; position: absolute; right: 22px; bottom: -7px; width: 12px; height: 12px; background: #3a1712; border: solid var(--bad); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   #bubble.below::after { bottom: auto; top: -7px; border-width: 1.5px 0 0 1.5px; }
   .buys button.no { border-color: #e8643c99; color: #f0a593; background: repeating-linear-gradient(135deg, #2a1814 0 6px, #24140f 6px 12px); }
+  .od { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12px; margin: 5px 0 3px; }
+  .odb { height: 6px; background: #22313c; border-radius: 3px; overflow: hidden; } .odb i { display: block; height: 100%; border-radius: 3px; }
+  .bk { font-size: 12px; margin: 3px 0; }
   .spend { font-size: 12px; margin: 4px 0 2px; padding: 4px 8px; border-radius: 6px; background: #1b2730; }
   .spend.low { background: #3a1712; border-left: 3px solid var(--bad); }
   .hovtip { position: fixed; z-index: 30; max-width: 320px; background: #24445a; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 9px; font-size: 13px; line-height: 1.35; pointer-events: none; box-shadow: 0 4px 14px #000a; }
@@ -209,9 +212,9 @@
   <section id="colB">
     <div id="event"></div>
     <div id="tenders"></div>
+    <div id="bank"></div>
     <div id="order"></div>
     <div id="orders"></div>
-    <div id="bank"></div>
   </section>
   <section id="colC">
     <div id="lines"></div>
