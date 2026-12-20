@@ -60,6 +60,27 @@ export function wiSeconds(sim: Sim, w: WI, cr?: Crane): number {
   return std;
 }
 
+/**
+ * FC2: a job's parts as the planner times them. work: the standard time (the move in hand: only what's left); floor: its
+ * own part, the lower of that and the crane's own cycle; wait: the wait for tractors and the yard (moves only). The move in
+ * hand scales own and wait by the share still to run. Allowance included.
+ */
+export function jobTimes(sim: Sim, w: WI, cr: Crane): { work: number; floor: number; wait: number } {
+  const work = wiSeconds(sim, w, cr);
+  const own = sim.planTimes.ownOf(w) * (1 + ALLOWANCE);
+  const left = cr.wi === w.id ? Math.min(1, work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : 1;
+  const wait = w.kind === 'DSCH' || w.kind === 'LOAD' ? sim.planTimes.waitOf(w) * (1 + ALLOWANCE) * left : 0;
+  return { work, floor: Math.min(work, own * left), wait };
+}
+
+/**
+ * FC2: a job's time with nw cranes sharing the tractors (FC3): only the wait grows with nw. BACKLOG #55: the allowance is
+ * for cranes getting in each other's way, so a ship worked by one crane gets none.
+ */
+export function moveSeconds(it: { floor: number; wait: number }, nw: number, cranes: number): number {
+  return (it.floor + it.wait * Math.max(1, nw)) * (cranes === 1 ? 1 / (1 + ALLOWANCE) : 1);
+}
+
 /** Crane-centre x range a position needs. */
 export function posRange(call: VesselCall, pos: number): { lo: number; hi: number } {
   const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx);
@@ -106,9 +127,17 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
   const altPlans = simulate(sim, pick.lists);
   // A repaired crane's re-split: only if it saves enough (as the supervisor decides), with the same stickiness.
   const gain = lastBox(plans) - lastBox(altPlans);
-  const use = joining || gain >= (memo?.used ? 0 : MIN_SAVING);
+  const use = useResplit(joining, gain, !!memo?.used);
   antMemo.set(sim, { groups: pick.groups, used: use });
   return use ? altPlans : plans;
+}
+
+/**
+ * FC7: does the forecast use the expected re-split? (a) A joining crane: always. (b) A broken crane once back: only if it
+ * brings the last box forward by MIN_SAVING. (c) Sticky: once used, it stays used while it is no worse.
+ */
+export function useResplit(joining: boolean, gain: number, usedBefore: boolean): boolean {
+  return joining || gain >= (usedBefore ? 0 : MIN_SAVING);
 }
 
 /** The split the forecast last expected the supervisor to make, per sim (see cranePlans; only Sim.updateForecast asks with anticipate, so it moves with the sim, not the screen). */
@@ -184,15 +213,11 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   // Work items per crane, in order (gantry moves come from the rail).
   const items: Item[][] = sim.cranes.map((cr, k) => lists[k].map((id) => {
     const w = sim.wis[id];
-    const work = wiSeconds(sim, w, cr);
-    const own = sim.planTimes.ownOf(w) * (1 + ALLOWANCE);
+    const { work, floor, wait } = jobTimes(sim, w, cr);
     // A load not yet fetched draws a box of its kind from the yard (FEED_LIMIT); one already booked comes from its zone.
     const bound = w.kind === 'LOAD' ? boundZone.get(w.id) : undefined;
     const load = w.kind === 'LOAD' && bound !== -1 ? `${w.category}|${call.bays[w.bay].size}` : null;
-    // The move in hand: only what's left of it (its share of the standard time still to run).
-    const left = cr.wi === id ? Math.min(1, work / Math.max(1, sim.planTimes.forCrane(w, cr.id) * (1 + ALLOWANCE))) : 1;
-    const wait = w.kind === 'DSCH' || w.kind === 'LOAD' ? sim.planTimes.waitOf(w) * (1 + ALLOWANCE) * left : 0;
-    return { id, short: false, pos: posOf(id), work, floor: Math.min(work, own * left), wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
+    return { id, short: false, pos: posOf(id), work, floor, wait, move: w.kind === 'DSCH' || w.kind === 'LOAD', x: call.berthX + call.bays[w.bay].dx, load, zone: bound ?? -1, ready: -Infinity };
   }));
   // Cranes drawing on the tractors and the yard. Pooled: a crane that is down or not here yet takes none. Fixed: a crane
   // keeps its tractors while it has work (down included). With set numbers the yard is still shared, so waits scale too.
@@ -252,8 +277,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // cranes working at that point (StdTimes.waitPer), not the all-cranes average of the busy middle of the ship.
     // BACKLOG #55: the allowance is for cranes getting in each other's way (tractors bunching), so a ship worked by one
     // crane gets none. (Taking it off a multi-crane ship's last crane as well made the breakdown forecasts optimistic.)
-    const allow = sim.cranes.length === 1 ? 1 / (1 + ALLOWANCE) : 1;
-    const dur = (it: Item, _k: number) => (it.floor + it.wait * Math.max(1, nw)) * allow;
+    const dur = (it: Item, _k: number) => moveSeconds(it, nw, sim.cranes.length);
     let dt = Infinity;
     sim.cranes.forEach((_, k) => {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);

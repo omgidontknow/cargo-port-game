@@ -1,6 +1,6 @@
-# Forecast spec: the planner's finish times for a ship
+# Forecast spec: the planner's finish times for a ship (frozen 2026-12-20)
 
-> Rules are numbered FC1, FC2, … (FC1–FC14) **Draft, 2026-12-19; review 2026-12-20 built (§0).** Written from the code (`src/sim/quay/forecast.ts`, `src/sim/systems/shipPlan.ts`). Not frozen yet: once you agree the rules, each one gets its own test with a check that must fail when it is broken, as with `TRACTOR_RULES.md`.
+> Rules are numbered FC1–FC14. **Frozen 2026-12-20** after review (§0; owner: "go"). Written from the code (`src/sim/quay/forecast.ts`, `src/sim/systems/shipPlan.ts`). Every rule has a test with a check that must fail when it is broken (§0, tests), as with `TRACTOR_RULES.md` and `YARD_RULES.md`. A change to the forecast now goes through this spec first.
 > Not covered here: how the supervisor picks a split (`supervisor.ts`, A-036), the crane rules on the rail (`RAIL_RULES.md`) and the tractor rules (`TRACTOR_RULES.md`). The forecast reads all three. It changes none of them.
 
 ## 0. Review 2026-12-20: spec against the code, and recommendations
@@ -18,10 +18,11 @@ Read against `forecast.ts`, `shipPlan.ts`, `stdtimes.ts`, `sim.ts` and the view 
 - **R7:** stale text: `StdTimes.feed`'s comment (still "from the tractor being sent", "one TP per zone"); Q2 is about the tractor rules and #49 is closed (no margin), so close it here. **Done** (comment fixed; Q2 closed).
 - **R8:** the shift line on the Ship tile ("shift 04:00: STS2 runs over · +1 gang") reads the forecast but no spec covers it. Either a rule here or its own short spec when gang shifts are built (BACKLOG #30). **Done:** FC14, a short rule here.
 
-**Tests on freeze (one per rule, with a must-fail check)**
+**Tests (one per rule, with a must-fail check; frozen 2026-12-20)**
 - Already covered: FC4 (`stepb.test.ts`: feed measured, per-TP), FC8/FC9 (`tractor-rules.test.ts`: one stored forecast), FC10 (tractor rules), FC11/FC12 (the gate, `stepb.soak.test.ts`).
 - Added 2026-12-20: R1 (FC8 one crane), R2 (FC4 (d)), R3 (FC4 (c)), FC13.
-- Still to add on freeze: FC1 (changing what the planner can't know, the true repair time, the RNG, how deep a box is buried, changes nothing), FC2 (a set-up crane: move time by the formula, allowance off for one crane), FC3 (nw per mode), FC5 (forecast rail waits match the sim's on a crossing case), FC6 (available times), FC7 (sticky re-split, 5 min rule).
+- Added on freeze (`tests/forecast-rules.test.ts`): FC1 (the true repair time, the RNG and how deep a box is buried change nothing; the engineer's guess does), FC2 (`jobTimes`, `moveSeconds`: the formula, the move in hand, no allowance with one crane), FC3 (a broken crane: pooled takes no share, fixed keeps it), FC5 (a crane held on the rail is forecast held by the same crane: 99–100% agreement in three-crane), FC6 (available times; no work before), FC7 (`useResplit`: joining always, repaired only with 5 min saved, sticky; in the sim, a piled-up split is expected to be re-split, an even one isn't), FC14 (over / maybe).
+- Each was checked by breaking the rule in the code: the test fails.
 
 **New question**
 - **Q5: show the last box for a one-crane ship?** Today the Vessel tile shows "last box ~hh:mm ±" only with several cranes. With R1 done it would be honest for one crane too (Feeder 700 median miss 2 min). **Owner 2026-12-20: no, keep it hidden for one crane.**

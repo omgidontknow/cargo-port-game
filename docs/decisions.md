@@ -674,3 +674,9 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **R5–R8**: spec text (FC2, FC3, FC14 shift line); Q2 closed.
 - Gate seeds 1–40 after: median 6.6, 93% within 15, 94% inside ±, mean +1.5 (before: 6.2, 93%, mean +1.7).
 
+## 2026-12-20 · Forecast spec frozen (FC1–FC14)
+- **One test per rule** in `tests/forecast-rules.test.ts`, each checked by breaking the rule in the code.
+- **Small refactor for testing**, no change in behaviour: `jobTimes` and `moveSeconds` (FC2) and `useResplit` (FC7) are now exported functions; the forecast calls them as before.
+- **FC7 (b) is tested on a set-up**: in the scenarios a repaired crane's re-split never differs from the split as it stands, so the test piles two bays onto one crane first. A gain between 0 and 5 min never comes up naturally, so the 5-minute threshold is tested on `useResplit` directly.
+- **FC5 agreement**: a crane held on the rail in the sim is forecast held by the same crane 99–100% of the time in three-crane.
+
