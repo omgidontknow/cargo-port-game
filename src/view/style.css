@@ -439,7 +439,7 @@ body.isPaused #pausePill { display: block; }
   .pt.k-ship { grid-column: span 2; }
   /* #56: on a phone the forecast gets the room; beside it each crane shows only its name and what it is doing. */
   .crl .crr { display: none; }
-  .pt .pcols { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); column-gap: 6px; }
+  .pt .pcols { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 6px; }
   .pt .pside { padding-left: 6px; }
 }
 .q { min-height: 30px; box-sizing: border-box; }

@@ -69,7 +69,7 @@ function craneLines(sim: Sim): string[] {
     const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
     const st = craneStatus(sim, c), tag = craneTag(sim, c); // short form in the bar (#56); the full one on hover
     const isLong = long && long.id === c.id && sim.movesLeft(c) > 0;
-    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: it finishes last on the forecast, so it sets when the ship finishes">long</b>' : ''}<span class="crr"> ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} ·</span> <span style="color:${st.color}" title="${st.text}">${tag.text}</span></span>`;
+    return `<span class="crl"><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i>${c.name}${isLong ? ' <b title="Long crane: it finishes last on the forecast, so it sets when the ship finishes">long</b>' : ''}<span class="crr"> ${c.stats.moves}/${n}${hrs > 0.2 ? ` · ${(c.stats.moves / hrs).toFixed(0)}/h` : ''} ·</span> <span style="color:${st.color}" title="${st.text}">${tag.text.replace(/^([▶→]) (\d)/, '$1 bay $2')}</span></span>`;
   });
 }
 
