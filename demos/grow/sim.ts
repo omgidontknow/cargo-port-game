@@ -385,13 +385,8 @@ export class GrowSim {
   private apply(cmd: Cmd): string | null {
     if (this.done) return 'the three years are up';
     if (cmd.c === 'order') {
-      const it = CATALOGUE[cmd.kind]; if (!it) return 'no such item';
-      if (cmd.kind === 'dredge' && (this.depthB1 >= 16 || this.orders.some((o) => o.kind === 'dredge'))) return 'B1 is already being dredged';
-      if (cmd.kind === 'usedCrane' && this.usedCranes + this.orders.filter((o) => o.kind === 'usedCrane').length >= 2) return 'the sister terminal has no more cranes to spare';
-      if (cmd.kind === 'power' && (this.power || this.orders.some((o) => o.kind === 'power'))) return 'the substation is already upgraded or on order';
-      if (cmd.kind === 'reefer' && this.racks + this.orders.filter((o) => o.kind === 'reefer').length >= REEFER.racksNoPower && !this.power && !this.orders.some((o) => o.kind === 'power')) return `a rack beyond ${REEFER.racksNoPower} needs the substation upgrade first (it can be on order)`;
-      const dep = it.cost * DEPOSIT;
-      if (this.cash - dep < -this.overdraft()) return `not enough cash: the deposit is £${dep.toFixed(1)}m`;
+      const why = this.orderBlock(cmd.kind); if (why) return why;
+      const it = CATALOGUE[cmd.kind], dep = it.cost * DEPOSIT;
       this.cash -= dep; this.spent += it.cost; this.capexMonth += dep;
       this.orders.push({ kind: cmd.kind, arrives: this.m + it.lead, balance: it.cost - dep });
       return null;
@@ -439,6 +434,20 @@ export class GrowSim {
     this.endMonth();
     return null;
   }
+  /** Why an order would be refused now, or null if it would go through. The view shows this on the button before you click. */
+  orderBlock(kind: Kind): string | null {
+    if (this.done) return 'the three years are up';
+    const it = CATALOGUE[kind]; if (!it) return 'no such item';
+    if (kind === 'dredge' && (this.depthB1 >= 16 || this.orders.some((o) => o.kind === 'dredge'))) return 'B1 is already being dredged';
+    if (kind === 'usedCrane' && this.usedCranes + this.orders.filter((o) => o.kind === 'usedCrane').length >= 2) return 'the sister terminal has no more cranes to spare';
+    if (kind === 'power' && (this.power || this.orders.some((o) => o.kind === 'power'))) return 'the substation is already upgraded or on order';
+    if (kind === 'reefer' && this.racks + this.orders.filter((o) => o.kind === 'reefer').length >= REEFER.racksNoPower && !this.power && !this.orders.some((o) => o.kind === 'power')) return `a rack beyond ${REEFER.racksNoPower} needs the substation upgrade first (it can be on order)`;
+    const dep = it.cost * DEPOSIT;
+    if (this.cash - dep < -this.overdraft()) return `Not enough cash: the ${it.name.toLowerCase()} needs a £${dep.toFixed(1)}m deposit and you can spend £${Math.max(0, this.spendable()).toFixed(1)}m (cash plus the £${this.overdraft()}m overdraft).`;
+    return null;
+  }
+  /** What can still be spent this month: cash down to the overdraft limit. */
+  spendable(): number { return this.cash + this.overdraft(); }
   overdraft(): number { return 4; } // INVENTED: £4m bank overdraft at 1.5% a month
 
   private endMonth(): void {

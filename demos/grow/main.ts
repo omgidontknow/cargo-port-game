@@ -27,7 +27,20 @@ function held(el: HTMLElement): boolean {
   return !!s && !s.isCollapsed && ((!!s.anchorNode && el.contains(s.anchorNode)) || (!!s.focusNode && el.contains(s.focusNode)));
 }
 function put(el: HTMLElement, html: string): void { const e = el as HTMLElement & { _h?: string }; if (e._h !== html && !held(el)) { el.innerHTML = html; e._h = html; } }
-function send(cmd: Cmd): void { const err = sim.command(cmd); if (err) toast(err, true); refresh(); }
+function send(cmd: Cmd, at?: HTMLElement): void { const err = sim.command(cmd); if (err) { if (at) bubble(at, err); else toast(err, true); } refresh(); }
+/** A refusal shown where you clicked, big and red, not a toast at the bottom (owner: "too small and down the bottom"). */
+let bubbleT = 0;
+function bubble(at: HTMLElement, text: string): void {
+  const b = $('bubble'), r = at.getBoundingClientRect();
+  tipEl.hidden = true; $('toast').textContent = '';
+  b.textContent = text; b.hidden = false;
+  const w = Math.min(340, innerWidth - 16); b.style.width = `${w}px`;
+  b.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.right - w))}px`;
+  const h = b.offsetHeight, above = r.top - h - 10 > 8;
+  b.style.top = `${above ? r.top - h - 10 : r.bottom + 10}px`; b.classList.toggle('below', !above);
+  clearTimeout(bubbleT); bubbleT = window.setTimeout(() => { b.hidden = true; }, 6000);
+}
+document.addEventListener('pointerdown', (e) => { if (!(e.target as HTMLElement).closest('#bubble')) $('bubble').hidden = true; }, true);
 let toastT = 0;
 function toast(text: string, err = false): void { const t = $('toast'); t.textContent = text; t.className = err ? 'err' : ''; clearTimeout(toastT); toastT = window.setTimeout(() => { t.textContent = ''; }, 3200); }
 const gbp = (x: number) => `${x < 0 ? '−' : ''}£${Math.abs(x).toFixed(1)}m`;
@@ -228,12 +241,14 @@ function orderCard(): string {
     const status = isShort ? '<span class="badt">short now</span>' : first ? `<span class="warnt">short m${first.m}</span>` : '<span class="okt">enough</span>';
     const buys = g.buy.map((kind) => {
       const it = CATALOGUE[kind];
-      return `<button data-order="${kind}" ${sim.done ? 'disabled' : ''} data-tip="${esc(`${it.name}: £${it.cost}m (£${(it.cost * DEPOSIT).toFixed(1)}m now, the rest on delivery), ${it.lead} months, arrives month ${sim.m + it.lead}. ${it.what}`)}">${short[kind]} <small>£${it.cost}m·${it.lead}mo</small></button>`;
+      const why = sim.done ? null : sim.orderBlock(kind);
+      return `<button data-order="${kind}" class="${why ? 'no' : ''}" ${sim.done ? 'disabled' : ''} data-tip="${esc(`${why ? `Can't order now. ${why} ` : ''}${it.name}: £${it.cost}m (£${(it.cost * DEPOSIT).toFixed(1)}m now, the rest on delivery), ${it.lead} months, arrives month ${sim.m + it.lead}. ${it.what}`)}">${short[kind]} <small>£${it.cost}m·${it.lead}mo</small></button>`;
     }).join('');
     return `<tr><td class="kl"><b>${g.label}</b>${tip(`${g.how} Most needed to month ${MONTHS}: ${peak}${u}.${first && !isShort ? ` Short from month ${first.m}: needs ${first.n[g.key]}${u}, will have ${g.have(first.k)}${u}.` : ''}`)}</td>
       <td class="n"><b class="${isShort ? 'badt' : ''}">${n}${u}</b></td><td class="n">${h}${u}${hEnd !== h ? `<span class="sb">→${hEnd}</span>` : ''}</td><td class="n sb">${status}</td><td class="buys">${buys}</td></tr>`;
   }).join('');
   return `<div class="card"><b>Kit</b> <span class="sb">for the ships due, with tenders you bid for</span> ${tip(`Needs count the ships due, the tenders you're bidding for, and your orders. ${Math.round(DEPOSIT * 100)}% deposit now, the rest on delivery. Overdraft to ${gbp(-sim.overdraft())} at 1.5% a month; for big kit, see the bank.`)}
+    ${(() => { const poor = (Object.keys(CATALOGUE) as Kind[]).filter((k) => sim.orderBlock(k)?.startsWith('Not enough cash')); return sim.done ? '' : `<div class="spend${poor.length ? ' low' : ''}">You can spend <b>${gbp(Math.max(0, sim.spendable()))}</b> this month <span class="sb">(cash plus the ${gbp(sim.overdraft())} overdraft)</span>${poor.length ? `. <b>Red buttons</b> need a bigger deposit than that: <span class="sb">win a service and borrow against it at the bank, or wait for cash to build.</span>` : ''}</div>`; })()}
     <table class="cat kit"><tr><th></th><th>Need</th><th>Have</th><th></th><th class="r">Order (${Math.round(DEPOSIT * 100)}% now)</th></tr>${rows}</table></div>`;
 }
 function ordersCard(): string {
@@ -360,6 +375,7 @@ function balance(): void {
 // Hover tips that stay open while hovered (owner rule: no native title tips on things that redraw); tap toggles on touch.
 const tipEl = $('tip');
 function showTip(el: HTMLElement): void {
+  if (!$('bubble').hidden) return; // a refusal is showing: don't repeat it in a tip
   tipEl.textContent = el.dataset.tip!; tipEl.hidden = false;
   const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
   const x = Math.min(innerWidth - t.width - 8, Math.max(8, r.left + r.width / 2 - t.width / 2));
@@ -377,7 +393,7 @@ document.addEventListener('click', (e) => {
   if (d.skip !== undefined) { playH = 167.999; return; }
   if (d.close !== undefined) { closeReport(); return; }
   if (b.id === 'help') { brief(); return; }
-  if (d.order) { const k = d.order as Kind; const before = sim.orders.length; send({ c: 'order', kind: k }); if (sim.orders.length > before) toast(`${CATALOGUE[k].name} ordered: arrives month ${sim.m + CATALOGUE[k].lead}`); return; }
+  if (d.order) { const k = d.order as Kind; const before = sim.orders.length; send({ c: 'order', kind: k }, b); if (sim.orders.length > before) toast(`${CATALOGUE[k].name} ordered: arrives month ${sim.m + CATALOGUE[k].lead}`); return; }
   if (d.week) { weekMode = d.week as 'now' | 'worst'; refresh(); return; }
   if (d.cancel) { send({ c: 'cancel', i: Number(d.cancel) }); return; }
   if (d.bid) { send({ c: 'bid', tender: Number(d.bid), level: d.lvl as Level | 'none' }); return; }
