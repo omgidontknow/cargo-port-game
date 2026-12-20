@@ -64,4 +64,32 @@ describe('radio', () => {
     expect(tp.length).toBeGreaterThan(0);
     for (const c of tp) expect(c.msg).not.toMatch(/RS2/);
   });
+
+  // BACKLOG #57: a TP timer shows only once the wait is past a normal hand-over plus a margin (timed from arrival).
+  test('TP timers: only past a normal hand-over (must fail with no normal)', () => {
+    const badges = (normalOff: boolean) => {
+      const s = createSim(scenarioById('three-crane'), 1);
+      let n = 0, early = 0;
+      while (s.t < 4 * 3600) {
+        s.step();
+        if (normalOff) for (const k of Object.keys(s.radio.normal) as (keyof typeof s.radio.normal)[]) s.radio.normal[k] = 0;
+        if (Math.round(s.t * 2) % 20 !== 0) continue;
+        for (const g of s.radio.signals()) {
+          if (g.kind !== 'tp') continue;
+          n++;
+          const [m, x] = g.text.split(':').map(Number);
+          if (m * 60 + x < Math.min(...Object.values(s.radio.normal)) + 30) early++;
+        }
+      }
+      return { n, early };
+    };
+    const ok = badges(false), off = badges(true);
+    expect(ok.early).toBe(0);
+    expect(off.n, 'must fail: counting from arrival with no normal shows far more timers').toBeGreaterThan(3 * ok.n);
+    // The normal is learnt from the sim: a load pick-up takes the reach stacker a few minutes, a drop about a minute and a half.
+    const s = createSim(scenarioById('three-crane'), 1);
+    s.run(4 * 3600);
+    expect(s.radio.normal.tPick).toBeGreaterThan(120);
+    expect(s.radio.normal.tDrop).toBeLessThan(s.radio.normal.tPick);
+  }, 120_000);
 });

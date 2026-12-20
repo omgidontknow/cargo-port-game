@@ -654,3 +654,10 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **#58**: equal rank → longest waiting, for load TPs (P5) and the reach stacker's choice (Y2.2).
 - **Tractor rules**: TR3 (a load waits for an unclaimed box, not a free TP) and TR5 (the target is the yard queue entry) reworded.
 - **Realism**: when a real TOS fixes the box for a load is unverified (A-043).
+
+## 2026-12-20 · TP wait timers count only a longer-than-normal wait (BACKLOG #57)
+- **Owner**: a timer over a vehicle at a TP should show only once a reasonable hand-over plus a margin has passed, still timed from arrival. Crane timers stay strict.
+- **Normal**: learnt per kind of visit (tractor or truck, drop or pick-up) from the reach stacker's own working time for that vehicle (its take or give, and digging out the vehicle's box), not the time from arrival: that would fold queueing into "normal" and hide real waits. Running mean, prior counted as 5 visits.
+- **Shown** from normal + max(30 s, 25% of normal); amber and red follow at the old gaps. The TP radio calls use the old thresholds plus normal.
+- **Effect**: TP timers in normal play from ~1 at a time to ~0.1–0.2; in the starved yard and the yard stint's truck wave they still show (1.5–2.2).
+- **Kept in the radio** (read-only observer), so replays and the events hash are unchanged.

@@ -1,4 +1,4 @@
-import { YARD_QUEUE_CAP, YARD_WAIT, type Crane, type Sim } from './sim';
+import { YARD_QUEUE_CAP, YARD_WAIT, type Client, type Crane, type Sim } from './sim';
 import type { Vec } from './geometry';
 import type { Truck } from './types';
 
@@ -32,6 +32,13 @@ const SAMPLE = 60; // s between health samples
 const KEEP = 240; // samples kept (4 h)
 const EVAL = 2; // s between radio checks
 const MAX_CALLS = 60;
+
+/** Kinds of TP visit: tractor or truck (k), dropping or collecting a box. */
+export type HandKind = 'tDrop' | 'tPick' | 'kDrop' | 'kPick';
+/** Prior normal hand-over (s) per kind, about the sim's own (BACKLOG #57; INVENTED, A-031). */
+export const HAND_PRIOR: Record<HandKind, number> = { tDrop: 85, tPick: 210, kDrop: 90, kPick: 240 };
+/** A wait shows only once it is this much past normal: at least 30 s, or a quarter of the normal time. */
+export const handMargin = (normal: number) => Math.max(30, 0.25 * normal);
 
 const mins = (s: number) => {
   const m = Math.round(s / 60);
@@ -79,12 +86,14 @@ export class Radio {
       if (st.kind !== 'yard' || st.bookedBy < 0) continue;
       const c = sim.clientAt(st.id);
       if (!c || !sim.clientReady(c) || !(sim.clientDrop(c) || sim.clientWants(c))) continue;
-      const w = this.tpSince(st.id);
-      if (w < 30) continue;
-      const lim = c.kind === 'tractor' ? 90 : 240;
+      // BACKLOG #57: timed from arrival, shown only once past a normal hand-over plus a margin; amber and red from there.
+      const w = this.tpSince(st.id), late = w - this.normalFor(c);
+      const show = handMargin(this.normalFor(c));
+      if (late < show) continue;
+      const [warn, bad] = c.kind === 'tractor' ? [60, 150] : [210, 450];
       const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
       if (!v) continue;
-      out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: w >= lim * 2 ? 'bad' : w >= lim ? 'warn' : 'info', kind: 'tp', veh: v.id });
+      out.push({ p: sim.traffic.pose(v, 2).front, text: this.clock(w), level: late >= show + bad ? 'bad' : late >= show + warn ? 'warn' : 'info', kind: 'tp', veh: v.id });
     }
     const nq = sim.yardQueue.length;
     if (nq > 0) {
@@ -124,6 +133,14 @@ export class Radio {
   private waitSince = new Map<string, number>();
   /** Per transfer point: which vehicle is there and how far its complaints have escalated (0-2). */
   private tpLevel = new Map<number, { veh: number; n: number }>();
+  /**
+   * BACKLOG #57: a normal hand-over per kind of TP visit, so a vehicle's TP timer and calls count only a wait longer than
+   * normal. Learnt from the reach stacker's own work for each vehicle (from when it starts on that vehicle, digging
+   * included, until the hand-over is done), as a running mean (INVENTED priors and weight, A-031).
+   */
+  normal: Record<HandKind, number> = { ...HAND_PRIOR };
+  private nHand: Record<HandKind, number> = { tDrop: 0, tPick: 0, kDrop: 0, kPick: 0 };
+  private tpVisit = new Map<number, { occ: number; kind: HandKind; work: number }>();
   /** Seconds a condition has held (0 when it does not). */
   private held(key: string, on: boolean): number {
     if (!on) { this.waitSince.delete(key); return 0; }
@@ -189,6 +206,7 @@ export class Radio {
       const c = st.bookedBy >= 0 ? sim.clientAt(st.id) : null;
       const waiting = !!c && sim.clientReady(c) && !!(sim.clientDrop(c) || sim.clientWants(c));
       const w = this.held(`tp${st.id}`, waiting);
+      this.learnHandOver(st.id, c, waiting);
       // In the yard stint, only the player's zone talks: the other reach stacker isn't theirs to fix.
       const heard = mine < 0 || st.zone === mine;
       const occ = c ? (c.kind === 'tractor' ? c.t.id : c.k.id) : -1;
@@ -204,14 +222,48 @@ export class Radio {
         const cr = sim.cranes[c.t.wi >= 0 ? sim.wis[c.t.wi].crane : 0] ?? sim.cranes[0];
         if (this.craneWaiting(cr) < 20) continue;
         const whose = sim.cranes.length > 1 ? `${cr.name}'s` : "Crane's";
-        if (lv.n === 0 && w >= 90) { lv.n = w >= 240 ? 2 : 1; this.say(c.t.name, `${rs.name}${you}, I've been at ${st.name} ${mins(w)}. ${whose} waiting on me.`, lv.n === 2 ? 'bad' : 'warn', at); }
-        else if (lv.n === 1 && w >= 240) { lv.n = 2; this.say(c.t.name, `Still sat at ${st.name}, ${mins(w)}. ${rs.name}?`, 'bad', at); }
+        const n0 = this.normalFor(c);
+        if (lv.n === 0 && w >= n0 + 90) { lv.n = w >= n0 + 240 ? 2 : 1; this.say(c.t.name, `${rs.name}${you}, I've been at ${st.name} ${mins(w)}. ${whose} waiting on me.`, lv.n === 2 ? 'bad' : 'warn', at); }
+        else if (lv.n === 1 && w >= n0 + 240) { lv.n = 2; this.say(c.t.name, `Still sat at ${st.name}, ${mins(w)}. ${rs.name}?`, 'bad', at); }
       } else {
         const k = c.k;
-        if (lv.n === 0 && w >= 240) { lv.n = w >= 600 ? 2 : 1; this.say(this.haulier(k), `Been sat at ${st.name} ${mins(w)}, mate. ${rs.name}${you}?`, lv.n === 2 ? 'bad' : 'warn', at); }
-        else if (lv.n === 1 && w >= 600) { lv.n = 2; this.say(this.haulier(k), `${mins(w)} at ${st.name} now. I'm logging this with the office.`, 'bad', at); }
+        const n0 = this.normalFor(c);
+        if (lv.n === 0 && w >= n0 + 240) { lv.n = w >= n0 + 600 ? 2 : 1; this.say(this.haulier(k), `Been sat at ${st.name} ${mins(w)}, mate. ${rs.name}${you}?`, lv.n === 2 ? 'bad' : 'warn', at); }
+        else if (lv.n === 1 && w >= n0 + 600) { lv.n = 2; this.say(this.haulier(k), `${mins(w)} at ${st.name} now. I'm logging this with the office.`, 'bad', at); }
       }
     }
+  }
+
+  /** BACKLOG #57: the kind of TP visit and its normal hand-over. */
+  handKind(c: Client): HandKind {
+    const drop = !!this.sim.clientDrop(c);
+    return c.kind === 'tractor' ? (drop ? 'tDrop' : 'tPick') : drop ? 'kDrop' : 'kPick';
+  }
+  normalFor(c: Client): number { return this.normal[this.handKind(c)]; }
+
+  /** Is the reach stacker working for this vehicle now (its take or give, or digging out the box it wants)? */
+  private rsServing(stand: number, c: Client): boolean {
+    const sim = this.sim, o = sim.rs[sim.layout.net.stands[stand].zone!]?.current;
+    if (!o) return false;
+    if (o.k !== 'shift') return o.stand === stand;
+    const want = sim.clientWants(c), box = want ? sim.containers.get(want) : undefined;
+    return !!box && box.loc.k === 'yard' && box.loc.bay === o.from.bay && box.loc.row === o.from.row;
+  }
+
+  /** Learn the normal hand-over: the reach stacker's time working for the vehicle (not on others in between). */
+  private learnHandOver(stand: number, c: Client | null, waiting: boolean): void {
+    const occ = c ? (c.kind === 'tractor' ? c.t.id : c.k.id) : -1;
+    let v = this.tpVisit.get(stand);
+    if (v && (!waiting || v.occ !== occ)) {
+      if (v.work > 0) {
+        const k = v.kind, n = Math.min(++this.nHand[k], 30);
+        this.normal[k] += (v.work - this.normal[k]) / (n + 5); // the prior counts as 5 visits
+      }
+      this.tpVisit.delete(stand); v = undefined;
+    }
+    if (!waiting || !c) return;
+    if (!v) { v = { occ, kind: this.handKind(c), work: 0 }; this.tpVisit.set(stand, v); }
+    if (this.rsServing(stand, c)) v.work += EVAL; // checked every EVAL s
   }
 
   private haulier(k: Truck): string { return `${k.plate} (${k.haulier})`; }
