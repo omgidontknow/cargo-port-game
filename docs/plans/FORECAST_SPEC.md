@@ -3,6 +3,28 @@
 > Rules are numbered FC1, FC2, … (FC1–FC12) **Draft, 2026-12-19, for owner review.** Written from the code (`src/sim/quay/forecast.ts`, `src/sim/systems/shipPlan.ts`). Not frozen yet: once you agree the rules, each one gets its own test with a check that must fail when it is broken, as with `TRACTOR_RULES.md`.
 > Not covered here: how the supervisor picks a split (`supervisor.ts`, A-036), the crane rules on the rail (`RAIL_RULES.md`) and the tractor rules (`TRACTOR_RULES.md`). The forecast reads all three. It changes none of them.
 
+## 0. Review 2026-12-20: spec against the code, and recommendations
+Read against `forecast.ts`, `shipPlan.ts`, `stdtimes.ts`, `sim.ts` and the view after the yard rules freeze. **R** = recommendation, for your yes/no.
+
+**Gaps and one bug**
+- **R1 (bug, FC8): one crane is a different path.** The forecast is stored and the standard times refreshed every 10 min only with several cranes (`sim.ts` step). With one crane the forecast is worked out on demand, and its standard times are the ones from the moment work started. So the Feeder 700 part of the gate mostly checks the priors (tuned to the sim), not the planner learning. *Recommend:* the same path for one crane (store, refresh every 10 min), then re-run the gate. Small change; the player doesn't see a one-crane forecast today (see Q5).
+- **R2 (FC4): exports not in the yard yet.** If no box of a load's kind is in the yard, the forecast assumes no wait. Since "get a box" (P2) a crane can wait "box not in yard", 3–49 min per 10 h in the tests, so the forecast is optimistic there. The planner does know when exports are due: their trucks are booked (VBS). *Recommend:* a load whose kind is short takes its box no earlier than the next booked arrival of that kind (and is marked on its chip); with no booking, as now. Needs a gate run.
+- **R3 (FC4): a load already at its TP** gets a full fresh cycle in the forecast; it should only get what's left of it. Small; makes the last minutes steadier.
+- **R4 (new FC13): the ± band is not in the spec.** FC11 marks it ("≥ 70% inside ±") but it is defined only in the view: 25% of the time left, rounded to 5 min, at least 10 min (A-036). *Recommend:* write it in as FC13 and move it into the sim side, so the gate and the screen can't drift apart.
+
+**Spec text that doesn't say what the code does**
+- **R5 (FC2):** a move's own part is the lower of the crane's recent pace and its own cycle; the move in hand counts only what's left; for a load, the second half of the crane's own cycle runs after the box arrives (so the yard wait overlaps the first half). Write these in.
+- **R6 (FC3):** with pooled tractors, a crane gantrying or held on the rail takes no share of the tractors in the forecast (the sim's own tractors still queue for it). SIMPLIFIED; write it in.
+- **R7:** stale text: `StdTimes.feed`'s comment (still "from the tractor being sent", "one TP per zone"); Q2 is about the tractor rules and #49 is closed (no margin), so close it here.
+- **R8:** the shift line on the Ship tile ("shift 04:00: STS2 runs over · +1 gang") reads the forecast but no spec covers it. Either a rule here or its own short spec when gang shifts are built (BACKLOG #30).
+
+**Tests on freeze (one per rule, with a must-fail check)**
+- Already covered: FC4 (`stepb.test.ts`: feed measured, per-TP), FC8/FC9 (`tractor-rules.test.ts`: one stored forecast), FC10 (tractor rules), FC11/FC12 (the gate, `stepb.soak.test.ts`).
+- To add: FC1 (changing what the planner can't know, the true repair time, the RNG, how deep a box is buried, changes nothing), FC2 (a set-up crane: move time by the formula, allowance off for one crane), FC3 (nw per mode), FC5 (forecast rail waits match the sim's on a crossing case), FC6 (available times), FC7 (sticky re-split, 5 min rule), FC13 (± band).
+
+**New question**
+- **Q5: show the last box for a one-crane ship?** Today the Vessel tile shows "last box ~hh:mm ±" only with several cranes. With R1 done it would be honest for one crane too (Feeder 700 median miss 2 min).
+
 ## 1. Definitions
 - **Forecast**: for each crane, its remaining jobs in order, grouped by position (the lane "chips"), each with a start and an end time, plus the crane's waits on the rail. The ship's **last box** is the latest crane end.
 - **Split as it stands**: each crane's remaining jobs as the sim holds them now.
