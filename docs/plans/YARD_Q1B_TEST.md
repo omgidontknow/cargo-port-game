@@ -99,4 +99,17 @@ Open:
 - Laps round the loop when the queue is full stay (up to 14 per ship in a breakdown).
 - Rules to sign off: TR3 (a load waits for an unclaimed fitting box, not a TP), TR5 (load target is the yard queue entry), and the yard queue's service order (urgency, not arrival).
 
-**Honesty gate with "get a box": FAILS.** Median miss 7.5 min (limit 7) and mean +4.5 min (limit ±4); 91% within 15 min, 96% inside the ±. By scenario: breakdown median 9.8, mean +5.5; Feeder 700 mean +8.1. The forecast is now pessimistic: ships finish sooner than it expects. The measured TP time per box went *up* slightly (three-crane 268 → 296 s), so the forecast's per-TP feed model no longer matches how the yard behaves. That needs working out before this could merge.
+**Honesty gate with "get a box", first try: FAILED** (fixed below). Median miss 7.5 min (limit 7) and mean +4.5 min (limit ±4); 91% within 15 min, 96% inside the ±. By scenario: breakdown median 9.8, mean +5.5; Feeder 700 mean +8.1. The forecast is now pessimistic: ships finish sooner than it expects. The measured TP time per box went *up* slightly (three-crane 268 → 296 s), so the forecast's per-TP feed model no longer matches how the yard behaves. That needs working out before this could merge.
+
+## Forecast fixed for "get a box" (2026-12-20)
+- **Yard feed timed from arrival.** A TP can now be booked for a tractor still in holding, so "booked → left" counted a drive the forecast already has on the crane side. The feed is now timed from the tractor's arrival at the stand until it leaves with the box (the reach stacker's hand-over), prior 210 s. Switching the feed term off entirely took the multi-crane error to ~0, which is how I found it.
+- **No allowance for a ship worked by one crane (BACKLOG #55).** The 15% allowance covers cranes getting in each other's way; a lone crane hardly has that, so Feeder 700 read about +10 min pessimistic. Dropping it only for multi-crane ships' last crane made breakdown optimistic (−4 min), so that was left as it is.
+- **Gate:** passes on seeds 1–40 and on fresh seeds 41–80.
+
+| | median | within 15 min | mean | inside ± |
+|---|---|---|---|---|
+| main (A), seeds 1–40 | 6.0 | 94% | +1.9 | 98% |
+| get a box, seeds 1–40 | 5.6 | 92% | +1.5 | 95% |
+| get a box, seeds 41–80 | 5.7 | 93% | 0.0 | 94% |
+
+Feeder 700's median went from 7.6 to 2.1. Breakdown is the weakest (median ~9.5) but within the marks.

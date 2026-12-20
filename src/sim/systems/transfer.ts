@@ -154,7 +154,11 @@ export class TransferSystem {
     t.waitReason = null;
     switch (t.leg) {
       case 'toPool': this.setLeg(t, 'inPool'); break;
-      case 'toPickup': this.setLeg(t, 'atPickup'); break;
+      case 'toPickup':
+        // GET_A_BOX: a transfer point can be booked for a tractor still in holding, so the feed is timed from arrival
+        // (the reach stacker's hand-over is what limits a zone; the drive is already in the crane's own cycle).
+        if (this.tpOnArrival && this.getABox && this.loadBooked[t.stand] !== undefined) this.loadBooked[t.stand] = this.t;
+        this.setLeg(t, 'atPickup'); break;
       case 'toDrop': this.setLeg(t, 'atDrop'); break;
       case 'toQueue': this.setLeg(t, 'inQueue'); break;
       case 'toYard': this.yardArrive(t, false); break; // a safety net: it decides at the yard queue's entry

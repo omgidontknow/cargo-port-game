@@ -1,5 +1,5 @@
 import type { WI } from '../types';
-import { TP_ON_ARRIVAL } from '../systems/constants';
+import { TP_ON_ARRIVAL, GET_A_BOX } from '../systems/constants';
 
 /** Kinds of crane move the planner times separately (hold work is deeper and slower; covers are their own lift). */
 export type MoveCat = 'DSCH_DECK' | 'DSCH_HOLD' | 'LOAD_DECK' | 'LOAD_HOLD' | 'HATCH';
@@ -32,8 +32,9 @@ export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_H
  * Prior seconds a yard transfer point is taken per export box (FORECAST_SPEC FC4, BACKLOG #52; INVENTED, A-040: about
  * the sim's own average, from the tractor being sent to the stand until it has left with the box).
  */
-/** About 385 s with the transfer point booked at dispatch; about 265 s when it is taken at the yard queue (yard rules Q1 B). */
-export const FEED_PRIOR = TP_ON_ARRIVAL ? 270 : 380;
+/** About 385 s with the transfer point booked at dispatch; about 265 s when it is taken at the yard queue (yard rules Q1 B);
+ * with GET_A_BOX it is timed from the tractor's arrival at the stand (the hand-over), about 210 s. */
+export const FEED_PRIOR = TP_ON_ARRIVAL ? (GET_A_BOX ? 210 : 270) : 380;
 
 /** The prior standard time counts as this many moves (INVENTED, A-036). */
 export const PRIOR_WEIGHT = 10;
