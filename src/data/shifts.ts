@@ -14,5 +14,8 @@ export function shiftChanges(a: number, b: number): number[] {
   return out;
 }
 
+/** Which shift t falls in (consecutive whole numbers; shifts are 8 h, changing at 04:00, 12:00 and 20:00). */
+export function shiftIndex(t: number): number { return Math.floor((t - 4 * 3600) / (8 * 3600)); }
+
 /** The first shift change after t. */
 export function nextShiftChange(t: number): number { return shiftChanges(t, t + DAY)[0]; }

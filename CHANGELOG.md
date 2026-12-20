@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Step C begins: the crane lanes now have controls. With pooled tractors, "Feed first" gives a crane a bigger share. With fixed tractors, − and + move tractors between cranes. "Call STS3" brings a parked crane in now, and "Release" stands down the gang of a crane with no bays left. A gang is paid per shift, so a crane kept on past a shift change costs another gang. A "tractors pooled / fixed" switch sits at the top. Once a crane finishes, fixed tractors go to the long crane first.
 - Fixed: the crane lanes' "box?" mark no longer shows when the box is just being moved aside by a reach stacker, or is already in the crane's hands. Every export box is in the yard before a ship starts, so the mark is now rare.
 - Fixed: the yard's "Why this box?" note now explains the current rule: a load tractor comes with no box, and the box and its transfer point are chosen together when it reaches the yard.
 - The crane lanes now say when the forecast can't know: if the yard has no export box left for a crane's load, a "box?" mark shows where it is needed, and that crane's finish (and the ship's last box, if it is the long crane) reads "~hh:mm+", meaning or later. The forecast for a load already at its transfer point counts only what's left of the hand-over.

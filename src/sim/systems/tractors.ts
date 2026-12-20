@@ -412,11 +412,44 @@ export class TractorSystem {
    * mid-trip). A crane with no tractor work left hands its tractors to the long crane.
    */
   updateFixed(this: Sim): void {
+    const want = this.fixedWant();
+    if (!want) return;
+    const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
+    for (const t of this.tractors) {
+      if (!this.isFree(t)) continue;
+      const g = t.fixedTo;
+      if (g >= 0 && have[g] <= want[g]) continue;
+      let to = -1;
+      for (let i = 0; i < want.length; i++) if (have[i] < want[i] && (to < 0 || want[i] - have[i] > want[to] - have[to])) to = i;
+      if (to < 0) continue;
+      if (g >= 0) have[g]--;
+      have[to]++;
+      t.fixedTo = to;
+    }
+  }
+
+  /** Fixed tractors: each crane's number now (TR3 fixed (a)–(b3)), or null with no crane working. */
+  fixedWant(this: Sim): number[] | null {
     const working = this.cranes.filter((c) => c.active && this.nextUnassigned(c));
-    if (!working.length) return;
+    if (!working.length) return null;
     const want = this.cranes.map(() => 0);
     const n = this.tractors.length;
-    if (this.fixedPlan) {
+    // TR3 fixed (b3), BACKLOG #54: once a crane on this ship has finished, the long crane gets tractors up to its need
+    // first, and the rest go to the other working cranes in proportion to their need (round trip ÷ cycle).
+    const finished = this.cranes.some((c) => c.seq.length > 0 && c.seqIdx >= c.seq.length && !(c.program && !c.yielding));
+    const long = this.longestWorking();
+    if (finished && long && working.includes(long) && working.length > 1) {
+      want[long.id] = Math.min(n, Math.ceil(this.tractorsNeeded(long)));
+      const others = working.filter((c) => c !== long), need = others.map((c) => this.tractorsNeeded(c));
+      const sum = need.reduce((a, b) => a + b, 0), rest = n - want[long.id];
+      const exact = need.map((x) => (rest * x) / sum), base = exact.map(Math.floor);
+      let left = rest - base.reduce((a, b) => a + b, 0);
+      const order = exact.map((x, i) => ({ i, f: x - base[i] })).sort((a, b) => b.f - a.f || others[a.i].id - others[b.i].id);
+      for (const o of order) if (left > 0) { base[o.i]++; left--; }
+      others.forEach((c, i) => { want[c.id] = base[i]; });
+    } else if (finished && long && working.includes(long)) {
+      want[long.id] = n;
+    } else if (this.fixedPlan) {
       this.fixedPlan.forEach((g, i) => { want[i] = Math.max(0, g); });
       const long = this.longestWorking();
       this.cranes.forEach((c, i) => { if (want[i] && !working.includes(c) && long && working.includes(long)) { want[long.id] += want[i]; want[i] = 0; } });
@@ -430,18 +463,7 @@ export class TractorSystem {
     const biggest = () => want.reduce((bi, w, i) => (w > want[bi] ? i : bi), 0);
     while (total > n) { want[biggest()]--; total--; }
     for (const c of working) if (want[c.id] === 0) { const j = biggest(); if (want[j] > 1) { want[j]--; want[c.id] = 1; } }
-    const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
-    for (const t of this.tractors) {
-      if (!this.isFree(t)) continue;
-      const g = t.fixedTo;
-      if (g >= 0 && have[g] <= want[g]) continue;
-      let to = -1;
-      for (let i = 0; i < want.length; i++) if (have[i] < want[i] && (to < 0 || want[i] - have[i] > want[to] - have[to])) to = i;
-      if (to < 0) continue;
-      if (g >= 0) have[g]--;
-      have[to]++;
-      t.fixedTo = to;
-    }
+    return want;
   }
 
   nextUnassigned(this: Sim, cr: Crane): WI | null {

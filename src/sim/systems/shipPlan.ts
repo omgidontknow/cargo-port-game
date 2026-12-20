@@ -4,7 +4,9 @@ import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
 import { baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
-import { V, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
+import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
+import { hhmm } from '../quay/supervisor';
+import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane } from '../sim';
 
 /**
@@ -303,6 +305,38 @@ export class ShipPlanSystem {
     }
     const ps = this.cranePositions(j);
     this.log('ops', `${j.name} joins ${call.name}${ps.length ? `: takes bays ${ps.map((p) => posLabel(call, p)).join(' ')}` : ' (no bays free to take)'}`);
+  }
+
+  /**
+   * Player (step C, C1): stand a crane's gang down. Only a crane with no bays left (move them to its neighbours
+   * first); it parks where it is (the rail moves a parked crane aside as needed) and is called back with CALL_CRANE.
+   * REAL: a gang is paid for the whole shift, so a crane kept on (even with no bays) past a shift change costs a gang
+   * from the next shift; releasing it before then saves that. Its hours and idle hours are also kept (C1, A-045).
+   */
+  releaseCrane(this: Sim, id: number): string | null {
+    const cr = this.cranes[id], call = this.calls[this.activeCall];
+    if (!cr) return 'no such crane';
+    if (!call || call.status !== 'working') return 'no ship being worked';
+    if (!cr.active) return `${cr.name} is not working this ship`;
+    if (cr.seqIdx < cr.seq.length || (cr.program && !cr.yielding)) return `${cr.name} still has bays: move them to another crane first`;
+    if (!this.cranes.some((c) => c !== cr && c.active)) return `${cr.name} is the last crane on the ship`;
+    cr.active = false; cr.joinAt = -1;
+    if (this.favour === cr.id) this.favour = -1;
+    this.log('ops', `Controller: ${cr.name} released, its gang stood down at ${hhmm(this.t)}`);
+    return null;
+  }
+
+  /** Gang hours (C1): every crane working the ship is paid; with no bays left, the time is idle. */
+  gangTick(this: Sim): void {
+    const call = this.calls[this.activeCall];
+    if (!call || call.status !== 'working') return;
+    for (const cr of this.cranes) {
+      if (!cr.active) continue;
+      cr.stats.gang += DT; this.kpi.gang += DT;
+      const sh = shiftIndex(this.t);
+      if (cr.gangShift !== sh) { cr.gangShift = sh; cr.stats.shifts++; this.kpi.gangShifts++; }
+      if (cr.seqIdx >= cr.seq.length && !(cr.program && !cr.yielding)) { cr.stats.gangIdle += DT; this.kpi.gangIdle += DT; }
+    }
   }
 
   vesselLifecycle(this: Sim): void {

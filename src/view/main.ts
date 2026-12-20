@@ -119,6 +119,36 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
   renderLanes(true);
 }
 actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
+/** Step C, C1: the player's crane and tractor controls on the lanes. */
+function sendChecked(c: Parameters<typeof send>[0]): void {
+  const before = game.sim.lastReject;
+  send(c);
+  const r = game.sim.lastReject;
+  if (r && r !== before) toast(`Not possible: ${r.msg}`);
+  renderLanes(true);
+}
+actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1 }));
+actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
+actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
+actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled' }));
+actions.on('quay.tractors', (a) => {
+  const sim = game.sim, i = a.n;
+  const want = sim.fixedWant();
+  if (i === undefined || !want) return;
+  const sizes = want.slice(), live = sim.cranes.filter((c) => c.active && c.id !== i);
+  if (a.s === 'plus') {
+    const from = live.filter((c) => sizes[c.id] > 1).sort((x, y) => sizes[y.id] - sizes[x.id] || x.id - y.id)[0];
+    if (!from) { toast('Not possible: every other crane is down to one tractor'); return; }
+    sizes[from.id]--; sizes[i]++;
+  } else {
+    if (sizes[i] <= 1) { toast('Not possible: a working crane keeps at least one tractor'); return; }
+    const long = sim.longestWorking();
+    const to = long && long.id !== i ? long : live.sort((x, y) => sizes[x.id] - sizes[y.id] || x.id - y.id)[0];
+    if (!to) return;
+    sizes[i]--; sizes[to.id]++;
+  }
+  sendChecked({ type: 'TRACTOR_MODE', mode: 'fixed', sizes });
+});
 actions.on('ui.pulse', () => { pulseOpen = !pulseOpen; renderPanel(); requestAnimationFrame(() => renderer.clamp()); });
 actions.on('ui.bigMap', () => {
   const on = document.body.classList.toggle('bigMap');
