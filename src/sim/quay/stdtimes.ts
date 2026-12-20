@@ -29,9 +29,9 @@ export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_H
 
 /**
  * Prior seconds a yard transfer point is taken per export box (FORECAST_SPEC FC4, BACKLOG #52; INVENTED, A-040: about
- * the sim's own average, from the tractor being sent to the stand until it has left with the box).
+ * the sim's own average, timed from the tractor's arrival at the stand until it has left with the box, YARD_RULES P7).
  */
-export const FEED_PRIOR = 380;
+export const FEED_PRIOR = 210;
 
 /** The prior standard time counts as this many moves (INVENTED, A-036). */
 export const PRIOR_WEIGHT = 10;

@@ -30,6 +30,8 @@ export const Z_HATCH_SHIP = 1.0;
 export const RS_CARRY_Z = 1.0;
 /** A reach-stacker order: the same vocabulary for the player and the automatic driver. */
 /** Crane wait reason when the yard queue is full (A-033). */
+/** YARD_RULES Q5: stack-choice cost per box due soon that a box not due soon would bury (INVENTED, A-044). */
+export const DUE_SOON_COST = 600;
 export const YARD_WAIT = 'waiting for yard (yard queue full)';
 /** Laden tractors that may queue on the crane lane for a transfer point (INVENTED size, A-033). */
 export const YARD_QUEUE_CAP = 4;

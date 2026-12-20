@@ -108,29 +108,34 @@ describe('Step B: berth supervisor, forecast, your split', () => {
     // Measured: the time a yard transfer point is taken per export box, from the tractor being sent to it until it has left.
     const sim = createSim(scenarioById('three-crane'), 3);
     const stands = sim.layout.net.stands.filter((x) => x.kind === 'yard');
-    const since = stands.map(() => -1), seen: number[] = [];
+    const since = stands.map(() => -1), by = stands.map(() => -1), arrived = stands.map(() => -1), seen: number[] = [];
+    let now = 0, slow = 0;
     while (sim.t < 4.5 * 3600) {
       sim.step();
+      // The forecast uses it, checked 3 h in (loads still to come): a yard twice as slow per box pushes the last box back.
+      // (A quicker one need not bring it forward: with the TP taken at the yard the feed is often not the limit.)
+      if (sim.t === 3 * 3600) {
+        now = lastBox(cranePlans(sim));
+        const saved = sim.planTimes.feed;
+        sim.planTimes.feed = 2 * saved;
+        slow = lastBox(cranePlans(sim));
+        sim.planTimes.feed = saved;
+      }
       stands.forEach((st, i) => {
         const tr = st.bookedBy >= 0 ? sim.tractors.find((t) => t.id === st.bookedBy) : undefined;
         const load = !!tr && tr.wi >= 0 && sim.wis[tr.wi].kind === 'LOAD';
-        if (since[i] < 0 && load) since[i] = sim.t;
-        if (since[i] >= 0 && st.bookedBy === -1) { seen.push(sim.t - since[i]); since[i] = -1; }
+        if (since[i] < 0 && load) { since[i] = sim.t; by[i] = tr!.id; }
+        // Timed from the tractor's arrival at the stand (the booking can be made while it is still in holding).
+        if (since[i] >= 0 && tr && tr.id === by[i] && tr.leg === 'atPickup' && !tr.load && arrived[i] < 0) { arrived[i] = sim.t; since[i] = sim.t; }
+        // Counted when the tractor leaves with its box (not one that only sat there and left empty for another zone).
+        if (since[i] >= 0 && st.bookedBy === -1) { if (sim.tractors[by[i]].load) seen.push(sim.t - since[i]); since[i] = -1; arrived[i] = -1; }
       });
     }
     expect(seen.length).toBeGreaterThan(50);
     const mean = seen.reduce((a, b) => a + b, 0) / seen.length;
     expect(sim.stdTimes.nFeed).toBeGreaterThan(50);
     expect(Math.abs(sim.stdTimes.feed - mean), `feed ${sim.stdTimes.feed.toFixed(0)} s vs stands ${mean.toFixed(0)} s`).toBeLessThan(0.25 * mean);
-    // The forecast uses it: a quicker yard (the old fixed 150 s, the reach stacker's own cycle) brings the last box forward.
-    const call = sim.calls[sim.activeCall];
-    expect(call?.status).toBe('working');
-    const now = lastBox(cranePlans(sim));
-    const saved = sim.planTimes.feed;
-    sim.planTimes.feed = 150;
-    const quick = lastBox(cranePlans(sim));
-    sim.planTimes.feed = saved;
-    expect(quick, 'must fail if the forecast ignored the measured feed').toBeLessThan(now - 60);
+    expect(slow, 'must fail if the forecast ignored the measured feed').toBeGreaterThan(now + 60);
   });
   test('yard feed per transfer point (FC4): a zone with two feeds two boxes at a time', () => {
     // The two-reach-stacker yard: two transfer points per zone. A yard-bound forecast (slow feed) gets later when a zone

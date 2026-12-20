@@ -113,7 +113,8 @@ export interface VesselCall {
 
 export type TractorLeg =
   | 'idle' | 'toPool' | 'inPool' | 'toPickup' | 'atPickup' | 'toCrane' | 'atCrane' | 'toDrop' | 'atDrop'
-  | 'toQueue' | 'inQueue'; // laden from the crane with no transfer point yet: queuing on the crane lane, east of the crane
+  | 'toQueue' | 'inQueue' // laden from the crane with no transfer point yet, or empty for a load (YARD_RULES §P): the yard queue bays
+  | 'toYard'; // empty, sent to get a box (YARD_RULES §P); box and transfer point are chosen at the yard
 
 export interface Tractor {
   id: number;

@@ -126,6 +126,7 @@ export class TractorSystem {
       if (this.expectedWait(c) > this.driveFromHolding(c)) this.handBack(c);
       this.releaseFront(c);
     }
+    this.relaunchYardWaiters();
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
@@ -136,18 +137,19 @@ export class TractorSystem {
       const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
       if (wi.kind === 'LOAD') {
-        const pick = this.chooseLoadBox(wi);
-        if (!pick) { if (giveUp()) break; continue; }
+        // YARD_RULES §P "get a box": the job goes out with no box, only while a fitting box is not yet spoken for (P2).
+        if (this.boxesUnclaimed(wi) <= 0) { if (giveUp()) break; continue; }
+        const qLink = this.layout.net.stands[this.layout.bufferStands[0]].link;
+        const atYard = (t: Tractor) => t.stand >= 0 && t.leg !== 'inPool' && this.layout.net.stands[t.stand].kind === 'yard';
         let best = free[0], bd = Infinity;
-        for (const t of free) { const d = t.stand === pick.stand ? 0 : this.routeDistance(t, this.layout.net.stands[pick.stand].link); if (d < bd) { bd = d; best = t; } }
-        const box = this.containers.get(pick.box)!;
-        box.boundWi = wi.id;
-        wi.container = pick.box;
-        wi.from = this.yard.pos((box.loc as { bay: number }).bay, (box.loc as { row: number }).row, (box.loc as { tier: number }).tier);
+        for (const t of free) { const d = atYard(t) ? 0 : this.routeDistance(t, qLink); if (d < bd) { bd = d; best = t; } }
         this.assign(best, wi);
-        this.loadBooked[pick.stand] = this.t;
-        if (best.stand === pick.stand && best.leg !== 'inPool') { this.setLeg(best, 'atPickup'); }
-        else this.goToStand(best, pick.stand, 'toPickup');
+        if (atYard(best)) {
+          // Already at a transfer point (it has just dropped there): its box comes from that zone if it can (P3).
+          const here = best.stand, opt = this.chooseTpBox(wi, [here]);
+          if (opt) { this.bindBox(best, opt.box); this.loadBooked[here] = this.t; this.setLeg(best, 'atPickup'); continue; }
+        }
+        this.sendToYard(best);
       } else {
         // In-place continuation: a tractor that just delivered at the crane can take the next discharge
         // if it is the crane's very next tractor job and the stop is ahead.

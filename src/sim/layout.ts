@@ -22,6 +22,8 @@ export interface Layout {
   craneLanes: number[];
   /** Yard queue buffer stands (A-033), head of the queue served first; off the quay past the rail end. */
   bufferStands: number[];
+  /** The yard queue's entry box: the last point before the yard road where a tractor can still turn into a queue bay. */
+  bufferBox: number;
   serviceStartX: number;
   firstPoolBox: number; // decision point: crane-bound tractors either continue or wait here
   releaseBox: number; // passing this box = released to the crane in order
@@ -191,7 +193,7 @@ export function buildLayout(opts: LayoutOptions): Layout {
   return {
     land,
     bounds: land ? [-20, -40, 462, 340] : [-20, -40, 456, 137],
-    bufferStands: buf.ids,
+    bufferStands: buf.ids, bufferBox: buf.inCell,
     net, serviceLink: service.id, craneLanes: lanes.map((l) => l.id), serviceStartX: 20,
     firstPoolBox: poolBoxes[0].div, releaseBox: poolBoxes[poolBoxes.length - 1].mer, quayBox: qw.cell,
     poolStandLinks: new Set(net.stands.filter((s) => s.kind === 'pool').map((s) => s.link)),
@@ -210,7 +212,7 @@ function axisStation(net: Network, entry: number, p0: Vec, dir: Vec, nrm: Vec, o
   const roadA = net.node(at(a)), roadB = net.node(at(b)), exit = net.node(at(e));
   const sa = offsets.map((o) => net.node(at(a, o)));
   const sb = offsets.map((o) => net.node(at(b, o)));
-  net.box(`${tag}.in`, [
+  const inBox = net.box(`${tag}.in`, [
     { from: entry, to: roadA, pts: [at(0), at(a)] },
     ...offsets.map((o, i) => ({ from: entry, to: sa[i], pts: sCurve(at(0), at(a, o), 12), penalty: 1000 })),
   ], BOX_SPEED);
@@ -224,7 +226,7 @@ function axisStation(net: Network, entry: number, p0: Vec, dir: Vec, nrm: Vec, o
     { from: roadB, to: exit, pts: [at(b), at(e)] },
     ...offsets.map((o, i) => ({ from: sb[i], to: exit, pts: sCurve(at(b, o), at(e), 12) })),
   ], BOX_SPEED);
-  return { exit, exitPt: at(e), ids, through: through.id };
+  return { exit, exitPt: at(e), ids, through: through.id, inCell: inBox.cell };
 }
 
 /**

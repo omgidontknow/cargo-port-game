@@ -158,7 +158,7 @@ export class Radio {
     const sim = this.sim, i = cr.id;
     const w = this.craneWaiting(cr);
     const lw = cr.waitReason?.startsWith('waiting for tractor') ? sim.loadWait(cr) : null;
-    const why = cr.waitReason === YARD_WAIT ? 'the yard queue is full' : lw === 'noTP' ? 'no free TP for my next load' : lw === 'noBox' ? 'my next export box isn\'t in the yard yet' : 'waiting on a tractor';
+    const why = cr.waitReason === YARD_WAIT ? 'the yard queue is full' : lw === 'noTP' ? 'my next load\'s tractor is waiting for a free TP' : lw === 'handover' ? 'my next load\'s tractor is waiting at the TP for its box' : lw === 'noBox' ? 'my next export box isn\'t in the yard yet' : 'waiting on a tractor';
     this.episode(this.ck(cr, 'crane45'), w >= 45, 150, () => this.say(cr.name, `Stood here ${mins(w)}: ${why}.`, 'warn', this.cranePos(cr)));
     this.episode(this.ck(cr, 'crane180'), w >= 180, 120, () => this.say(cr.name, `Still waiting, ${mins(w)} now. The ship's going nowhere.`, 'bad', this.cranePos(cr)));
     // Rhythm (P11): moves in a row without a real wait.

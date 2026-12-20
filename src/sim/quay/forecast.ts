@@ -220,7 +220,10 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // need, as the sim's cap does. It made the forecast worse; see decisions.md.)
     // R6 forecast fix: a move is the crane's own cycle plus its wait for tractors and the yard, which grows with the
     // cranes working at that point (StdTimes.waitPer), not the all-cranes average of the busy middle of the ship.
-    const dur = (it: Item, _k: number) => it.floor + it.wait * Math.max(1, nw);
+    // BACKLOG #55: the allowance is for cranes getting in each other's way (tractors bunching), so a ship worked by one
+    // crane gets none. (Taking it off a multi-crane ship's last crane as well made the breakdown forecasts optimistic.)
+    const allow = sim.cranes.length === 1 ? 1 / (1 + ALLOWANCE) : 1;
+    const dur = (it: Item, _k: number) => (it.floor + it.wait * Math.max(1, nw)) * allow;
     let dt = Infinity;
     sim.cranes.forEach((_, k) => {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);

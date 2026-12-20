@@ -44,7 +44,7 @@
   - (d) Each crane draws only on its own tractors; when several want one, the crane with fewest tractors on its work goes first (a tie: the lower crane number). *SIMPLIFIED.*
   - (e) Switching from pooled to fixed: every tractor with a job (driving to the yard or crane, parked in holding, queued in the lane or under the crane) joins the crane that job is for. Tractors with no job are shared out by (a)–(c) above, so a crane already over its number gets none until it drops below.
 - Either mode: a crane is served only if it is on the quay and not stopped, has a job without a tractor, and holds fewer than its cap (TR4).
-- Either mode: a crane whose next job is a load is passed over until the yard has a box that fits it (same ship, weight class and size, not given to another job) **and** a free transfer point (TP) in that box's area (`YARD_RULES.md`). A buried box fits: the reach stacker digs it out when the tractor arrives. By TR1 the crane's later jobs wait too. The crane's status says why: "waiting: no free TP" or "waiting: box not in yard" (the second is the late box, step C card 3).
+- Either mode: a crane whose next job is a load is passed over until the yard holds more boxes that fit it (same ship, weight class and size, not given to another job) than tractors already sent for that kind of box (`YARD_RULES.md` P2). *Changed 2026-12-20 (yard rules §P, owner sign-off): a free transfer point is no longer needed; the tractor takes one at the yard.* By TR1 the crane's later jobs wait too. The crane's status says why: "waiting: box not in yard" (the late box, step C card 3) while no tractor has the job; once one has it, "waiting: yard (no free TP)" or "waiting: yard (box)" (P4, P5; counted as waiting for yard, Q7).
 
 > Note (not part of the rule): **feed first** (step C plan) is the player's version of the favoured crane: a priority "capped at need". Not built yet; when it is, it replaces (b) and this rule is amended.
 
@@ -57,7 +57,7 @@
 
 > Note (not part of the rule): *N* = 12, *W* = 3: (b) gives 11 ÷ 2 = 5, so any two cranes hold at most 10 and one tractor is always left for the third. A crane needing 3.4 gets (a) 4 + 2 = 6, so its cap is 5. Rule (a) also applies to a crane working alone: in soak-cranes seed 6 all twelve tractors queued at the one working crane and jammed the lanes when it broke down.
 
-**TR5 Which tractor.** For a load: the free tractor nearest (by road) the transfer point of the box the yard picks for it (`YARD_RULES.md`); it drives there, collects the box, then goes to the crane through the holding area (TR2). For a discharge: the free tractor nearest the crane's lane; it drives to the crane empty through the holding area. *SIMPLIFIED.*
+**TR5 Which tractor.** For a load: the free tractor nearest (by road) the yard queue entry; one already at a transfer point counts as 0 (*changed 2026-12-20, yard rules §P*). It is sent with no box; box and transfer point are chosen at the yard (`YARD_RULES.md` P3–P5); it collects the box, then goes to the crane through the holding area (TR2). For a discharge: the free tractor nearest the crane's lane; it drives to the crane empty through the holding area. *SIMPLIFIED.*
 
 **TR6 Dual cycle.** A tractor that has just delivered an export box under a crane, and is now empty in that crane's lane, takes the crane's next discharge on the spot, without going back to the holding area, when all of these hold:
 - (a) that discharge is the crane's next tractor job in its order;

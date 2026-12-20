@@ -5,6 +5,7 @@ import { Program, Action, trapTime, trapFrac } from '../program';
 import type { Container, VesselCall, YardTrace } from '../types';
 import { TRUCK_ID0 } from '../landside';
 import { V, DT, Z_CHASSIS, RS_CARRY_Z } from './constants';
+import { dueOut, nextLoads } from '../due';
 import type { Sim, RsOrder, Client, RS } from '../sim';
 
 export class ReachStackerSystem {
@@ -63,6 +64,11 @@ export class ReachStackerSystem {
     return this.t - since > 900 ? -1e6 + since : 1e6 + since;
   }
 
+  /** When a client got to (or was sent to) its stand: the tie-break for equal keys (BACKLOG #58). */
+  clientSince(this: Sim, c: Client): number {
+    return c.kind === 'tractor' ? c.t.legSince : c.k.tTP >= 0 ? c.k.tTP : this.t;
+  }
+
   zoneSpots(this: Sim, zone: number): { bay: number; row: number }[] {
     const out: { bay: number; row: number }[] = [];
     for (const bay of this.yard.baysInZone(zone)) for (let row = 0; row < this.yard.g.rows; row++) out.push({ bay, row });
@@ -71,7 +77,7 @@ export class ReachStackerSystem {
 
   /** The automatic reach-stacker driver: the same orders a player would give. */
   autoRsOrder(this: Sim, r: RS): RsOrder | null {
-    const cands: { key: number; o: () => RsOrder }[] = [];
+    const cands: { key: number; since: number; o: () => RsOrder }[] = [];
     for (const st of this.layout.net.stands) {
       if (st.kind !== 'yard' || st.zone !== r.zone) continue;
       const c = this.clientAt(st.id);
@@ -79,7 +85,7 @@ export class ReachStackerSystem {
       const drop = this.clientDrop(c);
       if (drop && this.clientReady(c)) {
         const box = this.containers.get(drop)!;
-        cands.push({ key: this.clientKey(c), o: () => ({ k: 'take', stand: st.id, to: this.chooseStack(r, st.x, null, box) }) });
+        cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'take', stand: st.id, to: this.chooseStack(r, st.x, null, box) }) });
       }
       const want = this.clientWants(c);
       if (want) {
@@ -89,13 +95,14 @@ export class ReachStackerSystem {
         const stack = this.yard.stacks[loc.bay][loc.row];
         if (stack.length - 1 > loc.tier) {
           const top = this.containers.get(stack[stack.length - 1])!;
-          cands.push({ key: this.clientKey(c), o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top) }) });
-        } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
+          cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top) }) });
+        } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
       }
     }
     if (!cands.length) return null;
     let best = cands[0];
-    for (const c of cands) if (c.key < best.key) best = c;
+    // BACKLOG #58: on a tie, whoever has waited at its stand longest (not the lower-numbered vehicle).
+    for (const c of cands) if (c.key < best.key || (c.key === best.key && c.since < best.since)) best = c;
     return best.o();
   }
 
@@ -155,13 +162,22 @@ export class ReachStackerSystem {
   /** Choose a stack in the zone for a box: avoid burying boxes due out, keep near, prefer lower stacks. */
   chooseStack(this: Sim, r: RS, nearX: number, exclude: { bay: number; row: number } | null, incoming: Container): { bay: number; row: number } {
     let best: { bay: number; row: number; score: number } | null = null;
+    // YARD_RULES Q5: a box due soon (due.ts) is not buried by one that isn't (weight INVENTED, A-044).
+    const loads = nextLoads(this);
+    const inSoon = dueOut(this, incoming, loads).k;
+    const shield = inSoon !== 'soon' && inSoon !== 'now';
     for (const bay of this.yard.baysInZone(r.zone)) for (let row = 0; row < this.yard.g.rows; row++) {
       if (exclude && exclude.bay === bay && exclude.row === row) continue;
       const st = this.yard.stacks[bay][row];
       if (st.length >= this.yard.maxTiers[row]) continue;
-      let bound = 0, outbound = 0;
-      for (const id of st) { const c = this.containers.get(id)!; if (c.boundWi >= 0 || (c.truckRef ?? -1) >= 0) bound++; if (c.outCall >= 0 && c.outCall !== incoming.outCall) outbound++; }
-      const score = bound * 10000 + (incoming.outCall >= 0 ? 0 : outbound * 300) + st.length * 8 + Math.abs(this.yard.bayX(bay) - nearX) / 6 + row * 2;
+      let bound = 0, outbound = 0, soon = 0;
+      for (const id of st) {
+        const c = this.containers.get(id)!;
+        if (c.boundWi >= 0 || (c.truckRef ?? -1) >= 0) bound++;
+        if (c.outCall >= 0 && c.outCall !== incoming.outCall) outbound++;
+        if (shield && dueOut(this, c, loads).k === 'soon') soon++;
+      }
+      const score = bound * 10000 + soon * this.dueSoonCost + (incoming.outCall >= 0 ? 0 : outbound * 300) + st.length * 8 + Math.abs(this.yard.bayX(bay) - nearX) / 6 + row * 2;
       if (!best || score < best.score) best = { bay, row, score };
     }
     if (!best) throw new Error(`zone ${r.zone} full`);

@@ -642,3 +642,15 @@ Owner: the long crane stays an exact fact (latest forecast finish, broken or not
 - **Fix**: each transfer point is its own server with the measured cycle; a zone with two feeds two boxes at a time. Feeder 700 +8.7, default +4.5 (both back to pre-#52 values); four-reach-stacker results unchanged by construction.
 - **Gate**: Feeder 700 added as a fourth scenario (one crane, two-reach-stacker yard), so the per-transfer-point model is checked; it hid because every gate scenario had one transfer point per zone. 160 samples: median 6.0, 94% within 15, mean +1.9. Test with a must-fail: removing a zone's second transfer point makes a yard-bound forecast later.
 - **Logged**: the remaining one-crane pessimism (~+9 min) is the 15% allowance (BACKLOG #55, spec Q4); it predates #52.
+
+## 2026-12-20 · Yard rules frozen: "get a box" for loads; Q2–Q7 answered (YARD_RULES.md)
+- **Owner**: signed off §P and the suggested answers to Q2–Q7. Arose from BACKLOG #53 (a load's transfer point held through the tractor's drive).
+- **§P "get a box"**: a load job goes out with no box, only while the yard has an unbooked fitting box per tractor sent (P2). Box and TP are chosen together at the yard (P3); with none free the tractor waits in a queue bay or holding, never on the road (P4); a freed TP goes to the waiting tractor whose crane needs it soonest, ties to the longest waiting (P5). No dig-ahead for loads (P6). Why: tested against today's rule and "TP on arrival, box at dispatch" (option B): never slower, three-crane 287 → 252 min, crowded-rail 210 → 170, 0 invariant errors in 168 runs (`YARD_Q1B_TEST.md`). Option B was dropped: picking the box early sent tractors to the wrong TP in the two-reach-stacker yard.
+- **Removed**: the dispatch-time load path (`chooseLoadBox`), option B and its rebox experiment, and the flags `TP_ON_ARRIVAL` / `GET_A_BOX`.
+- **Forecast (P7)**: the TP cycle is timed from the tractor's arrival (prior 210 s); no allowance for a one-crane ship (#55). Gate passed on seeds 1–40 and 41–80.
+- **Q4**: drops by crane order (long crane first) tried over 7 scenarios × 8 seeds: no better (three-crane 1–10 min slower), so drops stay first come, first served. The queue head still blocks those behind it.
+- **Q5**: +600 per box due soon in a stack when setting down a box not due soon (INVENTED weight, A-044). Digging moves down 3–18% in 5 of 7 scenarios, ship times within ±2 min (uneven-ship 7 min faster).
+- **Q7**: a crane whose next load's tractor waits for a TP or the hand-over counts it as "waiting for yard" (stats, KPIs, debrief). Reporting only; forecast timings unchanged.
+- **#58**: equal rank → longest waiting, for load TPs (P5) and the reach stacker's choice (Y2.2).
+- **Tractor rules**: TR3 (a load waits for an unclaimed box, not a free TP) and TR5 (the target is the yard queue entry) reworded.
+- **Realism**: when a real TOS fixes the box for a load is unverified (A-043).
