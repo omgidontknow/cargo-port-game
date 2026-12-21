@@ -23,7 +23,7 @@ import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { held, patchChildren, putText } from './dom';
 import { DEV_CASES, devCranes } from './devmenu';
 import { briefHtml, codexHtml, debriefHtml, type Pb } from './sheets';
-import { CALL_MODES, callReaction, callsHtml, newCalls, type CallMode } from './calls';
+import { CALL_MODES, callReaction, callsHtml, clearSent, markSent, newCalls, type CallMode } from './calls';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -138,6 +138,7 @@ actions.on('quay.answer', (a) => {
   const [id, option] = (a.s ?? '').split('/');
   if (id === undefined || !option) return;
   sendChecked({ type: 'ANSWER_CARD', id: Number(id), option });
+  markSent(Number(id), option); // shown at once; the sim applies it on its next tick
   renderCalls(true);
 });
 actions.on('quay.callMode', () => {
@@ -604,7 +605,7 @@ function stepSim(n: number): void {
 function afterSteps(): void {
   const sim = game.sim;
   if (sim.scenario.stint && !debriefShown && sim.stintEnded) { debriefShown = true; game.paused = true; syncButtons(); showDebrief(); }
-  if (sim.lastReject && sim.lastReject.t !== lastRejectT) { lastRejectT = sim.lastReject.t; toast(`Not possible: ${sim.lastReject.msg}`); }
+  if (sim.lastReject && sim.lastReject.t !== lastRejectT) { lastRejectT = sim.lastReject.t; toast(`Not possible: ${sim.lastReject.msg}`); clearSent(); }
   if (callAlert) { toast(`Call: ${callAlert}${game.paused ? ' (paused)' : ' (×1)'}`); callAlert = null; syncButtons(); renderCalls(true); }
 }
 function checkNow(): boolean {

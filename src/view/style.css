@@ -557,6 +557,7 @@ body.isPaused #pausePill { display: block; }
 .call .copt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 6px 8px; border-radius: 5px; background: #212c35; border: 1px solid #3a4a56; cursor: pointer; }
 .call .copt:hover { border-color: var(--accent); background: #243440; }
 .call .copt.def { border-style: dashed; }
+.call .copt.sent { border-color: var(--warn); background: #2c2a1c; } .call .copt:disabled { cursor: default; } .call .copt:disabled:not(.sent) { opacity: .55; }
 .call .copt .ol { font-weight: 600; font-size: 13px; }
 .call .copt .dt { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border: 1px solid #44525e; border-radius: 3px; padding: 0 3px; margin-left: 2px; }
 .call .copt .od { font-size: 11px; color: var(--dim); line-height: 1.3; }

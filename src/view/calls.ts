@@ -43,16 +43,26 @@ function labourLine(c: Card, o: CardOption, def: CardOption | undefined): string
   const d = o.labour - base;
   const cls = isDef ? '' : d < -0.5 ? 'ok' : d > 0.5 ? 'bad' : 'dim';
   const main = isDef ? `${term('GangHour', 'labour')} ${hours(o.labour, false)} to pay` : `${term('GangHour', 'labour')} <b class="${cls}">${hours(d, true)}</b>`;
-  const hi = o.labourHi !== undefined && Math.round(o.labourHi - base) !== Math.round(d) ? ` <span class="dim">(up to ${hours(o.labourHi - base, !isDef)} if it runs late)</span>` : '';
+  const hd = o.labourHi !== undefined ? Math.round(o.labourHi - base) : null;
+  const hi = hd === null || hd === Math.round(d) ? ''
+    : !isDef && hd === 0 ? ' <span class="dim">(no saving if it runs late)</span>'
+    : ` <span class="dim">(${hours(o.labourHi! - base, !isDef)} if it runs late)</span>`;
   return `<span class="pl">${main}${hi}</span>`;
 }
+
+/** Answers sent but not yet applied (the sim takes them on its next tick, up to a second away at ×1). View state only. */
+const sent = new Map<number, string>();
+export function markSent(id: number, option: string): void { sent.set(id, option); }
+/** A refused command: let the player choose again. */
+export function clearSent(): void { sent.clear(); }
 
 function option(c: Card, o: CardOption, def: CardOption | undefined): string {
   const base = def?.finish ?? null;
   const fin = o.finish === null ? '<span class="pv dim">effect not forecast</span>'
     : `<span class="pv">ship ~${hhmm(o.finish)}${base !== null && o.id !== c.def ? ` <b class="${o.finish < base - 59 ? 'ok' : o.finish > base + 59 ? 'bad' : 'dim'}">${delta(o.finish, base)}</b>` : ''}</span>`;
-  return `<button class="copt${o.id === c.def ? ' def' : ''}" data-action="quay.answer:${c.id}/${o.id}">
-    <span class="ol">${o.label}${o.id === c.def ? ' <span class="dt">default</span>' : ''}</span>
+  const s = sent.get(c.id);
+  return `<button class="copt${o.id === c.def ? ' def' : ''}${s === o.id ? ' sent' : ''}" data-action="quay.answer:${c.id}/${o.id}"${s ? ' disabled' : ''}>
+    <span class="ol">${o.label}${o.id === c.def ? ' <span class="dt">default</span>' : ''}${s === o.id ? ' <span class="dt">sent…</span>' : ''}</span>
     <span class="od">${o.detail}</span>${fin}${labourLine(c, o, def)}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
 }
 
@@ -74,6 +84,7 @@ function card(sim: Sim, c: Card): string {
 export function callsHtml(sim: Sim, mode: CallMode): string {
   if (!sim.cardsOn) return '';
   const open = sim.cards.filter((c) => c.status === 'open');
+  for (const id of [...sent.keys()]) if (sim.cards[id]?.status !== 'open') sent.delete(id);
   const done = sim.cards.filter((c) => c.status === 'answered' || c.status === 'expired').slice(-2).reverse();
   if (!open.length && !done.length) return '';
   const recent = done.map((c) => {
