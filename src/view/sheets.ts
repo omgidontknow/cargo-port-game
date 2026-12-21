@@ -1,0 +1,45 @@
+/** The modal sheets' content: stint brief, debrief, codex (step C, C3: out of main.ts). */
+import type { Sim } from '../sim/sim';
+import type { StintReport } from '../sim/stint';
+import { TERMS, TERM_CATS } from '../data/terms';
+import { hhmm, term } from './fmt';
+import { traceText } from './yard';
+
+/** Personal bests per scenario (overall total and each dimension), kept in this browser. */
+export type Pb = { total: number; dims: Record<string, number> };
+
+export function briefHtml(sim: Sim, plain: boolean): string {
+  const st = sim.scenario.stint!;
+  return `<div class="kicker">Act I · hands-on stint</div><h2>${st.title}</h2>
+    <p class="dim">${sim.scenario.blurb}</p>
+    <ul>${st.brief.map((b) => `<li>${b}</li>`).join('')}</ul>
+    ${plain ? `<div class="plain">${st.role === 'gate'
+    ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
+    : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
+    <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
+    <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`;
+}
+
+/** The end-of-shift (or so-far) report, with personal bests (`old`). */
+export function debriefHtml(r: StintReport, old: Pb | null, shiftStart: number): string {
+  const best = (v: number, b: number | undefined) => b === undefined ? '' : v > b ? ' <span class="ok">new best!</span>' : ` <span class="dim">best ${b}</span>`;
+  const dimRows = r.dims.map((d) => `<tr><th>${d.label}</th><td><span class="grade g${d.grade}">${d.grade}</span> ${d.score}${best(d.score, old?.dims[d.key])}</td></tr>`).join('');
+  const losses = r.losses.length ? `<h3>Biggest time losses</h3><ul class="mist">${r.losses.map((l) => `<li><span class="dim">${hhmm(l.t)}</span> ${traceText(l, shiftStart)}</li>`).join('')}</ul>` : '';
+  return `<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span>${best(r.score, old?.total)}</h2>
+    <table class="rep dims">${dimRows}</table>
+    ${losses}
+    <h3>The numbers</h3>
+    <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
+    ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}
+    ${r.mistakes.length ? `<h3>Mistakes</h3><ul class="mist">${r.mistakes.map((m, i) => `<li>${m}${r.mistakeRefs[i] !== undefined ? ` <button class="small" data-action="gate.review:d${r.mistakeRefs[i]}">Review</button>` : ''}</li>`).join('')}</ul>` : ''}
+    <p class="dim small">Score is a game measure (INVENTED, see ASSUMPTIONS A-022). The KPI names are real.</p>
+    <div class="btns"><button class="primary" data-action="stint.continue">${r.over ? 'Keep playing' : 'Back to work'}</button><button data-action="stint.again">Try again (new night)</button><button data-action="codex.open">Codex</button></div>`;
+}
+
+export function codexHtml(key?: string): string {
+  const groups = TERM_CATS.map((cat) => {
+    const items = Object.entries(TERMS).filter(([, t]) => t.cat === cat).map(([k, t]) => `<div class="cx ${k === key ? 'hit' : ''}" id="cx-${k}"><b>${t.term}</b> <span class="tag t${t.tag}">${t.tag}</span><div>${t.def}</div></div>`).join('');
+    return `<h3>${cat}</h3>${items}`;
+  }).join('');
+  return `<div class="kicker">Codex</div><h2>Terms of the trade</h2><p class="dim small">REAL = how real terminals do it; SIMPLIFIED = real idea, simplified here; INVENTED = a game device.</p>${groups}<div class="btns"><button class="primary" data-action="codex.close">Close</button></div>`;
+}
