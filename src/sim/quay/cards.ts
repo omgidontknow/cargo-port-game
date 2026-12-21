@@ -152,6 +152,7 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
   sim.log('ops', `${byYou ? 'Controller' : 'Supervisor (no answer)'}: ${c.title} ${o.label}`);
   const call = sim.calls[sim.activeCall];
   const cr = sim.cranes[c.crane];
+  sim.radio.announce(byYou ? 'Control' : 'Supervisor', byYou ? `${c.title} ${o.label}.` : `No answer from control: ${o.label.toLowerCase()}.`, 'info', cr ?? null);
   if (c.kind === 'breakdown') {
     if (option === 'keep') { sim.splitOverride = true; return; }
     sim.splitOverride = false;

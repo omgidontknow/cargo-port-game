@@ -23,6 +23,7 @@ import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { held, patchChildren, putText } from './dom';
 import { DEV_CASES, devCranes } from './devmenu';
 import { briefHtml, codexHtml, debriefHtml, type Pb } from './sheets';
+import { CALL_MODES, callsHtml, newCalls, type CallMode } from './calls';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -129,6 +130,37 @@ function sendChecked(c: Parameters<typeof send>[0]): void {
   if (r && r !== before) toast(`Not possible: ${r.msg}`);
   renderLanes(true);
 }
+// ---- the supervisor's calls (step C, C3): answer a card; what the game does when one comes in (the player's setting).
+const CALL_MODE_KEY = 'so.callMode';
+let callMode: CallMode = (() => { try { const v = localStorage.getItem(CALL_MODE_KEY); return CALL_MODES.some((m) => m.id === v) ? v as CallMode : 'pause'; } catch { return 'pause'; } })();
+let seenCards = 0;
+actions.on('quay.answer', (a) => {
+  const [id, option] = (a.s ?? '').split('/');
+  if (id === undefined || !option) return;
+  sendChecked({ type: 'ANSWER_CARD', id: Number(id), option });
+  renderCalls(true);
+});
+actions.on('quay.callMode', () => {
+  const i = CALL_MODES.findIndex((m) => m.id === callMode);
+  callMode = CALL_MODES[(i + 1) % CALL_MODES.length].id;
+  try { localStorage.setItem(CALL_MODE_KEY, callMode); } catch { /* blocked */ }
+  toast(`On a call: ${CALL_MODES.find((m) => m.id === callMode)!.label}`);
+  renderCalls(true);
+});
+actions.on('ui.calls', () => { document.getElementById('calls')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+/** A call just came in: pause or slow down, as the player set it. Returns false to stop this frame's ticks. */
+function onNewCalls(): boolean {
+  const sim = game.sim;
+  if (sim.cards.length <= seenCards) return true;
+  const fresh = newCalls(sim, seenCards);
+  seenCards = sim.cards.length;
+  if (!fresh.length || callMode === 'off') return true;
+  if (callMode === 'pause' && fresh.some((c) => c.weighty)) game.paused = true;
+  else game.speed = 1;
+  callAlert = fresh[fresh.length - 1].title;
+  return false;
+}
+let callAlert: string | null = null;
 actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1 }));
 actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
@@ -539,6 +571,7 @@ function attach(g: GameLoop): void {
   else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
   laneUi.sel = null; laneUi.drag = null;
+  seenCards = g.sim.cards.length; callAlert = null;
   const L = g.sim.layout, land = L.land;
   renderer.bounds = L.bounds;
   renderer.setLayout(L);
@@ -558,6 +591,7 @@ function attach(g: GameLoop): void {
 /** Called after every tick: invariants in dev builds; stop at the end of a stint for the debrief. */
 function afterTick(): boolean {
   if (CHECK_INVARIANTS && !checkNow()) return false;
+  if (!onNewCalls()) return false;
   if (autoplay) autoplay.step(game.sim, (c) => game.command(c));
   if (game.sim.scenario.stint && !debriefShown && game.sim.stintEnded) return false;
   return true;
@@ -570,6 +604,7 @@ function afterSteps(): void {
   const sim = game.sim;
   if (sim.scenario.stint && !debriefShown && sim.stintEnded) { debriefShown = true; game.paused = true; syncButtons(); showDebrief(); }
   if (sim.lastReject && sim.lastReject.t !== lastRejectT) { lastRejectT = sim.lastReject.t; toast(`Not possible: ${sim.lastReject.msg}`); }
+  if (callAlert) { toast(`Call: ${callAlert}${game.paused ? ' (paused)' : ' (×1)'}`); callAlert = null; syncButtons(); renderCalls(true); }
 }
 function checkNow(): boolean {
   const errs = checkInvariants(game.sim);
@@ -623,6 +658,19 @@ function renderInfo(): void {
   el.hidden = false;
 }
 
+let callsCache = '';
+/** The supervisor's calls, above the lanes, and the map's call pill. Held while pressed or selecting, as every panel. */
+function renderCalls(force = false): void {
+  const el = document.getElementById('calls');
+  if (!el || !game) return;
+  const ro = !!laneUi.watch || game.sim.scenario.group === 'test';
+  const h = ro ? '' : callsHtml(game.sim, callMode);
+  if (h !== callsCache && (force || !held(el))) { el.innerHTML = h; callsCache = h; el.hidden = !h; }
+  const n = ro ? 0 : game.sim.cards.filter((c) => c.status === 'open').length;
+  const pill = $('callPill');
+  pill.hidden = !n;
+  putText(pill, n ? `☎ ${n} call${n > 1 ? 's' : ''} waiting ▸` : '');
+}
 let lanesCache = '';
 /** Crane lanes: their own box at the top of the panel (several cranes only). Held while pressed, except mid-drag. */
 function renderLanes(force = false): void {
@@ -694,7 +742,8 @@ function renderPanel(force = false): void {
   const sim = game.sim;
   putText($('clock'), hhmmss(sim.t));
   renderInfo();
-  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="lanes"></div><div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; lanesCache = ''; syncWatch(); }
+  if (!panel.querySelector('#pc')) { panel.innerHTML = '<div id="calls" hidden></div><div id="lanes"></div><div id="pc"></div><div id="pi"></div>'; panelHtml = { c: '', i: '' }; lanesCache = ''; callsCache = ''; syncWatch(); }
+  renderCalls(force);
   renderLanes(force);
   const role = sim.scenario.stint?.role;
   let c = '';

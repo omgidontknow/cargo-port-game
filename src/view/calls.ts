@@ -1,0 +1,71 @@
+/**
+ * The supervisor's calls as cards (step C, C3): each open call with its answers, and each answer's effect on the
+ * ship's last box (the forecast's preview) before you choose. Above the crane lanes. All text selectable; only the
+ * answer buttons act. Pause-on-call is the player's setting (main.ts); the sim knows nothing of it.
+ */
+import type { Sim } from '../sim/sim';
+import type { Card, CardOption } from '../sim/quay/cards';
+import { posLabel } from '../sim/vessel';
+import { hhmm, term } from './fmt';
+import { CRANE_TINT } from './cranes';
+
+/** What happens when a call comes in: pause on the weighty ones and slow to ×1 for the rest, slow for all, or nothing. */
+export type CallMode = 'pause' | 'slow' | 'off';
+export const CALL_MODES: { id: CallMode; label: string }[] = [
+  { id: 'pause', label: 'pause on big calls, ×1 on others' },
+  { id: 'slow', label: 'slow to ×1' },
+  { id: 'off', label: 'keep going' },
+];
+
+const KIND: Record<Card['kind'], string> = {
+  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box',
+};
+const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip' };
+
+/** Minutes, signed, from a base time ("−12 min", "+5 min", "same"). */
+function delta(f: number, base: number): string {
+  const d = Math.round((f - base) / 60);
+  return d === 0 ? 'same' : `${d > 0 ? '+' : '−'}${Math.abs(d)} min`;
+}
+
+function option(c: Card, o: CardOption, base: number | null): string {
+  const fin = o.finish === null ? '<span class="pv dim">effect not forecast</span>'
+    : `<span class="pv">ship ~${hhmm(o.finish)}${base !== null && o.id !== c.def ? ` <b class="${o.finish < base - 59 ? 'ok' : o.finish > base + 59 ? 'bad' : 'dim'}">${delta(o.finish, base)}</b>` : ''}</span>`;
+  return `<button class="copt${o.id === c.def ? ' def' : ''}" data-action="quay.answer:${c.id}/${o.id}">
+    <span class="ol">${o.label}${o.id === c.def ? ' <span class="dt">default</span>' : ''}</span>
+    <span class="od">${o.detail}</span>${fin}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
+}
+
+function card(sim: Sim, c: Card): string {
+  const call = sim.calls[sim.activeCall];
+  const def = c.options.find((o) => o.id === c.def);
+  const base = def?.finish ?? null;
+  const left = Math.max(0, c.expires - sim.t);
+  const tint = CRANE_TINT[c.crane % CRANE_TINT.length];
+  const where = c.pos >= 0 && call ? `<button class="small pin" data-action="quay.selectBay:${c.pos}" title="Show the bay on the lanes and the map">${posLabel(call, c.pos)}</button>` : '';
+  const t = TERMS[c.kind];
+  return `<div class="call${c.weighty ? ' big' : ''}" style="--c:${tint}" data-card="${c.id}">
+    <div class="ch"><span class="ck">${t ? term(t, KIND[c.kind]) : KIND[c.kind]}</span><b>${c.title}</b>${where}<span class="cx">${hhmm(c.t)}</span></div>
+    <div class="ct">${c.text}</div>
+    <div class="opts">${c.options.map((o) => option(c, o, base)).join('')}</div>
+    <div class="cf dim">No answer in ${Math.ceil(left / 60)} min: ${def?.label.toLowerCase() ?? c.def}.</div></div>`;
+}
+
+/** The calls box: open calls first, then the last answers (what was decided, by whom). Empty when there's nothing. */
+export function callsHtml(sim: Sim, mode: CallMode): string {
+  if (!sim.cardsOn) return '';
+  const open = sim.cards.filter((c) => c.status === 'open');
+  const done = sim.cards.filter((c) => c.status === 'answered' || c.status === 'expired').slice(-2).reverse();
+  if (!open.length && !done.length) return '';
+  const recent = done.map((c) => {
+    const o = c.options.find((x) => x.id === c.answer);
+    return `<div class="cdone"><span class="dim">${hhmm(c.tAnswer)}</span> ${c.title} <b>${o?.label ?? c.answer}</b> <span class="dim">${c.status === 'answered' ? 'your call' : 'no answer: default'}</span></div>`;
+  }).join('');
+  const m = CALL_MODES.find((x) => x.id === mode)!;
+  return `<div class="callsHead"><span class="title">${term('Call', 'Calls')}${open.length ? ` <b class="n">${open.length}</b>` : ''}</span>
+    <button class="small" data-action="quay.callMode" title="What the game does when a call comes in">On a call: ${m.label}</button></div>
+    ${open.map((c) => card(sim, c)).join('')}${recent}`;
+}
+
+/** New calls since `seen` (by id), for pause-on-call. */
+export function newCalls(sim: Sim, seen: number): Card[] { return sim.cards.filter((c) => c.id >= seen && c.status === 'open'); }

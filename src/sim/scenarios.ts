@@ -221,7 +221,8 @@ export const SCENARIOS: Scenario[] = [
  * (step B lanes, step C controls). Same set-up as their test run, so the checks need not run them twice.
  */
 function sandbox(base: string, id: string, name: string, blurb: string): Scenario {
-  return { ...SCENARIOS.find((x) => x.id === base)!, id, name, blurb, group: 'sandbox' };
+  // Sandboxes have the supervisor's calls (step C, C3); the test runs they copy don't (their baselines stay).
+  return { ...SCENARIOS.find((x) => x.id === base)!, id, name, blurb, group: 'sandbox', cards: true };
 }
 SCENARIOS.push(
   sandbox('three-crane', 'sb-three', 'Sandbox: Three-crane feeder', 'Free play. A 170 m feeder: STS1 and STS2 from the start, STS3 due two hours in (or call it sooner). Move bays, feed a crane first, switch tractors pooled or fixed, call and release cranes. No score.'),
