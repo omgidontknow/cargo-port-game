@@ -534,4 +534,4 @@ body.isPaused #pausePill { display: block; }
 .lane.parked { opacity: .85; }
 .lane.parked .lhd { margin-bottom: 0; padding: 3px 0; border-top: 1px dashed var(--line); }
 #lanes .tmode { margin-right: 4px; }
-@media (max-width: 640px) { .lane .lhd { flex-wrap: wrap; white-space: normal; } #lanes .lct button.small { min-height: 30px; padding: 3px 10px; } }
+@media (max-width: 640px) { .lane .lhd { flex-wrap: wrap; white-space: normal; row-gap: 2px; } .lane .lhd .nm { flex-shrink: 0; } .lane .lhd .st { flex: 1 0 auto; overflow: visible; } #lanes .lct button.small { min-height: 30px; padding: 3px 10px; } }
