@@ -4,7 +4,7 @@
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import { CRANE_GAP, type Crane, type Sim } from '../sim/sim';
-import { cranePlans, forecastPlans, lastBox, spreadSecs as fcSpread, type CranePlan } from '../sim/quay/forecast';
+import { cranePlans, forecastPlans, lastBox, spreadNow, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
@@ -68,7 +68,7 @@ export function slackLevel(last: number, deadline: number): 'good' | 'warn' | 'b
 }
 
 /** The forecast's ± for a time, s (FORECAST_SPEC FC13, worked out on the sim side). */
-export function spreadSecs(sim: Sim, t: number): number { return fcSpread(sim.t, t); }
+export function spreadSecs(sim: Sim, t: number): number { return spreadNow(sim, t); }
 
 export function spread(sim: Sim, last: number): string {
   const m = mins(spreadSecs(sim, last));

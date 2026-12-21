@@ -77,6 +77,11 @@ export interface Scenario {
    * gate, for `minutes` (every export is otherwise in the yard before work starts, #60).
    */
   lateBox?: { after: number; minutes: number };
+  /**
+   * Random breakdowns (step C, seeded): each working crane breaks down at this rate per hour of work, for min–max
+   * minutes (truth; the engineer guesses ±30%). Their own RNG stream, so nothing else in the run changes.
+   */
+  randomBreaks?: { perHour: number; min: number; max: number };
 }
 
 export const SCENARIOS: Scenario[] = [

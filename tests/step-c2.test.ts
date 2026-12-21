@@ -8,7 +8,7 @@ import { createSim, Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { runChecked } from './helpers/run';
 import { Rng } from '../src/sim/rng';
-import { bestSplit, cranePlansWithout, lastBox, splitProblem } from '../src/sim/quay/forecast';
+import { bestSplit, cranePlansWithout, lastBox, splitProblem, spreadNow, spreadSecs } from '../src/sim/quay/forecast';
 import { starved } from '../src/sim/quay/cards';
 
 const on = (id: string, seed = 1) => createSim({ ...scenarioById(id), cards: true }, seed);
@@ -252,5 +252,34 @@ describe('C2b crane with no tractors (#44)', () => {
     b.downUntil = s.t + 3600;
     s.tractors[0].wi = -1;
     expect(starved(s, a)).toBe(false);
+  });
+});
+
+describe('C2b random breakdowns and FC12 surprises', () => {
+  const rb = (seed: number, perHour = 0.5) => createSim({ ...scenarioById('three-crane'), randomBreaks: { perHour, min: 20, max: 60 } }, seed);
+  it('seeded: the same seed breaks the same way; rate 0 changes nothing else in the run (own stream)', () => {
+    const a = rb(1), b = rb(1);
+    a.run(5 * 3600); b.run(5 * 3600);
+    expect(a.randomBreakCount).toBeGreaterThan(0);
+    expect(a.fingerprint()).toBe(b.fingerprint());
+    const z = rb(1, 0), plain = createSim(scenarioById('three-crane'), 1);
+    z.run(3 * 3600); plain.run(3 * 3600);
+    expect(z.randomBreakCount).toBe(0);
+    expect(z.fingerprint()).toBe(plain.fingerprint());
+  });
+
+  it('the forecast reacts within minutes of a breakdown on the long crane, and its ± widens under repair (must fail without the widening)', () => {
+    const s = createSim(scenarioById('uneven-ship'), 1);
+    untilWorking(s); s.run(40 * 60);
+    const long = s.longCrane()!;
+    const before = lastBox(s.forecastNow());
+    s.dispatch({ type: 'DEV_BREAK', crane: long.id, minutes: 60 });
+    until(s, () => long.downUntil >= 0);
+    s.run(5 * 60);
+    const after = lastBox(s.forecastNow());
+    expect(after - before).toBeGreaterThan(30 * 60);
+    expect(spreadNow(s, after)).toBeGreaterThanOrEqual(spreadSecs(s.t, after) + 10 * 60);
+    until(s, () => long.downUntil < 0);
+    expect(spreadNow(s, after)).toBe(spreadSecs(s.t, after));
   });
 });

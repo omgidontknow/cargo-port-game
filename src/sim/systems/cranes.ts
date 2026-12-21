@@ -13,6 +13,11 @@ export class CraneSystem {
     const call = this.calls[this.activeCall];
     if (!cr.active && cr.joinAt >= 0 && this.t >= cr.joinAt - 1e-9 && call?.status === 'working') this.joinCrane(cr);
     for (const b of this.pendingBreaks) if (b.crane === cr.id && this.t >= b.at - 1e-9) { cr.breakPending = b.minutes; b.at = Infinity; }
+    // Random breakdowns (step C, seeded, their own stream): only while working the ship, one at a time per crane.
+    const rb = this.scenario.randomBreaks;
+    if (rb && this.rngBreaks && cr.active && call?.status === 'working' && cr.downUntil < 0 && cr.breakPending <= 0 && cr.seqIdx < cr.seq.length) {
+      if (this.rngBreaks.next() < (rb.perHour * DT) / 3600) { cr.breakPending = this.rngBreaks.int(rb.min, rb.max); this.randomBreakCount++; }
+    }
     if (!cr.program) {
       cr.target = cr.x; cr.railWait = null;
       if (cr.breakPending > 0) {

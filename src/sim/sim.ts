@@ -220,6 +220,10 @@ export class Sim {
   /** The late box (scenario lateBox): when it is due to be held, and the load held back until when. */
   lateAt = -1;
   lateBox: { wi: number; until: number } | null = null;
+  /** Random breakdowns' own stream (scenario randomBreaks), or null. */
+  rngBreaks: Rng | null = null;
+  /** Random breakdowns so far (for tests and the debrief). */
+  randomBreakCount = 0;
   /** Last re-split, and the next drift check (sim time). */
   lastSplitT = -Infinity;
   nextSplitCheck = 0;
@@ -271,6 +275,7 @@ export class Sim {
     this.rng = Rng.create(seed);
     this.rngGen = this.rng.fork('gen');
     this.rngOps = this.rng.fork('ops');
+    if (scenario.randomBreaks) this.rngBreaks = Rng.create(`breaks|${seed}`);
     const nCranes = Math.max(1, scenario.cranes ?? 1);
     this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes });
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });

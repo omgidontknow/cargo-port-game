@@ -29,6 +29,16 @@ export const LATE_TRIP = 5 * 60;
  */
 export function spreadSecs(now: number, t: number): number { return Math.max(600, Math.round((0.25 * (t - now)) / 300) * 300); }
 
+/**
+ * FC12 (step C): the ± for a time, widened while a crane is under repair by the engineer's own uncertainty (the guess
+ * is 70–130% of the truth: ±30% of the repair time still to come, at its largest crane).
+ */
+export function spreadNow(sim: Sim, t: number): number {
+  let soft = 0;
+  for (const c of sim.cranes) if (c.downUntil >= 0 && sim.t < c.downUntil) soft = Math.max(soft, 0.3 * Math.max(0, c.downGuess - sim.t));
+  return spreadSecs(sim.t, t) + Math.round(soft / 300) * 300;
+}
+
 /** One bay position on a crane's lane: when the planner expects it to start (gantry included) and finish. */
 export interface Chip { pos: number; label: string; start: number; end: number; moves: number }
 export interface CranePlan {

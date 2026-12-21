@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { writeFileSync, mkdirSync } from 'fs';
 import { createSim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
-import { forecastPlans, lastBox, spreadSecs } from '../src/sim/quay/forecast';
+import { forecastPlans, lastBox, spreadNow } from '../src/sim/quay/forecast';
 import BASE from './baselines/ship-durations.json';
 
 /**
@@ -33,7 +33,7 @@ describe('Step B honesty gate', () => {
       for (const seed of SEEDS) {
         for (const sup of [false, true]) {
           const s = createSim(scenarioById(id), seed); s.supervisor = sup;
-          const fc: { t: number; f: number; down: boolean }[] = [];
+          const fc: { t: number; f: number; down: boolean; sp: number }[] = [];
           // FC12: breakdowns as they start (a surprise to any forecast made before them).
           const breaks: number[] = [];
           let start = -1;
@@ -43,7 +43,7 @@ describe('Step B honesty gate', () => {
             s.cranes.forEach((c, k) => { if (!wasDown[k] && c.downUntil >= 0) breaks.push(s.t); });
             const call = s.calls[0];
             if (call?.status === 'working' && start < 0) start = s.t;
-            if (sup && call?.status === 'working' && s.tick % 120 === 0) fc.push({ t: s.t, f: lastBox(forecastPlans(s)), down: s.cranes.some((c) => c.downUntil >= 0 && s.t < c.downUntil) });
+            if (sup && call?.status === 'working' && s.tick % 120 === 0) { const f = lastBox(forecastPlans(s)); fc.push({ t: s.t, f, down: s.cranes.some((c) => c.downUntil >= 0 && s.t < c.downUntil), sp: spreadNow(s, f) }); }
             if (call && call.status !== 'working' && call.tLastMove > 0) break;
           }
           const last = s.calls[0].tLastMove;
@@ -56,7 +56,7 @@ describe('Step B honesty gate', () => {
             if (p && !surprise(p.t)) { if (p.down) excluded.repair++; else errs.push((p.f - last) / 60); } else if (p) excluded.surprise++;
             for (const h of [1, 2, 3, 4]) {
               const q = fc.find((x) => x.t >= last - h * 3600);
-              if (q && q.t < last - (h - 0.5) * 3600 && !surprise(q.t)) inSpread.push(Math.abs(q.f - last) <= spreadSecs(q.t, q.f));
+              if (q && q.t < last - (h - 0.5) * 3600 && !surprise(q.t)) inSpread.push(Math.abs(q.f - last) <= q.sp); // the ± shown then (FC12: wider under repair)
             }
           }
         }

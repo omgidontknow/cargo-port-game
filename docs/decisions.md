@@ -717,3 +717,11 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - **One shift-change card per shift change**, not one per crane (the scratch run raised three at once: noise).
 - **Overtime in place of the next gang**: a crane on overtime isn't charged a shift at the change; overtime seconds are kept as their own measure. If it is still working when the overtime ends, the next shift's gang is booked then.
 
+## 2026-12-21: step C, C2b
+- **#41 is mostly physics, not a missing rule.** A broken crane blocks the rail next to its own bays, so its neighbours can reach few of them, and in the test ships they are as loaded anyway. The real bug was the split engine having no answer when the middle crane was down; fixed (unreachable bays stay with their crane for after the repair). The useful answer to a long breakdown is calling a parked crane, which the breakdown call offers with its preview.
+- **Slow yard is raised from the forecast's yard feed** (a bay ahead), not from a crane already waiting: a bay already started can't be moved, so only an early warning leaves "work it last" open.
+- **Previews are shown against the lanes' forecast**: each answer's plain-forecast difference is added to the stored forecast (which expects the supervisor's next re-split, such as a crane joining). Without it, previews were up to an hour off what the lanes showed (three-crane, STS3 due to join).
+- **Late box: the hold is on the load job** (loads take any box of their class, YARD_RULES "get a box"), so no new box state at the gate. Short-shipping drops the job; the slot sails empty.
+- **Random breakdowns on their own RNG stream** and off unless a scenario sets them, so no existing run or regression seed changes. The night-shift stint (C4) decides the rate.
+- **FC12 surprises: the ± widens under repair** by the engineer's own uncertainty, and the honesty gate's ± check uses the ± shown at the time.
+

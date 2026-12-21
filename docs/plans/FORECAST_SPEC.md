@@ -84,7 +84,7 @@ Read against `forecast.ts`, `shipPlan.ts`, `stdtimes.ts`, `sim.ts` and the view 
 - (b) A sample taken while a crane is under repair counts for the ± band only, not for the point marks (median, within 15, mean). The engineer's repair estimate (70–130% of the real time) is soft information, shown as the ±.
 - (c) A breakdown that has already started is known information: the forecast must handle it, so later samples count in full.
 
-The gate reports how many samples it left out. Today none are: the only breakdowns are scheduled ones, all over before the samples are taken. (a) and (b) matter once breakdowns can strike at random. Later (step C): give surprises their own check, so that the forecast reacts within a few minutes of a breakdown and its ± widens. *Owner's rule, 2026-12-19.*
+The gate reports how many samples it left out. Today none are: the only breakdowns are scheduled ones, all over before the samples are taken. (a) and (b) matter once breakdowns can strike at random. Later (step C): give surprises their own check, so that the forecast reacts within a few minutes of a breakdown and its ± widens. *Owner's rule, 2026-12-19.* **Done 2026-12-21 (C2b):** the ± widens under repair by 30% of the engineer's remaining guess (`spreadNow`); `tests/step-c2.test.ts` checks the forecast moves within 5 min of a breakdown on the long crane and the ± widens, then narrows on repair; the gate's ± check uses the ± shown at the time. Random breakdowns exist (scenario `randomBreaks`), so (a) and (b) now matter.
 
 ## 3. Checklist (00_AGENCY §7)
 1. **Pillar:** read the situation and plan ahead. The forecast is the planner's tool for that.
