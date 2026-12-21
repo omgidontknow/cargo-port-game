@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Behind the scenes: the sim now keeps a cost ledger in pounds: gangs booked, overtime, and claims for short-shipped boxes. The rates are placeholders for now. Hover "labour" on the crane lanes to see the cost so far.
 - Supervisor's calls now show **labour** as well as time. Each answer shows the ship's finish and the gang-hours still to pay against the default, for example: overtime is "−21 gang-h", and giving a bay away is "+38 min, −8 gang-h". The crane lanes show the labour paid so far. Gangs are paid by the whole shift (8 h); overtime at ×1.5. An answer now shows as "sent…" the moment you tap it.
 - A supervisor's call now slows the game to ×1 instead of pausing it (owner). Pausing on big calls is still an option on "On a call: …".
 - Step C, C3: **the supervisor's calls are on in the sandboxes.** When a crane breaks down, a box is late, gangs run past a shift change, a crane is held by its neighbour, the yard is slow or a crane has no tractors, a call card appears above the crane lanes: each answer with what it does to the ship's finish, and what happens if you don't answer. Big calls pause the game, the rest slow it to ×1 (change it with "On a call: …"). A ☎ pill on the map shows calls waiting. The radio says the call and your answer.

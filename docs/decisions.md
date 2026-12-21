@@ -758,3 +758,15 @@ Labour is its own goal, beside time.
 **Still open:**
 - the Act's score should grade labour as its own dimension (C5);
 - overtime is nearly always cheaper for a short overrun. That is real practice, as far as we know (unverified), but it makes the gangs call one-sided when the overrun is well inside the 2 h limit. A real reason to order gangs (fatigue, hour limits) needs a source before it goes in.
+
+## 2026-12-21: a cost ledger in pounds (owner)
+- **The sim keeps every cost, in £, as it happens** (owner: the cost of running the port matters in later phases). There is one ledger (`src/sim/ledger.ts`) with entries by kind:
+  - a gang booked for a shift;
+  - overtime, one entry per spell, growing while it runs;
+  - a short-shipped box's claim.
+
+  Later phases add their costs and revenue there, not as new counters.
+- **Rates live in one data file** (`src/data/costs.ts`), each tagged. All amounts are placeholders for now (A-048).
+- **Gang-hours are the source figure.** Money is worked out from them (£ per gang-hour), so the two always agree; a test checks it.
+- **The player still sees gang-hours.** The only £ on screen is a tooltip on the crane lanes, there for playtesting.
+- **Money is one goal, not the score** (pillars §3.4).
