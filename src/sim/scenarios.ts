@@ -118,8 +118,8 @@ export const SCENARIOS: Scenario[] = [
     cranes: 3, tractorMode: 'pooled', lastBoxBy: 225,
   },
   {
-    id: 'breakdown', group: 'test', name: 'Test: Breakdown (STS2 down 30 min in)',
-    blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors fixed to cranes.',
+    id: 'breakdown', group: 'test', name: 'Test: Breakdown (STS2 down for an hour, about 01:00)',
+    blurb: 'Three cranes on the Feeder 700, tractors fixed to cranes. Work starts about 00:25; STS2 breaks down 30 min later, after the move it is on (about 01:00), for an hour.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, tractorMode: 'fixed', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }], lastBoxBy: 315,
@@ -213,7 +213,7 @@ function sandbox(base: string, id: string, name: string, blurb: string): Scenari
 }
 SCENARIOS.push(
   sandbox('three-crane', 'sb-three', 'Sandbox: Three-crane feeder', 'Free play. A 170 m feeder: STS1 and STS2 from the start, STS3 due two hours in (or call it sooner). Move bays, feed a crane first, switch tractors pooled or fixed, call and release cranes. No score.'),
-  sandbox('breakdown', 'sb-breakdown', 'Sandbox: Breakdown, fixed tractors', 'Free play. Three cranes on the Feeder 700, tractors fixed to cranes (− / + on each lane); STS2 breaks down half an hour in. No score.'),
+  sandbox('breakdown', 'sb-breakdown', 'Sandbox: Breakdown, fixed tractors', 'Free play. Three cranes on the Feeder 700, tractors fixed to cranes (− / + on each lane); STS2 breaks down 30 min after work starts (about 01:00, after the move it is on), for an hour. No score.'),
   sandbox('uneven-ship', 'sb-uneven', 'Sandbox: Uneven ship, two cranes', 'Free play. The west end is all hold work, the east end all deck boxes: the even split is not even in time. Re-split it yourself. No score.'),
 );
 
