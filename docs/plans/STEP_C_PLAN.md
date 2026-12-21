@@ -113,6 +113,7 @@ Source: `docs/reports/pre-step-c-review.md`.
 - **Also in step C:** #41 (on a long breakdown the supervisor re-splits the broken crane's bays). #39 and #48 stay after C.
 - **C3 starts by splitting** `src/view/main.ts` and `src/view/consoles.ts` (`docs/file-size-reviewed.md`).
 - **Rough size:** about 5 sessions (was 3–4).
+- **Where it sits (owner, 2026-12-21):** the night shift is the next numbered Act level in the menu (e.g. "Act I · 4 Quay supervisor: night shift, berth 1"; whether it is Act I or the first level of Act II is decided at C4). No separate "acting up" label. Until then, the quay controls are played in the **Sandbox** scenarios (`sb-three`, `sb-breakdown`, `sb-uneven`); the "Test:" scenarios are read-only.
 
 
 ## 11. Build log

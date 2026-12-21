@@ -1,4 +1,4 @@
-import { SCENARIOS } from '../sim/scenarios';
+import { SCENARIOS, SCENARIO_GROUPS } from '../sim/scenarios';
 import { checkInvariants } from '../sim/invariants';
 import { formatContainerNumber, isValidContainerNumber } from '../sim/iso6346';
 import { TERMS, TERM_CATS } from '../data/terms';
@@ -382,7 +382,12 @@ actions.on('dev.copyState', async () => {
 
 // ---- controls
 const scenarioSel = $<HTMLSelectElement>('scenario');
-for (const s of SCENARIOS) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; scenarioSel.appendChild(o); }
+for (const g of SCENARIO_GROUPS) {
+  const og = document.createElement('optgroup');
+  og.label = g.label;
+  for (const s of SCENARIOS.filter((x) => x.group === g.group)) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; og.appendChild(o); }
+  scenarioSel.appendChild(og);
+}
 // Picking a scenario starts it (the seed and "New game" live under Menu).
 scenarioSel.addEventListener('change', () => { scenarioSel.blur(); newGame(scenarioSel.value, Number($<HTMLInputElement>('seed').value) || 1); });
 const speedsEl = $('speeds');
@@ -897,9 +902,9 @@ function vesselInfo(): string {
   const auto = params.has('scenario') || params.get('new') === '1' ? null : readAutosave(localStorage);
   if (f) startFromSave(f.save);
   // An autosave from different sim code would replay into a different game (old orders failing silently): start that scenario fresh.
-  else if (auto && !sameSim(auto)) { try { newGame(auto.scenario, auto.seed); } catch (e) { console.error(e); newGame('default', 1); } toast('New version of the game: your saved shift was started again.'); }
-  else if (auto) { try { startFromSave(auto); toast('Resumed your autosave. "New game" starts fresh.'); } catch { newGame('default', 1); } }
-  else newGame(params.get('scenario') ?? 'default', Number(params.get('seed') ?? 1));
+  else if (auto && !sameSim(auto)) { try { newGame(auto.scenario, auto.seed); } catch (e) { console.error(e); newGame('gate-first', 1); } toast('New version of the game: your saved shift was started again.'); }
+  else if (auto) { try { startFromSave(auto); toast('Resumed your autosave. "New game" starts fresh.'); } catch { newGame('gate-first', 1); } }
+  else newGame(params.get('scenario') ?? 'gate-first', Number(params.get('seed') ?? 1));
   syncMapMode();
   if (params.get('paused') === '1') { game.paused = true; syncButtons(); }
   if (DEV_MENU && params.get('devmenu') === '1') actions.trigger('dev.toggleMenu');

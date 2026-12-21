@@ -65,83 +65,88 @@ export interface Scenario {
   holdShare?: [number, number];
   /** Berth window: the last box must be off/on this many minutes after work starts (INVENTED targets, from measured runs). */
   lastBoxBy?: number;
+  /**
+   * What it is for (owner, 2026-12-21): an Act level (played in order, with a brief, score and debrief), a sandbox
+   * (free play: every control, no score) or a test run (what the checks run; read-only in the game).
+   */
+  group: 'act' | 'sandbox' | 'test';
 }
 
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'default', name: 'Phase 0: one ship, two reach stackers',
+    id: 'default', group: 'test', name: 'Test: One crane, one ship (Phase 0)',
     blurb: 'A feeder berths at Coldharbour. One STS crane, five tractors, two reach stackers in the yard.',
     tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
   },
   {
-    id: 'starved', name: 'Crane starvation: one reach stacker',
+    id: 'starved', group: 'test', name: 'Test: Crane starvation (one reach stacker)',
     blurb: 'Same ship, but only one reach stacker. Watch the crane wait for tractors that are waiting for the yard.',
     tractors: 5, reachStackers: 1, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
   },
   {
-    id: 'soak', name: 'Soak: back-to-back transhipment calls',
+    id: 'soak', group: 'test', name: 'Test: Soak, back-to-back transhipment calls',
     blurb: 'Test harness: ships keep calling; each discharges transhipment boxes for the next.',
     tractors: 6, reachStackers: 2, discharge: 40, load: 40, calls: Infinity, callGapMinutes: 45,
     transhipLoop: true, instantLandside: false, backgroundImports: 20,
   },
   {
-    id: 'crane-only', name: 'Test: crane own cycle (instant landside)',
+    id: 'crane-only', group: 'test', name: 'Test: Crane own cycle (instant landside)',
     blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
     tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: true, backgroundImports: 0,
   },
   {
-    id: 'feeder700', name: 'Test: Feeder 700, mixed 20/40 ft bays (one crane)',
+    id: 'feeder700', group: 'test', name: 'Test: Feeder 700, mixed 20/40 ft bays (one crane)',
     blurb: 'Test harness: a 170 m feeder with 20 ft and 40 ft bays (01, 03, 06 …), worked by STS1 alone.',
     tractors: 6, reachStackers: 2, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20, vessel: 'feeder700',
   },
   {
-    id: 'three-crane', name: 'Test: Three-crane feeder (watch)',
+    id: 'three-crane', group: 'test', name: 'Test: Three-crane feeder',
     blurb: 'A 170 m feeder with mixed 20 ft and 40 ft bays. STS1 and STS2 work her from the start; STS3 joins two hours in. Tractors pooled.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 315,
   },
   {
-    id: 'crowded-rail', name: 'Test: Crowded rail (three cranes, seven bays)',
+    id: 'crowded-rail', group: 'test', name: 'Test: Crowded rail (three cranes, seven bays)',
     blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
     tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
     cranes: 3, tractorMode: 'pooled', lastBoxBy: 225,
   },
   {
-    id: 'breakdown', name: 'Test: Breakdown (STS2 down 30 min in)',
-    blurb: 'Three cranes on the Feeder 700; STS2 breaks down half an hour in. Tractors fixed to cranes.',
+    id: 'breakdown', group: 'test', name: 'Test: Breakdown (STS2 down for an hour, about 01:00)',
+    blurb: 'Three cranes on the Feeder 700, tractors fixed to cranes. Work starts about 00:25; STS2 breaks down 30 min later, after the move it is on (about 01:00), for an hour.',
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, tractorMode: 'fixed', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }], lastBoxBy: 315,
   },
   {
-    id: 'uneven-ship', name: 'Test: Uneven ship (two cranes, slow end)',
+    id: 'uneven-ship', group: 'test', name: 'Test: Uneven ship (two cranes, slow end)',
     blurb: 'Two cranes on the Feeder 700. The west end is all hold work under hatch covers; the east end all deck boxes. Same box count each end, not the same time.',
     tractors: 10, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 2, tractorMode: 'pooled', holdShare: [1, 0], lastBoxBy: 315,
   },
   {
-    id: 'soak-cranes', name: 'Soak: three cranes, ships back to back (pooled)',
+    id: 'soak-cranes', group: 'test', name: 'Test: Soak, three cranes, ships back to back (pooled)',
     blurb: 'Test harness: Feeder 700 calls one after another; STS3 joins an hour in and STS2 breaks down every call.',
     tractors: 12, reachStackers: 4, discharge: 60, load: 60, calls: Infinity, callGapMinutes: 45,
     transhipLoop: true, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 3600 }], craneBreaks: [{ crane: 1, after: 40 * 60, minutes: 30 }], tractorMode: 'pooled',
   },
   {
-    id: 'soak-fixed', name: 'Soak: crowded rail, ships back to back (fixed tractors)',
+    id: 'soak-fixed', group: 'test', name: 'Test: Soak, crowded rail, ships back to back (fixed tractors)',
     blurb: 'Test harness: three cranes on a Feeder 500, tractors fixed to cranes, calls one after another.',
     tractors: 10, reachStackers: 4, discharge: 45, load: 45, calls: Infinity, callGapMinutes: 45,
     transhipLoop: true, instantLandside: false, backgroundImports: 10,
     cranes: 3, tractorMode: 'fixed',
   },
   {
-    id: 'gate-first', name: 'Act I: Gate clerk, first shift (guided)',
+    id: 'gate-first', group: 'act', name: 'Act I · 1  Gate clerk: first shift (guided)',
     blurb: 'A quiet evening. Problems come one at a time, and everything is explained as you meet it.',
     tractors: 0, reachStackers: 2, discharge: 0, load: 0, calls: 0, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 80,
@@ -162,7 +167,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    id: 'gate-stint', name: 'Act I: Gate clerk (night shift)',
+    id: 'gate-stint', group: 'act', name: 'Act I · 2  Gate clerk: night shift',
     blurb: 'No ship tonight. Trucks keep coming: drop exports, collect imports. You run the in-gate.',
     tractors: 0, reachStackers: 2, discharge: 0, load: 0, calls: 0, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 80,
@@ -179,7 +184,7 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    id: 'yard-stint', name: 'Act I: Yard operator (reach stacker)',
+    id: 'yard-stint', group: 'act', name: 'Act I · 3  Yard operator: reach stacker',
     blurb: 'A feeder is working and trucks are coming through the gate. You drive RS1 in Block A, bays 01-08.',
     tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
@@ -197,6 +202,26 @@ export const SCENARIOS: Scenario[] = [
       ],
     },
   },
+];
+
+/**
+ * Sandbox ships (free play, every control, no score): the quay test ships, for trying the controls as they are built
+ * (step B lanes, step C controls). Same set-up as their test run, so the checks need not run them twice.
+ */
+function sandbox(base: string, id: string, name: string, blurb: string): Scenario {
+  return { ...SCENARIOS.find((x) => x.id === base)!, id, name, blurb, group: 'sandbox' };
+}
+SCENARIOS.push(
+  sandbox('three-crane', 'sb-three', 'Sandbox: Three-crane feeder', 'Free play. A 170 m feeder: STS1 and STS2 from the start, STS3 due two hours in (or call it sooner). Move bays, feed a crane first, switch tractors pooled or fixed, call and release cranes. No score.'),
+  sandbox('breakdown', 'sb-breakdown', 'Sandbox: Breakdown, fixed tractors', 'Free play. Three cranes on the Feeder 700, tractors fixed to cranes (− / + on each lane); STS2 breaks down 30 min after work starts (about 01:00, after the move it is on), for an hour. No score.'),
+  sandbox('uneven-ship', 'sb-uneven', 'Sandbox: Uneven ship, two cranes', 'Free play. The west end is all hold work, the east end all deck boxes: the even split is not even in time. Re-split it yourself. No score.'),
+);
+
+/** The menu's groups, in order (owner, 2026-12-21). */
+export const SCENARIO_GROUPS: { group: Scenario['group']; label: string }[] = [
+  { group: 'act', label: 'Acts (play in order)' },
+  { group: 'sandbox', label: 'Sandbox (free play, no score)' },
+  { group: 'test', label: 'Test runs (read-only)' },
 ];
 
 export function scenarioById(id: string): Scenario {
