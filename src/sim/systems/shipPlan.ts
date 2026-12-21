@@ -6,6 +6,7 @@ import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
 import { hhmm } from '../quay/supervisor';
+import { raiseLateBox } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane } from '../sim';
 
@@ -324,6 +325,47 @@ export class ShipPlanSystem {
     if (this.favour === cr.id) this.favour = -1;
     this.log('ops', `Controller: ${cr.name} released, its gang stood down at ${hhmm(this.t)}`);
     return null;
+  }
+
+  /**
+   * The scripted late box (step C, A-046): at lateAt, the last load of the long crane's next untouched bay is held
+   * back (its box still at the gate) till lateBox.until; tractors aren't sent for it (nextUnassigned), so its crane
+   * waits with the bay open, unless the controller short-ships it or moves the bay. SIMPLIFIED: the hold is on the
+   * load job (loads take any box of their class from the yard); the box itself is not modelled at the gate.
+   */
+  lateBoxTick(this: Sim): void {
+    const call = this.calls[this.activeCall];
+    if (this.lateBox && this.t >= this.lateBox.until) {
+      const w = this.wis[this.lateBox.wi];
+      this.lateBox = null;
+      if (w.status !== 'DONE') this.log('gate', `Late export box for ${posLabel(call, call.bays[w.bay].pos)} gated in: on its way to ${this.cranes[w.crane].name}`);
+    }
+    if (this.lateAt < 0 || this.t < this.lateAt || !call || call.status !== 'working') return;
+    this.lateAt = -1;
+    const order = [this.longCrane(), ...this.cranes].filter((c): c is Crane => !!c && c.active);
+    for (const cr of order) {
+      for (const pos of this.cranePositions(cr, cr.seqIdx)) {
+        if (!this.movable(cr, pos)) continue;
+        const loads = cr.seq.slice(cr.seqIdx).filter((id) => this.wis[id].kind === 'LOAD' && call.bays[this.wis[id].bay].pos === pos && this.untouched(this.wis[id]));
+        if (!loads.length) continue;
+        const wi = loads[loads.length - 1];
+        this.lateBox = { wi, until: this.t + this.scenario.lateBox!.minutes * 60 };
+        this.log('gate', `Export box for ${posLabel(call, pos)} (${cr.name}) still on its way to the terminal: ETA ${hhmm(this.lateBox.until)}`);
+        if (this.cardsOn) raiseLateBox(this, cr, pos);
+        return;
+      }
+    }
+  }
+
+  /** Leave a load behind (short-ship): its job is dropped from its crane's order; the slot sails empty. */
+  shortShip(this: Sim, id: number): void {
+    const w = this.wis[id], cr = this.cranes[w.crane], call = this.calls[this.activeCall];
+    cr.seq = cr.seq.filter((x) => x !== id);
+    w.status = 'DONE'; w.tDone = this.t; w.shortShipped = true;
+    this.renumber(cr);
+    if (this.lateBox?.wi === id) this.lateBox = null;
+    this.kpi.shortShipped++;
+    this.log('ops', `Controller: export box for ${posLabel(call, call.bays[w.bay].pos)} short-shipped (left behind)`);
   }
 
   /** Gang hours (C1): every crane working the ship is paid; with no bays left, the time is idle. */

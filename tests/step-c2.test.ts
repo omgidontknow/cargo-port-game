@@ -8,7 +8,7 @@ import { createSim, Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { runChecked } from './helpers/run';
 import { Rng } from '../src/sim/rng';
-import { bestSplit, cranePlans, lastBox, splitProblem } from '../src/sim/quay/forecast';
+import { bestSplit, lastBox, splitProblem } from '../src/sim/quay/forecast';
 
 const on = (id: string, seed = 1) => createSim({ ...scenarioById(id), cards: true }, seed);
 const working = (s: Sim) => s.calls[s.activeCall]?.status === 'working';
@@ -73,8 +73,9 @@ describe('C2 breakdown call', () => {
     until(s, () => s.cranes[0].downUntil >= 0);
     // The card is raised in the same tick as the breakdown's event: compare with the forecast just then.
     const c = s.cards[0];
+    // Keep (the lanes as they stand) is what the lanes show; the others differ from it as their own forecasts do.
     const keep = c.options.find((o) => o.id === 'keep')!.finish!;
-    expect(Math.abs(keep - lastBox(cranePlans(s)))).toBeLessThan(120);
+    expect(keep).toBe(lastBox(s.forecastNow()));
     const call = c.options.find((o) => o.id === 'call')!.finish!;
     expect(call).toBeLessThan(keep);
   });
@@ -164,7 +165,7 @@ describe('C2b #41: a long breakdown of the middle crane', () => {
     // Every group is within its crane's reach, but for bays kept for after the repair.
     const { specs, positions } = splitProblem(s);
     const byPos = new Map(positions.map((p) => [p.pos, p]));
-    cranes.forEach((c, i) => { for (const pos of result.groups[i]) { const p = byPos.get(pos)!; if (!p.afterRepair) { expect(p.lo).toBeGreaterThanOrEqual(specs[i].reachLo - 1e-6); expect(p.hi).toBeLessThanOrEqual(specs[i].reachHi + 1e-6); } } });
+    cranes.forEach((_c, i) => { for (const pos of result.groups[i]) { const p = byPos.get(pos)!; if (!p.afterRepair) { expect(p.lo).toBeGreaterThanOrEqual(specs[i].reachLo - 1e-6); expect(p.hi).toBeLessThanOrEqual(specs[i].reachHi + 1e-6); } } });
     expect(positions.some((p) => p.afterRepair)).toBe(true);
   });
 });

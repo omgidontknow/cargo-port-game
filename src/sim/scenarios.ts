@@ -72,6 +72,11 @@ export interface Scenario {
   group: 'act' | 'sandbox' | 'test';
   /** The supervisor brings decisions to you as calls (cards, step C). Off: it decides alone (step B). */
   cards?: boolean;
+  /**
+   * Scripted late box (step C): `after` s into the work, one export box for the long crane's next bay is still at the
+   * gate, for `minutes` (every export is otherwise in the yard before work starts, #60).
+   */
+  lateBox?: { after: number; minutes: number };
 }
 
 export const SCENARIOS: Scenario[] = [

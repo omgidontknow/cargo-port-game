@@ -12,10 +12,10 @@
 import type { Crane, Sim } from '../sim';
 import { posLabel } from '../vessel';
 import { nextShiftChange } from '../../data/shifts';
-import { bestSplit, cranePlans, lastBox, type CranePlan } from './forecast';
+import { bestSplit, cranePlans, cranePlansWithout, lastBox, type CranePlan } from './forecast';
 import { hhmm, MIN_SAVING } from './supervisor';
 
-export type CardKind = 'breakdown' | 'railHeld' | 'gangShift';
+export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox';
 
 export interface CardOption {
   id: string;
@@ -70,6 +70,11 @@ export const OVERTIME_RATE = 1.5;
 /** A breakdown card's default (the supervisor's re-split) is applied after this long (s). */
 export const BREAKDOWN_EXPIRES = 10 * 60;
 
+/** Slow yard: a bay's loads forecast to wait on the yard at least this long in all (s), starting within RAIL_HELD_SOON. */
+export const SLOW_YARD_MIN = 10 * 60;
+/** No tractors: a crane with work, every tractor queued for stopped cranes, for at least this long (s). */
+export const NO_TRACTORS_MIN = 5 * 60;
+
 /** Once a tick, before the supervisor (cards on only). */
 export function cardsTick(sim: Sim): void {
   const call = sim.calls[sim.activeCall];
@@ -96,6 +101,8 @@ export function cardsTick(sim: Sim): void {
   const plans = sim.forecastNow();
   raiseRailHeld(sim, plans);
   raiseGangShift(sim, plans);
+  raiseSlowYard(sim, plans);
+  raiseNoTractors(sim);
 }
 
 /** Answer a card (the controller, or its default at expiry). Returns an error, or null. */
@@ -113,12 +120,24 @@ function stale(sim: Sim, c: Card): boolean {
   const cr = sim.cranes[c.crane];
   if (c.kind === 'breakdown') return !(cr.downUntil >= 0 && sim.t < cr.downUntil);
   if (c.kind === 'gangShift') return c.cranes.every((k) => !sim.cranes[k].active);
+  if (c.kind === 'noTractors') return !cr.active || !starved(sim, cr);
+  if (c.kind === 'lateBox') return sim.lateBox?.wi !== c.other;
   return !cr.active;
 }
 
-function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer'>): void {
+/**
+ * Raise a card. Its previews come in as the plain forecast of each answer; they are shown as the lanes' forecast
+ * (which expects the supervisor's next re-split, e.g. a crane joining) plus each answer's difference from the plain
+ * forecast of the lanes as they stand (`base`), so every answer compares like for like with what the lanes show.
+ */
+function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer'>, base = lastBox(cranePlans(sim))): void {
   if (sim.cardKeys.has(c.key)) return;
   sim.cardKeys.add(c.key);
+  const now = lastBox(sim.forecastNow());
+  for (const o of c.options) {
+    if (o.finish === null || !Number.isFinite(o.finish)) { o.finish = null; continue; }
+    if (Number.isFinite(base) && Number.isFinite(now)) o.finish = now + (o.finish - base);
+  }
   const card: Card = { ...c, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1 };
   sim.cards.push(card);
   sim.log('ops', `Supervisor asks: ${card.title}`);
@@ -146,6 +165,19 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
   if (c.kind === 'railHeld') {
     if (option === 'give') sim.movePosition(c.pos, c.other, true);
     if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    return;
+  }
+  if (c.kind === 'lateBox') {
+    if (option === 'shortship') sim.shortShip(c.other);
+    if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    return;
+  }
+  if (c.kind === 'slowYard' || c.kind === 'noTractors') {
+    if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    if (option === 'give') sim.movePosition(c.pos, c.other, true);
+    if (option === 'feed') {
+      if (sim.tractorMode === 'pooled') { sim.favour = cr.id; sim.log('ops', `Controller: feed ${cr.name} first`); }
+    }
     return;
   }
   if (c.kind === 'gangShift') {
@@ -273,3 +305,99 @@ function moveOff(sim: Sim, cr: Crane): { pos: number; to: number; finish: number
   }
   return null;
 }
+
+// ------------------------------------------------------------------ slow yard
+
+function raiseSlowYard(sim: Sim, plans: CranePlan[]): void {
+  const call = sim.calls[sim.activeCall];
+  for (const p of plans) {
+    const cr = sim.cranes[p.crane];
+    if (!cr.active) continue;
+    for (const chip of p.chips) {
+      if (chip.start > sim.t + RAIL_HELD_SOON) break;
+      const waits = p.feed.filter((f) => f.start >= chip.start - 1 && f.end <= chip.end + 1);
+      const total = waits.reduce((a, f) => a + f.end - f.start, 0);
+      if (total < SLOW_YARD_MIN) continue;
+      const key = `yard:${cr.id}:${chip.pos}`;
+      if (sim.cardKeys.has(key)) break;
+      const zone = waits.sort((a, b) => b.end - b.start - (a.end - a.start))[0].zone;
+      const options: CardOption[] = [];
+      const at = laterAt(sim, cr);
+      if (!sim.canMovePos(chip.pos, cr.id, at)) options.push({ id: 'later', label: `Work ${chip.label} last`, detail: `the yard has longer to get its boxes ready`, finish: preview(sim, chip.pos, cr.id, at) });
+      if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'its tractors are sent first (effect not forecast)', finish: null });
+      if (!options.length) break;
+      options.push({ id: 'leave', label: 'Leave it', detail: `${cr.name} waits on the yard`, finish: lastBox(cranePlans(sim)) });
+      raise(sim, {
+        kind: 'slowYard', crane: cr.id, cranes: [cr.id], pos: chip.pos, other: zone, key,
+        title: `Slow yard for ${cr.name}, ${chip.label}.`,
+        text: `Its loads for ${posLabel(call, chip.pos)} (yard ${sim.rs[zone]?.name ?? `zone ${zone + 1}`}) are forecast to wait ~${Math.round(total / 60)} min from ${hhmm(chip.start)}.`,
+        options, def: 'leave', weighty: false, expires: Math.max(sim.t + 5 * 60, Math.min(chip.start, sim.t + RAIL_HELD_MIN)),
+      });
+      break;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ no tractors (BACKLOG #44)
+
+/** A crane able to work, waiting for tractors, while every tractor has a job for a stopped crane. */
+function starved(sim: Sim, cr: Crane): boolean {
+  if (!cr.active || (cr.downUntil >= 0 && sim.t < cr.downUntil) || cr.railWait || cr.seqIdx >= cr.seq.length) return false;
+  if (!cr.waitReason?.startsWith('waiting for tractor') || sim.holding(cr) > 0) return false;
+  const stopped = (c: Crane) => (c.downUntil >= 0 && sim.t < c.downUntil) || !!c.railWait;
+  return sim.tractors.length > 0 && sim.tractors.every((t) => t.wi >= 0 && stopped(sim.cranes[sim.wis[t.wi].crane]));
+}
+
+function raiseNoTractors(sim: Sim): void {
+  if (sim.cranes.length < 2) return;
+  const call = sim.calls[sim.activeCall];
+  for (const cr of sim.cranes) {
+    if (!starved(sim, cr)) { sim.starvedSince[cr.id] = -1; continue; }
+    if ((sim.starvedSince[cr.id] ?? -1) < 0) sim.starvedSince[cr.id] = sim.t;
+    if (sim.t - sim.starvedSince[cr.id] < NO_TRACTORS_MIN) continue;
+    const ps = sim.cranePositions(cr, cr.seqIdx);
+    const key = `notr:${cr.id}:${ps[0] ?? -1}`;
+    if (sim.cardKeys.has(key)) continue;
+    const holders = [...new Set(sim.tractors.map((t) => sim.wis[t.wi].crane))].map((k) => sim.cranes[k].name);
+    const options: CardOption[] = [];
+    // Its next bay it hasn't started, to a working neighbour.
+    let gpos = -1, gto = -1;
+    for (const pos of ps) {
+      const to = sim.cranes.find((o) => o !== cr && o.active && Math.abs(o.id - cr.id) === 1 && !(o.downUntil >= 0 && sim.t < o.downUntil) && !sim.canMovePos(pos, o.id));
+      if (to) { gpos = pos; gto = to.id; options.push({ id: 'give', label: `Give ${posLabel(call, pos)} to ${to.name}`, detail: `${to.name} works it`, finish: preview(sim, pos, to.id) }); break; }
+    }
+    if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'the next tractors freed go to it (effect not forecast)', finish: null });
+    options.push({ id: 'leave', label: 'Leave it', detail: 'wait for the repair', finish: lastBox(cranePlans(sim)) });
+    raise(sim, {
+      kind: 'noTractors', crane: cr.id, cranes: [cr.id], pos: gpos, other: gto, key,
+      title: `${cr.name} has no tractors.`,
+      text: `All ${sim.tractors.length} tractors are queued for ${holders.join(' and ')}, which ${holders.length > 1 ? 'are' : 'is'} stopped.`,
+      options, def: 'leave', weighty: false, expires: sim.t + 15 * 60,
+    });
+  }
+}
+
+// ------------------------------------------------------------------ late box (scripted)
+
+/** Raised by the sim when it holds the late box back (Sim.lateBoxTick). */
+export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {
+  const late = sim.lateBox!;
+  const call = sim.calls[sim.activeCall];
+  const plan = cranePlans(sim).find((p) => p.crane === cr.id);
+  const chip = plan?.chips.find((c) => c.pos === pos);
+  const wait = lastBox(cranePlans(sim));
+  const drop = lastBox(cranePlansWithout(sim, late.wi));
+  const options: CardOption[] = [
+    { id: 'wait', label: 'Wait for it', detail: `${cr.name} holds ${posLabel(call, pos)} open till it comes`, finish: wait },
+    { id: 'shortship', label: 'Short-ship it', detail: 'the box is left behind; the slot sails empty', finish: Number.isFinite(drop) ? drop : null, cost: "the line's claim" },
+  ];
+  const at = laterAt(sim, cr);
+  if (!sim.canMovePos(pos, cr.id, at)) options.push({ id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: 'the box has longer to arrive', finish: preview(sim, pos, cr.id, at) });
+  raise(sim, {
+    kind: 'lateBox', crane: cr.id, cranes: [cr.id], pos, other: late.wi, key: `late:${late.wi}`,
+    title: `Late box for ${posLabel(call, pos)}.`,
+    text: `An export box for ${cr.name}'s ${posLabel(call, pos)} is still on its way to the terminal, ETA ${hhmm(late.until)}${chip ? `; the bay is planned from ~${hhmm(chip.start)}` : ''}.`,
+    options, def: 'wait', weighty: true, expires: Math.max(sim.t + 5 * 60, Math.min(late.until, chip ? chip.start : late.until)),
+  });
+}
+
