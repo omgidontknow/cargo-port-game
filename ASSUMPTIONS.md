@@ -276,6 +276,13 @@ Game: crane lanes: Feed first (pooled), − n + (fixed), Call STS3 (parked or jo
 Confidence: medium for the shape, low for the numbers
 Status: open
 
+## A-046 The supervisor's calls (step C, C2a)
+Tag: REAL (a berth supervisor brings these decisions to the shift controller: re-split after a breakdown or call another crane; a crane held by its neighbour; gangs running past a shift change, answered by booking the next shift's gang, overtime, or moving work), SIMPLIFIED (three fixed answers per call; one card per shift change for all cranes past it; overtime for all of them; previews are the planner's forecast at the moment the card comes up), INVENTED (thresholds: rail wait ≥15 min within 45 min; gangs 90 min ahead, ≥10 min past; overtime cap 2 h at ×1.5; a breakdown's default applied after 10 min).
+Real world: overtime limits and rates, and how far ahead a relief gang must be ordered, are set by local labour agreements (unverified for Coldharbour).
+Game: cards (C3 shows them); off until then. KPI `overtime` (gang seconds worked past a shift change).
+Confidence: medium for the shape, low for the numbers
+Status: open
+
 ## A-044 Don't bury boxes due soon (yard rules Q5)
 Tag: SIMPLIFIED (due soon is the yard's own due-out list: one of the next 6 loads' weight classes, or an import whose truck is booked within 30 min, A-032), INVENTED (the weight: +600 per box due soon in a stack, between "another ship's export under an import" (+300) and "booked" (+10,000))
 Real world: yard planners and reach-stacker drivers avoid stacking on boxes about to leave (common practice; exact rules unverified).
