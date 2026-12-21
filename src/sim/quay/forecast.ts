@@ -404,7 +404,12 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
   const positions: SplitPos[] = [...work.entries()].map(([pos, e]) => {
     const r = posRange(call, pos);
     const owner = cranes[e.owner];
-    return { pos, lo: r.lo, hi: r.hi, work: e.secs, lockedTo: sim.movable(owner, pos) ? -1 : e.owner };
+    const p: SplitPos = { pos, lo: r.lo, hi: r.hi, work: e.secs, lockedTo: sim.movable(owner, pos) ? -1 : e.owner };
+    // BACKLOG #41: a position no crane can reach while a broken crane blocks the rail stays with its crane (worked
+    // after the repair), so the rest of the ship can still be re-split round the broken crane.
+    const reach = (s: SplitCrane) => p.lo >= s.reachLo - 1e-6 && p.hi <= s.reachHi + 1e-6 && pos >= s.minPos;
+    if (!specs.some(reach)) { p.lockedTo = e.owner; p.afterRepair = true; }
+    return p;
   });
   return { cranes, specs, positions };
 }

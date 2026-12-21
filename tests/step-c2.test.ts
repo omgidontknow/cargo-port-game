@@ -8,7 +8,7 @@ import { createSim, Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { runChecked } from './helpers/run';
 import { Rng } from '../src/sim/rng';
-import { cranePlans, lastBox } from '../src/sim/quay/forecast';
+import { bestSplit, cranePlans, lastBox, splitProblem } from '../src/sim/quay/forecast';
 
 const on = (id: string, seed = 1) => createSim({ ...scenarioById(id), cards: true }, seed);
 const working = (s: Sim) => s.calls[s.activeCall]?.status === 'working';
@@ -151,4 +151,20 @@ describe('C2 answers', () => {
       expect(r.fingerprint()).toBe(sim.fingerprint());
     }
   }, 300000);
+});
+
+describe('C2b #41: a long breakdown of the middle crane', () => {
+  it('the split still has an answer: bays only reachable after the repair stay with their crane (must fail on the old engine)', () => {
+    const s = createSim(scenarioById('breakdown'), 1);
+    untilWorking(s); s.run(30 * 60);
+    // The scenario's own STS2 breakdown (an hour, about 01:00).
+    until(s, () => s.cranes[1].downUntil >= 0);
+    const { cranes, result } = bestSplit(s);
+    expect(Number.isFinite(result.finish)).toBe(true);
+    // Every group is within its crane's reach, but for bays kept for after the repair.
+    const { specs, positions } = splitProblem(s);
+    const byPos = new Map(positions.map((p) => [p.pos, p]));
+    cranes.forEach((c, i) => { for (const pos of result.groups[i]) { const p = byPos.get(pos)!; if (!p.afterRepair) { expect(p.lo).toBeGreaterThanOrEqual(specs[i].reachLo - 1e-6); expect(p.hi).toBeLessThanOrEqual(specs[i].reachHi + 1e-6); } } });
+    expect(positions.some((p) => p.afterRepair)).toBe(true);
+  });
 });
