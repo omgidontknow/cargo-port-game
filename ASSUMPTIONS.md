@@ -276,6 +276,28 @@ Game: crane lanes: Feed first (pooled), − n + (fixed), Call STS3 (parked or jo
 Confidence: medium for the shape, low for the numbers
 Status: open
 
+## A-047 Labour in gang-hours, and each call's labour preview (step C)
+Tag:
+- REAL: a gang is ordered per shift and paid for the whole shift (02_DOMAIN_REFERENCE §10, [33]); working past a shift change is overtime, paid at a premium.
+- SIMPLIFIED:
+  - labour is counted in gang-hours, not money: one gang per crane, 8 h per shift booked, overtime hours × the rate;
+  - a crane called from the park books a full shift when it starts;
+  - a card's labour preview uses the same forecast as its finish;
+  - "if it runs late" is the same labour with every crane's end pushed out by the forecast's ±.
+- INVENTED: the overtime rate (×1.5); the 2 h overtime limit (A-046).
+
+Real world (unverified for Coldharbour):
+- overtime rates and limits come from local labour agreements;
+- gang size, and whether a gang can be stood down part-way through a shift, vary by port.
+
+Game:
+- each call's answers show the ship's finish and the gang-hours still to pay, against the default;
+- the crane lanes show "labour N gang-h" paid so far for the ship;
+- no money, and no single score (00_AGENCY_AND_FUN §3.4).
+
+Confidence: high for "paid by the shift", low for the overtime rate.
+Status: open
+
 ## A-046 The supervisor's calls (step C, C2a)
 Tag: REAL (a berth supervisor brings these decisions to the shift controller: re-split after a breakdown or call another crane; a crane held by its neighbour; gangs running past a shift change, answered by booking the next shift's gang, overtime, or moving work), SIMPLIFIED (three fixed answers per call; one card per shift change for all cranes past it; overtime for all of them; previews are the planner's forecast at the moment the card comes up), INVENTED (thresholds: rail wait ≥15 min within 45 min; gangs 90 min ahead, ≥10 min past; overtime cap 2 h at ×1.5; a breakdown's default applied after 10 min).
 Real world: overtime limits and rates, and how far ahead a relief gang must be ordered, are set by local labour agreements (unverified for Coldharbour).
