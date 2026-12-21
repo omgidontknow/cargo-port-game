@@ -709,3 +709,11 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - No "acting up" label between Acts (owner): step C's night shift becomes the next numbered Act level.
 - First launch (no save, no `?scenario=`) now opens Act I · 1 (guided gate shift), not the Phase 0 test ship.
 - Test runs stay visible until the game is nearer complete; then they can move behind `?dev=1`.
+
+## 2026-12-21: step C, C2a (the supervisor's calls)
+- **Cards are a sim system, off by default** (`scenario.cards`), so C2 can merge before the card UI (C3) and every test baseline stays the same.
+- **Previews are worked out once, when a card comes up**, and stored on it: deterministic (the sim's own step computes them) and what the controller compares. They are the forecast's numbers, so the honesty gate covers them; C6 checks them against the outcome.
+- **The breakdown card replaces the supervisor's immediate re-split**: its 'down' event waits for the answer (or the default after 10 min). Drift re-splits wait too while it is open, so "keep the split" means it.
+- **One shift-change card per shift change**, not one per crane (the scratch run raised three at once: noise).
+- **Overtime in place of the next gang**: a crane on overtime isn't charged a shift at the change; overtime seconds are kept as their own measure. If it is still working when the overtime ends, the next shift's gang is booked then.
+

@@ -1,0 +1,275 @@
+/**
+ * Calls (step C, C2a): the decision cards the berth supervisor brings to the controller. Each card names what
+ * happened, offers two or three answers, and shows each answer's effect on the ship's last box before you choose
+ * (previews: the planner's forecast, worked out once when the card is raised, so the sim stays deterministic).
+ * Unanswered, a card's default is applied when it expires. Off unless the scenario (or dev) turns cards on; with
+ * cards off nothing here runs and the supervisor acts alone, as in step B.
+ *
+ * REAL: the shift / operations controller is asked to decide exactly these: a breakdown re-split, a crane held by
+ * its neighbour, a gang running past shift change (domain §3, §5). Thresholds, expiry times and overtime cost:
+ * INVENTED (A-046).
+ */
+import type { Crane, Sim } from '../sim';
+import { posLabel } from '../vessel';
+import { nextShiftChange } from '../../data/shifts';
+import { bestSplit, cranePlans, lastBox, type CranePlan } from './forecast';
+import { hhmm, MIN_SAVING } from './supervisor';
+
+export type CardKind = 'breakdown' | 'railHeld' | 'gangShift';
+
+export interface CardOption {
+  id: string;
+  label: string;
+  /** What it does, in a few words. */
+  detail: string;
+  /** The ship's last box if you choose this (forecast; null: not forecast). */
+  finish: number | null;
+  /** A cost the finish doesn't show (an extra gang, overtime). */
+  cost?: string;
+}
+
+export interface Card {
+  id: number;
+  kind: CardKind;
+  /** Raised at (sim time). */
+  t: number;
+  crane: number;
+  /** Every crane it is about (a shift change: all the cranes running past it). */
+  cranes: number[];
+  /** The bay position it is about (rail held, move a bay), else -1. */
+  pos: number;
+  /** For a rail hold: the crane in the way. For a shift: the shift change. */
+  other: number;
+  title: string;
+  text: string;
+  options: CardOption[];
+  /** Applied if unanswered at `expires`. */
+  def: string;
+  /** Pauses the game when it comes up (C3; breakdowns). */
+  weighty: boolean;
+  expires: number;
+  status: 'open' | 'answered' | 'expired' | 'lapsed';
+  answer: string | null;
+  tAnswer: number;
+  key: string;
+}
+
+/** How often the cards look at the forecast for something to raise (s). */
+export const CARD_CHECK = 30;
+/** Rail held: a wait at least this long (s)… */
+export const RAIL_HELD_MIN = 15 * 60;
+/** …starting within this long (s). */
+export const RAIL_HELD_SOON = 45 * 60;
+/** Gang: raised this long before a shift change (s) when a crane is forecast past it by at least SHIFT_PAST. */
+export const SHIFT_AHEAD = 90 * 60;
+export const SHIFT_PAST = 10 * 60;
+/** Overtime: at most this long past the shift change (s); then a gang from the next shift is booked. */
+export const OVERTIME_MAX = 2 * 3600;
+/** Overtime pay rate (INVENTED). */
+export const OVERTIME_RATE = 1.5;
+/** A breakdown card's default (the supervisor's re-split) is applied after this long (s). */
+export const BREAKDOWN_EXPIRES = 10 * 60;
+
+/** Once a tick, before the supervisor (cards on only). */
+export function cardsTick(sim: Sim): void {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') {
+    for (const c of sim.cards) if (c.status === 'open') c.status = 'lapsed';
+    return;
+  }
+  // A breakdown: the supervisor waits for your answer (its 'down' event becomes a card).
+  if (sim.supervisor && sim.cranes.length > 1) {
+    for (let i = sim.splitDue.length - 1; i >= 0; i--) {
+      const d = sim.splitDue[i];
+      if (d.why !== 'down' || d.viaCard) continue;
+      sim.splitDue.splice(i, 1);
+      raiseBreakdown(sim, sim.cranes[d.crane]);
+    }
+  }
+  for (const c of sim.cards) {
+    if (c.status !== 'open') continue;
+    if (stale(sim, c)) { c.status = 'lapsed'; sim.log('ops', `Supervisor: ${c.title} (no longer needed)`); continue; }
+    if (sim.t >= c.expires) { apply(sim, c, c.def, false); }
+  }
+  if (sim.t < sim.nextCardCheck) return;
+  sim.nextCardCheck = sim.t + CARD_CHECK;
+  const plans = sim.forecastNow();
+  raiseRailHeld(sim, plans);
+  raiseGangShift(sim, plans);
+}
+
+/** Answer a card (the controller, or its default at expiry). Returns an error, or null. */
+export function answerCard(sim: Sim, id: number, option: string): string | null {
+  const c = sim.cards[id];
+  if (!c) return 'no such call';
+  if (c.status !== 'open') return 'that call is already dealt with';
+  if (!c.options.some((o) => o.id === option)) return 'no such answer';
+  apply(sim, c, option, true);
+  return null;
+}
+
+/** The card no longer applies (the crane is back, the wait has gone, the shift has changed). */
+function stale(sim: Sim, c: Card): boolean {
+  const cr = sim.cranes[c.crane];
+  if (c.kind === 'breakdown') return !(cr.downUntil >= 0 && sim.t < cr.downUntil);
+  if (c.kind === 'gangShift') return c.cranes.every((k) => !sim.cranes[k].active);
+  return !cr.active;
+}
+
+function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer'>): void {
+  if (sim.cardKeys.has(c.key)) return;
+  sim.cardKeys.add(c.key);
+  const card: Card = { ...c, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1 };
+  sim.cards.push(card);
+  sim.log('ops', `Supervisor asks: ${card.title}`);
+  sim.radio.announce('Supervisor', `${card.title} ${card.text}`, card.weighty ? 'warn' : 'info', sim.cranes[card.crane] ?? null);
+}
+
+function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
+  c.status = byYou ? 'answered' : 'expired';
+  c.answer = option;
+  c.tAnswer = sim.t;
+  const o = c.options.find((x) => x.id === option)!;
+  sim.log('ops', `${byYou ? 'Controller' : 'Supervisor (no answer)'}: ${c.title} ${o.label}`);
+  const call = sim.calls[sim.activeCall];
+  const cr = sim.cranes[c.crane];
+  if (c.kind === 'breakdown') {
+    if (option === 'keep') { sim.splitOverride = true; return; }
+    sim.splitOverride = false;
+    if (option === 'call') {
+      const j = sim.cranes[c.other];
+      if (j && !j.active) { sim.log('ops', `Controller: ${j.name} called to ${call.name}; its gang is on from ${hhmm(sim.t)}`); sim.joinCrane(j); return; }
+    }
+    sim.splitDue.push({ why: 'down', crane: cr.id, viaCard: true });
+    return;
+  }
+  if (c.kind === 'railHeld') {
+    if (option === 'give') sim.movePosition(c.pos, c.other, true);
+    if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    return;
+  }
+  if (c.kind === 'gangShift') {
+    if (option === 'overtime') for (const k of c.cranes) sim.cranes[k].overtimeUntil = c.other + OVERTIME_MAX;
+    if (option === 'move') { const m = moveOff(sim, cr); if (m) sim.movePosition(m.pos, m.to, true); }
+  }
+}
+
+// ------------------------------------------------------------------ breakdown
+
+function raiseBreakdown(sim: Sim, cr: Crane): void {
+  sim.refreshPlanTimes(); // the planner re-forecasts on a breakdown
+  const guess = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
+  const keep = lastBox(cranePlans(sim));
+  const best = bestSplit(sim).result.finish;
+  const resplit = Number.isFinite(best) && keep - best >= MIN_SAVING ? best : keep;
+  const options: CardOption[] = [
+    { id: 'resplit', label: 'Re-split the ship', detail: `the supervisor moves ${cr.name}'s bays to the other cranes`, finish: resplit },
+    { id: 'keep', label: `Keep the split`, detail: `${cr.name}'s bays wait for it (the split becomes yours)`, finish: keep },
+  ];
+  const j = callable(sim, cr);
+  if (j) options.push({ id: 'call', label: `Call ${j.name}`, detail: `its gang comes on now and takes bays`, finish: withCrane(sim, j), cost: '+1 gang' });
+  raise(sim, {
+    kind: 'breakdown', crane: cr.id, cranes: [cr.id], pos: -1, other: j ? j.id : -1, key: `down:${cr.id}:${Math.round(cr.downUntil)}`,
+    title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'resplit', weighty: true,
+    expires: sim.t + BREAKDOWN_EXPIRES,
+  });
+}
+
+/** A crane that could be called to the ship (parked, or due later), nearest the broken one. */
+function callable(sim: Sim, cr: Crane): Crane | null {
+  return sim.cranes.filter((c) => !c.active && c.downUntil < 0).sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id))[0] ?? null;
+}
+
+/** The ship's last box if crane j came on now and the supervisor re-split (j's join is always taken). */
+function withCrane(sim: Sim, j: Crane): number | null {
+  const active = j.active, joinAt = j.joinAt;
+  try {
+    j.active = true; j.joinAt = -1;
+    const f = bestSplit(sim).result.finish;
+    return Number.isFinite(f) ? f : null;
+  } finally { j.active = active; j.joinAt = joinAt; }
+}
+
+// ------------------------------------------------------------------ rail held
+
+function raiseRailHeld(sim: Sim, plans: CranePlan[]): void {
+  if (sim.cranes.length < 2) return;
+  const call = sim.calls[sim.activeCall];
+  for (const p of plans) {
+    const cr = sim.cranes[p.crane];
+    if (!cr.active) continue;
+    const w = p.waits.find((x) => x.end - x.start >= RAIL_HELD_MIN && x.start <= sim.t + RAIL_HELD_SOON);
+    if (!w) continue;
+    const chip = p.chips.find((c) => c.end > w.end - 1);
+    const by = sim.cranes[w.by];
+    if (!chip || !by || !by.active) continue;
+    const key = `rail:${cr.id}:${chip.pos}`;
+    if (sim.cardKeys.has(key)) continue;
+    const leave = lastBox(cranePlans(sim));
+    const options: CardOption[] = [];
+    if (!sim.canMovePos(chip.pos, by.id)) options.push({ id: 'give', label: `Give ${chip.label} to ${by.name}`, detail: `${by.name} works it; ${cr.name} goes on`, finish: preview(sim, chip.pos, by.id) });
+    const at = laterAt(sim, cr);
+    if (!sim.canMovePos(chip.pos, cr.id, at)) options.push({ id: 'later', label: `Work ${chip.label} last`, detail: `${cr.name} comes back for it at the end`, finish: preview(sim, chip.pos, cr.id, at) });
+    if (!options.length) continue;
+    options.push({ id: 'leave', label: 'Leave it', detail: `${cr.name} waits for ${by.name}`, finish: leave });
+    raise(sim, {
+      kind: 'railHeld', crane: cr.id, cranes: [cr.id, by.id], pos: chip.pos, other: by.id, key,
+      title: `${cr.name} held by ${by.name}.`,
+      text: `It waits ~${Math.round((w.end - w.start) / 60)} min from ${hhmm(w.start)} for ${by.name} to clear ${posLabel(call, chip.pos)}.`,
+      options, def: 'leave', weighty: false, expires: Math.max(sim.t + 5 * 60, Math.min(w.start, sim.t + RAIL_HELD_MIN)),
+    });
+  }
+}
+
+/** "Last" in a crane's bays left (MOVE_POS's at). */
+function laterAt(sim: Sim, cr: Crane): number { return sim.cranePositions(cr, cr.seqIdx).length; }
+
+function preview(sim: Sim, pos: number, to: number, at?: number): number | null {
+  const f = lastBox(cranePlans(sim, { pos, to, at }));
+  return Number.isFinite(f) ? f : null;
+}
+
+// ------------------------------------------------------------------ gang past shift change
+
+function raiseGangShift(sim: Sim, plans: CranePlan[]): void {
+  const S = nextShiftChange(sim.t);
+  const key = `gang:${S}`;
+  if (S - sim.t > SHIFT_AHEAD || sim.cardKeys.has(key)) return;
+  const past = plans.filter((p) => sim.cranes[p.crane].active && Number.isFinite(p.end) && p.end >= S + SHIFT_PAST).sort((a, b) => a.end - b.end);
+  if (!past.length) return;
+  const call = sim.calls[sim.activeCall];
+  const now = lastBox(cranePlans(sim));
+  const names = past.map((p) => `${sim.cranes[p.crane].name} ~${hhmm(p.end)}`).join(', ');
+  const over = past.reduce((a, p) => a + Math.min(p.end, S + OVERTIME_MAX) - S, 0);
+  const late = past.some((p) => p.end > S + OVERTIME_MAX);
+  const n = past.length, gangs = n === 1 ? 'a gang' : `${n} gangs`;
+  const options: CardOption[] = [
+    { id: 'order', label: `Order ${gangs}`, detail: `from the ${hhmm(S)} shift, to finish her`, finish: now, cost: `+${n} gang${n > 1 ? 's' : ''}` },
+    { id: 'overtime', label: 'Overtime', detail: `the gangs work on, up to ${hhmm(S + OVERTIME_MAX)}${late ? ' (then a gang is booked)' : ''}`, finish: now, cost: `~${Math.round(over / 60)} gang-min at ×${OVERTIME_RATE}` },
+  ];
+  // The crane nearest to finishing in time may get there if a neighbour takes its last bay.
+  const first = sim.cranes[past[0].crane];
+  const m = moveOff(sim, first);
+  if (m) options.push({ id: 'move', label: `Give ${posLabel(call, m.pos)} to ${sim.cranes[m.to].name}`, detail: `${first.name} may finish before ${hhmm(S)}`, finish: m.finish });
+  raise(sim, {
+    kind: 'gangShift', crane: first.id, cranes: past.map((p) => p.crane), pos: m ? m.pos : -1, other: S, key,
+    title: `Gangs past ${hhmm(S)}.`,
+    text: `Forecast: ${names}. The shift changes at ${hhmm(S)}.`,
+    options, def: 'order', weighty: false, expires: S,
+  });
+}
+
+/** The crane's last bay it could hand to a working neighbour, and the best neighbour for it (by forecast). */
+function moveOff(sim: Sim, cr: Crane): { pos: number; to: number; finish: number | null } | null {
+  const ps = sim.cranePositions(cr, cr.seqIdx);
+  for (const pos of [...ps].reverse()) {
+    let best: { pos: number; to: number; finish: number | null } | null = null;
+    for (const o of sim.cranes) {
+      if (o === cr || !o.active || Math.abs(o.id - cr.id) !== 1 || sim.canMovePos(pos, o.id)) continue;
+      const f = preview(sim, pos, o.id);
+      if (!best || (f ?? Infinity) < (best.finish ?? Infinity)) best = { pos, to: o.id, finish: f };
+    }
+    if (best) return best;
+  }
+  return null;
+}

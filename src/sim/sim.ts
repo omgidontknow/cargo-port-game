@@ -7,6 +7,7 @@ import { Program } from './program';
 import { YardBlock } from './yard';
 import { StdTimes } from './quay/stdtimes';
 import { CHECK_EVERY, hhmm, supervise, SplitWhy } from './quay/supervisor';
+import { answerCard, cardsTick, type Card } from './quay/cards';
 import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
@@ -59,7 +60,11 @@ export type Command =
   /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
   | { type: 'CALL_CRANE'; crane: number }
   /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
-  | { type: 'RELEASE_CRANE'; crane: number };
+  | { type: 'RELEASE_CRANE'; crane: number }
+  /** Player (step C, C2): answer a supervisor's call (a card) with one of its options. */
+  | { type: 'ANSWER_CARD'; id: number; option: string }
+  /** Dev/testing: supervisor's calls (cards) on or off. */
+  | { type: 'DEV_CARDS'; on: boolean };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -116,9 +121,11 @@ export interface Crane {
   wiWait: number;
   /** Seconds of the move in hand spent waiting for a neighbour on the rail (not part of a move's standard time). */
   wiRail: number;
-  stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number; gang: number; gangIdle: number; shifts: number };
+  stats: { moves: number; tFirst: number; tLast: number; waitTractor: number; waitYard: number; waitRail: number; down: number; gang: number; gangIdle: number; shifts: number; overtime: number };
   /** The shift its gang was last paid for (shiftIndex), or null. */
   gangShift: number | null;
+  /** Overtime (C2, A-046): its gang works on past the shift change until then (sim time; -1: none). */
+  overtimeUntil: number;
 }
 
 export interface RS {
@@ -162,6 +169,8 @@ export interface Kpi {
   gangIdle: number;
   /** Gang shifts paid: a crane on the ship at any time in a shift needs a gang for that whole shift (REAL, domain §labour). */
   gangShifts: number;
+  /** Gang overtime worked (s; paid at OVERTIME_RATE). */
+  overtime: number;
 }
 
 /** Snapshot taken when the player takes over, so the debrief counts only the stint. */
@@ -198,7 +207,12 @@ export class Sim {
   /** Berth supervisor on (step B: splits by expected time and re-splits on events) or off (step A's even split). */
   supervisor = true;
   /** Events for the supervisor to look at this tick (a crane down, repaired, joining). */
-  splitDue: { why: SplitWhy; crane: number }[] = [];
+  splitDue: { why: SplitWhy; crane: number; viaCard?: boolean }[] = [];
+  /** The supervisor's calls (step C, C2): on, the cards raised so far, keys already raised, next look. */
+  cardsOn: boolean;
+  cards: Card[] = [];
+  cardKeys = new Set<string>();
+  nextCardCheck = 0;
   /** Last re-split, and the next drift check (sim time). */
   lastSplitT = -Infinity;
   nextSplitCheck = 0;
@@ -222,7 +236,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0 };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0 };
   commandLog: { t: number; cmd: Command }[] = [];
   pendingCmds: Command[] = [];
   serial = 100000;
@@ -255,6 +269,7 @@ export class Sim {
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
     this.tractorMode = scenario.tractorMode ?? 'pooled';
+    this.cardsOn = !!scenario.cards;
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
     for (let k = 0; k < nCranes; k++) {
       const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
@@ -263,7 +278,7 @@ export class Sim {
         id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
-        stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0 }, gangShift: null,
+        stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0, overtime: 0 }, gangShift: null, overtimeUntil: -1,
       });
     }
 
@@ -323,6 +338,7 @@ export class Sim {
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
     if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
+    if (this.cardsOn) cardsTick(this);
     if (this.cranes.length > 1 && this.supervisor) supervise(this);
     this.radio.step();
     this.tick++;
@@ -384,6 +400,16 @@ export class Sim {
     if (c.type === 'RELEASE_CRANE') {
       const err = this.releaseCrane(c.crane);
       if (err) return this.reject(err);
+    }
+    if (c.type === 'ANSWER_CARD') {
+      if (!this.cardsOn) return this.reject('calls are off');
+      const err = answerCard(this, c.id, c.option);
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'DEV_CARDS') {
+      this.cardsOn = c.on;
+      if (!c.on) for (const k of this.cards) if (k.status === 'open') k.status = 'lapsed';
+      this.log('ops', `Dev: supervisor's calls ${c.on ? 'on' : 'off'}`);
     }
     if (c.type === 'FEED_FIRST') {
       if (this.tractorMode !== 'pooled') return this.reject('feed first needs pooled tractors (fixed: give the crane more with +)');

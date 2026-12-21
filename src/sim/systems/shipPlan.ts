@@ -334,7 +334,9 @@ export class ShipPlanSystem {
       if (!cr.active) continue;
       cr.stats.gang += DT; this.kpi.gang += DT;
       const sh = shiftIndex(this.t);
-      if (cr.gangShift !== sh) { cr.gangShift = sh; cr.stats.shifts++; this.kpi.gangShifts++; }
+      // Overtime (C2): past the shift change its gang works on (paid as overtime) till then; then a new gang is booked.
+      if (cr.gangShift !== sh && this.t < cr.overtimeUntil) { cr.stats.overtime += DT; this.kpi.overtime += DT; }
+      else if (cr.gangShift !== sh) { cr.gangShift = sh; cr.stats.shifts++; this.kpi.gangShifts++; }
       if (cr.seqIdx >= cr.seq.length && !(cr.program && !cr.yielding)) { cr.stats.gangIdle += DT; this.kpi.gangIdle += DT; }
     }
   }

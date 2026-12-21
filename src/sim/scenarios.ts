@@ -70,6 +70,8 @@ export interface Scenario {
    * (free play: every control, no score) or a test run (what the checks run; read-only in the game).
    */
   group: 'act' | 'sandbox' | 'test';
+  /** The supervisor brings decisions to you as calls (cards, step C). Off: it decides alone (step B). */
+  cards?: boolean;
 }
 
 export const SCENARIOS: Scenario[] = [
