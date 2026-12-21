@@ -8,7 +8,8 @@ import { createSim, Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { runChecked } from './helpers/run';
 import { Rng } from '../src/sim/rng';
-import { bestSplit, lastBox, splitProblem } from '../src/sim/quay/forecast';
+import { bestSplit, cranePlansWithout, lastBox, splitProblem } from '../src/sim/quay/forecast';
+import { starved } from '../src/sim/quay/cards';
 
 const on = (id: string, seed = 1) => createSim({ ...scenarioById(id), cards: true }, seed);
 const working = (s: Sim) => s.calls[s.activeCall]?.status === 'working';
@@ -167,5 +168,89 @@ describe('C2b #41: a long breakdown of the middle crane', () => {
     const byPos = new Map(positions.map((p) => [p.pos, p]));
     cranes.forEach((_c, i) => { for (const pos of result.groups[i]) { const p = byPos.get(pos)!; if (!p.afterRepair) { expect(p.lo).toBeGreaterThanOrEqual(specs[i].reachLo - 1e-6); expect(p.hi).toBeLessThanOrEqual(specs[i].reachHi + 1e-6); } } });
     expect(positions.some((p) => p.afterRepair)).toBe(true);
+  });
+});
+
+describe('C2b late box (scripted)', () => {
+  const late = (seed = 1) => createSim({ ...scenarioById('three-crane'), cards: true, lateBox: { after: 40 * 60, minutes: 90 } }, seed);
+  it('its load gets no tractor till the box is in; wait is the default (must fail if the hold is ignored)', () => {
+    const s = late();
+    until(s, () => !!s.lateBox);
+    const { wi, until: tIn } = s.lateBox!;
+    const c = open(s, 'lateBox')!;
+    expect(c.weighty).toBe(true);
+    expect(c.options.map((o) => o.id)).toEqual(expect.arrayContaining(['wait', 'shortship']));
+    let early = false;
+    while (s.t < tIn - 1e-6) { s.step(); if (s.wis[wi].tractor >= 0 && s.t < tIn - 1e-6) early = true; }
+    expect(early).toBe(false);
+    expect(c.status).toBe('expired');
+    while (s.calls[0].status === 'working' && s.t < 10 * 3600) s.run(60);
+    expect(s.wis[wi].status).toBe('DONE');
+    expect(s.wis[wi].shortShipped).toBeFalsy();
+    expect(s.wis[wi].tDone).toBeGreaterThan(tIn);
+  });
+
+  it('short-ship leaves the box behind: the job is dropped, the ship finishes, counted', () => {
+    const s = late();
+    until(s, () => !!open(s, 'lateBox'));
+    const c = open(s, 'lateBox')!;
+    expect(cmd(s, { type: 'ANSWER_CARD', id: c.id, option: 'shortship' })).toBeNull();
+    expect(s.lateBox).toBeNull();
+    expect(s.wis[c.other].shortShipped).toBe(true);
+    expect(s.cranes.some((k) => k.seq.includes(c.other))).toBe(false);
+    expect(s.kpi.shortShipped).toBe(1);
+    while (s.calls[0].status === 'working' && s.t < 10 * 3600) s.run(60);
+    expect(s.calls[0].status).not.toBe('working');
+  });
+
+  it('the forecast knows the box is late (must fail if it ignores the hold)', () => {
+    // Four hours late: well past when its crane gets to it.
+    const s = createSim({ ...scenarioById('three-crane'), cards: true, lateBox: { after: 40 * 60, minutes: 240 } }, 1);
+    until(s, () => !!s.lateBox);
+    const k = s.wis[s.lateBox!.wi].crane;
+    const end = () => cranePlansWithout(s, -1)[k].end;
+    const withHold = end();
+    const hold = s.lateBox!;
+    s.lateBox = null;
+    const without = end();
+    s.lateBox = hold;
+    expect(withHold).toBeGreaterThan(without);
+  });
+});
+
+describe('C2b slow yard', () => {
+  it('raised from the forecast feed; work it last moves the bay; feed first favours the crane', () => {
+    const s = on('uneven-ship', 2);
+    until(s, () => !!s.cards.find((c) => c.kind === 'slowYard' && c.status === 'open' && c.options.some((o) => o.id === 'later')));
+    const c = s.cards.find((k) => k.kind === 'slowYard' && k.status === 'open' && k.options.some((o) => o.id === 'later'))!;
+    expect(c.def).toBe('leave');
+    expect(cmd(s, { type: 'ANSWER_CARD', id: c.id, option: 'later' })).toBeNull();
+    const order = s.cranePositions(s.cranes[c.crane], s.cranes[c.crane].seqIdx);
+    expect(order[order.length - 1]).toBe(c.pos);
+    const f = on('three-crane', 1);
+    until(f, () => !!open(f, 'slowYard'));
+    const d = open(f, 'slowYard')!;
+    expect(d.options.find((o) => o.id === 'feed')!.finish).toBeNull();
+    expect(cmd(f, { type: 'ANSWER_CARD', id: d.id, option: 'feed' })).toBeNull();
+    expect(f.favour).toBe(d.crane);
+  });
+});
+
+describe('C2b crane with no tractors (#44)', () => {
+  it('starved only while every tractor is queued for stopped cranes (staged state)', () => {
+    const s = on('three-crane', 1);
+    untilWorking(s); s.run(30 * 60);
+    const a = s.cranes[0], b = s.cranes[1];
+    const bJobs = b.seq.slice(b.seqIdx);
+    a.waitReason = 'waiting for tractor';
+    for (const t of s.tractors) { if (t.wi >= 0 && s.wis[t.wi].crane === a.id) t.wi = bJobs[0]; }
+    for (const t of s.tractors) if (t.wi < 0) t.wi = bJobs[0];
+    b.downUntil = s.t + 3600;
+    expect(starved(s, a)).toBe(true);
+    b.downUntil = -1;
+    expect(starved(s, a)).toBe(false);
+    b.downUntil = s.t + 3600;
+    s.tractors[0].wi = -1;
+    expect(starved(s, a)).toBe(false);
   });
 });

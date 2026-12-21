@@ -341,7 +341,7 @@ function raiseSlowYard(sim: Sim, plans: CranePlan[]): void {
 // ------------------------------------------------------------------ no tractors (BACKLOG #44)
 
 /** A crane able to work, waiting for tractors, while every tractor has a job for a stopped crane. */
-function starved(sim: Sim, cr: Crane): boolean {
+export function starved(sim: Sim, cr: Crane): boolean {
   if (!cr.active || (cr.downUntil >= 0 && sim.t < cr.downUntil) || cr.railWait || cr.seqIdx >= cr.seq.length) return false;
   if (!cr.waitReason?.startsWith('waiting for tractor') || sim.holding(cr) > 0) return false;
   const stopped = (c: Crane) => (c.downUntil >= 0 && sim.t < c.downUntil) || !!c.railWait;
