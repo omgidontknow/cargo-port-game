@@ -725,3 +725,9 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - **Random breakdowns on their own RNG stream** and off unless a scenario sets them, so no existing run or regression seed changes. The night-shift stint (C4) decides the rate.
 - **FC12 surprises: the ± widens under repair** by the engineer's own uncertainty, and the honesty gate's ± check uses the ± shown at the time.
 
+## 2026-12-21: step C, C3 (call cards)
+- **One pause-on-call setting for the player, not per scenario or per kind**: pause on big calls (weighty: breakdown, late box), ×1 on the others; or ×1 on all; or keep going. Saved in the browser. The plan (§C3) had it off in sandbox; it is on there by default, because at ×30–×300 a call expires to its default before the player sees it, which makes the sandbox calls pointless. Easy to switch off with the button on the panel.
+- **The sim knows nothing of pausing**: the view stops the tick batch when a new call appears and pauses or slows; the decision is a pure function (`callReaction`) so it is tested without a browser.
+- **Calls go above the crane lanes** in the quay panel, not in a pop-up: the lanes show what each answer does, and the map stays visible beside them. A pill on the map shows waiting calls.
+- **Calls on in all three sandboxes**; the Acts get them with the night-shift Act (C4). Test runs stay without them, so their baselines are unchanged.
+
