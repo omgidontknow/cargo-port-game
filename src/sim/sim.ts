@@ -1,4 +1,5 @@
 import EQ from '../data/equipment.json';
+import { newLedger, type Ledger } from './ledger';
 import { fnv1a, Rng } from './rng';
 import { makeContainerNumber } from './iso6346';
 import { buildLayout, Layout } from './layout';
@@ -249,6 +250,8 @@ export class Sim {
   eventsHash = '0';
   kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0 };
   commandLog: { t: number; cmd: Command }[] = [];
+  /** Every cost, in £, as it happens (ledger.ts; rates in data/costs.ts, A-048). */
+  ledger: Ledger = newLedger(0);
   pendingCmds: Command[] = [];
   serial = 100000;
   pending: PendingCall | null = null;

@@ -276,6 +276,24 @@ Game: crane lanes: Feed first (pooled), − n + (fixed), Call STS3 (parked or jo
 Confidence: medium for the shape, low for the numbers
 Status: open
 
+## A-048 Cost rates in pounds (the sim's cost ledger)
+Tag:
+- REAL that these costs exist: gangs are paid by the shift; overtime is paid at a premium; a line can claim for a short-shipped box.
+- INVENTED: every amount.
+  - £300 per gang-hour, so £2,400 per gang-shift. This assumes a gang of about 8 at roughly £35–40 an hour each, wages and on-costs; unverified.
+  - Overtime at ×1.5, so £450 per gang-hour.
+  - £1,500 claim per short-shipped box; unverified, and it varies by contract.
+
+Real world: rates vary by port, labour agreement and contract. None of these figures is sourced.
+
+Game:
+- the sim logs every cost as it happens (`src/sim/ledger.ts`; rates in `src/data/costs.ts`);
+- the player sees gang-hours for now; the £ total is only in the labour tooltip on the crane lanes;
+- money shows on screen when the economy arrives.
+
+Confidence: low for every amount.
+Status: needs-review (replace with sourced or owner-given figures)
+
 ## A-047 Labour in gang-hours, and each call's labour preview (step C)
 Tag:
 - REAL: a gang is ordered per shift and paid for the whole shift (02_DOMAIN_REFERENCE §10, [33]); working past a shift change is overtime, paid at a premium.
