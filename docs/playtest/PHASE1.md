@@ -3,8 +3,8 @@
 **Build:** Act I. Two hands-on stints at Coldharbour: **Gate clerk** and **Yard operator (reach stacker)**. Each stint is one game hour (~12 real minutes at ×5), then a debrief.
 
 ## How to start
-- New to ports? Start with **Act I: Gate clerk, first shift (guided)** (`?scenario=gate-first`): problems one at a time, everything explained.
-- Then "Act I: Gate clerk (night shift)" or "Act I: Yard operator" (Menu ▾ in the top bar), or `?scenario=gate-stint` / `?scenario=yard-stint`.
+- New to ports? Start with **Act I · 1 Gate clerk: first shift (guided)** (`?scenario=gate-first`): problems one at a time, everything explained.
+- Then "Act I · 2 Gate clerk: night shift" and "Act I · 3 Yard operator: reach stacker" (Menu ▾ in the top bar), or `?scenario=gate-stint` / `?scenario=yard-stint`.
 - Map: **Whole map** / **My area** buttons; tap anything on the map for what it is and what it's doing.
 - Read the brief, press **Start the shift**. The terminal is already running; you take over.
 - **Codex** (top bar) explains every underlined word.

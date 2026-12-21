@@ -172,14 +172,16 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const call = sim.calls[sim.activeCall];
   if (!call) return '';
   const plans = plansNow(sim), last = lastBox(plans);
+  // Read-only: the Watch view, and test runs (owner, 2026-12-21: what the checks run, to watch, not to play).
+  const ro = !!ui.watch || sim.scenario.group === 'test';
   const mine = sim.splitOverride;
   const fold = ui.watch ? '' : `<button class="lfold" data-action="quay.lanes" aria-label="${ui.open ? 'Fold' : 'Show'} the crane lanes" title="${ui.open ? 'Fold' : 'Show'} the crane lanes">${ui.open ? '▴' : '▾'}</button>`;
   const who = mine
-    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span>${ui.watch ? '' : '<button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>'}`
+    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span>${ro ? '' : '<button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>'}`
     : !sim.supervisor ? '<span class="who" title="Dev: the berth supervisor is off; the ship is split evenly by moves (step A)">Even split</span>'
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
-  const tm = ui.watch || call.status !== 'working' || sim.cranes.length < 2 ? '' : `<button class="small tmode" data-action="quay.tractorMode:${sim.tractorMode === 'pooled' ? 'fixed' : 'pooled'}" title="${sim.tractorMode === 'pooled' ? 'Pooled: any tractor serves any crane (the long crane, or the one you feed first, gets a bigger share). Tap for fixed tractors per crane.' : 'Fixed: each crane has its own tractors (− / + on its lane). Tap for pooled tractors.'}">${term('Pooled', `tractors ${sim.tractorMode}`)}</button>`;
+  const tm = ro || call.status !== 'working' || sim.cranes.length < 2 ? '' : `<button class="small tmode" data-action="quay.tractorMode:${sim.tractorMode === 'pooled' ? 'fixed' : 'pooled'}" title="${sim.tractorMode === 'pooled' ? 'Pooled: any tractor serves any crane (the long crane, or the one you feed first, gets a bigger share). Tap for fixed tractors per crane.' : 'Fixed: each crane has its own tractors (− / + on its lane). Tap for pooled tractors.'}">${term('Pooled', `tractors ${sim.tractorMode}`)}</button>`;
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${tm}${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
   h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
@@ -216,7 +218,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const p = shown[cr.id];
     if (!cr.active && cr.joinAt < 0 && !p.chips.length) {
       // Parked (not on this ship, or released): one line, with Call (step C, C1).
-      if (!ui.watch && call.status === 'working') h += `<div class="lane parked" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${term('Gang', 'parked, no gang')}</span>${craneControls(sim, cr, p)}</div></div>`;
+      if (!ro && call.status === 'working') h += `<div class="lane parked" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${term('Gang', 'parked, no gang')}</span>${craneControls(sim, cr, p)}</div></div>`;
       continue;
     }
     const st = craneStatus(sim, cr);
@@ -228,7 +230,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const gtag = gang ? `<b class="og ${gang}" title="Still working after the ${hhmm(sv!.at)} shift change${gang === 'maybe' ? ' (within the forecast\'s ±)' : ''}: needs a gang from the next shift">${gang === 'maybe' ? 'maybe ' : ''}+1 gang</b> ` : '';
     const drop = ui.drag?.to === cr.id || (ui.sel !== null && selT.includes(cr.id));
     h += `<div class="lane${drop ? ' drop' : ''}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}">`;
-    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${gtag}${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span>${ui.watch ? '' : craneControls(sim, cr, p)}</div>`;
+    h += `<div class="lhd"><b class="nm">${cr.name}</b><span class="st" style="color:${st.color}">${st.text}</span><span class="fc${isLong ? ' long' : ''}" title="${isLong ? 'Long crane: it finishes last, so it sets the last box' : 'Forecast finish of its bays'}">${gtag}${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${done}${d ? ` <b class="dd">${signed(d)} min</b>` : ''}</span>${ro ? '' : craneControls(sim, cr, p)}</div>`;
     h += `<div class="track" data-crane="${cr.id}"${ui.sel !== null && selT.includes(cr.id) ? ` data-action="quay.moveBay:${cr.id}" title="Move bay ${posLabel(call, ui.sel)} to ${cr.name}"` : ''}>`;
     let right = 0;
     // Bays this crane has finished (owner: draw them faded in the half hour before now). View-only, from WI tDone.
@@ -276,13 +278,13 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const tiny = r - l < 7 ? ' tiny' : '';
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
       const planned = !cr.active;
-      const tg = planned || ui.watch ? [] : targets(sim, c.pos);
-      const dr = !planned && !ui.watch && (tg.length > 0 || draggable(sim, c.pos));
+      const tg = planned || ro ? [] : targets(sim, c.pos);
+      const dr = !planned && !ro && (tg.length > 0 || draggable(sim, c.pos));
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
       const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : ''}`;
       if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}" data-action="quay.selectBay:${c.pos}" role="button" style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
@@ -316,8 +318,8 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const d = Number.isFinite(pvLast) && Number.isFinite(last) ? mins(pvLast - last) : 0;
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
-    const any = !ui.watch && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
-    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays.' : ui.watch ? '' : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    const any = !ro && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
 }

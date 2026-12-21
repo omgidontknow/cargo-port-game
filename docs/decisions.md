@@ -702,3 +702,10 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - **Gang cost in shifts**, not hours: the codex and domain doc say gangs are paid per whole shift, so the cost is a gang per crane per shift it is on the ship. That makes Release matter exactly when it saves something: a standby crane kept past a shift change costs a next-shift gang. Hours and idle hours are kept as measures for the debrief.
 - **#54 rule (TR3 fixed (b3))** as written in the backlog item, which the owner put into step C: once a crane finishes, the long crane gets its need first, the rest by need. Its target numbers moved into `fixedWant()` so the test can check them directly (a behaviour-only test passed with the rule switched off).
 - The C1 controls sit on the crane lanes (the player's existing quay surface), not a new panel; cards (C3) come later.
+
+## 2026-12-21: scenario groups (owner)
+- The scenario menu has three groups, each scenario with one purpose: **Acts** (numbered levels "Act I · n", played in order, with brief, score and debrief), **Sandbox** (free play with every control, no score) and **Test runs** (what the checks run; visible but read-only: no lane controls, drags or bay taps).
+- The quay ships the player could change (three cranes, breakdown, uneven ship) got sandbox copies (`sb-three`, `sb-breakdown`, `sb-uneven`), same set-up, so the tests keep their ids and the sandbox is the playable twin.
+- No "acting up" label between Acts (owner): step C's night shift becomes the next numbered Act level.
+- First launch (no save, no `?scenario=`) now opens Act I · 1 (guided gate shift), not the Phase 0 test ship.
+- Test runs stay visible until the game is nearer complete; then they can move behind `?dev=1`.
