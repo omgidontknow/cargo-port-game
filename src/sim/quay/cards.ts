@@ -12,7 +12,10 @@
 import type { Crane, Sim } from '../sim';
 import { posLabel } from '../vessel';
 import { nextShiftChange } from '../../data/shifts';
-import { bestSplit, cranePlans, cranePlansWithout, lastBox, type CranePlan } from './forecast';
+import { bestSplitPlans, cranePlans, cranePlansWithout, lastBox, spreadNow, type CranePlan } from './forecast';
+import { labourAhead, OVERTIME_RATE, type LabourWhatIf } from './labour';
+
+export { OVERTIME_RATE };
 import { hhmm, MIN_SAVING } from './supervisor';
 
 export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox';
@@ -24,9 +27,25 @@ export interface CardOption {
   detail: string;
   /** The ship's last box if you choose this (forecast; null: not forecast). */
   finish: number | null;
-  /** A cost the finish doesn't show (an extra gang, overtime). */
+  /** Gang-hours still to pay if you choose this (forecast, labour.ts; null: not forecast). */
+  labour: number | null;
+  /** The most it could come to within the forecast's ± (only when more than `labour`). */
+  labourHi?: number;
+  /** A cost neither the finish nor the gang-hours show (the line's claim for a short-shipped box). */
   cost?: string;
 }
+
+type Opt = Omit<CardOption, 'labour' | 'labourHi'>;
+
+/** An answer with its gang-hours, from the same forecast as its finish (`plans`), and their worst case within the ±. */
+function opt(sim: Sim, o: Opt, plans: CranePlan[] | null, w?: LabourWhatIf): CardOption {
+  if (!plans || !plans.length || o.finish === null) return { ...o, labour: null };
+  const mid = labourAhead(sim, plans, w);
+  const hi = labourAhead(sim, plans, w, spreadNow(sim, lastBox(plans)));
+  return hi > mid + 0.05 ? { ...o, labour: mid, labourHi: hi } : { ...o, labour: mid };
+}
+
+const fin = (plans: CranePlan[] | null): number | null => { const f = plans && plans.length ? lastBox(plans) : NaN; return Number.isFinite(f) ? f : null; };
 
 export interface Card {
   id: number;
@@ -65,8 +84,6 @@ export const SHIFT_AHEAD = 90 * 60;
 export const SHIFT_PAST = 10 * 60;
 /** Overtime: at most this long past the shift change (s); then a gang from the next shift is booked. */
 export const OVERTIME_MAX = 2 * 3600;
-/** Overtime pay rate (INVENTED). */
-export const OVERTIME_RATE = 1.5;
 /** A breakdown card's default (the supervisor's re-split) is applied after this long (s). */
 export const BREAKDOWN_EXPIRES = 10 * 60;
 
@@ -192,15 +209,18 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
 function raiseBreakdown(sim: Sim, cr: Crane): void {
   sim.refreshPlanTimes(); // the planner re-forecasts on a breakdown
   const guess = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
-  const keep = lastBox(cranePlans(sim));
-  const best = bestSplit(sim).result.finish;
-  const resplit = Number.isFinite(best) && keep - best >= MIN_SAVING ? best : keep;
+  const keepP = cranePlans(sim);
+  const keep = lastBox(keepP);
+  const bestP = bestSplitPlans(sim);
+  const best = fin(bestP);
+  // The supervisor re-splits only if it saves enough; otherwise "re-split" leaves the split as it is.
+  const resplitP = best !== null && keep - best >= MIN_SAVING ? bestP : keepP;
   const options: CardOption[] = [
-    { id: 'resplit', label: 'Re-split the ship', detail: `the supervisor moves ${cr.name}'s bays to the other cranes`, finish: resplit },
-    { id: 'keep', label: `Keep the split`, detail: `${cr.name}'s bays wait for it (the split becomes yours)`, finish: keep },
+    opt(sim, { id: 'resplit', label: 'Re-split the ship', detail: `the supervisor moves ${cr.name}'s bays to the other cranes`, finish: fin(resplitP) }, resplitP),
+    opt(sim, { id: 'keep', label: `Keep the split`, detail: `${cr.name}'s bays wait for it (the split becomes yours)`, finish: keep }, keepP),
   ];
   const j = callable(sim, cr);
-  if (j) options.push({ id: 'call', label: `Call ${j.name}`, detail: `its gang comes on now and takes bays`, finish: withCrane(sim, j), cost: '+1 gang' });
+  if (j) { const p = withCrane(sim, j); options.push(opt(sim, { id: 'call', label: `Call ${j.name}`, detail: `its gang comes on now and takes bays`, finish: fin(p) }, p, { called: j.id })); }
   raise(sim, {
     kind: 'breakdown', crane: cr.id, cranes: [cr.id], pos: -1, other: j ? j.id : -1, key: `down:${cr.id}:${Math.round(cr.downUntil)}`,
     title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'resplit', weighty: true,
@@ -213,13 +233,12 @@ function callable(sim: Sim, cr: Crane): Crane | null {
   return sim.cranes.filter((c) => !c.active && c.downUntil < 0).sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id))[0] ?? null;
 }
 
-/** The ship's last box if crane j came on now and the supervisor re-split (j's join is always taken). */
-function withCrane(sim: Sim, j: Crane): number | null {
+/** Each crane's plan if crane j came on now and the supervisor re-split (j's join is always taken). */
+function withCrane(sim: Sim, j: Crane): CranePlan[] {
   const active = j.active, joinAt = j.joinAt;
   try {
     j.active = true; j.joinAt = -1;
-    const f = bestSplit(sim).result.finish;
-    return Number.isFinite(f) ? f : null;
+    return bestSplitPlans(sim);
   } finally { j.active = active; j.joinAt = joinAt; }
 }
 
@@ -238,13 +257,13 @@ function raiseRailHeld(sim: Sim, plans: CranePlan[]): void {
     if (!chip || !by || !by.active) continue;
     const key = `rail:${cr.id}:${chip.pos}`;
     if (sim.cardKeys.has(key)) continue;
-    const leave = lastBox(cranePlans(sim));
+    const leaveP = cranePlans(sim);
     const options: CardOption[] = [];
-    if (!sim.canMovePos(chip.pos, by.id)) options.push({ id: 'give', label: `Give ${chip.label} to ${by.name}`, detail: `${by.name} works it; ${cr.name} goes on`, finish: preview(sim, chip.pos, by.id) });
+    if (!sim.canMovePos(chip.pos, by.id)) { const p = preview(sim, chip.pos, by.id); options.push(opt(sim, { id: 'give', label: `Give ${chip.label} to ${by.name}`, detail: `${by.name} works it; ${cr.name} goes on`, finish: fin(p) }, p)); }
     const at = laterAt(sim, cr);
-    if (!sim.canMovePos(chip.pos, cr.id, at)) options.push({ id: 'later', label: `Work ${chip.label} last`, detail: `${cr.name} comes back for it at the end`, finish: preview(sim, chip.pos, cr.id, at) });
+    if (!sim.canMovePos(chip.pos, cr.id, at)) { const p = preview(sim, chip.pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${chip.label} last`, detail: `${cr.name} comes back for it at the end`, finish: fin(p) }, p)); }
     if (!options.length) continue;
-    options.push({ id: 'leave', label: 'Leave it', detail: `${cr.name} waits for ${by.name}`, finish: leave });
+    options.push(opt(sim, { id: 'leave', label: 'Leave it', detail: `${cr.name} waits for ${by.name}`, finish: fin(leaveP) }, leaveP));
     raise(sim, {
       kind: 'railHeld', crane: cr.id, cranes: [cr.id, by.id], pos: chip.pos, other: by.id, key,
       title: `${cr.name} held by ${by.name}.`,
@@ -257,9 +276,8 @@ function raiseRailHeld(sim: Sim, plans: CranePlan[]): void {
 /** "Last" in a crane's bays left (MOVE_POS's at). */
 function laterAt(sim: Sim, cr: Crane): number { return sim.cranePositions(cr, cr.seqIdx).length; }
 
-function preview(sim: Sim, pos: number, to: number, at?: number): number | null {
-  const f = lastBox(cranePlans(sim, { pos, to, at }));
-  return Number.isFinite(f) ? f : null;
+function preview(sim: Sim, pos: number, to: number, at?: number): CranePlan[] {
+  return cranePlans(sim, { pos, to, at });
 }
 
 // ------------------------------------------------------------------ gang past shift change
@@ -271,19 +289,20 @@ function raiseGangShift(sim: Sim, plans: CranePlan[]): void {
   const past = plans.filter((p) => sim.cranes[p.crane].active && Number.isFinite(p.end) && p.end >= S + SHIFT_PAST).sort((a, b) => a.end - b.end);
   if (!past.length) return;
   const call = sim.calls[sim.activeCall];
-  const now = lastBox(cranePlans(sim));
+  const baseP = cranePlans(sim);
+  const now = lastBox(baseP);
   const names = past.map((p) => `${sim.cranes[p.crane].name} ~${hhmm(p.end)}`).join(', ');
   const over = past.reduce((a, p) => a + Math.min(p.end, S + OVERTIME_MAX) - S, 0);
   const late = past.some((p) => p.end > S + OVERTIME_MAX);
   const n = past.length, gangs = n === 1 ? 'a gang' : `${n} gangs`;
   const options: CardOption[] = [
-    { id: 'order', label: `Order ${gangs}`, detail: `from the ${hhmm(S)} shift, to finish her`, finish: now, cost: `+${n} gang${n > 1 ? 's' : ''}` },
-    { id: 'overtime', label: 'Overtime', detail: `the gangs work on, up to ${hhmm(S + OVERTIME_MAX)}${late ? ' (then a gang is booked)' : ''}`, finish: now, cost: `~${Math.round(over / 60)} gang-min at ×${OVERTIME_RATE}` },
+    opt(sim, { id: 'order', label: `Order ${gangs}`, detail: `from the ${hhmm(S)} shift, to finish her: paid the whole shift`, finish: now }, baseP),
+    opt(sim, { id: 'overtime', label: 'Overtime', detail: `the gangs work on, ~${Math.round(over / 60)} gang-min at ×${OVERTIME_RATE}, up to ${hhmm(S + OVERTIME_MAX)}${late ? ' (then a gang is booked)' : ''}`, finish: now }, baseP, { overtime: { cranes: past.map((p) => p.crane), until: S + OVERTIME_MAX } }),
   ];
   // The crane nearest to finishing in time may get there if a neighbour takes its last bay.
   const first = sim.cranes[past[0].crane];
   const m = moveOff(sim, first);
-  if (m) options.push({ id: 'move', label: `Give ${posLabel(call, m.pos)} to ${sim.cranes[m.to].name}`, detail: `${first.name} may finish before ${hhmm(S)}`, finish: m.finish });
+  if (m) options.push(opt(sim, { id: 'move', label: `Give ${posLabel(call, m.pos)} to ${sim.cranes[m.to].name}`, detail: `${first.name} may finish before ${hhmm(S)}`, finish: fin(m.plans) }, m.plans));
   raise(sim, {
     kind: 'gangShift', crane: first.id, cranes: past.map((p) => p.crane), pos: m ? m.pos : -1, other: S, key,
     title: `Gangs past ${hhmm(S)}.`,
@@ -293,14 +312,14 @@ function raiseGangShift(sim: Sim, plans: CranePlan[]): void {
 }
 
 /** The crane's last bay it could hand to a working neighbour, and the best neighbour for it (by forecast). */
-function moveOff(sim: Sim, cr: Crane): { pos: number; to: number; finish: number | null } | null {
+function moveOff(sim: Sim, cr: Crane): { pos: number; to: number; finish: number | null; plans: CranePlan[] } | null {
   const ps = sim.cranePositions(cr, cr.seqIdx);
   for (const pos of [...ps].reverse()) {
-    let best: { pos: number; to: number; finish: number | null } | null = null;
+    let best: { pos: number; to: number; finish: number | null; plans: CranePlan[] } | null = null;
     for (const o of sim.cranes) {
       if (o === cr || !o.active || Math.abs(o.id - cr.id) !== 1 || sim.canMovePos(pos, o.id)) continue;
-      const f = preview(sim, pos, o.id);
-      if (!best || (f ?? Infinity) < (best.finish ?? Infinity)) best = { pos, to: o.id, finish: f };
+      const p = preview(sim, pos, o.id), f = fin(p);
+      if (!best || (f ?? Infinity) < (best.finish ?? Infinity)) best = { pos, to: o.id, finish: f, plans: p };
     }
     if (best) return best;
   }
@@ -324,10 +343,11 @@ function raiseSlowYard(sim: Sim, plans: CranePlan[]): void {
       const zone = waits.sort((a, b) => b.end - b.start - (a.end - a.start))[0].zone;
       const options: CardOption[] = [];
       const at = laterAt(sim, cr);
-      if (!sim.canMovePos(chip.pos, cr.id, at)) options.push({ id: 'later', label: `Work ${chip.label} last`, detail: `the yard has longer to get its boxes ready`, finish: preview(sim, chip.pos, cr.id, at) });
-      if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'its tractors are sent first (effect not forecast)', finish: null });
+      if (!sim.canMovePos(chip.pos, cr.id, at)) { const p = preview(sim, chip.pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${chip.label} last`, detail: `the yard has longer to get its boxes ready`, finish: fin(p) }, p)); }
+      if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'its tractors are sent first (effect not forecast)', finish: null, labour: null });
       if (!options.length) break;
-      options.push({ id: 'leave', label: 'Leave it', detail: `${cr.name} waits on the yard`, finish: lastBox(cranePlans(sim)) });
+      const leaveP = cranePlans(sim);
+      options.push(opt(sim, { id: 'leave', label: 'Leave it', detail: `${cr.name} waits on the yard`, finish: fin(leaveP) }, leaveP));
       raise(sim, {
         kind: 'slowYard', crane: cr.id, cranes: [cr.id], pos: chip.pos, other: zone, key,
         title: `Slow yard for ${cr.name}, ${chip.label}.`,
@@ -365,10 +385,11 @@ function raiseNoTractors(sim: Sim): void {
     let gpos = -1, gto = -1;
     for (const pos of ps) {
       const to = sim.cranes.find((o) => o !== cr && o.active && Math.abs(o.id - cr.id) === 1 && !(o.downUntil >= 0 && sim.t < o.downUntil) && !sim.canMovePos(pos, o.id));
-      if (to) { gpos = pos; gto = to.id; options.push({ id: 'give', label: `Give ${posLabel(call, pos)} to ${to.name}`, detail: `${to.name} works it`, finish: preview(sim, pos, to.id) }); break; }
+      if (to) { gpos = pos; gto = to.id; const p = preview(sim, pos, to.id); options.push(opt(sim, { id: 'give', label: `Give ${posLabel(call, pos)} to ${to.name}`, detail: `${to.name} works it`, finish: fin(p) }, p)); break; }
     }
-    if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'the next tractors freed go to it (effect not forecast)', finish: null });
-    options.push({ id: 'leave', label: 'Leave it', detail: 'wait for the repair', finish: lastBox(cranePlans(sim)) });
+    if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'the next tractors freed go to it (effect not forecast)', finish: null, labour: null });
+    const leaveP = cranePlans(sim);
+    options.push(opt(sim, { id: 'leave', label: 'Leave it', detail: 'wait for the repair', finish: fin(leaveP) }, leaveP));
     raise(sim, {
       kind: 'noTractors', crane: cr.id, cranes: [cr.id], pos: gpos, other: gto, key,
       title: `${cr.name} has no tractors.`,
@@ -384,16 +405,16 @@ function raiseNoTractors(sim: Sim): void {
 export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {
   const late = sim.lateBox!;
   const call = sim.calls[sim.activeCall];
-  const plan = cranePlans(sim).find((p) => p.crane === cr.id);
+  const waitP = cranePlans(sim);
+  const plan = waitP.find((p) => p.crane === cr.id);
   const chip = plan?.chips.find((c) => c.pos === pos);
-  const wait = lastBox(cranePlans(sim));
-  const drop = lastBox(cranePlansWithout(sim, late.wi));
+  const dropP = cranePlansWithout(sim, late.wi);
   const options: CardOption[] = [
-    { id: 'wait', label: 'Wait for it', detail: `${cr.name} holds ${posLabel(call, pos)} open till it comes`, finish: wait },
-    { id: 'shortship', label: 'Short-ship it', detail: 'the box is left behind; the slot sails empty', finish: Number.isFinite(drop) ? drop : null, cost: "the line's claim" },
+    opt(sim, { id: 'wait', label: 'Wait for it', detail: `${cr.name} holds ${posLabel(call, pos)} open till it comes`, finish: fin(waitP) }, waitP),
+    opt(sim, { id: 'shortship', label: 'Short-ship it', detail: 'the box is left behind; the slot sails empty', finish: fin(dropP), cost: "the line's claim" }, dropP),
   ];
   const at = laterAt(sim, cr);
-  if (!sim.canMovePos(pos, cr.id, at)) options.push({ id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: 'the box has longer to arrive', finish: preview(sim, pos, cr.id, at) });
+  if (!sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: 'the box has longer to arrive', finish: fin(p) }, p)); }
   raise(sim, {
     kind: 'lateBox', crane: cr.id, cranes: [cr.id], pos, other: late.wi, key: `late:${late.wi}`,
     title: `Late box for ${posLabel(call, pos)}.`,

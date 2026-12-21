@@ -9,6 +9,7 @@ import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
 import { nextShiftChange, shiftChanges } from '../data/shifts';
+import { labourPaid } from '../sim/quay/labour';
 
 export interface LaneUi {
   /** Watch view: read only (no drag, no taps, no hand back). */
@@ -184,7 +185,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const tm = ro || call.status !== 'working' || sim.cranes.length < 2 ? '' : `<button class="small tmode" data-action="quay.tractorMode:${sim.tractorMode === 'pooled' ? 'fixed' : 'pooled'}" title="${sim.tractorMode === 'pooled' ? 'Pooled: any tractor serves any crane (the long crane, or the one you feed first, gets a bigger share). Tap for fixed tractors per crane.' : 'Fixed: each crane has its own tractors (− / + on its lane). Tap for pooled tractors.'}">${term('Pooled', `tractors ${sim.tractorMode}`)}</button>`;
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${tm}${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
-  h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
+  h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="lab" title="Gang-hours paid so far for this ship: every gang ordered (a whole 8 h shift each) plus overtime at ×1.5">${term('GangHour', 'labour')} ${Math.round(labourPaid(sim.kpi))} gang-h</span><span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
   if (!ui.open && !ui.watch) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).

@@ -505,6 +505,7 @@ body.isPaused #pausePill { display: block; }
 .spr { color: var(--dim); font-size: .92em; }
 .lsum { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .lsum .rf { margin-left: auto; color: var(--dim); font-size: 11px; }
+.lsum .lab { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 /* Shift changes on the crane lanes (A-037): a crane working past one needs a gang from the next shift. */
 .laxis span.sh { color: #a9b8ff; }
 .track .vl.sh { border-left: 2px dotted #8fa1ff; opacity: .9; }
@@ -556,11 +557,13 @@ body.isPaused #pausePill { display: block; }
 .call .copt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 6px 8px; border-radius: 5px; background: #212c35; border: 1px solid #3a4a56; cursor: pointer; }
 .call .copt:hover { border-color: var(--accent); background: #243440; }
 .call .copt.def { border-style: dashed; }
+.call .copt.sent { border-color: var(--warn); background: #2c2a1c; } .call .copt:disabled { cursor: default; } .call .copt:disabled:not(.sent) { opacity: .55; }
 .call .copt .ol { font-weight: 600; font-size: 13px; }
 .call .copt .dt { font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border: 1px solid #44525e; border-radius: 3px; padding: 0 3px; margin-left: 2px; }
 .call .copt .od { font-size: 11px; color: var(--dim); line-height: 1.3; }
 .call .copt .pv { font-size: 12px; font-variant-numeric: tabular-nums; }
-.call .copt .pv b.ok { color: #4fd1a5; } .call .copt .pv b.bad { color: #ff8a50; } .call .copt .pv b.dim { color: var(--dim); }
+.call .copt .pv, .call .copt .pl { font-size: 12px; font-variant-numeric: tabular-nums; }
+.call .copt b.ok { color: #4fd1a5; } .call .copt b.bad { color: #ff8a50; } .call .copt b.dim { color: var(--dim); }
 .call .copt .oc { font-size: 11px; color: #f2d08a; }
 .call .cf { font-size: 11px; margin-top: 6px; }
 #calls .cdone { font-size: 12px; color: var(--text); padding: 2px 0 2px 8px; border-left: 2px solid var(--line); margin-bottom: 2px; }

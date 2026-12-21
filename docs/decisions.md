@@ -733,3 +733,28 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 
 ## 2026-12-21: calls slow to ×1 by default (owner)
 - The default on a call is now **slow to ×1**, not pause (owner). Pause on big calls stays as an option on the "On a call: …" button. Supersedes the C3 default above.
+
+## 2026-12-21: the calls' cost trade-off: labour in gang-hours (owner asked for the trade-off)
+**Why.** A measure over 9 sandbox runs found that no answer to a call ever beat the default on the ship's finish. A call was "take the default, or lose time": not a decision by P6.
+
+**What.** Each answer now shows two things against the default:
+- the ship's finish;
+- the gang-hours still to pay.
+
+Labour is its own goal, beside time.
+
+**Gang-hours, not money.** Gangs paid by the shift is REAL and sourced. Money would mean inventing wage rates and a late-departure penalty. It would also invite one combined number, which pillar §3.4 rules out.
+
+**Result** (same 9 runs):
+- the shift-change call: overtime finishes at the same time as ordering gangs and saves 6–22 gang-h, but its worst case within the ± can cost more;
+- moving a bay off: saves 8 gang-h, but finishes 36–51 min later;
+- rail held, giving the bay away: saves 8 gang-h for +35 min;
+- breakdowns and slow yard still mostly tie.
+
+**The default stays the careful supervisor's.** The defaults are "order gangs", "re-split" and "wait for the box", so a player who knows better (P10) beats it on labour. An unanswered call costs labour, which makes attention matter.
+
+**Instant feedback.** An answer shows as "sent…" at once. The sim applies commands on its next tick, up to about a second away at ×1.
+
+**Still open:**
+- the Act's score should grade labour as its own dimension (C5);
+- overtime is nearly always cheaper for a short overrun. That is real practice, as far as we know (unverified), but it makes the gangs call one-sided when the overrun is well inside the 2 h limit. A real reason to order gangs (fatigue, hour limits) needs a source before it goes in.
