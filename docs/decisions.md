@@ -731,3 +731,5 @@ Review: `docs/reports/pre-step-c-review.md`; step C plan revised in its §10.
 - **Calls go above the crane lanes** in the quay panel, not in a pop-up: the lanes show what each answer does, and the map stays visible beside them. A pill on the map shows waiting calls.
 - **Calls on in all three sandboxes**; the Acts get them with the night-shift Act (C4). Test runs stay without them, so their baselines are unchanged.
 
+## 2026-12-21: calls slow to ×1 by default (owner)
+- The default on a call is now **slow to ×1**, not pause (owner). Pause on big calls stays as an option on the "On a call: …" button. Supersedes the C3 default above.
