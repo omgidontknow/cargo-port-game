@@ -36,6 +36,8 @@ export function supervise(sim: Sim): void {
   if (sim.t < sim.nextSplitCheck) return;
   sim.nextSplitCheck = sim.t + CHECK_EVERY;
   if (sim.t - sim.lastSplitT < HOLD_OFF) return;
+  // A breakdown call open: the controller is deciding; no drift re-split meanwhile.
+  if (sim.cards.some((c) => c.status === 'open' && c.kind === 'breakdown')) return;
   const ends = cranePlans(sim).filter((p) => Number.isFinite(p.end)).map((p) => p.end).sort((a, b) => b - a);
   if (ends.length >= 2 && ends[0] - ends[1] > DRIFT) consider(sim, 'drift', null);
 }
