@@ -9,6 +9,8 @@ import { hhmm } from '../quay/supervisor';
 import { raiseLateBox } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane } from '../sim';
+import { charge, chargeOvertime, closeOvertime } from '../ledger';
+import { GANG_SHIFT_GBP, OVERTIME_HOUR_GBP, SHORT_SHIP_CLAIM_GBP } from '../../data/costs';
 
 /**
  * The planner's forecast and the cranes by finish, worked out again only when their inputs change (BACKLOG #51).
@@ -323,6 +325,7 @@ export class ShipPlanSystem {
     if (!this.cranes.some((c) => c !== cr && c.active)) return `${cr.name} is the last crane on the ship`;
     cr.active = false; cr.joinAt = -1;
     if (this.favour === cr.id) this.favour = -1;
+    closeOvertime(this, cr.id);
     this.log('ops', `Controller: ${cr.name} released, its gang stood down at ${hhmm(this.t)}`);
     return null;
   }
@@ -365,6 +368,7 @@ export class ShipPlanSystem {
     this.renumber(cr);
     if (this.lateBox?.wi === id) this.lateBox = null;
     this.kpi.shortShipped++;
+    charge(this, 'shortShip', SHORT_SHIP_CLAIM_GBP, `export box short-shipped, ${posLabel(call, call.bays[w.bay].pos)}`, w.crane);
     this.log('ops', `Controller: export box for ${posLabel(call, call.bays[w.bay].pos)} short-shipped (left behind)`);
   }
 
@@ -377,8 +381,14 @@ export class ShipPlanSystem {
       cr.stats.gang += DT; this.kpi.gang += DT;
       const sh = shiftIndex(this.t);
       // Overtime (C2): past the shift change its gang works on (paid as overtime) till then; then a new gang is booked.
-      if (cr.gangShift !== sh && this.t < cr.overtimeUntil) { cr.stats.overtime += DT; this.kpi.overtime += DT; }
-      else if (cr.gangShift !== sh) { cr.gangShift = sh; cr.stats.shifts++; this.kpi.gangShifts++; }
+      if (cr.gangShift !== sh && this.t < cr.overtimeUntil) {
+        cr.stats.overtime += DT; this.kpi.overtime += DT;
+        chargeOvertime(this, cr.id, (OVERTIME_HOUR_GBP * DT) / 3600, `${cr.name} gang, overtime from ${hhmm(this.t)}`);
+      } else if (cr.gangShift !== sh) {
+        cr.gangShift = sh; cr.stats.shifts++; this.kpi.gangShifts++;
+        closeOvertime(this, cr.id);
+        charge(this, 'gangShift', GANG_SHIFT_GBP, `${cr.name} gang, shift from ${hhmm(this.t)}`, cr.id);
+      }
       if (cr.seqIdx >= cr.seq.length && !(cr.program && !cr.yielding)) { cr.stats.gangIdle += DT; this.kpi.gangIdle += DT; }
     }
   }
