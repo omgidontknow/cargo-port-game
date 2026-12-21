@@ -23,7 +23,7 @@ import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { held, patchChildren, putText } from './dom';
 import { DEV_CASES, devCranes } from './devmenu';
 import { briefHtml, codexHtml, debriefHtml, type Pb } from './sheets';
-import { CALL_MODES, callsHtml, newCalls, type CallMode } from './calls';
+import { CALL_MODES, callReaction, callsHtml, newCalls, type CallMode } from './calls';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('world');
@@ -154,8 +154,9 @@ function onNewCalls(): boolean {
   if (sim.cards.length <= seenCards) return true;
   const fresh = newCalls(sim, seenCards);
   seenCards = sim.cards.length;
-  if (!fresh.length || callMode === 'off') return true;
-  if (callMode === 'pause' && fresh.some((c) => c.weighty)) game.paused = true;
+  const r = callReaction(callMode, fresh);
+  if (!r) return true;
+  if (r === 'pause') game.paused = true;
   else game.speed = 1;
   callAlert = fresh[fresh.length - 1].title;
   return false;

@@ -67,5 +67,11 @@ export function callsHtml(sim: Sim, mode: CallMode): string {
     ${open.map((c) => card(sim, c)).join('')}${recent}`;
 }
 
+/** What the game does for a batch of fresh calls under the player's setting: pause, slow to ×1, or nothing. */
+export function callReaction(mode: CallMode, fresh: Card[]): 'pause' | 'slow' | null {
+  if (!fresh.length || mode === 'off') return null;
+  return mode === 'pause' && fresh.some((c) => c.weighty) ? 'pause' : 'slow';
+}
+
 /** New calls since `seen` (by id), for pause-on-call. */
 export function newCalls(sim: Sim, seen: number): Card[] { return sim.cards.filter((c) => c.id >= seen && c.status === 'open'); }

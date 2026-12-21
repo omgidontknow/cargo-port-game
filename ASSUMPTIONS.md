@@ -281,6 +281,7 @@ Tag: REAL (a berth supervisor brings these decisions to the shift controller: re
 Real world: overtime limits and rates, and how far ahead a relief gang must be ordered, are set by local labour agreements (unverified for Coldharbour).
 Game: cards (C3 shows them); off until then. KPI `overtime` (gang seconds worked past a shift change).
 C2b (2026-12-21): slow yard (REAL concept: a bay's loads held up by the yard; SIMPLIFIED: raised from the forecast's yard feed, ≥10 min in all for one bay within 45 min; INVENTED threshold); crane with no tractors (#44; 5 min, INVENTED); late box (REAL: an export box not yet at the terminal, waited for or short-shipped; SIMPLIFIED: scripted, the hold is on the load job, not a modelled box at the gate; the box reaches its crane 5 min after it is in, INVENTED; short-shipping's cost is the line's claim, not yet priced); random breakdowns (SIMPLIFIED: a flat rate per hour of work, length uniform min–max; rate INVENTED per scenario); the ± under repair widens by 30% of the engineer's remaining guess (from the guess's own 70–130% range).
+C3 (2026-12-21): the calls are shown as cards; pausing the game on a call is a game convenience (INVENTED), not a real-world thing: the real supervisor's call doesn't stop the quay.
 Confidence: medium for the shape, low for the numbers
 Status: open
 
