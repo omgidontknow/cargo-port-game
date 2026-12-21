@@ -15,7 +15,7 @@ Measured over 3 sandboxes × 3 seeds, one ship each (`sb-three`, `sb-breakdown`,
 
 - The only real trade-off left is cost: gangs against overtime, for example. Cost is shown, but nothing scores it yet.
 
-**What it means:** today a call is "take the default, or lose time". By pillar P1 (00_AGENCY_AND_FUN §7: "is there a real choice?") that is not yet a decision. C4's night-shift Act would be built on top of that.
+**What it means:** today a call is "take the default, or lose time". By pillar P6 (00_AGENCY_AND_FUN §7 question 2: "is there more than one good answer?") that is not yet a decision. C4's night-shift Act would be built on top of that.
 
 **Since then (same day):** labour (gang-hours) is shown for each answer, so calls trade time against labour:
 - overtime: same finish, −6 to −22 gang-h;
