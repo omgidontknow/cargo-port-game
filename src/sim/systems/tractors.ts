@@ -469,7 +469,7 @@ export class TractorSystem {
   nextUnassigned(this: Sim, cr: Crane): WI | null {
     for (let i = cr.seqIdx; i < cr.seq.length; i++) {
       const w = this.wis[cr.seq[i]];
-      if (w.order >= 0 && w.tractor === -1 && w.status !== 'DONE') return w;
+      if (w.order >= 0 && w.tractor === -1 && w.status !== 'DONE') return this.lateBox?.wi === w.id ? null : w;
     }
     return null;
   }

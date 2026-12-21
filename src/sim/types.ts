@@ -73,6 +73,8 @@ export interface WI {
   from: string;
   to: string;
   tDone: number;
+  /** Left behind (step C late box): the slot sails empty. */
+  shortShipped?: boolean;
 }
 
 export interface VesselBay {

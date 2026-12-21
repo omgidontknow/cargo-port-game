@@ -14,6 +14,11 @@ export interface SplitPos {
   work: number;
   /** Index (into the cranes list) of the crane it must stay with (started, or too close to move), or -1. */
   lockedTo: number;
+  /**
+   * No crane can reach it while a broken crane blocks the rail (BACKLOG #41): it stays with its crane (lockedTo),
+   * which works it once the broken crane is repaired and moves. Its run isn't held to that crane's reach now.
+   */
+  afterRepair?: boolean;
 }
 
 /** A crane that can take work, in rail order (west to east). */
@@ -46,7 +51,7 @@ export function runCost(c: SplitCrane, ci: number, ps: SplitPos[]): number {
   for (const p of ps) {
     if (p.lockedTo >= 0 && p.lockedTo !== ci) return Infinity;
     if (p.pos < c.minPos) return Infinity;
-    if (p.lo < c.reachLo - 1e-6 || p.hi > c.reachHi + 1e-6) return Infinity;
+    if (!p.afterRepair && (p.lo < c.reachLo - 1e-6 || p.hi > c.reachHi + 1e-6)) return Infinity;
     const px = (p.lo + p.hi) / 2;
     t += gantrySeconds(Math.abs(px - x)) + p.work;
     x = px;

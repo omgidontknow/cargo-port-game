@@ -169,6 +169,8 @@ export interface Kpi {
   gangIdle: number;
   /** Gang shifts paid: a crane on the ship at any time in a shift needs a gang for that whole shift (REAL, domain §labour). */
   gangShifts: number;
+  /** Export boxes short-shipped (left behind; step C late box). */
+  shortShipped: number;
   /** Gang overtime worked (s; paid at OVERTIME_RATE). */
   overtime: number;
 }
@@ -213,6 +215,15 @@ export class Sim {
   cards: Card[] = [];
   cardKeys = new Set<string>();
   nextCardCheck = 0;
+  /** Since when each crane has had no tractors while they all queue for stopped cranes (-1: not now). */
+  starvedSince: number[] = [];
+  /** The late box (scenario lateBox): when it is due to be held, and the load held back until when. */
+  lateAt = -1;
+  lateBox: { wi: number; until: number } | null = null;
+  /** Random breakdowns' own stream (scenario randomBreaks), or null. */
+  rngBreaks: Rng | null = null;
+  /** Random breakdowns so far (for tests and the debrief). */
+  randomBreakCount = 0;
   /** Last re-split, and the next drift check (sim time). */
   lastSplitT = -Infinity;
   nextSplitCheck = 0;
@@ -236,7 +247,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0 };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0 };
   commandLog: { t: number; cmd: Command }[] = [];
   pendingCmds: Command[] = [];
   serial = 100000;
@@ -264,6 +275,7 @@ export class Sim {
     this.rng = Rng.create(seed);
     this.rngGen = this.rng.fork('gen');
     this.rngOps = this.rng.fork('ops');
+    if (scenario.randomBreaks) this.rngBreaks = Rng.create(`breaks|${seed}`);
     const nCranes = Math.max(1, scenario.cranes ?? 1);
     this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes });
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
@@ -311,6 +323,7 @@ export class Sim {
     this.pendingCmds = [];
     this.stintTick();
     this.vesselLifecycle();
+    this.lateBoxTick();
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.stepCrane(cr);
     this.gangTick();
@@ -641,6 +654,7 @@ export class Sim {
     this.refreshPlanTimes();
     if (active.length > 1 && this.supervisor) this.replan();
     this.lastSplitT = this.t; this.nextSplitCheck = this.t + CHECK_EVERY;
+    if (this.scenario.lateBox) this.lateAt = this.t + this.scenario.lateBox.after;
     const by = this.scenario.lastBoxBy;
     if (by) call.deadline = Math.ceil((this.t + by * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);

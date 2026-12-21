@@ -20,12 +20,24 @@ import { MIN_SAVING } from './supervisor';
 
 /** Allowance on every estimate for tractors bunching and small delays (INVENTED, A-036: 7% from the demo; tuned by the harness band). */
 export const ALLOWANCE = 0.15;
+/** A late export box: from the gate to its crane (s; INVENTED, A-046). */
+export const LATE_TRIP = 5 * 60;
 
 /**
  * FC13: how sure the forecast is, the ± shown with it: 25% of the time left, in 5 min steps, at least 10 min
  * (INVENTED, A-036: from the measured errors; an hour out ~±15 min, four hours out ~±60). The screen and the gate both use it.
  */
 export function spreadSecs(now: number, t: number): number { return Math.max(600, Math.round((0.25 * (t - now)) / 300) * 300); }
+
+/**
+ * FC12 (step C): the ± for a time, widened while a crane is under repair by the engineer's own uncertainty (the guess
+ * is 70–130% of the truth: ±30% of the repair time still to come, at its largest crane).
+ */
+export function spreadNow(sim: Sim, t: number): number {
+  let soft = 0;
+  for (const c of sim.cranes) if (c.downUntil >= 0 && sim.t < c.downUntil) soft = Math.max(soft, 0.3 * Math.max(0, c.downGuess - sim.t));
+  return spreadSecs(sim.t, t) + Math.round(soft / 300) * 300;
+}
 
 /** One bay position on a crane's lane: when the planner expects it to start (gantry included) and finish. */
 export interface Chip { pos: number; label: string; start: number; end: number; moves: number }
@@ -129,6 +141,13 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
   const use = useResplit(joining, gain, !!memo?.used);
   antMemo.set(sim, { groups: pick.groups, used: use });
   return use ? altPlans : plans;
+}
+
+/** The lanes as they stand without one job (a short-shipped load: the card's preview). */
+export function cranePlansWithout(sim: Sim, wi: number): CranePlan[] {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return cranePlans(sim);
+  return simulate(sim, sim.cranes.map((cr) => remaining(sim, cr).filter((id) => id !== wi)));
 }
 
 /**
@@ -268,7 +287,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     sim.cranes.forEach((_, k) => {
       const it = items[k][idx[k]];
       if (!working[k] || frac[k] !== 0 || it.ready !== -Infinity) return;
-      it.ready = feedReady(it, t) + it.floor / 2;
+      // The late box (step C): not before it is gated in and driven to the crane (LATE_TRIP, INVENTED).
+      it.ready = Math.max(feedReady(it, t), sim.lateBox?.wi === it.id ? sim.lateBox.until + LATE_TRIP : -Infinity) + it.floor / 2;
       if (it.short && !plans[k].short) plans[k].short = { at: t, pos: it.pos, load: it.load! };
     });
     const nw = fixed ? sim.cranes.filter((c, k) => idx[k] < items[k].length && (c.active || plans[k].avail <= t + 1e-9)).length : working.filter(Boolean).length;
@@ -404,7 +424,12 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
   const positions: SplitPos[] = [...work.entries()].map(([pos, e]) => {
     const r = posRange(call, pos);
     const owner = cranes[e.owner];
-    return { pos, lo: r.lo, hi: r.hi, work: e.secs, lockedTo: sim.movable(owner, pos) ? -1 : e.owner };
+    const p: SplitPos = { pos, lo: r.lo, hi: r.hi, work: e.secs, lockedTo: sim.movable(owner, pos) ? -1 : e.owner };
+    // BACKLOG #41: a position no crane can reach while a broken crane blocks the rail stays with its crane (worked
+    // after the repair), so the rest of the ship can still be re-split round the broken crane.
+    const reach = (s: SplitCrane) => p.lo >= s.reachLo - 1e-6 && p.hi <= s.reachHi + 1e-6 && pos >= s.minPos;
+    if (!specs.some(reach)) { p.lockedTo = e.owner; p.afterRepair = true; }
+    return p;
   });
   return { cranes, specs, positions };
 }
