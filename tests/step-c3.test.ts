@@ -7,6 +7,8 @@ import { createSim, Sim } from '../src/sim/sim';
 import { SCENARIOS, scenarioById } from '../src/sim/scenarios';
 import { callReaction, callsHtml, newCalls } from '../src/view/calls';
 import type { Card } from '../src/sim/quay/cards';
+import { labourAhead, labourPaid, OVERTIME_RATE, SHIFT_HOURS } from '../src/sim/quay/labour';
+import { nextShiftChange } from '../src/data/shifts';
 
 function untilCard(s: Sim, max = 4 * 3600): Card {
   while (!s.cards.some((c) => c.status === 'open') && s.t < max) s.step();
@@ -61,5 +63,58 @@ describe('C3 calls panel', () => {
     expect(newCalls(s, s.cards.length)).toEqual([]);
     s.dispatch({ type: 'ANSWER_CARD', id: c.id, option: 'keep' }); s.step();
     expect(newCalls(s, 0).some((x) => x.id === c.id)).toBe(false);
+  });
+});
+
+describe('Labour trade-off (gang-hours)', () => {
+  const working = (s: Sim) => s.calls[s.activeCall]?.status === 'working';
+
+  it('labourPaid counts whole shifts plus overtime at its rate', () => {
+    const s = createSim(scenarioById('sb-three'), 1);
+    s.kpi.gangShifts = 3; s.kpi.overtime = 3600;
+    expect(labourPaid(s.kpi)).toBeCloseTo(3 * SHIFT_HOURS + OVERTIME_RATE);
+  });
+
+  it('labourAhead: a gang per shift change worked past, or overtime up to its limit (must fail if overtime is priced as a gang)', () => {
+    const s = createSim(scenarioById('sb-three'), 1);
+    while (!working(s)) s.run(60);
+    const cr = s.cranes.find((c) => c.active)!;
+    const S = nextShiftChange(s.t);
+    const at = (end: number) => [{ crane: cr.id, end, avail: s.t }];
+    const ot = { overtime: { cranes: [cr.id], until: S + 2 * 3600 } };
+    expect(labourAhead(s, at(S - 600))).toBe(0);
+    expect(labourAhead(s, at(S + 40 * 60))).toBe(SHIFT_HOURS);
+    expect(labourAhead(s, at(S + 40 * 60), ot)).toBeCloseTo((40 / 60) * OVERTIME_RATE);
+    expect(labourAhead(s, at(S + 3 * 3600), ot)).toBeCloseTo(2 * OVERTIME_RATE + SHIFT_HOURS);
+    // The ±: a crane just before the change is "+1 gang" if it slips 20 min.
+    expect(labourAhead(s, at(S - 600), {}, 20 * 60)).toBe(SHIFT_HOURS);
+  });
+
+  it('the shift-change call: overtime and order finish together but pay differently, and the preview is what gets paid', () => {
+    const play = (answer: string | null) => {
+      const s = createSim(scenarioById('sb-three'), 1);
+      let c: Card | undefined;
+      while (!(c = s.cards.find((x) => x.kind === 'gangShift' && x.status === 'open')) && s.t < 10 * 3600) s.step();
+      expect(c).toBeTruthy();
+      const before = labourPaid(s.kpi);
+      const pick = c!.options.find((o) => o.id === (answer ?? c!.def))!;
+      if (answer) { s.dispatch({ type: 'ANSWER_CARD', id: c!.id, option: answer }); s.step(); }
+      while (s.calls[s.activeCall]?.status === 'working' && s.t < 14 * 3600) s.run(60);
+      return { c: c!, pick, paid: labourPaid(s.kpi) - before };
+    };
+    const order = play('order'), over = play('overtime');
+    expect(order.pick.finish).toBe(over.pick.finish);
+    expect(over.pick.labour!).toBeLessThan(order.pick.labour! - 4);
+    // Honest: what is paid after the call matches its preview within one gang-shift.
+    for (const r of [order, over]) expect(Math.abs(r.paid - r.pick.labour!)).toBeLessThanOrEqual(SHIFT_HOURS);
+    expect(over.paid).toBeLessThan(order.paid);
+  });
+
+  it('the card shows the default\'s gang-hours and the others against it', () => {
+    const s = createSim(scenarioById('sb-three'), 1);
+    while (!s.cards.some((x) => x.kind === 'gangShift' && x.status === 'open') && s.t < 10 * 3600) s.step();
+    const h = callsHtml(s, 'slow');
+    expect(h).toMatch(/\d+ gang-h<\/span> to pay|\d+ gang-h to pay/);
+    expect(h).toMatch(/−\d+ gang-h/);
   });
 });

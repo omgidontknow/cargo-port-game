@@ -28,18 +28,37 @@ function delta(f: number, base: number): string {
   return d === 0 ? 'same' : `${d > 0 ? '+' : '−'}${Math.abs(d)} min`;
 }
 
-function option(c: Card, o: CardOption, base: number | null): string {
+/** Gang-hours, signed ("+8 gang-h", "−21 gang-h", "same"). */
+function hours(h: number, signed: boolean): string {
+  const r = Math.round(h);
+  if (!signed) return `${r} gang-h`;
+  return r === 0 ? 'same' : `${r > 0 ? '+' : '−'}${Math.abs(r)} gang-h`;
+}
+
+/** The labour line: the default's gang-hours still to pay; any other answer against it (and its worst case in the ±). */
+function labourLine(c: Card, o: CardOption, def: CardOption | undefined): string {
+  if (o.labour === null) return '';
+  const isDef = o.id === c.def || !def || def.labour === null;
+  const base = isDef ? 0 : def!.labour!;
+  const d = o.labour - base;
+  const cls = isDef ? '' : d < -0.5 ? 'ok' : d > 0.5 ? 'bad' : 'dim';
+  const main = isDef ? `${term('GangHour', 'labour')} ${hours(o.labour, false)} to pay` : `${term('GangHour', 'labour')} <b class="${cls}">${hours(d, true)}</b>`;
+  const hi = o.labourHi !== undefined && Math.round(o.labourHi - base) !== Math.round(d) ? ` <span class="dim">(up to ${hours(o.labourHi - base, !isDef)} if it runs late)</span>` : '';
+  return `<span class="pl">${main}${hi}</span>`;
+}
+
+function option(c: Card, o: CardOption, def: CardOption | undefined): string {
+  const base = def?.finish ?? null;
   const fin = o.finish === null ? '<span class="pv dim">effect not forecast</span>'
     : `<span class="pv">ship ~${hhmm(o.finish)}${base !== null && o.id !== c.def ? ` <b class="${o.finish < base - 59 ? 'ok' : o.finish > base + 59 ? 'bad' : 'dim'}">${delta(o.finish, base)}</b>` : ''}</span>`;
   return `<button class="copt${o.id === c.def ? ' def' : ''}" data-action="quay.answer:${c.id}/${o.id}">
     <span class="ol">${o.label}${o.id === c.def ? ' <span class="dt">default</span>' : ''}</span>
-    <span class="od">${o.detail}</span>${fin}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
+    <span class="od">${o.detail}</span>${fin}${labourLine(c, o, def)}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
 }
 
 function card(sim: Sim, c: Card): string {
   const call = sim.calls[sim.activeCall];
   const def = c.options.find((o) => o.id === c.def);
-  const base = def?.finish ?? null;
   const left = Math.max(0, c.expires - sim.t);
   const tint = CRANE_TINT[c.crane % CRANE_TINT.length];
   const where = c.pos >= 0 && call ? `<button class="small pin" data-action="quay.selectBay:${c.pos}" title="Show the bay on the lanes and the map">${posLabel(call, c.pos)}</button>` : '';
@@ -47,7 +66,7 @@ function card(sim: Sim, c: Card): string {
   return `<div class="call${c.weighty ? ' big' : ''}" style="--c:${tint}" data-card="${c.id}">
     <div class="ch"><span class="ck">${t ? term(t, KIND[c.kind]) : KIND[c.kind]}</span><b>${c.title}</b>${where}<span class="cx">${hhmm(c.t)}</span></div>
     <div class="ct">${c.text}</div>
-    <div class="opts">${c.options.map((o) => option(c, o, base)).join('')}</div>
+    <div class="opts">${c.options.map((o) => option(c, o, def)).join('')}</div>
     <div class="cf dim">No answer in ${Math.ceil(left / 60)} min: ${def?.label.toLowerCase() ?? c.def}.</div></div>`;
 }
 

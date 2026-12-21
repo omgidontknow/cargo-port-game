@@ -440,6 +440,13 @@ export function bestSplit(sim: Sim): { cranes: Crane[]; result: SplitResult } {
   return { cranes, result: waitAwareSplit(sim, sim.cranes.map((cr) => remaining(sim, cr)), cranes, specs, positions) };
 }
 
+/** Each crane's plan under the best split now (a card's re-split preview, for its gang-hours as well as its finish). */
+export function bestSplitPlans(sim: Sim): CranePlan[] {
+  const { cranes, result } = bestSplit(sim);
+  if (!Number.isFinite(result.finish)) return [];
+  return simulate(sim, splitLists(sim, sim.cranes.map((cr) => remaining(sim, cr)), cranes, result.groups));
+}
+
 /** Each crane's instructions if `groups` were given out now, ordered as Sim.applySplit orders them. */
 function splitLists(sim: Sim, cur: number[][], cranes: Crane[], groups: number[][]): number[][] {
   const call = sim.calls[sim.activeCall];
