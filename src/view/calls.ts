@@ -12,8 +12,8 @@ import { CRANE_TINT } from './cranes';
 /** What happens when a call comes in: pause on the weighty ones and slow to ×1 for the rest, slow for all, or nothing. */
 export type CallMode = 'pause' | 'slow' | 'off';
 export const CALL_MODES: { id: CallMode; label: string }[] = [
-  { id: 'pause', label: 'pause on big calls, ×1 on others' },
   { id: 'slow', label: 'slow to ×1' },
+  { id: 'pause', label: 'pause on big calls, ×1 on others' },
   { id: 'off', label: 'keep going' },
 ];
 

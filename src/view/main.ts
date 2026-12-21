@@ -132,7 +132,7 @@ function sendChecked(c: Parameters<typeof send>[0]): void {
 }
 // ---- the supervisor's calls (step C, C3): answer a card; what the game does when one comes in (the player's setting).
 const CALL_MODE_KEY = 'so.callMode';
-let callMode: CallMode = (() => { try { const v = localStorage.getItem(CALL_MODE_KEY); return CALL_MODES.some((m) => m.id === v) ? v as CallMode : 'pause'; } catch { return 'pause'; } })();
+let callMode: CallMode = (() => { try { const v = localStorage.getItem(CALL_MODE_KEY); return CALL_MODES.some((m) => m.id === v) ? v as CallMode : 'slow'; } catch { return 'slow'; } })();
 let seenCards = 0;
 actions.on('quay.answer', (a) => {
   const [id, option] = (a.s ?? '').split('/');
