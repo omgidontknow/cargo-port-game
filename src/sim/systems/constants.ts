@@ -53,3 +53,8 @@ export function distribute(total: number, parts: number): number[] {
   const out = Array.from({ length: parts }, (_, i) => Math.floor(total / parts) + (i < total % parts ? 1 : 0));
   return out;
 }
+
+/** The lashers find damaged gear at a bay due at least this far ahead (INVENTED, A-052): before tractors are sent. */
+export const LASH_MIN_AHEAD = 10 * 60;
+/** Tractors are sent for a held bay this long before the hold lifts (INVENTED). */
+export const LASH_LEAD = 3 * 60;

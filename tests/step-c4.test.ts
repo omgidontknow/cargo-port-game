@@ -169,14 +169,15 @@ describe('Act I · 4 first split (small feeder)', () => {
     expect(sc.cranes).toBe(2);
     expect(sc.playerSplit).toBe(true);
   });
-  it('a good split makes the window and a poor one does not (seeds 1-3)', () => {
+  it('a good split, with the lashing hold answered well, makes the window; a poor one does not (seeds 1-3)', () => {
     for (const seed of [1, 2, 3]) {
       const fin = (k: number) => {
         const s = createSim(sc, seed);
         while (s.workFrom < 0) s.step();
         const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
         s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, k), pos.slice(k)] }); s.step();
-        while (!s.stintEnded && s.t < 6 * 3600) s.step();
+        // The lashing hold answered well (its bay worked last); every other call left to lapse.
+        while (!s.stintEnded && s.t < 6 * 3600) { s.step(); for (const c of s.cards) if (c.status === 'open' && c.kind === 'lashHold') s.dispatch({ type: 'ANSWER_CARD', id: c.id, option: c.options.some((o) => o.id === 'later') ? 'later' : c.def }); }
         return stintReport(s)!.penalties.find((p) => p.what.startsWith('Last box'))?.points ?? 0;
       };
       expect(fin(3)).toBe(0);
@@ -214,3 +215,53 @@ describe('Restow via the quay (QUAY_EVENTS_PLAN §1)', () => {
   });
 });
 
+
+describe('Lashing hold (QUAY_EVENTS_PLAN §1, Act I · 4)', () => {
+  const sc = scenarioById('quay-feeder');
+  const run = (k: number, answer: string, seed = 1) => {
+    const s = createSim(sc, seed);
+    while (s.workFrom < 0) s.step();
+    const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
+    s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, k), pos.slice(k)] }); s.step();
+    let card: ReturnType<typeof s.cards.find>;
+    let heldOk = true;
+    while (!s.stintEnded && s.t < 6 * 3600) {
+      s.step();
+      // Nobody works the held bay: no instruction there goes active while the hold is on.
+      const h = s.lashHold;
+      if (h && h.found >= 0 && !h.lifted && s.wis.some((w) => w.status === 'ACTIVE' && s.calls[w.call].bays[w.bay].pos === h.pos)) heldOk = false;
+      for (const c of s.cards) if (c.status === 'open') {
+        if (c.kind === 'lashHold') card = c;
+        s.dispatch({ type: 'ANSWER_CARD', id: c.id, option: c.kind === 'lashHold' && c.options.some((o) => o.id === answer) ? answer : c.def });
+      }
+    }
+    return { s, card: card!, heldOk };
+  };
+  it('found ahead of a bay nothing has been sent for, held, then lifted; the call offers wait / later / give', () => {
+    const { s, card, heldOk } = run(2, 'wait');
+    const h = s.lashHold!;
+    expect(h.found).toBeGreaterThan(0);
+    expect(h.lifted).toBe(true);
+    expect(heldOk).toBe(true);
+    expect(card.options.map((o) => o.id)).toEqual(['wait', 'later', 'give']);
+    expect(h.waited).toBeGreaterThan(60);
+    expect(stintReport(s)!.lines.some((l) => l.label === 'Lashing hold')).toBe(true);
+  });
+  it('working the bay last while the gear is swapped beats waiting for it (k=2, seeds 1-2)', () => {
+    for (const seed of [1, 2]) {
+      const wait = run(2, 'wait', seed).s, later = run(2, 'later', seed).s;
+      expect(later.lashHold!.waited).toBeLessThan(wait.lashHold!.waited);
+      expect(later.t).toBeLessThan(wait.t - 3 * 60);
+    }
+  });
+  it('the forecast shows the hold as a band on the waiting crane', () => {
+    const s = createSim(sc, 1);
+    while (s.workFrom < 0) s.step();
+    const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
+    s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, 2), pos.slice(2)] }); s.step();
+    while (!(s.lashHold && s.lashHold.found >= 0)) s.step();
+    const p = s.forecastNow().find((x) => x.chips.some((c) => c.pos === s.lashHold!.pos))!;
+    expect(p.holds?.length).toBe(1);
+    expect(p.holds![0].end).toBeCloseTo(s.lashHold!.guess, 0);
+  });
+});

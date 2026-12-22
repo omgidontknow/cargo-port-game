@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Lashing hold in Act I · 4: the lashers find damaged gear on a bay due soon and hold it about 35 min (their guess ±30%). A call lets you wait, work it last, or give it to the other crane, with each answer's finish time. The lanes show a "held: lashing" band, the ship a dashed amber outline, and the debrief a line.
 - Restows in Act I · 5: the lashers find two boxes for a later port on top of a bay, not on the bay list. They come off to the quay and go back on (4 extra moves), shown on the map. A call lets you shift them now, work the bay last, or give it to the neighbouring crane. The debrief lists the restows, billed to the line.
 - New Act I · 4, Quay controller: first split. The MV Wren is a small feeder with two cranes and under an hour of work, so you plan the split and see it play out quickly. The night shift is now Act I · 5.
 - Selected bays stand out: a thick white frame with a glow, while the other bays dim (crane lanes and split planner).

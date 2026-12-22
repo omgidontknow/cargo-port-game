@@ -97,6 +97,11 @@ export interface Scenario {
    */
   restow?: { pos: number; boxes: number };
   /**
+   * Lashing hold (QUAY_EVENTS_PLAN §1): `after` seconds into the work, the lashers find damaged gear at the next bay
+   * due to be worked (at least LASH_MIN_AHEAD away) and hold it `minutes` from then.
+   */
+  lashHold?: { after: number; minutes: number };
+  /**
    * Random breakdowns (step C, seeded): each working crane breaks down at this rate per hour of work, for min–max
    * minutes (truth; the engineer guesses ±30%). Their own RNG stream, so nothing else in the run changes.
    */
@@ -245,7 +250,7 @@ export const SCENARIOS: Scenario[] = [
     transhipLoop: false, instantLandside: false, backgroundImports: 10,
     landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder500', shipName: 'MV Wren',
     cranes: 2, tractorMode: 'pooled', holdShare: [0.9, 0.2],
-    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lastBoxBy: LASTBOX_FEEDER,
+    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lashHold: { after: 25 * 60, minutes: 35 }, lastBoxBy: LASTBOX_FEEDER,
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 4 * 3600, speed: 10, endsWithShip: true, labourBudget: 16,
       brief: [
@@ -253,7 +258,7 @@ export const SCENARIOS: Scenario[] = [
         'Your job: plan the crane split, meaning which crane works which bays, and in what order. Drag each bay onto a crane\'s lane. While you drag, the lanes show what that plan does to her last box.',
         'Look at the bays, not just the box counts: boxes in the hold, under a hatch cover, take longer than boxes on deck. Her west end is heavier in the hold.',
         'The clock waits while you plan; sending the split starts the gangs. Then watch it play out: the lanes show each crane\'s forecast against what really happens.',
-        'The supervisor may call you about a late export box. You can still drag bays that haven\'t started on the lanes.',
+        'The supervisor may call you about a late export box, or a bay the lashers have to hold. You can still drag bays that haven\'t started on the lanes.',
         'Graded on finishing inside her berth window, service (no boxes left behind) and calls answered. Two gangs are paid the shift either way, so labour is not the test tonight.',
       ],
     },

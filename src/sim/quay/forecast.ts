@@ -50,6 +50,8 @@ export interface CranePlan {
   avail: number;
   /** Times it waits for a neighbour to clear the rail (cranes keep CRANE_GAP apart), and who it waits for. */
   waits: { start: number; end: number; by: number }[];
+  /** Times it stands by at a bay the lashers hold (QUAY_EVENTS_PLAN §1), to their guess. */
+  holds?: { start: number; end: number; pos: number }[];
   /** Times its loads wait on the yard feed (FC4), and which zone they come from. */
   feed: { start: number; end: number; zone: number }[];
   /**
@@ -268,6 +270,11 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     return chip;
   };
   let t = sim.t;
+  const lh = sim.lashHold;
+  const holdPos = lh && lh.found >= 0 && !lh.lifted ? lh.pos : -1;
+  // The lashers' guess, or (past it, the gear not yet replaced) a few minutes more at a time.
+  const holdEnd = holdPos < 0 ? -Infinity : Math.max(lh!.guess, sim.t + 5 * 60 * (lh!.guess > sim.t ? 0 : 1));
+  const held = sim.cranes.map(() => false);
   for (let guard = 0; guard < 20000; guard++) {
     const view: RailCrane[] = sim.cranes.map((cr, k) => {
       const it = items[k][idx[k]];
@@ -287,6 +294,13 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
         if (o.move.kind !== 'aside' && items[k][idx[k]]) startOf(k, t); // the chip starts with the gantry to it
       } else if (!o.move && move[k]) move[k] = null; // a move aside withdrawn (RR6): it stops
       working[k] = o.state === 'working' && !move[k] && idx[k] < items[k].length;
+      // A bay the lashers hold: the crane stands by there till their guess (it can't know the truth).
+      if (working[k] && frac[k] === 0 && holdEnd > t + 1e-9 && items[k][idx[k]].pos === holdPos) {
+        working[k] = false; held[k] = true;
+        const hs = (plans[k].holds ??= []);
+        const last = hs[hs.length - 1];
+        if (last && last.pos === holdPos && last.end >= t - 1e-6) last.end = holdEnd; else hs.push({ start: t, end: holdEnd, pos: holdPos });
+      } else held[k] = false;
       const r = o.reason;
       const waits = !!r && r.k !== 'aside' && r.k !== 'impossible' && !move[k];
       if (waits && waitFrom[k] < 0) { waitFrom[k] = t; waitBy[k] = r.by; }
@@ -313,6 +327,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);
       if (move[k]) dt = Math.min(dt, Math.abs(move[k]!.to - x[k]) / move[k]!.v);
       if (working[k]) { const it = items[k][idx[k]]; dt = Math.min(dt, frac[k] < 1 ? (1 - frac[k]) * dur(it, k) : it.ready - t); }
+      if (held[k]) dt = Math.min(dt, holdEnd - t);
     });
     if (!Number.isFinite(dt)) break;
     sim.cranes.forEach((_, k) => {

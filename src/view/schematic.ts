@@ -151,6 +151,15 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
       if (s >= 3) { g.fillStyle = '#c9d2d8'; g.font = c.f(2.2); tx(String(bay.bayNo).padStart(2, '0'), Qy({ x: bx, y: 0 }).x - 1.3, cy - hb - 1); }
     }
     g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, T ? -39 : cy - hb - 4, true); // turned: beyond the boom tips
+    const lh = sim.lashHold;
+    if (lh && lh.found >= 0 && !lh.lifted) {
+      const bs = call.bays.filter((b) => b.pos === lh.pos);
+      if (bs.length) {
+        const lo = Math.min(...bs.map((b) => call.x + b.dx - (b.size === 20 ? 3.25 : 6.3))), hi = Math.max(...bs.map((b) => call.x + b.dx + (b.size === 20 ? 3.25 : 6.3)));
+        g.strokeStyle = '#f2b134'; g.lineWidth = 0.6; g.setLineDash([1.5, 1]);
+        g.strokeRect(...rectVia(Qy, lo - 0.6, cy - hb + 0.4, hi + 0.6, cy + hb - 0.4)); g.setLineDash([]);
+      }
+    }
     const rs = sim.restow;
     if (rs && rs.apron.length) {
       const top = sim.containers.get(rs.apron[rs.apron.length - 1]), hbx = boxHalf(top);

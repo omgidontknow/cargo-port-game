@@ -37,6 +37,8 @@ export class CraneSystem {
       if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
       this.restowCheck(cr);
       const wi = this.wis[cr.seq[cr.seqIdx]];
+      // The lashing hold: nobody works the bay till the gear is replaced. The crane stands by (its gang paid).
+      if (this.lashHeld(wi)) { cr.waitReason = 'held: lashing gear'; this.lashHold!.waited += DT; this.kpi.craneWaitLash += DT; return; }
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
       cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;

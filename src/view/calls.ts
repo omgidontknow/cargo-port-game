@@ -18,9 +18,9 @@ export const CALL_MODES: { id: CallMode; label: string }[] = [
 ];
 
 const KIND: Record<Card['kind'], string> = {
-  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow',
+  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow', lashHold: 'Lashing',
 };
-const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip' };
+const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip', restow: 'Restow', lashHold: 'Lashing' };
 
 /** Minutes, signed, from a base time ("−12 min", "+5 min", "same"). */
 function delta(f: number, base: number): string {

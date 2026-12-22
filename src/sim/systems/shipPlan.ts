@@ -4,12 +4,13 @@ import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
 import { bayPos, baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
-import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
+import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX, LASH_MIN_AHEAD } from './constants';
 
 /** How far ahead of a bay's planned start the lashers find a restow (INVENTED, A-051). */
 export const RESTOW_AHEAD = 40 * 60;
+
 import { hhmm } from '../quay/supervisor';
-import { raiseLateBox, raiseRestow } from '../quay/cards';
+import { raiseLashHold, raiseLateBox, raiseRestow } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane } from '../sim';
 import { charge, chargeOvertime, closeOvertime } from '../ledger';
@@ -392,6 +393,60 @@ export class ShipPlanSystem {
       const chip = p.chips.find((c) => c.pos === rs.pos);
       if (chip && chip.start - this.t <= RESTOW_AHEAD) { this.restowCheck(this.cranes[p.crane], true); return; }
     }
+  }
+
+  /**
+   * The lashing hold (QUAY_EVENTS_PLAN §1): about LASH_AHEAD before its bay's planned start, the lashers find damaged
+   * gear; the bay can't be worked until it is replaced (truth: lashHold.minutes from then; the lashers' guess ±30%).
+   */
+  lashTick(this: Sim): void {
+    const call = this.calls[this.activeCall];
+    if (!call || call.status !== 'working') return;
+    if (this.lashAt >= 0 && this.t >= this.lashAt && !this.lashHold) {
+      this.lashAt = -1;
+      this.lashHold = { pos: -1, minutes: this.scenario.lashHold!.minutes, found: -1, until: -1, guess: -1, waited: 0, lifted: false };
+    }
+    const h = this.lashHold;
+    if (!h || h.lifted) return;
+    if (h.found >= 0) {
+      if (this.t >= h.until) {
+        h.lifted = true;
+        this.log('vessel', `Lashing gear at ${posLabel(call, h.pos)} replaced: the bay can be worked`);
+        this.radio.announce('Lashing gang', `Bay ${posLabel(call, h.pos)}: new gear's in, all lashed and checked. She's yours.`, 'good', null);
+      }
+      return;
+    }
+    if (this.t >= this.lashNext) {
+      this.lashNext = this.t + 60;
+      let best = null as { cr: Crane; pos: number; start: number } | null;
+      // On the crane forecast to finish last (the one the ship waits for), its next bay far enough ahead.
+      for (const p of [...this.forecastNow()].sort((x, y) => y.end - x.end)) {
+        const cr = this.cranes[p.crane];
+        const untouched = (pos: number) => this.wis.every((w) => w.call !== call.id || call.bays[w.bay].pos !== pos || (w.status === 'PLANNED' && w.tractor === -1));
+        // Not the late box's bay: one call per bay.
+        const latePos = this.lateBox ? call.bays[this.wis[this.lateBox.wi].bay].pos : -1;
+        const chip = p.chips.find((c) => c.start >= this.t + LASH_MIN_AHEAD && c.pos !== latePos && untouched(c.pos));
+        if (chip) { best = { cr, pos: chip.pos, start: chip.start }; break; }
+      }
+      if (best) {
+        const cr = best.cr;
+        h.pos = best.pos;
+        h.found = this.t;
+        h.until = this.t + h.minutes * 60;
+        h.guess = this.t + h.minutes * 60 * (0.7 + 0.6 * this.rngOps.next());
+        const g = Math.max(5, Math.round((h.guess - this.t) / 300) * 5);
+        this.log('vessel', `Lashers at ${posLabel(call, h.pos)}: damaged lashing gear, bay held about ${g} min while it is replaced`);
+        this.radio.announce('Lashing gang', `Bay ${posLabel(call, h.pos)}: a twistlock's sheared and two bars are bent. Nobody works that bay till we've swapped them: about ${g} minutes.`, 'warn', cr);
+        if (this.cardsOn) raiseLashHold(this, cr, h.pos, g);
+        return;
+      }
+    }
+  }
+
+  /** Is this instruction's position held by the lashers right now? */
+  lashHeld(this: Sim, w: WI): boolean {
+    const h = this.lashHold;
+    return !!h && h.found >= 0 && !h.lifted && this.calls[w.call].bays[w.bay].pos === h.pos;
   }
 
   lateBoxTick(this: Sim): void {
