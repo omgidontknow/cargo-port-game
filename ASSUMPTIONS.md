@@ -290,6 +290,16 @@ Tuned from measured runs (seeds 1–6, three bot policies):
 - with every call left to the supervisor, the ship is late by 0–24 min on 4 of 6 nights and pays 48 gang-h;
 - answering well can save gang-hours or minutes, but a greedy "fastest finish" policy was 29 min late on one night with random breakdowns.
 
+Added 2026-12-22 (owner):
+- the controller plans the crane split. REAL: the crane split (crane work schedule) is planned before the ship arrives and changed during the work. SIMPLIFIED: the controller does both; the vessel planner's office is not modelled;
+- the bay list arrives with the ship, and work can start 25 min after arrival. That's the sim's 15 min approach plus 10 min unlashing;
+- the supervisor reports breakdowns and repairs but moves no bays;
+- night trucks through an automatic gate at 8 an hour (INVENTED rate).
+
+Re-measured with two bot players (seeds 1–4):
+- "lazy" sends the even two-crane split and never changes it: late on 3 of 4 nights, 48 gang-h;
+- "active" picks the best split by forecast and moves a bay when that saves 5 min: on time on 3 of 4 nights, 27–37 gang-h.
+
 Real world: real berth windows and labour budgets come from the line's contract and the terminal's planning; these figures are not from a real terminal.
 
 Game: Act I · 4, scored in `stint.ts` (quayReport).

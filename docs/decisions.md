@@ -814,3 +814,22 @@ Money (£) is shown in the numbers, not graded on its own. It would double-count
 ## 2026-12-22: locked-in bays look locked
 The owner tried to put bay 14 ahead of 25-27 and couldn't tell why it wouldn't go. 25-27 was locked in: its boxes were already on the way (tractors dispatched), so it stays first. That has always been the rule (a bay with any job given out can't move). Only the look changes: locked bays are solid with a padlock, and their tooltip says why. Owner: "started" was the wrong word for it, since the crane hadn't touched it yet. The wording is now "its boxes are already on the way".
 
+## 2026-12-22: in the Act the controller plans the split, and the port runs around it
+Owner, playing Act I · 4:
+- "I don't think the supervisor should be setting the splits in the controller scenario at all. There's hardly anything to do as it is."
+- "Starting split: player must plan the split."
+- "Acts should be part of a complete port; gate etc missing."
+
+**What changed** (new scenario flag `playerSplit`, Act I · 4 only; the sandboxes keep the supervisor):
+- **The bay list arrives as she approaches.** Work can't start until you send a split (`PLAN_SPLIT`, every bay to exactly one crane it can reach).
+- **The clock waits while you plan.** After the brief the game stays paused, and sending the split starts it.
+- **If you don't send a split,** the gangs stand by from 00:25, paid, and the supervisor chases you on the radio. The berth window doesn't move.
+- **The supervisor reports but never moves bays.** It reports breakdowns, repairs and STS3's gang coming on, and warns when STS3 has no bays.
+- **Breakdowns don't raise a call any more:** the answer is on the lanes. "Hand back" is gone in the Act.
+- **The planning panel** shows the ship west to east, one cell per bay in its crane's colour. Tap a bay, then a crane; the panel moves on to the next bay with no crane. It shows the planner's own forecast for the draft (`draftPlans`: last box ±, window, gang-hours) and each crane's finish.
+- **Night trucks** come through an automatic gate at 8 an hour, so the reach stackers serve the gate and the ship.
+
+**Why:** it's the controller's main decision (pillars P3: the plan is the player's). The bot players show it matters, with a ~35 min and ~15 gang-h spread between a lazy split and a good one.
+
+**Realism:** the split is normally planned before arrival by the vessel planner and changed by the controller during the work. Here the controller does both (A-049).
+

@@ -24,8 +24,9 @@ Measured over 3 sandboxes × 3 seeds, one ship each (`sb-three`, `sb-breakdown`,
 Breakdowns and slow yard still mostly tie.
 
 ## Try: Act I · 4, Quay controller: night shift (about 15–20 min, phone or desktop)
-Menu → Act I · 4. Read the brief, then play at ×30, or ×300 between calls. A call slows the game to ×1.
-1. **About 01:38, STS1 breaks down.** Try "Call STS3": its gang is already booked for this shift, so it costs nothing extra unless she runs past 04:00.
+Menu → Act I · 4. Read the brief, then:
+0. **Plan the crane split.** The clock waits. Tap a bay, then a crane, and watch the forecast. Think about STS3: its gang comes on at 02:25 and is paid with or without bays. Send the split, then play at ×30 (×300 between calls). A call slows the game to ×1.
+1. **About 01:38, STS1 breaks down.** No call any more: the supervisor reports it, and its bays wait unless you move them on the lanes, or call STS3 early.
 2. **About 02:05, a late export box.** Wait for it, short-ship it, or work its bay last.
 3. **About 02:30, gangs past 04:00.** Order gangs (safe, 8 h each), overtime (cheaper, risky), or give a bay away.
 4. **Any time:** drag bays between cranes on the lanes, Feed first, and call or release STS3.
