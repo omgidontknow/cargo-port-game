@@ -23,6 +23,8 @@ Status: **agreed 2026-12-22.** Owner: shift via the quay only (no on-board shift
 **Built 2026-12-22 (restow, Act I · 5):** see A-051. The lashing hold is in the backlog. Not built: the map marker on the ship (the apron box and its label show it).
 
 ## 2. Exports late against the cut-off
+**Dropped by the owner, 2026-12-22.** Not to be built; the scripted late box stays in Act I · 4 and Act I · 5. Kept below for the record.
+
 **The real thing** (02_DOMAIN_REFERENCE: "Cut-offs", "Roll-over"):
 - Exports must be in the terminal by the CY cut-off. A box that arrives later is **rolled** to the next ship, unless the line asks the terminal to accept it late. A late acceptance is usually charged. (REAL; the exact times and fees are unverified)
 
