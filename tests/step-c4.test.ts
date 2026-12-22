@@ -10,6 +10,7 @@ import { labourPaid } from '../src/sim/quay/labour';
 
 function play(seed: number, answer: 'none' | 'default'): Sim {
   const s = createSim(scenarioById('quay-night'), seed);
+  planEven(s);
   const done = new Set<number>();
   while (!s.stintEnded && s.t < 12 * 3600) {
     s.step();
@@ -17,6 +18,13 @@ function play(seed: number, answer: 'none' | 'default'): Sim {
     for (const c of s.cards) if (c.status === 'open' && !done.has(c.id)) { done.add(c.id); s.dispatch({ type: 'ANSWER_CARD', id: c.id, option: c.def }); }
   }
   return s;
+}
+
+/** A bot controller's split: the even split by moves, sent as soon as the bay list is in. */
+function planEven(s: Sim): void {
+  while (s.workFrom < 0) s.step();
+  s.dispatch({ type: 'PLAN_SPLIT', groups: s.evenGroups() });
+  s.step();
 }
 
 describe('C4 night-shift Act', () => {
@@ -33,6 +41,7 @@ describe('C4 night-shift Act', () => {
 
   it('the stint ends with the last box, not before (must fail if it ends on the clock)', () => {
     const s = createSim(scenarioById('quay-night'), 1);
+    planEven(s);
     while (s.calls[0]?.status !== 'working') s.step();
     s.run(3600);
     expect(s.stintEnded).toBe(false);
@@ -68,5 +77,64 @@ describe('C4 night-shift Act', () => {
     expect(missed).toBeGreaterThan(0);
     expect(r.dims.find((d) => d.key === 'calls')!.score).toBeLessThan(100);
     expect(r.calls.some((c) => /no answer: default/.test(c))).toBe(true);
+  });
+
+  it('no split, no work: the gangs stand by and the supervisor asks (must fail if the sim splits for you)', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    s.run(90 * 60);
+    expect(s.calls[0].status).toBe('alongside');
+    expect(s.calls[0].moves).toBe(0);
+    expect(s.cranes.every((c) => c.seq.length === 0)).toBe(true);
+    expect(s.radio.calls.some((m) => /no crane split/.test(m.msg))).toBe(true);
+    // Sent late: work starts at once, and the window has not moved.
+    const dl = s.calls[0].deadline;
+    s.dispatch({ type: 'PLAN_SPLIT', groups: s.evenGroups() });
+    s.run(120);
+    expect(s.calls[0].status).toBe('working');
+    expect(s.calls[0].deadline).toBe(dl);
+  });
+
+  it('a split must give every bay to exactly one crane it can reach', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    while (s.workFrom < 0) s.step();
+    const g = s.evenGroups();
+    const short = g.map((l, i) => (i === 0 ? l.slice(1) : l));
+    expect(s.planSplit(short)).toMatch(/not given to a crane/);
+    const twice = g.map((l, i) => (i === 1 ? [...l, g[0][0]] : l));
+    expect(s.planSplit(twice)).toMatch(/two cranes/);
+    expect(s.planSplit([[...g[0], 99], g[1], g[2]])).toMatch(/no work at position 99/);
+    expect(s.planSplit([g[0], g[1]])).toMatch(/one list per crane/);
+    expect(s.splitSent).toBe(false);
+    expect(s.planSplit(g)).toBeNull();
+    expect(s.splitSent).toBe(true);
+  });
+
+  it('the supervisor moves no bays all night: STS3 joins with none, a breakdown is reported, not re-split', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    planEven(s);
+    const split = () => s.cranes.map((c) => s.cranePositions(c).join(',')).join('|');
+    while (s.calls[0].status !== 'working') s.step();
+    const at0 = split();
+    expect(s.cranes[2].seq.length).toBe(0);
+    s.run(3 * 3600);
+    // STS1 broke down 70 min in and STS3 joined at 2 h: nothing moved between cranes.
+    expect(s.splits.length).toBe(0);
+    expect(s.cranes[2].seq.length).toBe(0);
+    expect(s.cards.some((c) => c.kind === 'breakdown')).toBe(false);
+    expect(s.radio.calls.some((m) => /STS1 down.*Its bays wait/.test(m.msg))).toBe(true);
+    expect(s.radio.calls.some((m) => /STS3's gang is on\. No bays/.test(m.msg))).toBe(true);
+    // Each crane's bays are those it was given (less the ones done).
+    const now = s.cranes.map((c) => s.cranePositions(c));
+    at0.split('|').forEach((g, i) => { for (const p of now[i]) expect(g.split(',').map(Number)).toContain(p); });
+    s.dispatch({ type: 'SPLIT_AUTO' });
+    s.step();
+    expect(s.lastReject?.msg).toMatch(/yours tonight/);
+  });
+
+  it('the rest of the port runs: trucks come through the gate during the shift', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    planEven(s);
+    s.run(3 * 3600);
+    expect(s.landside!.stats.admitted).toBeGreaterThan(5);
   });
 });

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Act I · 4: you plan the crane split.** When the ship's bay list arrives, tap each bay, then the crane to work it. A live forecast shows the last box against the berth window and the gang-hours. The clock waits while you plan, and sending the split starts the shift. The supervisor no longer re-splits the ship: it reports breakdowns and STS3's gang coming on, and the lanes are yours all night. Night trucks now come through the gate, so the rest of the port is running too.
 - Tractors table: fixed column widths, so the columns no longer jump about as rows change; long reasons stay on one line (full text on hover). Crane lanes: bays that are locked in (their boxes are already on the way, or the crane is on them) are now solid with a small padlock; draggable bays stay dashed. The tooltip says why.
 - **New: Act I · 4, Quay controller: night shift.** You run berth 1 for a whole ship, the MV Ardent Tern. STS1 and STS2 work her, and STS3 is on call. The supervisor's calls come in: a breakdown, a late box, gangs past the 04:00 shift change, and more. The shift ends with her last box. The debrief grades you on time, labour (gang-hours), service to the line and calls answered, and lists each call with what the forecast said. The call pill now sits at the bottom of the map, clear of the radio ticker.
 - Behind the scenes: the sim now keeps a cost ledger in pounds: gangs booked, overtime, and claims for short-shipped boxes. The rates are placeholders for now. Hover "labour" on the crane lanes to see the cost so far.

@@ -409,7 +409,15 @@ export class ShipPlanSystem {
         break;
       }
       case 'alongside':
-        if (since >= 10 * 60) { this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
+        // Act I · 4: no split, no work. The gangs stand by (paid) and the supervisor asks for the plan.
+        if (this.playerSplit && !this.splitSent) {
+          if (this.t >= this.planNagAt) {
+            this.planNagAt = this.t + 10 * 60;
+            this.radio.announce('Supervisor', this.t >= this.workFrom ? `Gangs standing by at berth 1: still no crane split.` : `Bay list is in. I need your crane split before ${hhmm(this.workFrom)}.`, this.t >= this.workFrom ? 'warn' : 'info', null);
+          }
+          break;
+        }
+        if (since >= 10 * 60) { if (!this.playerSplit) this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
         if (this.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {

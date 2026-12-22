@@ -102,7 +102,7 @@ export function cardsTick(sim: Sim): void {
     return;
   }
   // A breakdown: the supervisor waits for your answer (its 'down' event becomes a card).
-  if (sim.supervisor && sim.cranes.length > 1) {
+  if (sim.supervisor && sim.cranes.length > 1 && !sim.playerSplit) {
     for (let i = sim.splitDue.length - 1; i >= 0; i--) {
       const d = sim.splitDue[i];
       if (d.why !== 'down' || d.viaCard) continue;

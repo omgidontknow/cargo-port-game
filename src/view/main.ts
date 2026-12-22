@@ -18,6 +18,7 @@ import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
+import { planGive, planHtml, planInit, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { hhmm } from './fmt';
@@ -123,6 +124,29 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
   renderLanes(true);
 }
 actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
+// ---- Act I · 4: planning the crane split before work starts (a draft in the view; sending it is a command).
+const planUi: PlanUi = { groups: null, sel: null };
+actions.on('plan.bay', (a) => {
+  planUi.sel = a.n === undefined || planUi.sel === a.n ? null : a.n;
+  renderer.hl.ship = planUi.sel ?? undefined;
+  renderLanes(true);
+});
+actions.on('plan.give', (a) => {
+  if (planUi.sel === null || a.n === undefined) return;
+  planUi.groups = planGive(planUi.groups ?? planInit(game.sim), planUi.sel, a.n);
+  // On to the next bay with no crane yet (west to east), so a plan is a few taps.
+  const next = [...game.sim.workByPos().keys()].find((p) => !planUi.groups!.some((g) => g.includes(p)));
+  planUi.sel = next ?? null;
+  renderer.hl.ship = planUi.sel ?? undefined;
+  renderLanes(true);
+});
+actions.on('plan.clear', () => { planUi.groups = game.sim.cranes.map(() => []); planUi.sel = null; renderer.hl.ship = undefined; renderLanes(true); });
+actions.on('plan.send', () => {
+  if (!planUi.groups) return;
+  const before = game.sim.lastReject;
+  sendChecked({ type: 'PLAN_SPLIT', groups: planUi.groups });
+  if (game.sim.lastReject === before && game.paused) { game.paused = false; syncButtons(); }
+});
 /** Step C, C1: the player's crane and tractor controls on the lanes. */
 function sendChecked(c: Parameters<typeof send>[0]): void {
   const before = game.sim.lastReject;
@@ -275,7 +299,12 @@ actions.on('dev.crane', (a) => {
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
 // ---- stints (brief, debrief) and the codex
-actions.on('stint.begin', () => { closeModal(); game.paused = false; syncButtons(); });
+actions.on('stint.begin', () => {
+  closeModal();
+  // Act I · 4: the split comes first. The clock waits (paused) while you plan; sending the split starts it.
+  if (planWanted(game.sim) && !game.sim.splitSent) { toast('Plan the crane split: the clock waits while you plan.'); renderLanes(true); document.getElementById('lanes')?.scrollIntoView({ block: 'start' }); syncButtons(); return; }
+  game.paused = false; syncButtons();
+});
 actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButtons(); });
 actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
 actions.on('stint.debrief', () => showDebrief());
@@ -680,6 +709,12 @@ function renderLanes(force = false): void {
   const el = document.getElementById('lanes');
   if (!el || !game) return;
   const sim = game.sim;
+  if (planWanted(sim)) {
+    if (planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
+    const h = planHtml(sim, planUi);
+    if (h !== lanesCache && (force || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
+    return;
+  }
   if (!lanesWanted(sim)) {
     if (lanesCache) { el.innerHTML = ''; lanesCache = ''; el.hidden = true; laneUi.sel = null; renderer.hl.ship = undefined; }
     return;

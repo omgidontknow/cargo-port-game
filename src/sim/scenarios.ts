@@ -77,6 +77,11 @@ export interface Scenario {
   /** The supervisor brings decisions to you as calls (cards, step C). Off: it decides alone (step B). */
   cards?: boolean;
   /**
+   * The controller plans the crane split (Act I · 4, owner 2026-12-22): the bay list comes in as she approaches, work
+   * starts only once the plan is sent, and the supervisor never re-splits (it reports; the lanes are yours).
+   */
+  playerSplit?: boolean;
+  /**
    * Scripted late box (step C): `after` s into the work, one export box for the long crane's next bay is still at the
    * gate, for `minutes` (every export is otherwise in the yard before work starts, #60).
    */
@@ -224,20 +229,23 @@ export const SCENARIOS: Scenario[] = [
     // The three-crane feeder with a west end heavier in the hold (an uneven ship), the supervisor's calls, one
     // breakdown you will get, one late export box, and a small chance of more breakdowns (INVENTED rates, A-049).
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
-    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    // The rest of the port runs as usual: night trucks through the (automatic) gate, so the reach stackers serve
+    // the gate as well as the ship (INVENTED rate, A-049).
+    landside: { trucksPerHour: 8, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', holdShare: [0.8, 0.45],
-    cards: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 },
+    cards: true, playerSplit: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 },
     randomBreaks: { perHour: 0.05, min: 15, max: 45 }, lastBoxBy: 290,
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 10 * 3600, speed: 30, endsWithShip: true, labourBudget: 40,
       brief: [
-        'You are the quay controller at berth 1 tonight. The MV Ardent Tern, a 170 m feeder, comes alongside just after midnight: 90 boxes off, 90 on.',
-        'STS1 and STS2 work her from the start. STS3 is on call: it joins two hours in, or call it sooner from its lane. A gang called in is paid the whole 8 h shift.',
-        'The ship is finished when her slowest crane is (the long crane). Her berth window, the time her last box must be done by, shows on the crane lanes once work starts.',
-        'The berth supervisor will call you when something needs a decision: a crane breaking down, a crane held up by its neighbour, a slow yard, a late export box, gangs running past the 04:00 shift change. Each answer shows the ship\'s finish and the gang-hours still to pay. No answer in time: the supervisor takes the safe default.',
-        'Gangs are paid by the whole shift and overtime at ×1.5, so finishing on time and paying for as few gangs as you need pull against each other.',
-        'Your own controls are on the lanes: drag a bay to another crane, Feed first, call or release a crane, pooled or fixed tractors.',
-        'You are scored on four things, each with its own grade: on time, labour, service to the line (no boxes left behind) and calls answered.',
+        'You are the quay controller at berth 1 tonight. The MV Ardent Tern, a 170 m feeder, comes alongside just after midnight: 90 boxes off, 90 on. The rest of the port runs as usual: trucks through the gate, reach stackers serving both.',
+        'First, plan the crane split: which crane works which bays. Her bay list is in; the gangs come on at 00:25 and can\'t start without it. The clock waits while you plan; sending the split starts it.',
+        'STS1 and STS2 work her from the start. STS3 is on call: its gang comes on two hours in (or call it sooner from its lane). A gang is paid the whole 8 h shift, with or without bays to work.',
+        'The ship is finished when her slowest crane is (the long crane). Her berth window, the time her last box must be done by, shows on the plan and the lanes.',
+        'The split stays yours all night: the berth supervisor reports breakdowns and repairs but moves no bays. Drag bays between cranes on the lanes, Feed first, call or release a crane, pooled or fixed tractors.',
+        'The supervisor will still call you for some decisions: a late export box, gangs running past the 04:00 shift change, a crane held up by its neighbour, a slow yard. No answer in time: the safe default.',
+        'Gangs are paid by the whole shift and overtime at ×1.5, so finishing on time and paying for as few gangs as you need pull against each other. Graded on: on time, labour, service to the line (no boxes left behind) and calls answered.',
       ],
     },
   },

@@ -180,7 +180,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const mine = sim.splitOverride;
   const fold = ui.watch ? '' : `<button class="lfold" data-action="quay.lanes" aria-label="${ui.open ? 'Fold' : 'Show'} the crane lanes" title="${ui.open ? 'Fold' : 'Show'} the crane lanes">${ui.open ? '▴' : '▾'}</button>`;
   const who = mine
-    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span>${ro ? '' : '<button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>'}`
+    ? `<span class="who mine" title="You moved a bay: the supervisor suggests on the radio instead of moving bays">Your split</span>${ro || sim.playerSplit ? '' : '<button class="small" data-action="quay.handBack" title="The berth supervisor takes the split back (and re-splits if that is quicker)">Hand back</button>'}`
     : !sim.supervisor ? '<span class="who" title="Dev: the berth supervisor is off; the ship is split evenly by moves (step A)">Even split</span>'
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);

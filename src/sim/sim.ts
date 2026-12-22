@@ -52,6 +52,11 @@ export type Command =
   | { type: 'MOVE_POS'; pos: number; crane: number; at?: number }
   /** Player: hand the split back to the berth supervisor. */
   | { type: 'SPLIT_AUTO' }
+  /**
+   * Player (Act I · 4): the crane split before work starts. `groups[c]` = the bay positions crane c works, in order.
+   * Every worked position exactly once. Can be re-sent until work starts; after that the lanes change it.
+   */
+  | { type: 'PLAN_SPLIT'; groups: number[][] }
   /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
   | { type: 'DEV_SUPERVISOR'; on: boolean }
   /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or fixed (numbers per crane, or even). */
@@ -230,6 +235,12 @@ export class Sim {
   nextSplitCheck = 0;
   /** The player has the split (step B, B7): the supervisor suggests instead of moving bays. */
   splitOverride = false;
+  /** The controller plans the split (scenario.playerSplit): the plan sent yet, and when work can start (lashers done). */
+  splitSent = false;
+  workFrom = -1;
+  get playerSplit(): boolean { return !!this.scenario.playerSplit; }
+  /** Next "no plan yet" reminder on the radio. */
+  planNagAt = -1;
   /** Re-splits so far (for tests, the debrief and the dev panel). */
   splits: { t: number; why: SplitWhy; what: string }[] = [];
   /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
@@ -443,7 +454,12 @@ export class Sim {
       this.log('ops', `Dev: berth supervisor ${c.on ? 'on' : 'off'}`);
       if (c.on && !this.splitOverride) this.splitDue.push({ why: 'hand', crane: -1 });
     }
+    if (c.type === 'PLAN_SPLIT') {
+      const err = this.planSplit(c.groups);
+      if (err) return this.reject(err);
+    }
     if (c.type === 'SPLIT_AUTO') {
+      if (this.playerSplit) return this.reject('the split is yours tonight: change it on the lanes');
       if (!this.splitOverride) return this.reject('the supervisor already has the split');
       this.splitOverride = false;
       this.log('ops', 'Controller: split handed back to the supervisor');
@@ -567,6 +583,9 @@ export class Sim {
     this.pending = null;
     call.statusSince = arriveAt;
     this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
+    // Act I · 4: the bay list (MOVINS) arrives with her, so the controller can plan the split before she is all fast.
+    // Approach 15 min + lashers 10 min (the lifecycle's times): work can start about 25 min after arrival.
+    if (sc.playerSplit) this.startWork(call, arriveAt + 25 * 60);
   }
 
   /** Share of a bay's boxes stowed in the hold: the scenario's west-to-east ramp, else the usual share. */
@@ -623,7 +642,86 @@ export class Sim {
     return slots;
   }
 
-  startWork(call: VesselCall): void {
+  /** Positions with work for this call, west to east, and each one's instructions (ids in work order). */
+  workByPos(): Map<number, number[]> {
+    const call = this.calls[this.activeCall];
+    const m = new Map<number, number[]>();
+    if (!call) return m;
+    for (const w of this.wis) {
+      if (w.call !== call.id) continue;
+      const p = call.bays[w.bay].pos;
+      if (!m.has(p)) m.set(p, []);
+      m.get(p)!.push(w.id);
+    }
+    return new Map([...m.entries()].sort((a, b) => a[0] - b[0]));
+  }
+
+  /** Why crane c can't work position pos from the start (the rail ends, or a parked crane in the way), or null. */
+  planReach(c: Crane, pos: number): string | null {
+    const call = this.calls[this.activeCall];
+    const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
+    if (!canWork(c.id, this.cranes.length, { lo, hi }, RAIL_CFG)) return `${c.name} can't reach ${posLabel(call, pos)}: the other cranes can't get out of its way before the rail ends`;
+    for (const j of this.cranes) {
+      if (j === c || j.active || j.joinAt < 0) continue;
+      if (j.id < c.id ? lo < j.x + (c.id - j.id) * CRANE_GAP : hi > j.x - (j.id - c.id) * CRANE_GAP) return `${c.name} can't reach ${posLabel(call, pos)} while ${j.name} is parked in the way (it joins later)`;
+    }
+    return null;
+  }
+
+  /** The controller's crane split (PLAN_SPLIT): checked, then each crane's queue. Before work starts only. */
+  planSplit(groups: number[][]): string | null {
+    const call = this.calls[this.activeCall];
+    if (!this.playerSplit) return 'the supervisor plans the split here';
+    if (!call || this.workFrom < 0) return 'no bay list yet';
+    if (call.status !== 'approaching' && call.status !== 'alongside') return 'work has started: change the split on the lanes';
+    if (!Array.isArray(groups) || groups.length !== this.cranes.length) return 'one list per crane';
+    const byPos = this.workByPos();
+    const seen = new Set<number>();
+    for (const [c, g] of groups.entries()) for (const p of g) {
+      if (!byPos.has(p)) return `no work at position ${p}`;
+      if (seen.has(p)) return `${posLabel(call, p)} is given to two cranes`;
+      seen.add(p);
+      const why = this.planReach(this.cranes[c], p);
+      if (why) return why;
+    }
+    const left = [...byPos.keys()].filter((p) => !seen.has(p));
+    if (left.length) return `${left.map((p) => posLabel(call, p)).join(', ')} not given to a crane`;
+    for (const cr of this.cranes) {
+      cr.seq = groups[cr.id].flatMap((p) => byPos.get(p)!); cr.seqIdx = 0;
+      this.renumber(cr);
+    }
+    this.refreshPlanTimes();
+    this.splitOverride = true;
+    const first = !this.splitSent;
+    this.splitSent = true;
+    const plan = this.cranes.map((cr) => `${cr.name} ${groups[cr.id].length ? groups[cr.id].map((p) => posLabel(call, p)).join(' ') : 'none'}`).join('; ');
+    this.log('ops', `Controller: crane split ${first ? 'sent' : 'changed'}: ${plan}`);
+    const now = call.status === 'alongside' && this.t >= this.workFrom;
+    this.radio.announce('Supervisor', `${first ? 'Split received' : 'New split received'}. Gangs ${now ? 'starting now' : `start at ${hhmm(this.workFrom)}`}.`, 'info', null);
+    return null;
+  }
+
+  /** The even split by moves (step A), as crane id -> positions (also a bot's plan in tests). */
+  evenGroups(): number[][] {
+    const byPos = this.workByPos(), posList = [...byPos.keys()];
+    const groups: number[][] = this.cranes.map(() => []);
+    const active = this.cranes.filter((c) => c.active);
+    const moves = posList.map((p) => byPos.get(p)!.filter((id) => this.wis[id].kind === 'DSCH' || this.wis[id].kind === 'LOAD').length);
+    const total = moves.reduce((a, b) => a + b, 0) || 1;
+    let before = 0;
+    posList.forEach((p, i) => {
+      const k = Math.min(active.length - 1, Math.floor(((before + moves[i] / 2) / total) * active.length));
+      before += moves[i];
+      // A crane due to join later stays where it is parked till it joins (RAIL_RULES TC8): a position only reachable
+      // past it goes to the nearest crane that can reach it (often the joining crane itself, BACKLOG #36).
+      const reaches = (c: Crane) => this.planReach(c, p) === null;
+      const who = reaches(active[k]) ? active[k] : [...this.cranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
+      groups[who.id].push(p);
+    });
+    return groups;
+  }
+
+  startWork(call: VesselCall, base = this.t): void {
     const loads = this.loadPlan(call);
     const workedPos = new Set(this.workedBays(call).map((b) => call.bays[b].pos));
     const posList = positions(call).filter((q) => workedPos.has(q));
@@ -639,10 +737,20 @@ export class Sim {
     for (const cr of this.cranes) {
       const join = this.scenario.craneJoins?.find((j) => j.crane === cr.id);
       cr.active = !join;
-      cr.joinAt = join ? this.t + join.after : -1;
+      cr.joinAt = join ? base + join.after : -1;
       cr.seq = []; cr.seqIdx = 0; cr.orderBase = cr.nextOrder;
       const br = this.scenario.craneBreaks?.find((b) => b.crane === cr.id);
-      if (br) this.pendingBreaks.push({ crane: cr.id, at: this.t + br.after, minutes: br.minutes });
+      if (br) this.pendingBreaks.push({ crane: cr.id, at: base + br.after, minutes: br.minutes });
+    }
+    this.workFrom = base;
+    if (this.playerSplit) {
+      // The controller plans the split (PLAN_SPLIT); until then no crane has bays and work can't start.
+      if (this.scenario.lateBox) this.lateAt = base + this.scenario.lateBox.after;
+      if (this.scenario.lastBoxBy) call.deadline = Math.ceil((base + this.scenario.lastBoxBy * 60) / 300) * 300;
+      this.lastSplitT = base; this.nextSplitCheck = base + CHECK_EVERY;
+      this.planNagAt = base;
+      this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Crane split to plan; gangs on at ${hhmm(base)}.`);
+      return;
     }
     // Even split (by moves) into contiguous runs of positions, west to east (REAL practice: no crane crosses another).
     const active = this.cranes.filter((c) => c.active);
