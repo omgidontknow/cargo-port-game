@@ -3,6 +3,7 @@ import type { Container } from '../sim/types';
 import type { Signal } from '../sim/radio';
 import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
+import { APRON_Y } from '../sim/systems/constants';
 import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { drawSchematic, SCHEM } from './schematic';
@@ -400,6 +401,15 @@ export class WorldRenderer {
     const call = sim.calls[sim.activeCall];
     if (call && call.status !== 'gone') this.drawShip(g, sim);
     this.drawBerth2(g, sim);
+    // Restow via the quay: the boxes landed on the apron under the crane (top box drawn; ×n when stacked).
+    const rs = sim.restow;
+    if (rs && rs.apron.length) {
+      const top = sim.containers.get(rs.apron[rs.apron.length - 1]), hb = boxHalf(top);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(rs.x - hb + 0.6, APRON_Y - 1.15 + 0.6, hb * 2, 2.3);
+      this.roof(g, top ? COLORS[top.flow] : '#888', rs.x - hb, APRON_Y - 1.15, hb * 2, 2.3, this.cam.scale, 1);
+      g.strokeStyle = '#f2b134'; g.lineWidth = Math.max(0.3, 1.2 / this.cam.scale); g.strokeRect(rs.x - hb - 0.5, APRON_Y - 1.65, hb * 2 + 1, 3.3);
+      if (this.cam.scale >= 2) this.label(g, `restow${rs.apron.length > 1 ? ` ×${rs.apron.length}` : ''}`, rs.x + hb + 1, APRON_Y + 0.8, this.f(2));
+    }
     if (call && call.status !== 'gone') for (const bay of call.bays) if (bay.hatch === 'apron') {
       // A 20' bay's half of its position's cover (the two halves read as one cover with a seam).
       const hw = bay.size === 20 ? 3.25 : 6.3, hx = call.berthX + bay.dx - hw;

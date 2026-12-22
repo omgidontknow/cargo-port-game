@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Restows in Act I · 5: the lashers find two boxes for a later port on top of a bay, not on the bay list. They come off to the quay and go back on (4 extra moves), shown on the map. A call lets you shift them now, work the bay last, or give it to the neighbouring crane. The debrief lists the restows, billed to the line.
 - New Act I · 4, Quay controller: first split. The MV Wren is a small feeder with two cranes and under an hour of work, so you plan the split and see it play out quickly. The night shift is now Act I · 5.
 - Selected bays stand out: a thick white frame with a glow, while the other bays dim (crane lanes and split planner).
 - Act I · 4: the split planner now works like the crane lanes. Drag each bay from the bays-to-plan strip onto a crane's lane, along a lane to reorder, or back to the strip. While you drag, the lanes show the plan with the bay there, and the drop text shows the last box and the change. Crane lanes: much stronger contrast between locked bays (bright, solid) and draggable bays (dark, dashed). STS3 is late for a reason: it is finishing the MV Kestrel Bay at berth 2 until 02:25, shown on the map. Pulling it off early makes her late, which counts against service.

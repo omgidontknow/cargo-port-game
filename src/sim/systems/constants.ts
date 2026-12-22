@@ -22,6 +22,10 @@ export const RAIL_CFG: RailConfig = { gap: 20, min: 20, max: 395, behind: true }
 export const Z_CLEAR = 16; // STS travel height (box bottom), m above quay
 export const Z_CHASSIS = 1.5; // box bottom on a chassis
 export const Z_HATCH_SHIP = 1.0;
+/** Restows via the quay (QUAY_EVENTS_PLAN §1): boxes land on the apron in a stack at this y, between the hatch-cover strip and the first lane (m). */
+export const APRON_Y = 13.5;
+/** Height of one box in an apron stack (m). */
+export const BOX_H = 2.6;
 export const RS_CARRY_Z = 1.0;
 /** A reach-stacker order: the same vocabulary for the player and the automatic driver. */
 /** Crane wait reason when the yard queue is full (A-033). */

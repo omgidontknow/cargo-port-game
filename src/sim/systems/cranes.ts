@@ -2,10 +2,10 @@
 import EQ from '../../data/equipment.json';
 import { formatContainerNumber } from '../iso6346';
 import { Program, Action, trapTime, trapFrac } from '../program';
-import { baysAt, posLabel, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from '../vessel';
+import { baysAt, bayPos, posLabel, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { railDecide, type RailCrane, type RailMove } from '../quay/rail';
-import { V, DT, ewma, CLOSE_UP, RAIL_CFG, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP } from './constants';
+import { V, DT, ewma, CLOSE_UP, RAIL_CFG, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP, APRON_Y, BOX_H } from './constants';
 import type { Sim, Crane } from '../sim';
 
 export class CraneSystem {
@@ -35,6 +35,7 @@ export class CraneSystem {
         if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
       if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
+      this.restowCheck(cr);
       const wi = this.wis[cr.seq[cr.seqIdx]];
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
@@ -275,6 +276,67 @@ export class CraneSystem {
         this.countMove(call, wi, cr);
       } });
       hoist(Z_CLEAR, false, 'hoist empty');
+    } else if (wi.kind === 'RESTOW_OFF' || wi.kind === 'RESTOW_ON') {
+      // Restow via the quay (QUAY_EVENTS_PLAN §1): a box for a later port is landed on the apron under the crane, then
+      // put back on board once the bay's own work is done. No tractor: the box waits on the quay.
+      const rs = this.restow!;
+      const off = wi.kind === 'RESTOW_OFF';
+      if (off) {
+        const st = bay.deck[wi.row];
+        trolley(rowY(call.deckRows[wi.row]), 'trolley out');
+        hoist(slotBaseZ(true, wi.tier), false, 'lower to box');
+        acts.push({ label: 'spot & lock', dur: V(E.spotShipSeconds) * this.spread() + V(E.lockSeconds), onEnd: () => {
+          const id = st[st.length - 1];
+          if (id !== wi.container || st.length - 1 !== wi.tier) throw new Error(`RESTOW ${wi.from}: box not on top`);
+          st.pop(); cr.load = id;
+          this.containers.get(id)!.loc = { k: 'sts', id: cr.id };
+        } });
+        hoist(Z_CLEAR, true, 'hoist');
+        trolley(APRON_Y, 'trolley to apron');
+        hoist(rs.apron.length * BOX_H, true, 'lower to apron');
+        acts.push({ label: 'land & unlock', dur: V(E.spotLaneSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
+          const id = cr.load!;
+          cr.load = null;
+          this.containers.get(id)!.loc = { k: 'apron', x: rs.x, tier: rs.apron.length };
+          rs.apron.push(id);
+          this.countMove(call, wi, cr);
+        } });
+        hoist(Z_CLEAR, false, 'hoist empty');
+      } else {
+        trolley(APRON_Y, 'trolley to apron');
+        hoist((rs.apron.length - 1) * BOX_H, false, 'lower to box');
+        acts.push({ label: 'spot & lock', dur: V(E.spotLaneSeconds) * this.spread() + V(E.lockSeconds), onEnd: () => {
+          const id = rs.apron.pop();
+          if (!id) throw new Error('RESTOW: no box on the apron');
+          cr.load = id; wi.container = id;
+          this.containers.get(id)!.loc = { k: 'sts', id: cr.id };
+          // Back on board: its own row if there is room, else the lowest stack in the bay (decided now: loads came first).
+          const room = (b: number, r: number) => call.bays[b].deck[r].length < call.deckTiers;
+          if (!room(wi.bay, wi.row)) {
+            const alt = baysAt(call, bay.pos).flatMap((b) => call.bays[b].deck.map((s, r) => ({ b, r, h: s.length }))).filter((c) => room(c.b, c.r)).sort((a, c) => a.h - c.h)[0];
+            if (!alt) throw new Error(`RESTOW: no room on deck at ${posLabel(call, bay.pos)}`);
+            wi.bay = alt.b; wi.row = alt.r;
+          }
+          wi.tier = call.bays[wi.bay].deck[wi.row].length;
+          wi.to = bayPos(call, wi.bay, wi.row, wi.tier, true);
+        } });
+        hoist(Z_CLEAR, true, 'hoist');
+        const tb = () => call.bays[wi.bay];
+        // The target row is only known once the box is lifted: trolley there, then lower into the cell.
+        acts.push({ label: 'trolley out', dur: V(E.trolleySpeed) > 0 ? Math.abs(rowY(call.deckRows[0]) - APRON_Y) / V(E.trolleySpeed) + 4 : 20, update: (f) => { cr.trolleyY = APRON_Y + (rowY(call.deckRows[wi.row]) - APRON_Y) * f; } });
+        acts.push({ label: 'lower into cell', dur: Math.abs(Z_CLEAR - slotBaseZ(true, 0)) / V(E.hoistSpeedLoaded) + 3, update: (f) => { cr.hoistZ = Z_CLEAR + (slotBaseZ(true, wi.tier) - Z_CLEAR) * f; } });
+        acts.push({ label: 'spot & unlock', dur: V(E.spotShipSeconds) * this.spread() + V(E.unlockSeconds), onEnd: () => {
+          const st = tb().deck[wi.row];
+          if (tb().hatch !== 'closed') throw new Error('restow onto deck with hatch cover off');
+          if (st.length !== wi.tier) throw new Error(`RESTOW ${wi.to}: floating box`);
+          const id = cr.load!;
+          st.push(id); cr.load = null;
+          this.containers.get(id)!.loc = { k: 'ship', vessel: call.id, bay: wi.bay, row: wi.row, tier: wi.tier, deck: true };
+          this.countMove(call, wi, cr);
+        } });
+        acts.push({ label: 'hoist empty', dur: Math.abs(Z_CLEAR - slotBaseZ(true, 0)) / V(E.hoistSpeedEmpty) + 2, update: (f) => { const z0 = slotBaseZ(true, wi.tier); cr.hoistZ = z0 + (Z_CLEAR - z0) * f; } });
+        z = Z_CLEAR;
+      }
     } else {
       // Hatch cover moves: lifted to / from the apron strip between the crane legs.
       const off = wi.kind === 'HATCH_OFF';
@@ -307,6 +369,7 @@ export class CraneSystem {
     call.tLastMove = this.t;
     this.kpi.craneMovesTotal++;
     const id = wi.kind === 'DSCH' ? wi.container! : cr.load ?? wi.container!;
+    if (wi.kind === 'RESTOW_OFF' || wi.kind === 'RESTOW_ON') { this.kpi.restows++; this.log('coarri', `COARRI restow ${formatContainerNumber(id)} ${wi.kind === 'RESTOW_OFF' ? `${wi.from} to the quay` : `back on board at ${wi.to}`}`); return; }
     this.log('coarri', `COARRI ${wi.kind === 'DSCH' ? 'discharged' : 'loaded'} ${formatContainerNumber(id)} ${wi.kind === 'DSCH' ? 'from' : 'to'} ${wi.kind === 'DSCH' ? wi.from : wi.to}`);
   }
 }

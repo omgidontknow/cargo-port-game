@@ -177,6 +177,8 @@ export interface Kpi {
   gangShifts: number;
   /** Export boxes short-shipped (left behind; step C late box). */
   shortShipped: number;
+  /** Restow moves (via the quay: off and back on count one each). */
+  restows: number;
   /** Gang overtime worked (s; paid at OVERTIME_RATE). */
   overtime: number;
 }
@@ -226,6 +228,10 @@ export class Sim {
   /** The late box (scenario lateBox): when it is due to be held, and the load held back until when. */
   lateAt = -1;
   lateBox: { wi: number; until: number } | null = null;
+  /** The restow surprise (scenario restow): the bay, its boxes for a later port, whether the lashers have reported it,
+   *  the boxes landed on the apron (bottom first), and its instructions once known. */
+  restowNext = 0;
+  restow: { pos: number; bay: number; boxes: string[]; revealed: boolean; apron: string[]; x: number; wis: number[]; card: boolean } | null = null;
   /** Random breakdowns' own stream (scenario randomBreaks), or null. */
   rngBreaks: Rng | null = null;
   /** Random breakdowns so far (for tests and the debrief). */
@@ -262,7 +268,7 @@ export class Sim {
   tractors: Tractor[] = [];
   events: LogEvent[] = [];
   eventsHash = '0';
-  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0 };
+  kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0, restows: 0 };
   commandLog: { t: number; cmd: Command }[] = [];
   /** Every cost, in £, as it happens (ledger.ts; rates in data/costs.ts, A-048). */
   ledger: Ledger = newLedger(0);
@@ -341,6 +347,7 @@ export class Sim {
     this.stintTick();
     this.vesselLifecycle();
     this.lateBoxTick();
+    this.restowTick();
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.stepCrane(cr);
     this.gangTick();
@@ -577,6 +584,19 @@ export class Sim {
       for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
       for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
     });
+    // The restow surprise: boxes for a later port on top of one worked bay's deck stacks, not in the bay list.
+    if (sc.restow && id === 0) {
+      const wpos = [...new Set(worked.map((b) => call.bays[b].pos))].sort((a, b) => a - b);
+      const pos = wpos[Math.min(wpos.length - 1, sc.restow.pos)];
+      const bay = baysAt(call, pos)[0];
+      const boxes: string[] = [];
+      const rows = call.bays[bay].deck.map((st, r) => ({ r, h: st.length })).filter((x) => x.h < call.deckTiers).sort((a, b) => b.h - a.h || a.r - b.r);
+      for (const { r } of rows.slice(0, sc.restow.boxes)) {
+        this.putOnShip(call, bay, r, call.bays[bay].deck[r].length, true, 'TS', -2, 'BRENNMARK');
+        boxes.push(call.bays[bay].deck[r][call.bays[bay].deck[r].length - 1]);
+      }
+      this.restow = { pos, bay, boxes, revealed: false, apron: [], x: call.berthX + call.bays[bay].dx, wis: [], card: false };
+    }
     // Remain-on-board cargo for later ports (never touched here).
     for (const b of call.bays.map((_, i) => i).filter((i) => !worked.includes(i))) {
       for (const p of fillOrder(call.holdRows.length, call.holdTiers, 10)) this.putOnShip(call, b, p.row, p.tier, false, 'TS', -2, 'BRENNMARK');
@@ -735,7 +755,8 @@ export class Sim {
     const workedPos = new Set(this.workedBays(call).map((b) => call.bays[b].pos));
     const posList = positions(call).filter((q) => workedPos.has(q));
     // Instructions per bay position (ids in position order, west to east).
-    const byPos = posList.map((p) => positionWorkSequence(call, p, loads).map((w) => {
+    const rob = new Set(this.restow?.boxes ?? []);
+    const byPos = posList.map((p) => positionWorkSequence(call, p, loads).filter((w) => !(w.kind === 'DSCH' && w.container && rob.has(w.container))).map((w) => {
       const wi: WI = { ...w, id: this.wis.length, call: call.id, crane: -1, seq: -1, order: -1 };
       wi.from = wi.kind === 'DSCH' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'LOAD' ? '(yard)' : wi.kind === 'HATCH_OFF' ? `hatch ${posLabel(call, call.bays[wi.bay].pos)}` : 'apron';
       wi.to = wi.kind === 'LOAD' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'DSCH' ? '(yard)' : wi.kind === 'HATCH_OFF' ? 'apron' : `hatch ${posLabel(call, call.bays[wi.bay].pos)}`;

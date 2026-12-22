@@ -9,6 +9,8 @@ export type Loc =
   | { k: 'yard'; bay: number; row: number; tier: number }
   | { k: 'tractor'; id: number }
   | { k: 'sts'; id: number }
+  /** Landed on the quay apron under a crane (a restow via the quay): a stack at x, this tier up. */
+  | { k: 'apron'; x: number; tier: number }
   | { k: 'rs'; id: number }
   | { k: 'truck'; id: number }
   | { k: 'gone' };
@@ -49,7 +51,8 @@ export interface YardTrace {
   digs: { box: string; t: number; by: string }[];
 }
 
-export type WiKind = 'DSCH' | 'LOAD' | 'HATCH_OFF' | 'HATCH_ON' | 'SHIFT';
+/** RESTOW_OFF / RESTOW_ON: a box for a later port shifted via the quay (landed on the apron, then put back on board). */
+export type WiKind = 'DSCH' | 'LOAD' | 'HATCH_OFF' | 'HATCH_ON' | 'RESTOW_OFF' | 'RESTOW_ON';
 export type WiStatus = 'PLANNED' | 'ASSIGNED' | 'ACTIVE' | 'DONE';
 
 /** Work instruction: the atom of all work (docs/03 §2). */

@@ -1,12 +1,15 @@
 /** The ship's plan: crane splits, bay moves, joining cranes and the vessel lifecycle. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
-import { baysAt, posLabel } from '../vessel';
+import { bayPos, baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX } from './constants';
+
+/** How far ahead of a bay's planned start the lashers find a restow (INVENTED, A-051). */
+export const RESTOW_AHEAD = 40 * 60;
 import { hhmm } from '../quay/supervisor';
-import { raiseLateBox } from '../quay/cards';
+import { raiseLateBox, raiseRestow } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane } from '../sim';
 import { charge, chargeOvertime, closeOvertime } from '../ledger';
@@ -336,6 +339,61 @@ export class ShipPlanSystem {
    * waits with the bay open, unless the controller short-ships it or moves the bay. SIMPLIFIED: the hold is on the
    * load job (loads take any box of their class from the yard); the box itself is not modelled at the gate.
    */
+  /**
+   * The restow surprise (QUAY_EVENTS_PLAN §1): found by restowTick ahead of the bay (or, as a safety, when the crane is about to start it), the lashers
+   * report the boxes for a later port on top. Each becomes two crane moves via the quay: off to the apron before the
+   * bay's work, back on board after it. Until then the bay list (and so the forecast) doesn't know.
+   */
+  restowCheck(this: Sim, cr: Crane, force = false): void {
+    const rs = this.restow;
+    if (!rs || rs.revealed || !rs.boxes.length) return;
+    const call = this.calls[this.activeCall];
+    const posAt = (i: number) => call.bays[this.wis[cr.seq[i]].bay].pos;
+    let i = cr.seqIdx;
+    if (!force) {
+      // Safety: the crane is about to start the bay and the lashers haven't reported yet (restowTick runs each minute).
+      if (posAt(i) !== rs.pos) return;
+    } else {
+      while (i < cr.seq.length && posAt(i) !== rs.pos) i++;
+      if (i >= cr.seq.length) return;
+    }
+    const first = i;
+    let last = first;
+    while (last + 1 < cr.seq.length && posAt(last + 1) === rs.pos) last++;
+    rs.revealed = true;
+    const mk = (kind: 'RESTOW_OFF' | 'RESTOW_ON', id: string | null, row: number, tier: number): number => {
+      const w: WI = { id: this.wis.length, kind, call: call.id, crane: cr.id, seq: -1, order: -1, bay: rs.bay, row, tier, deck: true, container: id, category: null,
+        status: 'PLANNED', tractor: -1, rs: -1, from: kind === 'RESTOW_OFF' ? bayPos(call, rs.bay, row, tier, true) : 'apron', to: kind === 'RESTOW_OFF' ? 'apron' : `deck ${posLabel(call, rs.pos)}`, tDone: -1 };
+      this.wis.push(w); rs.wis.push(w.id);
+      return w.id;
+    };
+    // Off: highest first (each is on top of its stack). On: the same rows, put back once the bay's own work is done.
+    const where = rs.boxes.map((id) => { const l = this.containers.get(id)!.loc; return l.k === 'ship' ? { id, row: l.row, tier: l.tier } : null; }).filter((x): x is { id: string; row: number; tier: number } => !!x).sort((a, b) => b.tier - a.tier);
+    const offs = where.map((b) => mk('RESTOW_OFF', b.id, b.row, b.tier));
+    const ons = [...where].reverse().map((b) => mk('RESTOW_ON', null, b.row, -1));
+    cr.seq.splice(last + 1, 0, ...ons);
+    cr.seq.splice(first, 0, ...offs);
+    this.renumber(cr);
+    this.refreshPlanTimes();
+    const n = offs.length;
+    this.log('vessel', `Lashers at ${posLabel(call, rs.pos)}: ${n} box${n === 1 ? '' : 'es'} for Brennmark on deck, not on the bay list; restow via the quay (+${2 * n} moves for ${cr.name})`);
+    this.radio.announce('Lashing gang', `Bay ${posLabel(call, rs.pos)}: ${n} box${n === 1 ? '' : 'es'} for Brennmark sitting on top, not on our list. ${n === 1 ? 'It has' : 'They have'} to come off to the quay and go back on after: ${2 * n} more moves for ${cr.name}.`, 'warn', cr);
+    if (this.cardsOn) raiseRestow(this, cr, rs.pos, n);
+  }
+
+  /** The lashers work ahead of the cranes: the restow is found about RESTOW_AHEAD before its bay's planned start. */
+  restowTick(this: Sim): void {
+    const rs = this.restow;
+    if (!rs || rs.revealed || this.t < this.restowNext) return;
+    this.restowNext = this.t + 60;
+    const call = this.calls[this.activeCall];
+    if (!call || call.status !== 'working') return;
+    for (const p of this.forecastNow()) {
+      const chip = p.chips.find((c) => c.pos === rs.pos);
+      if (chip && chip.start - this.t <= RESTOW_AHEAD) { this.restowCheck(this.cranes[p.crane], true); return; }
+    }
+  }
+
   lateBoxTick(this: Sim): void {
     const call = this.calls[this.activeCall];
     if (this.lateBox && this.t >= this.lateBox.until) {

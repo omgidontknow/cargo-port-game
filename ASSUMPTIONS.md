@@ -416,3 +416,16 @@ Asked for by the owner on 2026-12-22 (`docs/plans/QUAY_LADDER.md` Q1): a short f
 - INVENTED: a late export box 20 min in, for 25 min, and gate trucks at 6 an hour. There are no breakdowns.
 - Labour is not graded tonight: the budget is 2 gangs × 8 h, which is what is paid anyway.
 
+## A-051 Restow via the quay (QUAY_EVENTS_PLAN §1)
+Built 2026-12-22, to the owner's choice of via the quay only.
+- REAL: boxes for a later port on top of a bay's cargo, missed by the pre-stow, have to be shifted. Via the quay, each is landed on the apron and loaded again (two crane moves). When the stow plan was at fault the line pays (02_DOMAIN_REFERENCE: restows, restow surprises).
+- SIMPLIFIED:
+  - the boxes go back on deck in the same bay, after the bay's own work: their own row if it has room, else the lowest stack;
+  - the apron holds them in one stack under the crane, with no tractor;
+  - the moves count in the ship's moves (domain: "moves may include restows").
+- INVENTED:
+  - the lashers find it about 40 min before the bay's planned start (`RESTOW_AHEAD`);
+  - a restow takes about 110 s (the standard-time prior), with no wait for tractors;
+  - in Act I · 5 there are 2 boxes at the 8th position west to east.
+- The forecast doesn't know about it until it is found, which is the surprise.
+

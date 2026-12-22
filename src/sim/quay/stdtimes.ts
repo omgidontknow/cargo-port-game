@@ -1,10 +1,11 @@
 import type { WI } from '../types';
 
 /** Kinds of crane move the planner times separately (hold work is deeper and slower; covers are their own lift). */
-export type MoveCat = 'DSCH_DECK' | 'DSCH_HOLD' | 'LOAD_DECK' | 'LOAD_HOLD' | 'HATCH';
+export type MoveCat = 'DSCH_DECK' | 'DSCH_HOLD' | 'LOAD_DECK' | 'LOAD_HOLD' | 'HATCH' | 'RESTOW';
 
 export function moveCat(w: Pick<WI, 'kind' | 'deck'>): MoveCat {
   if (w.kind === 'HATCH_OFF' || w.kind === 'HATCH_ON') return 'HATCH';
+  if (w.kind === 'RESTOW_OFF' || w.kind === 'RESTOW_ON') return 'RESTOW';
   if (w.kind === 'DSCH') return w.deck ? 'DSCH_DECK' : 'DSCH_HOLD';
   return w.deck ? 'LOAD_DECK' : 'LOAD_HOLD';
 }
@@ -13,7 +14,7 @@ export function moveCat(w: Pick<WI, 'kind' | 'deck'>): MoveCat {
  * Prior seconds per move, before the terminal has history (INVENTED, A-036: set from the sim's own averages, so
  * the first ship's forecast is about right; tractor waits included, as a planner's "standard time" would be).
  */
-export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, LOAD_DECK: 160, LOAD_HOLD: 230, HATCH: 135 };
+export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, LOAD_DECK: 160, LOAD_HOLD: 230, HATCH: 135, RESTOW: 110 };
 
 /**
  * The planner's standard times: running averages of how long each kind of move has taken here, all cranes together
@@ -21,10 +22,10 @@ export const PRIOR: Record<MoveCat, number> = { DSCH_DECK: 120, DSCH_HOLD: 125, 
  * The mean runs over the first 60 moves of a kind, then follows the last ~60.
  */
 /** Prior own-cycle seconds per move, no waiting (INVENTED, A-036: about the sim's crane-only cycle). */
-export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 105, LOAD_DECK: 95, LOAD_HOLD: 110, HATCH: 120 };
+export const OWN_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 95, DSCH_HOLD: 105, LOAD_DECK: 95, LOAD_HOLD: 110, HATCH: 120, RESTOW: 105 };
 
 /** Prior wait per move per crane working: the standard time's waiting part, as if two cranes were working (INVENTED, A-036). */
-export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_HOLD: 10, LOAD_DECK: 32.5, LOAD_HOLD: 60, HATCH: 7.5 };
+export const WAIT_PER_PRIOR: Record<MoveCat, number> = { DSCH_DECK: 12.5, DSCH_HOLD: 10, LOAD_DECK: 32.5, LOAD_HOLD: 60, HATCH: 7.5, RESTOW: 0 };
 
 /**
  * Prior seconds a yard transfer point is taken per export box (FORECAST_SPEC FC4, BACKLOG #52; INVENTED, A-040: about
@@ -40,14 +41,14 @@ export const PACE_RATE = 0.1;
 
 export class StdTimes {
   mean: Record<MoveCat, number> = { ...PRIOR };
-  n: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
+  n: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0, RESTOW: 0 };
 
   /** Each crane's recent pace against the standard (1 = standard; 1.2 = taking 20% longer), last ~10 moves. */
   pace: number[] = [];
 
   /** The crane's own cycle per kind of move, waits taken out: how fast it goes once tractors are plentiful. */
   own: Record<MoveCat, number> = { ...OWN_PRIOR };
-  nOwn: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
+  nOwn: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0, RESTOW: 0 };
 
   /**
    * Waiting per move, per crane working at the time (rail rework R6 forecast fix): cranes working together share the tractors and
@@ -55,7 +56,7 @@ export class StdTimes {
    * cranes it expects working at that point (SIMPLIFIED, A-036: waits taken as proportional to cranes working).
    */
   waitPer: Record<MoveCat, number> = { ...WAIT_PER_PRIOR };
-  nWait: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0 };
+  nWait: Record<MoveCat, number> = { DSCH_DECK: 0, DSCH_HOLD: 0, LOAD_DECK: 0, LOAD_HOLD: 0, HATCH: 0, RESTOW: 0 };
 
   /**
    * Seconds a yard transfer point is taken per export box (BACKLOG #52): from the tractor's arrival at the stand until

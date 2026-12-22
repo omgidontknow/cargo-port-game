@@ -18,7 +18,7 @@ export const CALL_MODES: { id: CallMode; label: string }[] = [
 ];
 
 const KIND: Record<Card['kind'], string> = {
-  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box',
+  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow',
 };
 const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip' };
 
