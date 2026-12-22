@@ -5,7 +5,7 @@
 export type ActionId =
   | 'time.togglePause' | 'time.speed' | 'time.step' | 'time.minute'
   | 'ui.menu' | 'ui.deselect' | 'ui.map' | 'ui.pulse' | 'ui.bigMap' | 'view.zoom' | 'view.pan' | 'view.fit' | 'view.all' | 'view.mode' | 'view.tap' | 'view.infoClose' | 'radio.go'
-  | 'view.watch' | 'view.watchRs' | 'quay.lanes' | 'quay.selectBay' | 'quay.moveBay' | 'quay.nextBay' | 'quay.handBack' | 'quay.feedFirst' | 'quay.callCrane' | 'quay.releaseCrane' | 'quay.tractorMode' | 'quay.tractors' | 'quay.answer' | 'quay.callMode' | 'ui.calls'
+  | 'view.watch' | 'view.watchRs' | 'quay.lanes' | 'quay.selectBay' | 'quay.moveBay' | 'quay.nextBay' | 'quay.handBack' | 'quay.feedFirst' | 'quay.callCrane' | 'quay.releaseCrane' | 'quay.tractorMode' | 'quay.tractors' | 'quay.answer' | 'quay.callMode' | 'plan.bay' | 'plan.give' | 'plan.send' | 'plan.clear' | 'ui.calls'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.grant' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks' | 'dev.crane'

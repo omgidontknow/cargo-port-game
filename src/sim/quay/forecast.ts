@@ -100,9 +100,18 @@ export function posRange(call: VesselCall, pos: number): { lo: number; hi: numbe
 
 /** When the planner thinks a crane can start new work. */
 export function availAt(sim: Sim, cr: Crane): number {
-  if (cr.downUntil >= 0 && sim.t < cr.downUntil) return Math.max(sim.t + 60, cr.downGuess);
-  if (!cr.active && cr.joinAt >= 0) return Math.max(sim.t, cr.joinAt);
-  return sim.t;
+  // Before work starts (a split being planned): nothing until the lashers are done and the gangs are on.
+  const call = sim.calls[sim.activeCall];
+  const t0 = call && call.status !== 'working' && sim.workFrom > sim.t ? sim.workFrom : sim.t;
+  if (cr.downUntil >= 0 && sim.t < cr.downUntil) return Math.max(t0 + 60, cr.downGuess);
+  if (!cr.active && cr.joinAt >= 0) return Math.max(t0, cr.joinAt);
+  return t0;
+}
+
+/** Each crane's plan if the ship were split as `groups` (crane id -> positions in work order): a split being planned. */
+export function draftPlans(sim: Sim, groups: number[][]): CranePlan[] {
+  const byPos = sim.workByPos();
+  return simulate(sim, sim.cranes.map((cr) => (groups[cr.id] ?? []).flatMap((p) => (byPos.get(p) ?? []).filter((id) => sim.wis[id].status !== 'DONE'))));
 }
 
 /** One job of a crane's plan, at its position (bay x). */

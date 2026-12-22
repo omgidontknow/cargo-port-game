@@ -28,6 +28,8 @@ export function hhmm(t: number): string {
 export function supervise(sim: Sim): void {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') { sim.splitDue.length = 0; return; }
+  // Act I · 4: the controller has the split all night. The supervisor reports what happened; it moves no bays.
+  if (sim.playerSplit) { for (const d of sim.splitDue.splice(0)) report(sim, d.why, sim.cranes[d.crane] ?? null); return; }
   if (sim.splitDue.length) {
     sim.refreshPlanTimes();
     for (const due of sim.splitDue.splice(0)) consider(sim, due.why, sim.cranes[due.crane] ?? null);
@@ -40,6 +42,14 @@ export function supervise(sim: Sim): void {
   if (sim.cards.some((c) => c.status === 'open' && c.kind === 'breakdown')) return;
   const ends = cranePlans(sim).filter((p) => Number.isFinite(p.end)).map((p) => p.end).sort((a, b) => b - a);
   if (ends.length >= 2 && ends[0] - ends[1] > DRIFT) consider(sim, 'drift', null);
+}
+
+/** What the supervisor says when the split is the controller's (no suggestion: the lanes show the forecast). */
+function report(sim: Sim, why: SplitWhy, cr: Crane | null): void {
+  if (!cr) return;
+  if (why === 'down') sim.radio.announce('Supervisor', `${cr.name} down, engineer says ~${Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5)} min. Its bays wait unless you move them.`, 'warn', cr);
+  else if (why === 'repair') sim.radio.announce('Supervisor', `${cr.name} back in service.`, 'info', cr);
+  else if (why === 'join') sim.radio.announce('Supervisor', `${cr.name}'s gang is on.${cr.seq.length > cr.seqIdx ? '' : ' No bays for it yet: give it some on the lanes.'}`, cr.seq.length > cr.seqIdx ? 'info' : 'warn', cr);
 }
 
 /** Look at a fresh split; apply it if it saves enough (unless the player has the split), and say what happened. */
