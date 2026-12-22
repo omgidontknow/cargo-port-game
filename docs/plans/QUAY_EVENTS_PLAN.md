@@ -1,6 +1,6 @@
 # Plan: restow and lashing surprises, and exports against the cut-off (owner's picks, 2026-12-22)
 
-Status: **plan, for the owner to OK before building.** Source: `docs/plans/QUAY_LADDER.md`, "keep the seat busy".
+Status: **agreed 2026-12-22.** Owner: shift via the quay only (no on-board shift); rolls cost less than short-shipping a box that was in; the cut-off call replaces the scripted late box. Source: `docs/plans/QUAY_LADDER.md`, "keep the seat busy".
 
 ## 1. Restow / lashing surprise
 **The real thing** (02_DOMAIN_REFERENCE: "Restows / shifts", "Restow surprises: the pre-stow didn't account for something; the Master rejects part of the plan"):
@@ -60,3 +60,8 @@ About two sessions: restow and lashing first (sim, card, lanes, tests), then the
 1. Is "shift on board" worth it, or is "via the quay" alone (simpler) enough?
 2. Should rolled exports cost less than short-shipping a box that was already in? (Real: a roll after the cut-off is the shipper's lateness; leaving a box that was in time is the terminal's fault.)
 3. Is it OK to replace today's scripted late box with the cut-off call?
+
+## 7. Owner's answers (2026-12-22)
+1. Via the quay only. The "shift on board" answer is dropped.
+2. Yes: a rolled export (late against the cut-off) costs less than short-shipping a box that was in time.
+3. Yes: the cut-off call replaces today's single scripted late box.
