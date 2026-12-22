@@ -855,3 +855,6 @@ The owner found STS3's late join in Act I · 4 unexplained: the crane looked fre
 ## 2026-12-22: locked vs draggable bays, high contrast
 On the owner's request, locked bays are now bright solid blocks in the crane's colour with dark text, and draggable bays are dark, see-through and dashed.
 
+## 2026-12-22: a selected bay is unmistakable
+The owner asked for selection to be clear. A selected bay (on the crane lanes or in the planner) gets a thick white frame with an accent glow, the other bays dim to 40% while one is selected, and the choice bar below gets an accent edge. This is CSS only, using `:has`.
+

@@ -611,3 +611,9 @@ table.trk td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track .chip.lk b { color: #0d1217; }
 .track .chip.mv { background: color-mix(in srgb, var(--c) 10%, #10161b); border-color: color-mix(in srgb, var(--c) 75%, transparent); }
 .track .chip.mv b { color: color-mix(in srgb, var(--c) 55%, #fff); }
+/* A selected bay is unmistakable (owner, 2026-12-22): a thick white frame with a glow, lifted above its neighbours,
+   and every other bay dimmed while one is selected. */
+.track .chip.sel, .track .chip.lk.sel, .track .chip.mv.sel { outline: none; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 70%, transparent); z-index: 3; }
+.pbay.sel { outline: none; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 70%, transparent); transform: translateY(-2px); }
+#lanes:has(.chip.sel, .pbay.sel) .track .chip:not(.sel), #lanes:has(.chip.sel, .pbay.sel) .pbay:not(.sel) { opacity: .4; }
+.lsel { border-left: 3px solid var(--accent); padding-left: 8px; }
