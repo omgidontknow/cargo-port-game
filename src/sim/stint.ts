@@ -1,5 +1,8 @@
 import type { Sim } from './sim';
 import type { Container, GateDecision, YardTrace } from './types';
+import { labourPaid, SHIFT_HOURS, OVERTIME_RATE } from './quay/labour';
+import { COST_KINDS } from './ledger';
+import { lastBox } from './quay/forecast';
 
 /**
  * Stint debrief (docs/01 §3 Act I): real KPI names, an INVENTED score (A-022) and the mistakes that cost points.
@@ -7,7 +10,7 @@ import type { Container, GateDecision, YardTrace } from './types';
  */
 export interface ReportLine { label: string; value: string; term?: string; note?: string }
 export interface StintReport {
-  role: 'gate' | 'yard';
+  role: 'gate' | 'yard' | 'quay';
   title: string;
   minutes: number;
   over: boolean;
@@ -22,6 +25,8 @@ export interface StintReport {
   dims: Dim[];
   /** Yard: the biggest time losses with their causes (pillars §6). */
   losses: YardTrace[];
+  /** Quay: each of the supervisor's calls, what was decided and what the forecast said it would do. */
+  calls: string[];
 }
 export interface Dim { key: string; label: string; score: number; grade: string }
 
@@ -34,14 +39,14 @@ export function stintReport(sim: Sim): StintReport | null {
   const t0 = s.start;
   const t1 = Math.min(sim.t, s.start + s.length);
   const minutes = (t1 - t0) / 60;
-  return s.role === 'gate' ? gateReport(sim, t0, t1, minutes) : yardReport(sim, t0, t1, minutes);
+  return s.role === 'gate' ? gateReport(sim, t0, t1, minutes) : s.role === 'quay' ? quayReport(sim, t0, t1, minutes) : yardReport(sim, t0, t1, minutes);
 }
 
 type Penalty = { what: string; points: number; dim: string };
 /** Dimensions: key, label and the most points its penalties can take (a dimension's grade is its share kept). */
 type DimDef = { key: string; label: string; max: number };
 
-function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: Penalty[], defs: DimDef[], mistakes: string[], mistakeRefs: number[] = [], losses: YardTrace[] = []): StintReport {
+function finish(role: StintReport['role'], title: string, minutes: number, over: boolean, lines: ReportLine[], penalties: Penalty[], defs: DimDef[], mistakes: string[], mistakeRefs: number[] = [], losses: YardTrace[] = [], calls: string[] = []): StintReport {
   const lost = penalties.reduce((a, p) => a + p.points, 0);
   const score = Math.max(0, Math.round(100 - lost));
   const dims = defs.map((d) => {
@@ -49,7 +54,7 @@ function finish(role: 'gate' | 'yard', title: string, minutes: number, over: boo
     const sc = Math.max(0, Math.round(100 * (1 - p / d.max)));
     return { key: d.key, label: d.label, score: sc, grade: grade(sc) };
   });
-  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5).map(({ what, points }) => ({ what, points })), mistakes, mistakeRefs, dims, losses };
+  return { role, title, minutes, over, score, grade: grade(score), lines, penalties: penalties.filter((p) => p.points > 0.5).map(({ what, points }) => ({ what, points })), mistakes, mistakeRefs, dims, losses, calls };
 }
 
 function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
@@ -130,6 +135,67 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   // Biggest time losses: your vehicles that waited while you dug their box out, longest first.
   const losses = sim.traces.filter((x) => x.rs === r.id && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);
   return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], losses);
+}
+
+const gbp = (n: number) => `£${Math.round(n).toLocaleString('en-GB')}`;
+const signedMin = (sec: number) => { const m = Math.round(sec / 60); return m === 0 ? 'on the minute' : m > 0 ? `${m} min late` : `${-m} min early`; };
+
+/**
+ * Quay controller (step C, C4): the ship against her berth window, labour against the night's budget, service to
+ * the line (boxes left behind) and the calls you answered. Penalty weights INVENTED (A-049). No single number
+ * plays it (pillars §3.4): each dimension has its own grade, and money is shown, not scored on its own.
+ */
+function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
+  const st = sim.scenario.stint!;
+  const call = sim.calls[0];
+  const snap = sim.stintSnap!;
+  const working = call.status === 'working';
+  const done = !working && call.tLastMove >= t0;
+  // The last box: done, or the lanes' forecast while she is still working.
+  const last = done ? call.tLastMove : working ? lastBox(sim.forecastNow()) : NaN;
+  const late = Number.isFinite(last) && call.deadline >= 0 ? last - call.deadline : 0;
+  const hours = Math.max(1e-6, ((done ? call.tLastMove : t1) - Math.max(call.tFirstMove, t0)) / 3600);
+  const labour = labourPaid(sim.kpi) - labourPaid(snap.kpi);
+  const budget = st.labourBudget ?? 0;
+  const shifts = sim.kpi.gangShifts - snap.kpi.gangShifts;
+  const otH = (sim.kpi.overtime - snap.kpi.overtime) / 3600;
+  const short = sim.kpi.shortShipped - snap.kpi.shortShipped;
+  const cards = sim.cards.filter((c) => c.t >= t0 && c.status !== 'lapsed' && c.status !== 'open');
+  const missed = cards.filter((c) => c.status === 'expired').length;
+  const brk = sim.cranes.reduce((a, c) => a + c.stats.down, 0) / 60;
+  const L = sim.ledger;
+  const costs = COST_KINDS.filter((k) => L.total[k.kind] > 0).map((k) => `${k.label.toLowerCase()} ${gbp(L.total[k.kind])}`).join(', ');
+  const lines: ReportLine[] = [
+    { label: 'Last box', value: Number.isFinite(last) ? `${fmtT(last)}${done ? '' : ' (forecast)'}, window ${fmtT(call.deadline)}: ${signedMin(late)}` : '-', term: 'BerthWindow' },
+    { label: 'Moves', value: `${call.moves} (${(call.moves / hours).toFixed(1)} an hour for the ship)` },
+    { label: 'Labour paid', value: `${Math.round(labour)} gang-h: ${shifts} gang-shift${shifts === 1 ? '' : 's'} × ${SHIFT_HOURS} h${otH > 0.01 ? `, ${otH.toFixed(1)} h overtime × ${OVERTIME_RATE}` : ''}`, term: 'GangHour', note: `tonight's budget: ${budget} gang-h` },
+    { label: 'Cost of the night', value: `${gbp(L.entries.filter((e) => e.t >= t0).reduce((a, e) => a + e.gbp, 0))}`, note: costs ? `${costs} (placeholder rates)` : 'placeholder rates' },
+    { label: 'Boxes left behind', value: String(short), term: 'ShortShip' },
+    { label: 'Calls', value: cards.length ? `${cards.length - missed} answered by you, ${missed} left to the supervisor` : 'none yet', term: 'Call' },
+    { label: 'Crane breakdowns', value: brk > 0 ? `${Math.round(brk)} crane-min under repair` : 'none' },
+  ];
+  const penalties: Penalty[] = [
+    { what: `Last box ${signedMin(late)} after the berth window`, points: late > 0 ? Math.min(40, (late / 60) * 1.5) : 0, dim: 'time' },
+    { what: `Labour over budget (${Math.round(labour)} of ${budget} gang-h)`, points: Math.min(30, Math.max(0, labour - budget) * 2), dim: 'labour' },
+    { what: `Export boxes left behind (${short})`, points: Math.min(20, short * 10), dim: 'service' },
+    { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 3), dim: 'calls' },
+  ];
+  const defs: DimDef[] = [
+    { key: 'time', label: 'On time (berth window)', max: 40 },
+    { key: 'labour', label: 'Labour (gang-hours)', max: 30 },
+    { key: 'service', label: 'Service to the line', max: 20 },
+    { key: 'calls', label: 'Calls answered', max: 15 },
+  ];
+  const callLines = cards.map((c) => {
+    const o = c.options.find((x) => x.id === c.answer);
+    const d = c.options.find((x) => x.id === c.def);
+    const who = c.status === 'answered' ? 'you' : 'no answer: default';
+    const pv = o && o.finish !== null ? ` Forecast then: ship ~${fmtT(o.finish)}${o.labour !== null ? `, ${Math.round(o.labour)} gang-h to pay` : ''}` : '';
+    const vs = o && d && o !== d && o.finish !== null && d.finish !== null
+      ? ` (default: ~${fmtT(d.finish)}${d.labour !== null ? `, ${Math.round(d.labour)} gang-h` : ''})` : '';
+    return `${fmtT(c.t)} ${c.title} <b>${o?.label ?? c.answer}</b> (${who}).${pv}${vs}.`;
+  });
+  return finish('quay', st.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], [], callLines);
 }
 
 /** Order a box leaves in: imports when their truck is booked, else any time (customers decide); exports by ship, then heavy first (domain §7.1). */

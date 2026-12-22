@@ -13,10 +13,12 @@ export function briefHtml(sim: Sim, plain: boolean): string {
   return `<div class="kicker">Act I · hands-on stint</div><h2>${st.title}</h2>
     <p class="dim">${sim.scenario.blurb}</p>
     <ul>${st.brief.map((b) => `<li>${b}</li>`).join('')}</ul>
-    ${plain ? `<div class="plain">${st.role === 'gate'
+    ${plain ? `<div class="plain">${st.role === 'quay'
+    ? 'In plain words: a ship is being unloaded and loaded by three big cranes. Each crane has its own row of bays to work (its lane). The ship is done when the slowest crane is done, and she must be done by a set time. Problems come to you as calls with two or three answers; each shows what it does to the finish time and to how many hours of dock labour you pay for. Pick one, or the supervisor picks a safe default for you.'
+    : st.role === 'gate'
     ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
     : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
-    <p class="dim">Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes). Space pauses. Dotted words explain themselves: hover or tap them.</p>
+    <p class="dim">${st.endsWithShip ? `The shift ends with her last box, about five game hours: at ×${st.speed} about ${Math.round(5 * 3600 / st.speed / 60)} real minutes, plus the time you spend on calls (a call slows the game to ×1).` : `Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes).`} Space pauses. Dotted words explain themselves: hover or tap them.</p>
     <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`;
 }
 
@@ -28,6 +30,7 @@ export function debriefHtml(r: StintReport, old: Pb | null, shiftStart: number):
   return `<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span>${best(r.score, old?.total)}</h2>
     <table class="rep dims">${dimRows}</table>
     ${losses}
+    ${r.calls.length ? `<h3>The calls</h3><ul class="mist">${r.calls.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
     <h3>The numbers</h3>
     <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}

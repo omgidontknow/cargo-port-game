@@ -17,7 +17,7 @@ export interface LandsideConfig {
 
 /** A hands-on stint: the player takes one seat for a fixed stretch of game time (docs/01 §3 Act I). */
 export interface StintConfig {
-  role: 'gate' | 'yard';
+  role: 'gate' | 'yard' | 'quay';
   title: string;
   /** Game seconds simulated before the player takes over (warm-up, everything automatic). */
   start: number;
@@ -29,6 +29,10 @@ export interface StintConfig {
   rs?: number;
   /** First shift: plain-English helper on, problems introduced one at a time (D6). */
   guided?: boolean;
+  /** Quay stint: it ends when the ship's last box is done (`length` is only a cap). */
+  endsWithShip?: boolean;
+  /** Quay stint: gang-hours the shift should need (INVENTED, from measured runs; the debrief's labour grade). */
+  labourBudget?: number;
   brief: string[];
 }
 
@@ -211,6 +215,29 @@ export const SCENARIOS: Scenario[] = [
         'Stack with the future in mind: exports for the next ship should not sit under imports, and heavy exports are loaded first.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
         'Listen to the radio. The planner will warn you before the trucks come in a wave: use the quiet before it to tidy up.',
+      ],
+    },
+  },
+  {
+    id: 'quay-night', group: 'act', name: 'Act I · 4  Quay controller: night shift',
+    blurb: 'The MV Ardent Tern, a 170 m feeder, berths just after midnight. STS1 and STS2 work her; STS3 is on call. You run the quay until her last box.',
+    // The three-crane feeder with a west end heavier in the hold (an uneven ship), the supervisor's calls, one
+    // breakdown you will get, one late export box, and a small chance of more breakdowns (INVENTED rates, A-049).
+    tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', holdShare: [0.8, 0.45],
+    cards: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 },
+    randomBreaks: { perHour: 0.05, min: 15, max: 45 }, lastBoxBy: 290,
+    stint: {
+      role: 'quay', title: 'Quay controller', start: 5 * 60, length: 10 * 3600, speed: 30, endsWithShip: true, labourBudget: 40,
+      brief: [
+        'You are the quay controller at berth 1 tonight. The MV Ardent Tern, a 170 m feeder, comes alongside just after midnight: 90 boxes off, 90 on.',
+        'STS1 and STS2 work her from the start. STS3 is on call: it joins two hours in, or call it sooner from its lane. A gang called in is paid the whole 8 h shift.',
+        'The ship is finished when her slowest crane is (the long crane). Her berth window, the time her last box must be done by, shows on the crane lanes once work starts.',
+        'The berth supervisor will call you when something needs a decision: a crane breaking down, a crane held up by its neighbour, a slow yard, a late export box, gangs running past the 04:00 shift change. Each answer shows the ship\'s finish and the gang-hours still to pay. No answer in time: the supervisor takes the safe default.',
+        'Gangs are paid by the whole shift and overtime at ×1.5, so finishing on time and paying for as few gangs as you need pull against each other.',
+        'Your own controls are on the lanes: drag a bay to another crane, Feed first, call or release a crane, pooled or fixed tractors.',
+        'You are scored on four things, each with its own grade: on time, labour, service to the line (no boxes left behind) and calls answered.',
       ],
     },
   },
