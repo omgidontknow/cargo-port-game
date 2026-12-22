@@ -19,6 +19,8 @@ export interface PlanUi {
   /** Crane id -> positions, west to east (the draft). Null until the bay list is in. */
   groups: number[][] | null;
   sel: number | null;
+  /** While dragging a bay over a lane (`to`: crane, -1 = back to the bays to plan; `at`: place in its order). */
+  drag: { pos: number; to: number; at?: number } | null;
 }
 
 /** The planning panel shows from the bay list's arrival until work starts. */
@@ -33,10 +35,22 @@ export function planInit(sim: Sim): number[][] {
 }
 
 /** Give position `pos` to crane `to` (-1: take it back), keeping each crane's bays west to east. */
-export function planGive(groups: number[][], pos: number, to: number): number[][] {
+export function planGive(groups: number[][], pos: number, to: number, at?: number): number[][] {
   const g = groups.map((l) => l.filter((p) => p !== pos));
-  if (to >= 0) g[to] = [...g[to], pos].sort((a, b) => a - b);
+  if (to < 0) return g;
+  // Dropped at a place in its order; tapped: in place west to east among the bays it has.
+  const k = at !== undefined ? Math.max(0, Math.min(at, g[to].length)) : (() => { const i = g[to].findIndex((p) => p > pos); return i < 0 ? g[to].length : i; })();
+  g[to] = [...g[to].slice(0, k), pos, ...g[to].slice(k)];
   return g;
+}
+
+/** The last drawn time line (without a drag), for where a drop lands. */
+let geo: { T0: number; span: number; mids: { pos: number; mid: number }[][] } | null = null;
+/** Where a drop at `frac` (0..1 across crane `crane`'s track) puts bay `pos` in that crane's order. */
+export function planDropAt(crane: number, pos: number, frac: number): number {
+  if (!geo) return Number.MAX_SAFE_INTEGER;
+  const t = geo.T0 + frac * geo.span;
+  return (geo.mids[crane] ?? []).filter((c) => c.pos !== pos && c.mid < t).length;
 }
 
 const mins = (s: number) => Math.round(s / 60);
@@ -51,7 +65,10 @@ const spans = new WeakMap<object, number>();
  */
 export function planHtml(sim: Sim, ui: PlanUi): string {
   const call = sim.calls[sim.activeCall];
-  const groups = ui.groups ?? planInit(sim);
+  const base = ui.groups ?? planInit(sim);
+  // Dragging: the lanes show the draft with the bay dropped there (the what-if), against the draft as it is.
+  const groups = ui.drag ? planGive(base, ui.drag.pos, ui.drag.to, ui.drag.at) : base;
+  const baseLast = ui.drag ? lastBox(draftPlans(sim, base)) : NaN;
   const byPos = sim.workByPos();
   const owner = new Map<number, number>();
   groups.forEach((g, c) => g.forEach((p) => owner.set(p, c)));
@@ -80,15 +97,16 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     ? `Split sent. You can change it and send again until the gangs start at ${start}; after that, on the lanes.`
     : call.status === 'alongside' && sim.t >= sim.workFrom
       ? `<b class="bad">The gangs are standing by (and paid): no split, no work.</b>`
-      : `Gangs on at ${start}. No split, no work. Tap a bay, then the crane's lane (or a button) to give it to that crane.`}</div>`;
+      : `Gangs on at ${start}. No split, no work. Drag each bay onto the lane of the crane to work it.`}</div>`;
 
   // Bays with no crane yet, west to east.
-  if (left.length) {
-    h += '<div class="pship"><span class="pend">W</span>';
+  {
+    h += `<div class="pship${ui.drag?.to === -1 ? ' drop' : ''}" data-crane="-1"><span class="pend">W</span>`;
     for (const p of left) {
       const mv = moves(p), off = mv.filter((id) => sim.wis[id].kind === 'DSCH').length, hold = mv.filter((id) => !sim.wis[id].deck).length;
-      h += `<div class="pbay${ui.sel === p ? ' sel' : ''}" role="button" data-action="plan.bay:${p}" title="Bay ${posLabel(call, p)}: ${mv.length} moves (${off} off, ${mv.length - off} on), ${hold} in the hold"><b>${posLabel(call, p)}</b><small>${mv.length}</small></div>`;
+      h += `<div class="pbay mv${ui.sel === p ? ' sel' : ''}" role="button" data-pos="${p}" data-action="plan.bay:${p}" title="Bay ${posLabel(call, p)}: ${mv.length} moves (${off} off, ${mv.length - off} on), ${hold} in the hold"><b>${posLabel(call, p)}</b><small>${mv.length}</small></div>`;
     }
+    if (!left.length) h += '<span class="pend grow">All bays planned · drop one here to take it back</span>';
     h += '<span class="pend">E</span></div>';
   }
 
@@ -115,22 +133,22 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     const n = g.reduce((a, p) => a + moves(p).length, 0);
     const tint = `--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}`;
     const isLong = Number.isFinite(pl.end) && pl.end === isLongEnd && plans.filter((q) => q.chips.length).length > 1;
-    const from = cr.joinAt >= 0 ? `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
+    const from = cr.joinAt >= 0 ? sim.berth2?.crane === cr.id ? `on the ${sim.berth2.ship} (berth 2) till ${hhmm(cr.joinAt)}` : `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
     const fc = g.length ? `${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${n} moves · done ~${Number.isFinite(pl.end) ? hhmm(pl.end) : '–'}` : cr.joinAt >= 0 ? 'no bays: its gang stands idle (paid)' : 'no bays';
     const give = ui.sel !== null && !sim.planReach(cr, ui.sel) && owner.get(ui.sel) !== cr.id;
-    h += `<div class="lane${give ? ' drop' : ''}" style="${tint}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="fc${isLong ? ' long' : ''}">${fc}</span></div>`;
+    h += `<div class="lane${give || ui.drag?.to === cr.id ? ' drop' : ''}" style="${tint}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="fc${isLong ? ' long' : ''}">${fc}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${give ? ` data-action="plan.give:${cr.id}" title="Give bay ${posLabel(call, ui.sel!)} to ${cr.name}"` : ''}>`;
     let right = 0;
     if (cr.joinAt >= 0) {
       const l = pct(sim.workFrom), r = Math.max(l + 4, pct(cr.joinAt));
-      h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: its gang comes on at ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `joins ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;
+      h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: ${sim.berth2?.crane === cr.id ? `finishing the ${sim.berth2.ship} at berth 2 until` : 'its gang comes on at'} ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `${sim.berth2?.crane === cr.id ? 'berth 2 till' : 'joins'} ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;
       right = r;
     }
     for (const c of pl.chips) {
       const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 0.8);
       right = r;
       const tiny = r - l < 7 ? ' tiny' : '';
-      h += `<div class="chip mv${tiny}${ui.sel === c.pos ? ' sel' : ''}" role="button" data-action="plan.bay:${c.pos}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label} · ${c.moves} moves · ~${hhmm(c.start)}–${hhmm(c.end)} · tap to give it to another crane"><b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip mv${tiny}${ui.sel === c.pos ? ' sel' : ''}${ui.drag?.pos === c.pos ? ' pv' : ''}" role="button" data-pos="${c.pos}" data-action="plan.bay:${c.pos}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label} · ${c.moves} moves · ~${hhmm(c.start)}–${hhmm(c.end)} · tap to give it to another crane"><b>${c.label}</b><small>${c.moves}</small></div>`;
     }
     for (const w of pl.waits) {
       const l = pct(w.start), r = pct(w.end);
@@ -149,8 +167,13 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     h += `<i class="vl now" style="left:${pct(sim.workFrom)}%" title="Gangs on ${start}"></i></div></div>`;
   }
 
+  if (!ui.drag) geo = { T0, span, mids: plans.map((p) => p.chips.map((c) => ({ pos: c.pos, mid: (c.start + c.end) / 2 }))) };
+
   // A bay selected: each crane it could go to, with what that does to the last box (the comparison, before you choose).
-  if (ui.sel !== null && byPos.has(ui.sel)) {
+  if (ui.drag) {
+    const d = Number.isFinite(last) && Number.isFinite(baseLast) ? mins(last - baseLast) : null;
+    h += `<div class="lsel">${ui.drag.to < 0 ? `Drop here: bay ${posLabel(call, ui.drag.pos)} back to the bays to plan` : `Drop here: bay ${posLabel(call, ui.drag.pos)} to ${sim.cranes[ui.drag.to].name}${Number.isFinite(last) ? `: last box ~${hhmm(last)}${d !== null ? ` (${signed(d)} min)` : ''}` : ''}`}</div>`;
+  } else if (ui.sel !== null && byPos.has(ui.sel)) {
     const p = ui.sel, mv = moves(p);
     const btns = sim.cranes.map((cr) => {
       const why = sim.planReach(cr, p);
@@ -163,7 +186,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     }).join('');
     h += `<div class="lsel">Bay ${posLabel(call, p)} (${mv.length} moves): ${btns}${owner.has(p) ? '<button class="small" data-action="plan.give:-1">Take back</button>' : ''}<button class="small" data-action="plan.bay:${p}">Done</button></div>`;
   } else {
-    h += `<div class="lhint"><span>Tap a bay to give it to a crane (or another one); each choice shows what it does to the last box.</span>Lines: <i class="k now"></i>gangs on <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    h += `<div class="lhint"><span><b class="grip">⠿</b> drag a bay onto a crane's lane (or along it to reorder), or tap it to compare cranes.</span>Lines: <i class="k now"></i>gangs on <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   h += `<div class="psend"><button class="primary" data-action="plan.send"${left.length ? ' disabled title="Give every bay to a crane first"' : ''}>${sim.splitSent ? 'Send the new split' : 'Send the split'}</button>${groups.some((x) => x.length) ? '<button class="small" data-action="plan.clear">Clear</button>' : ''}</div>`;
   return h;

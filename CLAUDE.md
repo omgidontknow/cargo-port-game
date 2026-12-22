@@ -12,6 +12,7 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 - Big experiments stay on their branch until I say "merge it" or "bin it". Never commit broken code.
 - Merge to `main` automatically once all checks pass (check, soak when `src/sim` changed, browser smoke, CI); don't ask first. Report the check results and the live build ref afterwards. The live build ref is always the last thing said after a merge, with a link to main (https://omgidontknow.github.io/cargo-port-game/). Big experiments still wait for "merge it".
 - Never pipe git commands through `tail` (or anything else): a failure must stop the command.
+- No fixed `sleep` waits. Run long jobs (check, soak, CI) in the background and wait on a condition that ends as soon as it's met (the job finishing, CI concluding).
 
 ## Polish bar
 - It must look fantastic.

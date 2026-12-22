@@ -839,5 +839,19 @@ Owner, playing Act I · 4:
 - a selected bay lists each crane with the last box if it went there (± minutes against the draft);
 - once a split is sent, the summary compares the draft with it.
 
-Not built yet: dragging bays in the planner (tap only for now).
+**Then dragging** (owner: "draggable chips, just like the crane schedule, the same UI waiting for bays to be dropped in"). The planner uses the lanes' drag code:
+- drag from the bays-to-plan strip onto a crane's lane, along a lane to reorder, or back to the strip;
+- while dragging, the lanes show the what-if, and the drop text gives the last box and its change;
+- the drop point picks the place in that crane's order, as on the lanes;
+- tapping still works;
+- the strip always shows, so the lanes don't jump when a drag starts.
+
+## 2026-12-22: STS3 joins late because it is working another ship
+The owner found STS3's late join in Act I · 4 unexplained: the crane looked free before then. Asked to choose between "late for a reason" and "available from the start", they chose "make it late for a reason".
+- STS3 finishes the MV Kestrel Bay at berth 2 until 02:25. She is drawn east of our ship, under STS3, and STS3's status, its lanes and the planner all say so.
+- Calling STS3 early ("Pull STS3 off berth 2") makes her late by the time left. The debrief shows that, and it counts against service (A-049).
+- Rejected: STS3 free from the start, trading its gang-hours against speed. That works as a cost trade-off, but it is a weaker story.
+
+## 2026-12-22: locked vs draggable bays, high contrast
+On the owner's request, locked bays are now bright solid blocks in the crane's colour with dark text, and draggable bays are dark, see-through and dashed.
 
