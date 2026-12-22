@@ -57,6 +57,8 @@ export interface Scenario {
   stint?: StintConfig;
   /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
   vessel?: 'feeder500' | 'feeder700';
+  /** The first ship's name, when the brief names her (default: from the name list). */
+  shipName?: string;
   /** STS cranes on the rail (default 1). STS1 is the westmost; each crane works its own lane. */
   cranes?: number;
   /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */
@@ -94,6 +96,9 @@ export interface Scenario {
    */
   randomBreaks?: { perHour: number; min: number; max: number };
 }
+
+/** The first-split Act's berth window, minutes after work starts (INVENTED, calibrated with bot players, A-050). */
+const LASTBOX_FEEDER = 75;
 
 export const SCENARIOS: Scenario[] = [
   {
@@ -226,7 +231,29 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
-    id: 'quay-night', group: 'act', name: 'Act I · 4  Quay controller: night shift',
+    id: 'quay-feeder', group: 'act', name: 'Act I · 4  Quay controller: first split',
+    blurb: 'The MV Wren, a small feeder, comes alongside at berth 1 just after midnight. Two cranes, under an hour of work: plan the split and watch it play out.',
+    // The owner's first quay level (2026-12-22, QUAY_LADDER Q1): a short ship, so the split's effect shows fast.
+    // Two cranes, the Feeder 500, an uneven ship (one end heavier in the hold), one late export box, no breakdowns.
+    tractors: 8, reachStackers: 4, discharge: 16, load: 16, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder500', shipName: 'MV Wren',
+    cranes: 2, tractorMode: 'pooled', holdShare: [0.9, 0.2],
+    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lastBoxBy: LASTBOX_FEEDER,
+    stint: {
+      role: 'quay', title: 'Quay controller', start: 5 * 60, length: 4 * 3600, speed: 10, endsWithShip: true, labourBudget: 16,
+      brief: [
+        'Your first night as quay controller. The MV Wren, a small feeder, comes alongside berth 1: 16 boxes off, 16 on. Two cranes, STS1 and STS2, about an hour of work.',
+        'Your job: plan the crane split, meaning which crane works which bays, and in what order. Drag each bay onto a crane\'s lane. While you drag, the lanes show what that plan does to her last box.',
+        'Look at the bays, not just the box counts: boxes in the hold, under a hatch cover, take longer than boxes on deck. Her west end is heavier in the hold.',
+        'The clock waits while you plan; sending the split starts the gangs. Then watch it play out: the lanes show each crane\'s forecast against what really happens.',
+        'The supervisor may call you about a late export box. You can still drag bays that haven\'t started on the lanes.',
+        'Graded on finishing inside her berth window, service (no boxes left behind) and calls answered. Two gangs are paid the shift either way, so labour is not the test tonight.',
+      ],
+    },
+  },
+  {
+    id: 'quay-night', group: 'act', name: 'Act I · 5  Quay controller: night shift',
     blurb: 'The MV Ardent Tern, a 170 m feeder, berths just after midnight. STS1 and STS2 work her; STS3 is on call. You run the quay until her last box.',
     // The three-crane feeder with a west end heavier in the hold (an uneven ship), the supervisor's calls, one
     // breakdown you will get, one late export box, and a small chance of more breakdowns (INVENTED rates, A-049).

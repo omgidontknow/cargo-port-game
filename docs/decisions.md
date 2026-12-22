@@ -858,3 +858,10 @@ On the owner's request, locked bays are now bright solid blocks in the crane's c
 ## 2026-12-22: a selected bay is unmistakable
 The owner asked for selection to be clear. A selected bay (on the crane lanes or in the planner) gets a thick white frame with an accent glow, the other bays dim to 40% while one is selected, and the choice bar below gets an accent edge. This is CSS only, using `:has`.
 
+## 2026-12-22: the quay ladder starts with a small feeder; the second berth will be real
+The owner chose two things:
+- **Q1 "first split":** a short two-crane feeder level comes first, as Act I · 4. The night shift becomes Act I · 5.
+- **The second berth:** Q3 (two feeders) waits for step D's real second berth on the map. Berth 2 won't be faked off-screen.
+
+Not answered yet: which "keep it busy" ideas come first. Scenarios can now name their first ship (`shipName`).
+

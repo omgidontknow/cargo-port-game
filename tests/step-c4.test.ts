@@ -28,11 +28,11 @@ function planEven(s: Sim): void {
 }
 
 describe('C4 night-shift Act', () => {
-  it('is the fourth Act, with calls, a quay stint that ends with the ship, and a labour budget', () => {
+  it('is the fifth Act, with calls, a quay stint that ends with the ship, and a labour budget', () => {
     const acts = SCENARIOS.filter((x) => x.group === 'act');
-    expect(acts.map((x) => x.id).indexOf('quay-night')).toBe(3);
+    expect(acts.map((x) => x.id).indexOf('quay-night')).toBe(4);
     const sc = scenarioById('quay-night');
-    expect(sc.name).toMatch(/^Act I · 4/);
+    expect(sc.name).toMatch(/^Act I · 5/);
     expect(sc.cards).toBe(true);
     expect(sc.stint?.role).toBe('quay');
     expect(sc.stint?.endsWithShip).toBe(true);
@@ -157,4 +157,31 @@ describe('C4 night-shift Act', () => {
     expect(pens[0].points).toBeGreaterThan(0);
     expect(stintReport(left)!.penalties.some((p) => p.what.includes('berth 2'))).toBe(false);
   });
+
 });
+
+describe('Act I · 4 first split (small feeder)', () => {
+  const sc = scenarioById('quay-feeder');
+  it('comes before the night shift, two cranes, the player plans the split', () => {
+    const acts = SCENARIOS.filter((x) => x.group === 'act').map((x) => x.id);
+    expect(acts.indexOf('quay-feeder')).toBe(acts.indexOf('quay-night') - 1);
+    expect(sc.name).toMatch(/^Act I · 4/);
+    expect(sc.cranes).toBe(2);
+    expect(sc.playerSplit).toBe(true);
+  });
+  it('a good split makes the window and a poor one does not (seeds 1-3)', () => {
+    for (const seed of [1, 2, 3]) {
+      const fin = (k: number) => {
+        const s = createSim(sc, seed);
+        while (s.workFrom < 0) s.step();
+        const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
+        s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, k), pos.slice(k)] }); s.step();
+        while (!s.stintEnded && s.t < 6 * 3600) s.step();
+        return stintReport(s)!.penalties.find((p) => p.what.startsWith('Last box'))?.points ?? 0;
+      };
+      expect(fin(3)).toBe(0);
+      expect(fin(1)).toBeGreaterThan(0);
+    }
+  });
+});
+

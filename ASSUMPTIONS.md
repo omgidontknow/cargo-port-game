@@ -409,3 +409,10 @@ Status: open
 Tag: REAL (dockworkers are ordered per shift and paid for the whole shift, so a crane still working after a shift change needs a gang from the next shift: 02_DOMAIN_REFERENCE, [33]), SIMPLIFIED (each crane keeps its own gang; no pooling, overtime or ordering deadline yet: BACKLOG #30, #31; the cost is shown as gang shifts, not money), INVENTED (8 h shifts changing at 04:00, 12:00 and 20:00; "maybe" when the crane's forecast ± straddles the change).
 Game: the crane lanes draw each shift change; work after it is hatched amber with "+1 gang" on the crane (blue "maybe +1 gang" when within the ±); the lanes' summary and the Ship tile say "shift 04:00: STS2 runs over · +1 gang", and a drag preview shows the change in gangs. Display only: nothing in the sim pays for gangs yet.
 
+## A-050 The first-split Act (Act I · 4, small feeder)
+Asked for by the owner on 2026-12-22 (`docs/plans/QUAY_LADDER.md` Q1): a short first quay level, so the split's effect shows quickly.
+- SIMPLIFIED: the MV Wren is the Feeder 500 with 16 boxes off and 16 on, worked by two cranes. Her west end is mostly hold work (holdShare 0.9 / 0.2).
+- INVENTED: the 75 min berth window. It is calibrated so that the best split finishes inside it on seeds 1–3 (66–71 min, with the late box) and the poorest is about 30 min late. The test is in `tests/step-c4.test.ts`.
+- INVENTED: a late export box 20 min in, for 25 min, and gate trucks at 6 an hour. There are no breakdowns.
+- Labour is not graded tonight: the budget is 2 gangs × 8 h, which is what is paid anyway.
+
