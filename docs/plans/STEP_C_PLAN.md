@@ -46,6 +46,10 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 ### C5. Debrief, grades, causal traces
 - Every decision (move, feed first, call, answer) is logged with the forecast before and after; the debrief attributes waits (yard, tractor, rail, breakdown) per crane and bay, then links each to the latest decision that changed it.
 - Grades and personal bests in `stint.ts`, as the yard stint does.
+- **Built 2026-12-22:**
+  - **Where the time went:** the sim logs each crane wait by bay and cause (`Sim.waitSegs`). The debrief shows the six biggest, each tied to the decision before it: first a call about that kind of trouble, then one about that bay, then one about that crane.
+  - **What if you hadn't?:** a button per decision replays the night from its seed without it (your split: with the supervisor's even split), to the end of the shift (`src/game/whatif.ts`). Later call answers are matched by the call's key and wait up to 30 game min for it to come up.
+  - Not built: "the forecast before and after" each decision (the calls list already shows what the forecast said).
 
 ### C6. Checks and tuning
 - See §4.

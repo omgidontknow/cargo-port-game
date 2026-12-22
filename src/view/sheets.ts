@@ -30,7 +30,10 @@ export function debriefHtml(r: StintReport, old: Pb | null, shiftStart: number):
   return `<div class="kicker">${r.over ? 'Shift over' : `Debrief so far (${Math.round(r.minutes)} min)`}</div><h2>${r.title}: <span class="grade g${r.grade}">${r.grade}</span> <span class="score">${r.score}/100</span>${best(r.score, old?.total)}</h2>
     <table class="rep dims">${dimRows}</table>
     ${losses}
+    ${r.timeWent?.length ? `<h3>Where the time went</h3><ul class="mist">${r.timeWent.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}
     ${r.calls.length ? `<h3>The calls</h3><ul class="mist">${r.calls.map((c) => `<li>${c}</li>`).join('')}</ul>` : ''}
+    ${r.decisions?.some((d) => d.whatIf) ? `<h3>What if you hadn't?</h3><p class="dim small">Replays the night from the same start without that one decision${r.decisions.some((d) => d.whatIf === 'split') ? ' (your split: with the supervisor\'s even split instead)' : ''}. Everything else as it happened; calls answered as you did where they still come up.</p>
+    <ul class="mist wif">${r.decisions.filter((d) => d.whatIf).map((d) => `<li><span class="dim">${hhmm(d.t)}</span> ${d.text} <button class="small" data-action="debrief.whatif:${d.idx}">${d.whatIf === 'split' ? 'Replay with the even split' : 'Replay without it'}</button> <span class="wifr" id="wif-${d.idx}"></span></li>`).join('')}</ul>` : ''}
     <h3>The numbers</h3>
     <table class="rep">${r.lines.map((l) => `<tr><th>${l.term ? term(l.term, l.label) : l.label}</th><td>${l.value}</td></tr>${l.note ? `<tr class="note"><td colspan="2">${l.note}</td></tr>` : ''}`).join('')}</table>
     ${r.penalties.length ? `<h3>Points lost</h3><ul class="pen">${r.penalties.map((p) => `<li>${p.what}: <b>−${Math.round(p.points)}</b></li>`).join('')}</ul>` : '<p class="ok">No points lost. Clean shift.</p>'}

@@ -442,3 +442,6 @@ Built 2026-12-22, for Act I · 4.
   - the lashers' guess is the truth ×0.7–1.3, like the engineer's after a breakdown;
   - the forecast uses the guess, and after it passes, 5 more minutes at a time.
 
+
+## A-053 Debrief what-if replays (C5)
+INVENTED (a game device): real controllers get no replay of the night. The wait causes in "Where the time went" use the sim's own counters. Tractor, yard and rail waits are split as in Q7 of the yard rules.
