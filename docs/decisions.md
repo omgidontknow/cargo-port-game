@@ -865,3 +865,10 @@ The owner chose two things:
 
 Not answered yet: which "keep it busy" ideas come first. Scenarios can now name their first ship (`shipName`).
 
+## 2026-12-22: restows via the quay, found by the lashers ahead of the crane
+The owner's picks were via the quay only, rolls cheaper than short-shipping, and the cut-off call replacing the late box (`QUAY_EVENTS_PLAN.md`).
+- The restow boxes are real containers for a later port, on board from the start but not on the bay list. Nothing discharges them until they are found.
+- When found, their moves are added to the bay's work: off to the apron at the start, back on at the end. So every answer pays for them; the call is about which crane does it and when ("Shift them now", "Work it last", or "Give the bay to the neighbour").
+- They are found about 40 min ahead, which is before tractors are sent for the bay, so the bay can still move. If the crane is about to start a bay with a restow nobody has found yet, it is found then (a safety net).
+- The lashing hold goes to the backlog. The cut-off call is next.
+

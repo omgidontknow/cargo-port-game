@@ -18,7 +18,7 @@ import { labourAhead, OVERTIME_RATE, type LabourWhatIf } from './labour';
 export { OVERTIME_RATE };
 import { hhmm, MIN_SAVING } from './supervisor';
 
-export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox';
+export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow';
 
 export interface CardOption {
   id: string;
@@ -141,6 +141,7 @@ function stale(sim: Sim, c: Card): boolean {
   if (c.kind === 'gangShift') return c.cranes.every((k) => !sim.cranes[k].active);
   if (c.kind === 'noTractors') return !cr.active || !starved(sim, cr);
   if (c.kind === 'lateBox') return sim.lateBox?.wi !== c.other;
+  if (c.kind === 'restow') return !sim.restow || sim.restow.wis.some((id) => sim.wis[id].status !== 'PLANNED');
   return !cr.active;
 }
 
@@ -185,6 +186,11 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
   if (c.kind === 'railHeld') {
     if (option === 'give') sim.movePosition(c.pos, c.other, true);
     if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    return;
+  }
+  if (c.kind === 'restow') {
+    if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    if (option === 'give') sim.movePosition(c.pos, c.other, true);
     return;
   }
   if (c.kind === 'lateBox') {
@@ -402,6 +408,32 @@ function raiseNoTractors(sim: Sim): void {
 }
 
 // ------------------------------------------------------------------ late box (scripted)
+
+/**
+ * Restow via the quay (QUAY_EVENTS_PLAN §1; raised by Sim.restowCheck): the shifts are already in the bay's work, so
+ * every answer pays for them; the choice is which crane, and when. REAL: the lashers or the chief officer find it.
+ */
+export function raiseRestow(sim: Sim, cr: Crane, pos: number, n: number): void {
+  const call = sim.calls[sim.activeCall];
+  const nowP = cranePlans(sim);
+  const chip = nowP.find((p) => p.crane === cr.id)?.chips.find((c) => c.pos === pos);
+  const options: CardOption[] = [opt(sim, { id: 'now', label: 'Shift them now', detail: `${cr.name} lands ${n === 1 ? 'it' : 'them'} on the quay, works the bay, puts ${n === 1 ? 'it' : 'them'} back`, finish: fin(nowP) }, nowP)];
+  const at = laterAt(sim, cr);
+  if (!sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: `${cr.name} does its other bays first`, finish: fin(p) }, p)); }
+  let give: { to: number; plans: CranePlan[]; f: number } | null = null;
+  for (const k of sim.cranes) {
+    if (k === cr || !k.active || sim.canMovePos(pos, k.id)) continue;
+    const p = preview(sim, pos, k.id); const f = lastBox(p);
+    if (!give || f < give.f) give = { to: k.id, plans: p, f };
+  }
+  if (give) options.push(opt(sim, { id: 'give', label: `Give ${posLabel(call, pos)} to ${sim.cranes[give.to].name}`, detail: `${sim.cranes[give.to].name} does the bay and its restows`, finish: fin(give.plans) }, give.plans));
+  raise(sim, {
+    kind: 'restow', crane: cr.id, cranes: [cr.id], pos, other: give ? give.to : -1, key: `restow:${pos}`,
+    title: `Restow at bay ${posLabel(call, pos)}.`,
+    text: `The lashers found ${n} box${n === 1 ? '' : 'es'} for Brennmark on top, not on the bay list: ${2 * n} more moves via the quay${chip ? `; the bay is planned from ~${hhmm(chip.start)}` : ''}. Restows are billed to the line.`,
+    options, def: 'now', weighty: true, expires: Math.max(sim.t + 3 * 60, Math.min(chip ? chip.start : sim.t + 10 * 60, sim.t + 10 * 60)),
+  });
+}
 
 /** Raised by the sim when it holds the late box back (Sim.lateBoxTick). */
 export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {

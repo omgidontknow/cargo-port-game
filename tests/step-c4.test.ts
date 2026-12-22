@@ -185,3 +185,32 @@ describe('Act I · 4 first split (small feeder)', () => {
   });
 });
 
+describe('Restow via the quay (QUAY_EVENTS_PLAN §1)', () => {
+  it('found ahead of its bay, shifted off and back on, ship finishes with the boxes back on board', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    planEven(s);
+    const rs = s.restow!;
+    expect(rs.boxes.length).toBe(2);
+    // Not on the bay list: no discharge instruction for them before the lashers find them.
+    expect(s.wis.some((w) => w.container && rs.boxes.includes(w.container))).toBe(false);
+    while (!rs.revealed && s.t < 8 * 3600) s.step();
+    expect(rs.revealed).toBe(true);
+    const card = s.cards.find((c) => c.kind === 'restow')!;
+    expect(card.options.map((o) => o.id)).toEqual(['now', 'later', 'give']);
+    while (!s.stintEnded && s.t < 12 * 3600) { s.step(); for (const c of s.cards) if (c.status === 'open') s.dispatch({ type: 'ANSWER_CARD', id: c.id, option: c.def }); }
+    expect(s.kpi.restows).toBe(4);
+    expect(rs.apron.length).toBe(0);
+    for (const id of rs.boxes) expect(s.containers.get(id)!.loc.k === 'ship' || s.containers.get(id)!.loc.k === 'gone').toBe(true);
+    expect(stintReport(s)!.lines.some((l) => l.label === 'Restows')).toBe(true);
+  });
+  it('giving the bay to the neighbour moves its restows with it', () => {
+    const s = createSim(scenarioById('quay-night'), 1);
+    planEven(s);
+    const rs = s.restow!;
+    while (!rs.revealed) s.step();
+    const card = s.cards.find((c) => c.kind === 'restow')!;
+    s.dispatch({ type: 'ANSWER_CARD', id: card.id, option: 'give' }); s.step();
+    for (const id of rs.wis) expect(s.wis[id].crane).toBe(card.other);
+  });
+});
+

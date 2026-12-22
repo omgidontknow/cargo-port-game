@@ -8,6 +8,7 @@ import type { Container } from '../sim/types';
 import type { Vec } from '../sim/geometry';
 import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
+import { APRON_Y } from '../sim/systems/constants';
 import { FLOW_FENCE, type Diagram } from './diagram';
 import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
@@ -150,6 +151,12 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
       if (s >= 3) { g.fillStyle = '#c9d2d8'; g.font = c.f(2.2); tx(String(bay.bayNo).padStart(2, '0'), Qy({ x: bx, y: 0 }).x - 1.3, cy - hb - 1); }
     }
     g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, T ? -39 : cy - hb - 4, true); // turned: beyond the boom tips
+    const rs = sim.restow;
+    if (rs && rs.apron.length) {
+      const top = sim.containers.get(rs.apron[rs.apron.length - 1]), hbx = boxHalf(top);
+      fill(c.boxColor(top && { ...top, outCall: 0 }), rs.x - hbx, APRON_Y - 1.15, rs.x + hbx, APRON_Y + 1.15);
+      g.strokeStyle = '#f2b134'; g.lineWidth = 0.4; g.strokeRect(...rectVia(Qy, rs.x - hbx - 0.5, APRON_Y - 1.65, rs.x + hbx + 0.5, APRON_Y + 1.65));
+    }
     for (const bay of call.bays) if (bay.hatch === 'apron') {
       fill(c.colors.hatch, call.berthX + bay.dx - 6.3, 6, call.berthX + bay.dx + 6.3, 12);
       g.strokeStyle = '#7fae86'; g.lineWidth = 0.2; g.strokeRect(...rectVia(Qy, call.berthX + bay.dx - 6.3, 6, call.berthX + bay.dx + 6.3, 12));

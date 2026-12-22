@@ -91,6 +91,12 @@ export interface Scenario {
    */
   lateBox?: { after: number; minutes: number };
   /**
+   * Restow surprise (QUAY_EVENTS_PLAN §1): `boxes` boxes for a later port sit on deck on top of the bay at worked position
+   * index `pos` (0 = westmost). The bay list (MOVINS) doesn't show them; the lashers report them as the bay comes up next,
+   * and each is shifted via the quay: landed on the apron, then put back on board after the bay's own work.
+   */
+  restow?: { pos: number; boxes: number };
+  /**
    * Random breakdowns (step C, seeded): each working crane breaks down at this rate per hour of work, for min–max
    * minutes (truth; the engineer guesses ±30%). Their own RNG stream, so nothing else in the run changes.
    */
@@ -263,7 +269,7 @@ export const SCENARIOS: Scenario[] = [
     // the gate as well as the ship (INVENTED rate, A-049).
     landside: { trucksPerHour: 8, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600, busy: { ship: 'MV Kestrel Bay' } }], tractorMode: 'pooled', holdShare: [0.8, 0.45],
-    cards: true, playerSplit: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 },
+    cards: true, playerSplit: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 }, restow: { pos: 7, boxes: 2 },
     randomBreaks: { perHour: 0.05, min: 15, max: 45 }, lastBoxBy: 290,
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 10 * 3600, speed: 30, endsWithShip: true, labourBudget: 40,
@@ -273,7 +279,7 @@ export const SCENARIOS: Scenario[] = [
         'STS1 and STS2 work her from the start. STS3 is finishing the MV Kestrel Bay at berth 2, next door, until about 02:25; then it is yours. You can pull it off her sooner (Call STS3), but she then finishes that much later, and her line counts it against your service. A gang is paid the whole 8 h shift, with or without bays to work.',
         'The ship is finished when her slowest crane is (the long crane). Her berth window, the time her last box must be done by, shows on the plan and the lanes.',
         'The split stays yours all night: the berth supervisor reports breakdowns and repairs but moves no bays. Drag bays between cranes on the lanes, Feed first, call or release a crane, pooled or fixed tractors.',
-        'The supervisor will still call you for some decisions: a late export box, gangs running past the 04:00 shift change, a crane held up by its neighbour, a slow yard. No answer in time: the safe default.',
+        'The supervisor will still call you for some decisions: a late export box, a restow the lashers find, gangs running past the 04:00 shift change, a crane held up by its neighbour, a slow yard. No answer in time: the safe default.',
         'Gangs are paid by the whole shift and overtime at ×1.5, so finishing on time and paying for as few gangs as you need pull against each other. Graded on: on time, labour, service to the line (no boxes left behind) and calls answered.',
       ],
     },

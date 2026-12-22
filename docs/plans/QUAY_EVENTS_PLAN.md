@@ -20,6 +20,8 @@ Status: **agreed 2026-12-22.** Owner: shift via the quay only (no on-board shift
 - **Where you see it:** the bay's chip on the lane grows (more moves) or gets a "held: lashing" band. A marker sits on the ship on the map.
 - **The debrief** lists "restows: N moves, billed to the line" (a separate £ line) and the time they cost.
 
+**Built 2026-12-22 (restow, Act I · 5):** see A-051. The lashing hold is in the backlog. Not built: the map marker on the ship (the apron box and its label show it).
+
 ## 2. Exports late against the cut-off
 **The real thing** (02_DOMAIN_REFERENCE: "Cut-offs", "Roll-over"):
 - Exports must be in the terminal by the CY cut-off. A box that arrives later is **rolled** to the next ship, unless the line asks the terminal to accept it late. A late acceptance is usually charged. (REAL; the exact times and fees are unverified)
