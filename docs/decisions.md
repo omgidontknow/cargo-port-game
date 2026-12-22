@@ -833,3 +833,11 @@ Owner, playing Act I · 4:
 
 **Realism:** the split is normally planned before arrival by the vessel planner and changed by the controller during the work. Here the controller does both (A-049).
 
+**Follow-up (same day):** the owner said "the split planner should look like the normal lanes, otherwise it's not possible to compare different plans". The planner now draws each crane's draft as a lane:
+- bays at the planner's forecast times, with the joining crane's band, the rail waits, the window, the shift change and the last-box line;
+- bays not yet given to a crane wait in a strip above;
+- a selected bay lists each crane with the last box if it went there (± minutes against the draft);
+- once a split is sent, the summary compares the draft with it.
+
+Not built yet: dragging bays in the planner (tap only for now).
+

@@ -9,6 +9,8 @@ import { draftPlans, lastBox, spreadNow } from '../sim/quay/forecast';
 import { labourAhead, labourPaid } from '../sim/quay/labour';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT } from './cranes';
+import { CRANE_GAP } from '../sim/sim';
+import { shiftChanges } from '../data/shifts';
 import { hhmm } from '../sim/quay/supervisor';
 
 const term = (key: string, label: string) => `<span class="term" data-term="${key}" title="">${label}</span>`;
@@ -38,7 +40,15 @@ export function planGive(groups: number[][], pos: number, to: number): number[][
 }
 
 const mins = (s: number) => Math.round(s / 60);
+const signed = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `−${-m}` : '±0');
+/** The time line's scale per ship, fixed once shown (as on the lanes), so two drafts compare at a glance. */
+const spans = new WeakMap<object, number>();
 
+/**
+ * The plan as crane lanes (owner: "the split planner should look like the normal lanes, otherwise it's not possible to
+ * compare different plans"): each crane's bays on the time line at the planner's forecast for the draft, with the
+ * waits, the joining crane, the window and the shift change. Bays with no crane yet wait in a strip above.
+ */
 export function planHtml(sim: Sim, ui: PlanUi): string {
   const call = sim.calls[sim.activeCall];
   const groups = ui.groups ?? planInit(sim);
@@ -50,13 +60,18 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
   const plans = draftPlans(sim, groups);
   const last = lastBox(plans);
   const full = !left.length && Number.isFinite(last);
+  const lvOf = (t: number) => (call.deadline < 0 || !Number.isFinite(t) ? 'info' : call.deadline - t >= 15 * 60 ? 'good' : t <= call.deadline ? 'warn' : 'bad');
 
   let h = `<h3 class="lnh">${term('CraneSplit', 'Crane split')} <span class="who mine">yours to plan</span><span class="grow"></span></h3>`;
+  // The draft against the split already sent (if it differs): the comparison the owner asked for.
+  const sent = sim.splitSent ? planInit(sim) : null;
+  const differs = !!sent && sent.some((g, c) => g.join() !== groups[c].join());
+  const sentLast = differs ? lastBox(draftPlans(sim, sent!)) : NaN;
   if (full) {
     const spare = call.deadline > 0 ? mins(call.deadline - last) : 0;
-    const lv = call.deadline < 0 ? 'info' : spare >= 15 ? 'good' : spare >= 0 ? 'warn' : 'bad';
     const lab = labourPaid(sim.kpi) + labourAhead(sim, plans);
-    h += `<div class="lsum lv-${lv}"><span>last box ~${hhmm(last)} <small>±${mins(spreadNow(sim, last))}</small>${call.deadline > 0 ? ` · by ${hhmm(call.deadline)} <b>${spare >= 0 ? `${spare} min spare` : `${-spare} min late`}</b>` : ''}</span><span class="lab" title="Gang-hours this split would pay: each gang a whole 8 h shift, overtime at ×1.5">${term('GangHour', 'labour')} ~${Math.round(lab)} gang-h</span></div>`;
+    const vs = differs && Number.isFinite(sentLast) ? ` <span class="dim">(sent split ~${hhmm(sentLast)}: <b class="${last < sentLast ? 'gain' : last > sentLast ? 'loss' : ''}">${signed(mins(last - sentLast))} min</b>)</span>` : '';
+    h += `<div class="lsum lv-${lvOf(last)}"><span>last box ~${hhmm(last)} <small>±${mins(spreadNow(sim, last))}</small>${call.deadline > 0 ? ` · by ${hhmm(call.deadline)} <b>${spare >= 0 ? `${spare} min spare` : `${-spare} min late`}</b>` : ''}${vs}</span><span class="lab" title="Gang-hours this split would pay: each gang a whole 8 h shift, overtime at ×1.5">${term('GangHour', 'labour')} ~${Math.round(lab)} gang-h</span></div>`;
   } else {
     h += `<div class="lsum lv-info"><span>${left.length} of ${byPos.size} bays still to give to a crane${call.deadline > 0 ? ` · window: last box by ${hhmm(call.deadline)}` : ''}</span></div>`;
   }
@@ -65,35 +80,91 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     ? `Split sent. You can change it and send again until the gangs start at ${start}; after that, on the lanes.`
     : call.status === 'alongside' && sim.t >= sim.workFrom
       ? `<b class="bad">The gangs are standing by (and paid): no split, no work.</b>`
-      : `Gangs on at ${start}. No split, no work. Tap a bay, then the crane to work it.`}</div>`;
+      : `Gangs on at ${start}. No split, no work. Tap a bay, then the crane's lane (or a button) to give it to that crane.`}</div>`;
 
-  // The ship, west to east: one cell per bay position, in its crane's colour.
-  h += '<div class="pship"><span class="pend">W</span>';
-  for (const [p, ids] of byPos) {
-    const c = owner.get(p);
-    const mv = moves(p), off = mv.filter((id) => sim.wis[id].kind === 'DSCH').length, hold = mv.filter((id) => !sim.wis[id].deck).length;
-    const tint = c !== undefined ? `--c:${CRANE_TINT[c % CRANE_TINT.length]}` : '';
-    h += `<div class="pbay${c !== undefined ? ' given' : ''}${ui.sel === p ? ' sel' : ''}" role="button" data-action="plan.bay:${p}" style="${tint}" title="Bay ${posLabel(call, p)}: ${mv.length} moves (${off} off, ${mv.length - off} on), ${hold} in the hold${ids.length > mv.length ? ', hatch covers' : ''}${c !== undefined ? ` · ${sim.cranes[c].name}` : ' · no crane yet'}"><b>${posLabel(call, p)}</b><small>${mv.length}</small><i>${c !== undefined ? sim.cranes[c].name : '–'}</i></div>`;
+  // Bays with no crane yet, west to east.
+  if (left.length) {
+    h += '<div class="pship"><span class="pend">W</span>';
+    for (const p of left) {
+      const mv = moves(p), off = mv.filter((id) => sim.wis[id].kind === 'DSCH').length, hold = mv.filter((id) => !sim.wis[id].deck).length;
+      h += `<div class="pbay${ui.sel === p ? ' sel' : ''}" role="button" data-action="plan.bay:${p}" title="Bay ${posLabel(call, p)}: ${mv.length} moves (${off} off, ${mv.length - off} on), ${hold} in the hold"><b>${posLabel(call, p)}</b><small>${mv.length}</small></div>`;
+    }
+    h += '<span class="pend">E</span></div>';
   }
-  h += '<span class="pend">E</span></div>';
 
+  // The time line: from just before the gangs come on to past the window and the latest finish.
+  const ends = plans.map((p) => p.end).filter(Number.isFinite);
+  const T0 = Math.min(sim.t, sim.workFrom - 15 * 60);
+  const far = Math.max(T0 + 4 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60));
+  let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
+  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
+  spans.set(call, span);
+  const T1 = T0 + span;
+  const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
+  const shs = shiftChanges(T0, T1);
+  const near = (t: number, u: number, f: number) => Math.abs(t - u) <= f * (T1 - T0);
+  h += '<div class="laxis">';
+  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / 3600) * 3600; t < T1 - 0.04 * (T1 - T0); t += 3600) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09))) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  for (const u of shs) if (call.deadline < 0 || !near(u, call.deadline, 0.12)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
+  if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
+  h += '</div>';
+
+  const isLongEnd = full ? last : NaN;
+  for (const cr of sim.cranes) {
+    const g = groups[cr.id], pl = plans[cr.id];
+    const n = g.reduce((a, p) => a + moves(p).length, 0);
+    const tint = `--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}`;
+    const isLong = Number.isFinite(pl.end) && pl.end === isLongEnd && plans.filter((q) => q.chips.length).length > 1;
+    const from = cr.joinAt >= 0 ? `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
+    const fc = g.length ? `${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${n} moves · done ~${Number.isFinite(pl.end) ? hhmm(pl.end) : '–'}` : cr.joinAt >= 0 ? 'no bays: its gang stands idle (paid)' : 'no bays';
+    const give = ui.sel !== null && !sim.planReach(cr, ui.sel) && owner.get(ui.sel) !== cr.id;
+    h += `<div class="lane${give ? ' drop' : ''}" style="${tint}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="fc${isLong ? ' long' : ''}">${fc}</span></div>`;
+    h += `<div class="track" data-crane="${cr.id}"${give ? ` data-action="plan.give:${cr.id}" title="Give bay ${posLabel(call, ui.sel!)} to ${cr.name}"` : ''}>`;
+    let right = 0;
+    if (cr.joinAt >= 0) {
+      const l = pct(sim.workFrom), r = Math.max(l + 4, pct(cr.joinAt));
+      h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: its gang comes on at ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `joins ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;
+      right = r;
+    }
+    for (const c of pl.chips) {
+      const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 0.8);
+      right = r;
+      const tiny = r - l < 7 ? ' tiny' : '';
+      h += `<div class="chip mv${tiny}${ui.sel === c.pos ? ' sel' : ''}" role="button" data-action="plan.bay:${c.pos}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label} · ${c.moves} moves · ~${hhmm(c.start)}–${hhmm(c.end)} · tap to give it to another crane"><b>${c.label}</b><small>${c.moves}</small></div>`;
+    }
+    for (const w of pl.waits) {
+      const l = pct(w.start), r = pct(w.end);
+      if (r - l < 0.5) continue;
+      const nm = sim.cranes[w.by]?.name ?? '';
+      h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name} waits ~${mins(w.end - w.start)} min for ${nm} to clear the rail (cranes keep ${CRANE_GAP} m apart)"><span>${r - l >= 9 ? `waits ${nm}` : ''}</span></div>`;
+    }
+    for (const f of pl.feed) {
+      const l = pct(f.start), r = pct(f.end);
+      if (r - l < 0.5) continue;
+      h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name}'s loads wait ~${mins(f.end - f.start)} min for the yard (RS${f.zone + 1}'s zone)"><span>${r - l >= 9 ? `yard RS${f.zone + 1}` : ''}</span></div>`;
+    }
+    for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
+    if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
+    if (full) h += `<i class="vl lb lv-${lvOf(last)}" style="left:${pct(last)}%"></i>`;
+    h += `<i class="vl now" style="left:${pct(sim.workFrom)}%" title="Gangs on ${start}"></i></div></div>`;
+  }
+
+  // A bay selected: each crane it could go to, with what that does to the last box (the comparison, before you choose).
   if (ui.sel !== null && byPos.has(ui.sel)) {
     const p = ui.sel, mv = moves(p);
     const btns = sim.cranes.map((cr) => {
       const why = sim.planReach(cr, p);
-      const on = owner.get(p) === cr.id;
-      return `<button data-action="plan.give:${cr.id}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}" class="pgive${on ? ' on' : ''}"${why ? ` disabled title="${why}"` : ''}>${cr.name}</button>`;
+      if (owner.get(p) === cr.id) return `<button class="pgive on" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}" disabled>${cr.name} (now)</button>`;
+      const f = lastBox(draftPlans(sim, planGive(groups, p, cr.id)));
+      const fills = left.length === (owner.has(p) ? 0 : 1);
+      const d = full && Number.isFinite(f) ? mins(f - last) : null;
+      const txt = Number.isFinite(f) && (full || fills) ? `${cr.name}: last box ~${hhmm(f)}${d !== null ? ` (${signed(d)} min)` : ''}` : cr.name;
+      return `<button data-action="plan.give:${cr.id}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}" class="pgive${d !== null && d < 0 ? ' gain' : d !== null && d > 0 ? ' loss' : ''}"${why ? ` disabled title="${why}"` : ''}>${txt}</button>`;
     }).join('');
     h += `<div class="lsel">Bay ${posLabel(call, p)} (${mv.length} moves): ${btns}${owner.has(p) ? '<button class="small" data-action="plan.give:-1">Take back</button>' : ''}<button class="small" data-action="plan.bay:${p}">Done</button></div>`;
+  } else {
+    h += `<div class="lhint"><span>Tap a bay to give it to a crane (or another one); each choice shows what it does to the last box.</span>Lines: <i class="k now"></i>gangs on <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
-
-  // Each crane: its bays, moves and forecast finish.
-  for (const cr of sim.cranes) {
-    const g = groups[cr.id], pl = plans[cr.id];
-    const n = g.reduce((a, p) => a + moves(p).length, 0);
-    const from = cr.joinAt >= 0 ? `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
-    h += `<div class="plane" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="pb">${g.length ? g.map((p) => posLabel(call, p)).join(' · ') : 'no bays'}</span><span class="fc">${g.length ? `${n} moves · done ~${Number.isFinite(pl.end) ? hhmm(pl.end) : '–'}` : cr.joinAt >= 0 ? 'its gang stands idle (paid) if it joins with no bays' : ''}</span></div>`;
-  }
-  h += `<div class="psend"><button class="primary" data-action="plan.send"${left.length ? ' disabled title="Give every bay to a crane first"' : ''}>${sim.splitSent ? 'Send the new split' : 'Send the split'}</button>${groups.some((g) => g.length) ? '<button class="small" data-action="plan.clear">Clear</button>' : ''}</div>`;
+  h += `<div class="psend"><button class="primary" data-action="plan.send"${left.length ? ' disabled title="Give every bay to a crane first"' : ''}>${sim.splitSent ? 'Send the new split' : 'Send the split'}</button>${groups.some((x) => x.length) ? '<button class="small" data-action="plan.clear">Clear</button>' : ''}</div>`;
   return h;
 }
