@@ -285,9 +285,11 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const dr = !planned && !ro && (tg.length > 0 || draggable(sim, c.pos));
       const moved = ui.drag?.pos === c.pos;
       const cur = k === 0 && cr.wi >= 0 && !down;
-      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : ''}`;
+      // Locked in (owner, 2026-12-22): its boxes are on the way (or the crane is on it), so it stays where it is.
+      const lk = !dr && !ro;
+      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : lk ? ` · locked in: ${cur ? `${cr.name} is working it` : 'its boxes are already on the way'}, so it stays where it is` : ''}`;
       if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${lk ? ' lk' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : lk && !tiny ? '<i class="lock" aria-hidden="true"></i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
@@ -322,7 +324,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
     const any = !ro && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
-    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays; solid bays are locked in.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
   }
   return h;
 }

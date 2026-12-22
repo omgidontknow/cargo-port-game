@@ -810,3 +810,7 @@ Money (£) is shown in the numbers, not graded on its own. It would double-count
 - realism: A-049.
 
 **Found while building it:** after a breakdown the forecast leans about 20 min pessimistic for an hour or more, though still inside its ±. Logged as BACKLOG #62, not fixed here.
+
+## 2026-12-22: locked-in bays look locked
+The owner tried to put bay 14 ahead of 25-27 and couldn't tell why it wouldn't go. 25-27 was locked in: its boxes were already on the way (tractors dispatched), so it stays first. That has always been the rule (a bay with any job given out can't move). Only the look changes: locked bays are solid with a padlock, and their tooltip says why. Owner: "started" was the wrong word for it, since the crane hadn't touched it yet. The wording is now "its boxes are already on the way".
+

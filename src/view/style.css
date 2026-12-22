@@ -575,3 +575,7 @@ table.trk { table-layout: fixed; width: 100%; }
 table.trk col.c-id { width: 3.2em; } table.trk col.c-do { width: 24%; } table.trk col.c-wi { width: 6.5em; } table.trk col.c-box { width: 9.5em; }
 table.trk td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) { table.trk col.c-do { width: 22%; } table.trk col.c-wi { width: 5.8em; } table.trk col.c-box { width: 8.6em; } }
+/* Locked-in bays (boxes on the way, or being worked): solid, heavier edge and a small padlock; draggable ones are dashed. */
+.track .chip.lk { border-style: solid; border-width: 1.5px; background: color-mix(in srgb, var(--c) 36%, #161d23); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--c) 85%, #fff); }
+.track .chip .lock { width: 7px; height: 6px; border-radius: 1px; background: currentColor; opacity: .75; position: relative; margin: 3px 1px 0 2px; flex: none; }
+.track .chip .lock::before { content: ''; position: absolute; left: 1px; top: -4px; width: 3px; height: 3px; border: 1.2px solid currentColor; border-bottom: 0; border-radius: 3px 3px 0 0; }
