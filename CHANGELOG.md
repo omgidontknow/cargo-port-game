@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **New: Act I · 4, Quay controller: night shift.** You run berth 1 for a whole ship, the MV Ardent Tern. STS1 and STS2 work her, and STS3 is on call. The supervisor's calls come in: a breakdown, a late box, gangs past the 04:00 shift change, and more. The shift ends with her last box. The debrief grades you on time, labour (gang-hours), service to the line and calls answered, and lists each call with what the forecast said. The call pill now sits at the bottom of the map, clear of the radio ticker.
 - Behind the scenes: the sim now keeps a cost ledger in pounds: gangs booked, overtime, and claims for short-shipped boxes. The rates are placeholders for now. Hover "labour" on the crane lanes to see the cost so far.
 - Supervisor's calls now show **labour** as well as time. Each answer shows the ship's finish and the gang-hours still to pay against the default, for example: overtime is "−21 gang-h", and giving a bay away is "+38 min, −8 gang-h". The crane lanes show the labour paid so far. Gangs are paid by the whole shift (8 h); overtime at ×1.5. An answer now shows as "sent…" the moment you tap it.
 - A supervisor's call now slows the game to ×1 instead of pausing it (owner). Pausing on big calls is still an option on "On a call: …".

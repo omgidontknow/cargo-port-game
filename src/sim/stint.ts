@@ -178,7 +178,7 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { what: `Last box ${signedMin(late)} after the berth window`, points: late > 0 ? Math.min(40, (late / 60) * 1.5) : 0, dim: 'time' },
     { what: `Labour over budget (${Math.round(labour)} of ${budget} gang-h)`, points: Math.min(30, Math.max(0, labour - budget) * 2), dim: 'labour' },
     { what: `Export boxes left behind (${short})`, points: Math.min(20, short * 10), dim: 'service' },
-    { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 3), dim: 'calls' },
+    { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 5), dim: 'calls' },
   ];
   const defs: DimDef[] = [
     { key: 'time', label: 'On time (berth window)', max: 40 },
@@ -190,7 +190,7 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     const o = c.options.find((x) => x.id === c.answer);
     const d = c.options.find((x) => x.id === c.def);
     const who = c.status === 'answered' ? 'you' : 'no answer: default';
-    const pv = o && o.finish !== null ? ` Forecast then: ship ~${fmtT(o.finish)}${o.labour !== null ? `, ${Math.round(o.labour)} gang-h to pay` : ''}` : '';
+    const pv = o && o.finish !== null ? ` Forecast then: ship ~${fmtT(o.finish)} ±${Math.round(c.spread / 60)} min${o.labour !== null ? `, ${Math.round(o.labour)} gang-h to pay` : ''}` : '';
     const vs = o && d && o !== d && o.finish !== null && d.finish !== null
       ? ` (default: ~${fmtT(d.finish)}${d.labour !== null ? `, ${Math.round(d.labour)} gang-h` : ''})` : '';
     return `${fmtT(c.t)} ${c.title} <b>${o?.label ?? c.answer}</b> (${who}).${pv}${vs}.`;
