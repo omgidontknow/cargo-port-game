@@ -1,7 +1,7 @@
 /** Tractors: routing and stands, dispatch, release order, the tractor cap and hand-backs (rail rework R6). Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import type { Tractor, TractorLeg, WI } from '../types';
-import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAVOUR_WEIGHT, distribute } from './constants';
+import { V, ewma, RELEASED, LONG_WAIT_TRIPS, FAVOUR_WEIGHT, distribute, LASH_LEAD } from './constants';
 import type { Sim, Crane } from '../sim';
 
 export class TractorSystem {
@@ -469,7 +469,7 @@ export class TractorSystem {
   nextUnassigned(this: Sim, cr: Crane): WI | null {
     for (let i = cr.seqIdx; i < cr.seq.length; i++) {
       const w = this.wis[cr.seq[i]];
-      if (w.order >= 0 && w.tractor === -1 && w.status !== 'DONE') return this.lateBox?.wi === w.id ? null : w;
+      if (w.order >= 0 && w.tractor === -1 && w.status !== 'DONE') return this.lateBox?.wi === w.id || (this.lashHeld(w) && this.t < this.lashHold!.until - LASH_LEAD) ? null : w;
     }
     return null;
   }

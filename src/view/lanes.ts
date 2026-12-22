@@ -264,6 +264,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const nm = sim.cranes[w.by]?.name ?? '';
       h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name} waits ~${mins(w.end - w.start)} min for ${nm} to clear the rail (cranes keep ${CRANE_GAP} m apart)"><span>${r - l >= 9 ? `waits ${nm}` : ''}</span></div>`;
     }
+    // A bay the lashers hold (QUAY_EVENTS_PLAN §1): the crane stands by till their guess.
+    for (const hd of p.holds ?? []) {
+      const l = pct(hd.start), r = pct(hd.end);
+      if (r - l < 0.5) continue;
+      h += `<div class="band lash" style="left:${l}%;width:${r - l}%" title="${cr.name} stands by at ${posLabel(call, hd.pos)} ~${mins(hd.end - hd.start)} min: the lashers are replacing damaged gear (their guess, till ~${hhmm(hd.end)})"><span>${r - l >= 12 ? 'held: lashing' : r - l >= 5 ? 'held' : ''}</span></div>`;
+    }
     // Loads waiting on the yard feed (BACKLOG #37): their boxes all come from one zone, at its reach stacker's pace.
     for (const f of p.feed) {
       const l = pct(f.start), r = pct(f.end);

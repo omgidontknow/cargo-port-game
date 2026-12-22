@@ -623,6 +623,18 @@ export class WorldRenderer {
         g.strokeRect(lo - 0.8, cy - hb + 0.4, hi - lo + 1.6, call.beam - 0.8);
       }
     }
+    // A bay the lashers hold: a dashed amber outline across the ship and a "lashing" tag.
+    const lh = sim.lashHold;
+    if (lh && lh.found >= 0 && !lh.lifted && call.id === sim.activeCall) {
+      const bs = call.bays.filter((b) => b.pos === lh.pos);
+      if (bs.length) {
+        const lo = Math.min(...bs.map((b) => call.x + b.dx - (b.size === 20 ? 3.25 : 6.3))), hi = Math.max(...bs.map((b) => call.x + b.dx + (b.size === 20 ? 3.25 : 6.3)));
+        g.strokeStyle = '#f2b134'; g.lineWidth = Math.max(0.5, 1.6 / this.cam.scale); g.setLineDash([1.6, 1.2]);
+        g.strokeRect(lo - 0.6, cy - hb + 0.2, hi - lo + 1.2, call.beam - 0.4);
+        g.setLineDash([]);
+        if (this.cam.scale >= 1.5) this.label(g, 'held: lashing', lo, cy - hb - 1.2, this.f(2.2, true));
+      }
+    }
     // Accommodation aft (white superstructure, shadow) and funnel.
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x1 - 15 + 2.5, cy - 7 + 2.5, 9, 14);
     g.fillStyle = '#ece6da'; g.fillRect(x1 - 15, cy - 7, 9, 14);

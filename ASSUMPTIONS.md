@@ -429,3 +429,16 @@ Built 2026-12-22, to the owner's choice of via the quay only.
   - in Act I · 5 there are 2 boxes at the 8th position west to east.
 - The forecast doesn't know about it until it is found, which is the surprise.
 
+## A-052 Lashing hold (QUAY_EVENTS_PLAN §1)
+Built 2026-12-22, for Act I · 4.
+- REAL: the lashing gang unlashes a bay ahead of the crane. Damaged or missing twistlocks and lashing bars have to be replaced before the bay is worked.
+- SIMPLIFIED:
+  - the whole bay position is held, deck and hold;
+  - the crane stands by before it moves there (it doesn't gantry over to wait);
+  - tractors aren't sent for the bay until 3 min before the hold actually lifts.
+- INVENTED:
+  - 25 min into the work, the lashers find damaged gear at the next bay of the crane forecast to finish last, at least 10 min ahead (`LASH_MIN_AHEAD`), with nothing sent for it yet, and not the late box's bay;
+  - the hold lasts 35 min from then (the gear comes from the store);
+  - the lashers' guess is the truth ×0.7–1.3, like the engineer's after a breakdown;
+  - the forecast uses the guess, and after it passes, 5 more minutes at a time.
+

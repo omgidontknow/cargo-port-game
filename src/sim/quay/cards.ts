@@ -18,7 +18,7 @@ import { labourAhead, OVERTIME_RATE, type LabourWhatIf } from './labour';
 export { OVERTIME_RATE };
 import { hhmm, MIN_SAVING } from './supervisor';
 
-export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow';
+export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow' | 'lashHold';
 
 export interface CardOption {
   id: string;
@@ -141,6 +141,7 @@ function stale(sim: Sim, c: Card): boolean {
   if (c.kind === 'gangShift') return c.cranes.every((k) => !sim.cranes[k].active);
   if (c.kind === 'noTractors') return !cr.active || !starved(sim, cr);
   if (c.kind === 'lateBox') return sim.lateBox?.wi !== c.other;
+  if (c.kind === 'lashHold') { const h = sim.lashHold; return !h || h.lifted || sim.wis.some((w) => (w.status === 'ACTIVE' || w.status === 'DONE') && w.call === sim.activeCall && sim.calls[w.call].bays[w.bay].pos === c.pos); }
   if (c.kind === 'restow') return !sim.restow || sim.restow.wis.some((id) => sim.wis[id].status !== 'PLANNED');
   return !cr.active;
 }
@@ -186,6 +187,11 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
   if (c.kind === 'railHeld') {
     if (option === 'give') sim.movePosition(c.pos, c.other, true);
     if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    return;
+  }
+  if (c.kind === 'lashHold') {
+    if (option === 'later') sim.movePosition(c.pos, cr.id, true, laterAt(sim, cr));
+    if (option === 'give') sim.movePosition(c.pos, c.other, true);
     return;
   }
   if (c.kind === 'restow') {
@@ -432,6 +438,34 @@ export function raiseRestow(sim: Sim, cr: Crane, pos: number, n: number): void {
     title: `Restow at bay ${posLabel(call, pos)}.`,
     text: `The lashers found ${n} box${n === 1 ? '' : 'es'} for Brennmark on top, not on the bay list: ${2 * n} more moves via the quay${chip ? `; the bay is planned from ~${hhmm(chip.start)}` : ''}. Restows are billed to the line.`,
     options, def: 'now', weighty: true, expires: Math.max(sim.t + 3 * 60, Math.min(chip ? chip.start : sim.t + 10 * 60, sim.t + 10 * 60)),
+  });
+}
+
+/**
+ * Lashing hold (QUAY_EVENTS_PLAN §1; raised by Sim.lashTick): the bay can't be worked till the gear is replaced, about
+ * `guessMin` by the lashers' guess. Wait for it, work it last (the hold lifts meanwhile), or give it to the neighbour.
+ */
+export function raiseLashHold(sim: Sim, cr: Crane, pos: number, guessMin: number): void {
+  const call = sim.calls[sim.activeCall];
+  const h = sim.lashHold!;
+  const nowP = cranePlans(sim);
+  const chip = nowP.find((p) => p.crane === cr.id)?.chips.find((c) => c.pos === pos);
+  const options: CardOption[] = [opt(sim, { id: 'wait', label: 'Wait for the lashers', detail: `${cr.name} stands by at ${posLabel(call, pos)} till ~${hhmm(h.guess)} if it gets there first`, finish: fin(nowP) }, nowP)];
+  const at = laterAt(sim, cr);
+  const left = sim.cranePositions(cr, cr.seqIdx);
+  if (left[left.length - 1] !== pos && !sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: `${cr.name} does its other bays while the gear is swapped`, finish: fin(p) }, p)); }
+  let give: { to: number; plans: CranePlan[]; f: number } | null = null;
+  for (const k of sim.cranes) {
+    if (k === cr || !k.active || sim.canMovePos(pos, k.id)) continue;
+    const p = preview(sim, pos, k.id); const f = lastBox(p);
+    if (!give || f < give.f) give = { to: k.id, plans: p, f };
+  }
+  if (give) options.push(opt(sim, { id: 'give', label: `Give ${posLabel(call, pos)} to ${sim.cranes[give.to].name}`, detail: `${sim.cranes[give.to].name} works it once it's lashed`, finish: fin(give.plans) }, give.plans));
+  raise(sim, {
+    kind: 'lashHold', crane: cr.id, cranes: [cr.id], pos, other: give ? give.to : -1, key: `lash:${pos}`,
+    title: `Bay ${posLabel(call, pos)} held: lashing gear.`,
+    text: `The lashers found damaged gear at ${posLabel(call, pos)}: nobody works it till it's replaced, about ${guessMin} min (their guess; could be ±30%)${chip ? `. ${cr.name} is planned there from ~${hhmm(chip.start)}` : ''}.`,
+    options, def: 'wait', weighty: true, expires: Math.max(sim.t + 3 * 60, Math.min(chip ? chip.start : sim.t + 10 * 60, sim.t + 10 * 60)),
   });
 }
 

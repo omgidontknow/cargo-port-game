@@ -874,3 +874,17 @@ The owner's picks were via the quay only, rolls cheaper than short-shipping, and
 
 ## 2026-12-22: exports late against the cut-off dropped
 The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box stays as the export-timing call in Act I · 4 and Act I · 5. Nothing was built for it, so nothing is removed.
+
+## 2026-12-22: lashing hold, triggered by time, on the next untouched bay
+- **Triggered by time:** a fixed bay index landed on a crane's first bay in some splits (no time to answer, only a wait). Like the late box, it now comes at a set time into the work and picks the next bay due, so every split gets the call.
+- **Bay choice:** the bay must be 10+ min ahead and have nothing sent for it. Tractors go a few moves ahead, so a bay only "planned" 10 min out could already be locked.
+- **When the call lapses:** only when a crane starts work on the bay, not when a tractor is assigned.
+- **Forecast:** it shows the lashers' guess, not the truth. The player sees a guess, as with the engineer's.
+- **Which crane:** the one forecast to finish last, so the hold touches the ship's finish. On any crane, it mostly landed on the one with time to spare. It also skips the late box's bay: in the first smoke run both calls picked bay 22.
+- **Tuning (Act I · 4, after 25 min, a 35-min hold),** by split (k = bays to STS1), seeds 1–3:
+  - k=2: working it last finishes ~01:43; waiting or giving it away ~01:49.
+  - k=3: every answer ~01:36, inside the 01:40 window. The bay is that crane's last, so "work it last" isn't offered.
+  - k=4: every answer ~01:38.
+  - A 25-min hold mostly lifted before the crane got there, so it was raised to 35 min.
+  - The previews point the right way. The good split still makes the window whatever the answer.
+

@@ -20,7 +20,9 @@ Status: **agreed 2026-12-22.** Owner: shift via the quay only (no on-board shift
 - **Where you see it:** the bay's chip on the lane grows (more moves) or gets a "held: lashing" band. A marker sits on the ship on the map.
 - **The debrief** lists "restows: N moves, billed to the line" (a separate £ line) and the time they cost.
 
-**Built 2026-12-22 (restow, Act I · 5):** see A-051. The lashing hold is in the backlog. Not built: the map marker on the ship (the apron box and its label show it).
+**Built 2026-12-22 (restow, Act I · 5):** see A-051. Not built: the map marker on the ship (the apron box and its label show it).
+
+**Built 2026-12-22 (lashing hold, Act I · 4):** see A-052. 25 min into the work, the lashers find damaged gear at the next bay of the crane forecast to finish last (10+ min ahead, nothing sent for it yet, not the late box's bay) and hold it 35 min; their guess is ±30%. The call offers wait (default), work it last (hidden when it is already last) and give it to the neighbour, each with its forecast. The lanes show a "held: lashing" band, the map a dashed amber outline on the bay, and the debrief a line.
 
 ## 2. Exports late against the cut-off
 **Dropped by the owner, 2026-12-22.** Not to be built; the scripted late box stays in Act I · 4 and Act I · 5. Kept below for the record.

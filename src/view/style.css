@@ -518,6 +518,7 @@ body.isPaused #pausePill { display: block; }
 .track .chip.mv { border-width: 1px 1px 1px 3px; border-left-style: solid; }
 .track .band.nb { background: repeating-linear-gradient(135deg, rgba(240,180,60,.35) 0 4px, rgba(20,24,30,.85) 4px 8px); border: 1px dashed rgba(240,180,60,.8); color: #ffd890; z-index: 3; font-weight: 600; padding: 0 4px; }
 .ltr { color: #ffd890; font-weight: 700; margin-left: 1px; cursor: help; }
+.track .band.lash { background: repeating-linear-gradient(135deg, rgba(240,177,52,.3) 0 4px, rgba(20,24,30,.85) 4px 8px); border: 1px dashed rgba(240,177,52,.85); color: #ffd890; z-index: 3; font-weight: 600; }
 .track .band.wt { background: repeating-linear-gradient(135deg, rgba(160,170,185,.28) 0 4px, transparent 4px 8px); border: 1px dashed rgba(160,170,185,.5); color: var(--dim); z-index: 0; }
 /* Watch view (#33): read only. */
 .wtabs { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
