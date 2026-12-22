@@ -1,6 +1,6 @@
 # Quay role: a proposed Act ladder (draft for the owner, 2026-12-22)
 
-Status: **proposal only, nothing built.** It is for the owner to react to before step C is finished.
+Status: proposal. Owner answers (2026-12-22): Q1 small feeder first (**built**, Act I · 4); Q3 waits for a real second berth (step D); which ideas come first is still open.
 
 ## The problem
 In Act I · 4 the decisions are bunched at the start. You plan the split, then mostly watch. The only things that need you mid-shift are the six call types (breakdown, rail held, gang shift, slow yard, no tractors, late box), and some of those, breakdown cards included, are off in the Act. A 5-hour, 180-move ship makes the waiting long.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New Act I · 4, Quay controller: first split. The MV Wren is a small feeder with two cranes and under an hour of work, so you plan the split and see it play out quickly. The night shift is now Act I · 5.
 - Selected bays stand out: a thick white frame with a glow, while the other bays dim (crane lanes and split planner).
 - Act I · 4: the split planner now works like the crane lanes. Drag each bay from the bays-to-plan strip onto a crane's lane, along a lane to reorder, or back to the strip. While you drag, the lanes show the plan with the bay there, and the drop text shows the last box and the change. Crane lanes: much stronger contrast between locked bays (bright, solid) and draggable bays (dark, dashed). STS3 is late for a reason: it is finishing the MV Kestrel Bay at berth 2 until 02:25, shown on the map. Pulling it off early makes her late, which counts against service.
 - Act I · 4: the split planner now looks like the crane lanes. Each crane's bays sit on the time line at their forecast times, with the window, the shift change, STS3's join and the rail waits. Tap a bay to see what giving it to each crane does to the last box. Once a split is sent, a changed draft also shows how it compares with the sent one.

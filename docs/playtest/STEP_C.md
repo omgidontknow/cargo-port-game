@@ -23,8 +23,11 @@ Measured over 3 sandboxes × 3 seeds, one ship each (`sb-three`, `sb-breakdown`,
 
 Breakdowns and slow yard still mostly tie.
 
-## Try: Act I · 4, Quay controller: night shift (about 15–20 min, phone or desktop)
-Menu → Act I · 4. Read the brief, then:
+## Try first: Act I · 4, Quay controller: first split (about 5 min)
+Menu → Act I · 4. Drag the MV Wren's seven bays onto STS1 and STS2, then watch the drop text: how does each choice move her last box? Send the split and watch it play out. Does the result match the forecast? Was it clear why one split beats another?
+
+## Try: Act I · 5, Quay controller: night shift (about 15–20 min, phone or desktop)
+Menu → Act I · 5. Read the brief, then:
 0. **Plan the crane split.** The clock waits. Tap a bay, then a crane, and watch the forecast. Think about STS3: its gang comes on at 02:25 and is paid with or without bays. Send the split, then play at ×30 (×300 between calls). A call slows the game to ×1.
 1. **About 01:38, STS1 breaks down.** No call any more: the supervisor reports it, and its bays wait unless you move them on the lanes, or call STS3 early.
 2. **About 02:05, a late export box.** Wait for it, short-ship it, or work its bay last.

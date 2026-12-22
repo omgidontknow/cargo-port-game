@@ -547,7 +547,7 @@ export class Sim {
   // ---------------------------------------------------------------- vessel calls
   createCall(id: number, arriveAt: number): void {
     const sc = this.scenario;
-    const nameBase = VESSEL_NAMES[id % VESSEL_NAMES.length];
+    const nameBase = (id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length];
     const line = LINES[id % LINES.length];
     const big = sc.vessel === 'feeder700';
     // Feeder 700: each position stowed 20' or 40' (seeded; about 40% 20' positions, INVENTED share).
