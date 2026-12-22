@@ -152,6 +152,9 @@ export interface RS {
   phase: number;
 }
 
+/** Why a ship crane stood still (C5). */
+export type WaitCause = 'tractor' | 'yard' | 'rail' | 'down' | 'lashing';
+
 export interface Kpi {
   craneMovesTotal: number;
   hatchMoves: number;
@@ -236,6 +239,11 @@ export class Sim {
    *  the boxes landed on the apron (bottom first), and its instructions once known. */
   restowNext = 0;
   /**
+   * Where the ship cranes' time went (C5, debrief causal trace): each stretch a crane stood waiting, by bay position
+   * and cause. Reporting only: nothing reads it back into the sim.
+   */
+  waitSegs: { crane: number; pos: number; cause: WaitCause; start: number; end: number }[] = [];
+  /**
    * The lashing hold (scenario lashHold): the position, when it is found, the truth (until) and the lashers' guess
    * (like an engineer's, A-052), and how long a crane stood waiting for it.
    */
@@ -278,7 +286,8 @@ export class Sim {
   events: LogEvent[] = [];
   eventsHash = '0';
   kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneWaitLash: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0, restows: 0 };
-  commandLog: { t: number; cmd: Command }[] = [];
+  /** Every command as applied (rejected ones flagged: C5's debrief lists only what took effect). */
+  commandLog: { t: number; cmd: Command; rejected?: boolean }[] = [];
   /** Every cost, in £, as it happens (ledger.ts; rates in data/costs.ts, A-048). */
   ledger: Ledger = newLedger(0);
   pendingCmds: Command[] = [];
@@ -351,7 +360,7 @@ export class Sim {
   dispatch(cmd: Command): void { this.pendingCmds.push(cmd); }
 
   step(): void {
-    for (const c of this.pendingCmds) this.applyCommand(c);
+    for (const c of this.pendingCmds) { const n = this.commandLog.length, r = this.lastReject; this.applyCommand(c); if (this.lastReject !== r && this.commandLog[n]) this.commandLog[n].rejected = true; }
     this.pendingCmds = [];
     this.stintTick();
     this.vesselLifecycle();

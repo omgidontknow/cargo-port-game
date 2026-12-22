@@ -888,3 +888,10 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
   - A 25-min hold mostly lifted before the crane got there, so it was raised to 35 min.
   - The previews point the right way. The good split still makes the window whatever the answer.
 
+## 2026-12-22: C5 causal trace = true replays, not forecasts
+- **"What if you hadn't?" re-runs the night,** from the same seed and command log, without the one decision. The sim is deterministic and saves already replay, so this is the real counterfactual. A forecast-based "what if" would carry the forecast's ±15 min error into the lesson.
+- **Cost:** a replay runs the whole shift again. It runs in the browser in 30 ms slices with a progress %, and only when you press the button.
+- **Later answers are matched by the call's key,** since ids shift when the night plays out differently. An answer whose call never comes up in the replay is skipped. With nothing taken out, the replay gives exactly the same night (tested).
+- **Where the time went:** waits are logged per crane, bay and cause. Each is linked to the call about that kind of trouble, else the latest decision about the bay, else about the crane. A crane-first link tied a lashing wait to a later slow-yard call (found in testing).
+- **Rejected commands** are flagged in the command log and left out of the decisions.
+

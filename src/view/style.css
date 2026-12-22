@@ -207,8 +207,12 @@ i.b.lv { opacity: .4; }
 .gA { background: #1f5a3f; } .gB { background: #2b5466; } .gC { background: #5a5124; } .gD { background: #5e3a1d; } .gE { background: #5e2323; }
 .score { color: var(--dim); font-size: 16px; }
 table.rep th { color: var(--text); font-weight: normal; white-space: normal; }
+table.rep td { white-space: normal; }
 table.rep tr.note td { color: var(--dim); font-size: 11px; border-bottom: 1px solid #1f2830; padding-bottom: 4px; }
 ul.mist li, ul.pen li { font-size: 12px; }
+ul.wif li { margin-bottom: 4px; }
+ul.wif .wifr { display: block; margin-top: 2px; }
+ul.wif .wifr b.bad { color: #ff8a80; } ul.wif .wifr b.ok { color: #7fd99a; }
 .cx { padding: 6px 0; border-bottom: 1px solid #222c34; } .cx.hit { background: #22394a; }
 .tag.tREAL { color: #45c59d; } .tag.tSIMPLIFIED { color: #e6b35c; } .tag.tINVENTED { color: #cc79a7; } .cx .tag { font-size: 10px; }
 @media (max-width: 900px) {

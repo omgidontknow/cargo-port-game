@@ -28,6 +28,86 @@ export interface StintReport {
   losses: YardTrace[];
   /** Quay: each of the supervisor's calls, what was decided and what the forecast said it would do. */
   calls: string[];
+  /** Quay (C5): each decision you took, in order, and whether a "what if I hadn't?" replay applies to it. */
+  decisions?: QuayDecision[];
+  /** Quay (C5): where the cranes' time went, biggest first, each tied to the decision before it that touched it. */
+  timeWent?: string[];
+}
+/**
+ * One of your decisions (C5). `idx` is its place in Sim.commandLog; `whatIf`: 'drop' replays the night without it,
+ * 'split' replays it with the supervisor's even split instead of yours, null: no replay (a default, or same as one).
+ */
+export interface QuayDecision { idx: number; t: number; kind: string; text: string; cranes: number[] | 'all'; pos: number[] | 'all'; whatIf: 'drop' | 'split' | null }
+
+/** The quay stint's outcome, for the debrief and for its "what if" replays (game/whatif.ts). */
+export function quayOutcome(sim: Sim): { last: number; labour: number; short: number; cost: number } {
+  const call = sim.calls[0];
+  const snap = sim.stintSnap;
+  const done = call.status !== 'working' && call.tLastMove > 0;
+  const last = done ? call.tLastMove : call.status === 'working' ? lastBox(sim.forecastNow()) : NaN;
+  const costAt = (L: typeof sim.ledger) => COST_KINDS.reduce((a, k) => a + (L.total[k.kind] ?? 0), 0);
+  return {
+    last,
+    labour: labourPaid(sim.kpi) - (snap ? labourPaid(snap.kpi) : 0),
+    short: sim.kpi.shortShipped - (snap ? snap.kpi.shortShipped : 0),
+    cost: costAt(sim.ledger),
+  };
+}
+
+/** The call raised for each kind of wait. */
+const CAUSE_CALL: Record<string, string> = { tractor: 'noTractors', yard: 'slowYard', rail: 'railHeld', down: 'breakdown', lashing: 'lashHold' };
+const CAUSE: Record<string, string> = { tractor: 'waiting for tractors', yard: 'waiting on the yard', rail: 'waiting on the rail for its neighbour', down: 'broken down', lashing: 'held by the lashers' };
+
+/** C5: your decisions in the stint, and the supervisor's defaults where you left a call. */
+export function quayDecisions(sim: Sim, t0: number): QuayDecision[] {
+  const call = sim.calls[0];
+  const name = (k: number) => sim.cranes[k]?.name ?? `crane ${k}`;
+  const out: QuayDecision[] = [];
+  sim.commandLog.forEach((e, idx) => {
+    if (e.t < t0 - 1 || e.rejected) return;
+    const c = e.cmd;
+    if (c.type === 'PLAN_SPLIT') out.push({ idx, t: e.t, kind: c.type, text: `Your split: ${c.groups.map((g, k) => `${name(k)} ${g.length ? g.map((p) => posLabel(call, p)).join(', ') : 'none'}`).join(' · ')}`, cranes: 'all', pos: 'all', whatIf: 'split' });
+    else if (c.type === 'MOVE_POS') out.push({ idx, t: e.t, kind: c.type, text: `Moved bay ${posLabel(call, c.pos)} to ${name(c.crane)}${c.at !== undefined ? ` (its bay no. ${c.at + 1})` : ''}`, cranes: [c.crane], pos: [c.pos], whatIf: 'drop' });
+    else if (c.type === 'FEED_FIRST') out.push({ idx, t: e.t, kind: c.type, text: `Feed first: ${c.crane >= 0 ? name(c.crane) : 'off'}`, cranes: c.crane >= 0 ? [c.crane] : 'all', pos: [], whatIf: 'drop' });
+    else if (c.type === 'CALL_CRANE') out.push({ idx, t: e.t, kind: c.type, text: `Called ${name(c.crane)} to the ship`, cranes: 'all', pos: 'all', whatIf: 'drop' });
+    else if (c.type === 'RELEASE_CRANE') out.push({ idx, t: e.t, kind: c.type, text: `Released ${name(c.crane)}`, cranes: 'all', pos: 'all', whatIf: 'drop' });
+    else if (c.type === 'TRACTOR_MODE') out.push({ idx, t: e.t, kind: c.type, text: `Tractors: ${c.mode === 'fixed' ? `fixed${c.sizes ? ` (${c.sizes.join('/')})` : ''}` : 'pooled'}`, cranes: 'all', pos: [], whatIf: 'drop' });
+    else if (c.type === 'ANSWER_CARD') {
+      const k = sim.cards[c.id];
+      if (!k || k.answer !== c.option) return;
+      const o = k.options.find((x) => x.id === c.option);
+      out.push({ idx, t: e.t, kind: k.kind, text: `${k.title} <b>${o?.label ?? c.option}</b>${c.option === k.def ? ' (the default anyway)' : ''}`, cranes: k.cranes.length ? k.cranes : [k.crane], pos: k.pos >= 0 ? [k.pos] : [], whatIf: c.option === k.def ? null : 'drop' });
+    }
+  });
+  for (const k of sim.cards) if (k.status === 'expired' && k.t >= t0) {
+    const o = k.options.find((x) => x.id === k.def);
+    out.push({ idx: -1, t: k.expires, kind: k.kind, text: `${k.title} <b>${o?.label ?? k.def}</b> (no answer: the supervisor's default)`, cranes: k.cranes.length ? k.cranes : [k.crane], pos: k.pos >= 0 ? [k.pos] : [], whatIf: null });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** C5: the biggest stretches of crane time lost, by crane, bay and cause, each with the last decision that touched them. */
+export function quayTimeWent(sim: Sim, t0: number, decisions: QuayDecision[]): string[] {
+  const call = sim.calls[0];
+  const groups = new Map<string, { crane: number; pos: number; cause: string; sec: number; first: number }>();
+  for (const s of sim.waitSegs) {
+    if (s.end < t0) continue;
+    const key = `${s.crane}|${s.pos}|${s.cause}`;
+    const g = groups.get(key) ?? { crane: s.crane, pos: s.pos, cause: s.cause, sec: 0, first: s.start };
+    g.sec += s.end - Math.max(s.start, t0); g.first = Math.min(g.first, Math.max(s.start, t0));
+    groups.set(key, g);
+  }
+  return [...groups.values()].filter((g) => g.sec >= 120).sort((a, b) => b.sec - a.sec).slice(0, 6).map((g) => {
+    // The decision behind it: the call about this kind of trouble on this crane or bay, else the latest decision about
+    // this bay, else the latest about this crane (your split touches every crane).
+    const prior = [...decisions].reverse().filter((d) => d.t <= g.first + 60);
+    const onCrane = (d: QuayDecision) => d.cranes === 'all' || d.cranes.includes(g.crane);
+    const onPos = (d: QuayDecision) => d.pos !== 'all' && d.pos.includes(g.pos);
+    const before = prior.find((d) => d.kind === CAUSE_CALL[g.cause] && (onPos(d) || onCrane(d))) ?? prior.find(onPos) ?? prior.find(onCrane);
+    const where = g.pos >= 0 ? ` at ${posLabel(call, g.pos)}` : '';
+    const link = before ? ` <span class="dim">Before it: ${fmtT(before.t)} ${before.text}.</span>` : ' <span class="dim">No decision of yours touched it before.</span>';
+    return `${sim.cranes[g.crane].name}${where}: <b>${Math.round(g.sec / 60)} min</b> ${CAUSE[g.cause] ?? g.cause} (from ${fmtT(g.first)}).${link}`;
+  });
 }
 export interface Dim { key: string; label: string; score: number; grade: string }
 
@@ -200,7 +280,10 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
       ? ` (default: ~${fmtT(d.finish)}${d.labour !== null ? `, ${Math.round(d.labour)} gang-h` : ''})` : '';
     return `${fmtT(c.t)} ${c.title} <b>${o?.label ?? c.answer}</b> (${who}).${pv}${vs}.`;
   });
-  return finish('quay', st.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], [], callLines);
+  const r = finish('quay', st.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], [], callLines);
+  r.decisions = quayDecisions(sim, t0);
+  r.timeWent = quayTimeWent(sim, t0, r.decisions);
+  return r;
 }
 
 /** Order a box leaves in: imports when their truck is booked, else any time (customers decide); exports by ship, then heavy first (domain §7.1). */

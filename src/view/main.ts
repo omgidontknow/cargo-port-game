@@ -2,7 +2,8 @@ import { SCENARIOS, SCENARIO_GROUPS } from '../sim/scenarios';
 import { checkInvariants } from '../sim/invariants';
 import { isValidContainerNumber } from '../sim/iso6346';
 import { TERMS } from '../data/terms';
-import { stintReport } from '../sim/stint';
+import { quayOutcome, stintReport } from '../sim/stint';
+import { whatIf, type WhatIfResult } from '../game/whatif';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
@@ -314,6 +315,7 @@ actions.on('stint.begin', () => {
 actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButtons(); });
 actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
 actions.on('stint.debrief', () => showDebrief());
+actions.on('debrief.whatif', (a) => runWhatIf(a.n ?? -1));
 actions.on('codex.open', (a) => {
   // Opened from a mid-shift debrief: closing the codex should go back to work, as "Back to work" would.
   if (!modal.hidden && modalDismiss === 'stint.continue' && !game.sim.stintEnded) resumeAfterReview = true;
@@ -533,6 +535,40 @@ function showDebrief(): void {
   }
   openModal(debriefHtml(r, old, game.sim.scenario.stint?.start ?? 0), 'stint.continue', !r.over);
 }
+/**
+ * C5 "what if you hadn't?": replay the night without one decision, in slices so the page stays responsive. Only its
+ * own result span is written to (text elsewhere stays selectable). One replay at a time; a new game cancels it.
+ */
+let wifRun = 0;
+function runWhatIf(idx: number): void {
+  const r = stintReport(game.sim);
+  const d = r?.decisions?.find((x) => x.idx === idx && x.whatIf);
+  const out = document.getElementById(`wif-${idx}`);
+  if (!r || !d || !out) return;
+  const run = ++wifRun, g0 = game;
+  const now = quayOutcome(game.sim);
+  const it = whatIf(game.scenarioId, game.seed, game.log, game.sim, idx, d.whatIf!);
+  out.textContent = 'replaying… 0%';
+  const tick = () => {
+    if (run !== wifRun || g0 !== game) { out.textContent = ''; return; }
+    const t0 = performance.now();
+    for (;;) {
+      const s = it.next();
+      if (s.done) { out.innerHTML = whatIfText(s.value, now, d.whatIf === 'split' ? 'With the even split' : 'Without it'); return; }
+      out.textContent = `replaying… ${Math.round(s.value * 100)}%`;
+      if (performance.now() - t0 > 30) break;
+    }
+    setTimeout(tick, 0);
+  };
+  setTimeout(tick, 0);
+}
+function whatIfText(w: WhatIfResult, now: WhatIfResult, head: string): string {
+  const diff = (a: number, b: number, unit: string, f = (x: number) => String(Math.round(x))) => Math.abs(a - b) < 0.5 ? '<span class="dim">same</span>' : `<b class="${a > b ? 'bad' : 'ok'}">${a > b ? '+' : '−'}${f(Math.abs(a - b))}${unit}</b>`;
+  const last = Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
+  const short = w.short !== now.short ? `, ${w.short} box${w.short === 1 ? '' : 'es'} short-shipped (you: ${now.short})` : '';
+  return `→ ${head}: ${last}, labour ${Math.round(w.labour)} gang-h (${diff(w.labour, now.labour, ' gang-h')}), cost £${Math.round(w.cost).toLocaleString('en-GB')} (${diff(w.cost, now.cost, '', (x) => `£${Math.round(x).toLocaleString('en-GB')}`)})${short}.`;
+}
+
 /** Review pop-up for one gate decision ("gate.review:<truck>" from the console, ":d<truck>" from the debrief). */
 let resumeAfterReview = false;
 function showReview(a: { n?: number; s?: string }): void {

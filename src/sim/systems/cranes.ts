@@ -6,7 +6,7 @@ import { baysAt, bayPos, posLabel, rowY, setHatch, slotBaseZ, VESSEL_CLASS } fro
 import type { VesselCall, WI } from '../types';
 import { railDecide, type RailCrane, type RailMove } from '../quay/rail';
 import { V, DT, ewma, CLOSE_UP, RAIL_CFG, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP, APRON_Y, BOX_H } from './constants';
-import type { Sim, Crane } from '../sim';
+import type { Sim, Crane, WaitCause } from '../sim';
 
 export class CraneSystem {
   stepCrane(this: Sim, cr: Crane): void {
@@ -29,7 +29,7 @@ export class CraneSystem {
         if (this.cranes.length > 1) this.splitDue.push({ why: 'down', crane: cr.id });
       }
       if (cr.downUntil >= 0) {
-        if (this.t < cr.downUntil - 1e-9) { cr.waitReason = 'broken down'; this.kpi.craneDown += DT; cr.stats.down += DT; return; }
+        if (this.t < cr.downUntil - 1e-9) { cr.waitReason = 'broken down'; this.kpi.craneDown += DT; cr.stats.down += DT; this.noteWait(cr, 'down', DT); return; }
         cr.downUntil = -1; cr.downGuess = -1;
         this.log('crane', `${cr.name} repaired, back in service`);
         if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
@@ -38,7 +38,7 @@ export class CraneSystem {
       this.restowCheck(cr);
       const wi = this.wis[cr.seq[cr.seqIdx]];
       // The lashing hold: nobody works the bay till the gear is replaced. The crane stands by (its gang paid).
-      if (this.lashHeld(wi)) { cr.waitReason = 'held: lashing gear'; this.lashHold!.waited += DT; this.kpi.craneWaitLash += DT; return; }
+      if (this.lashHeld(wi)) { cr.waitReason = 'held: lashing gear'; this.lashHold!.waited += DT; this.kpi.craneWaitLash += DT; this.noteWait(cr, 'lashing', DT); return; }
       cr.wi = wi.id;
       wi.status = 'ACTIVE';
       cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
@@ -52,9 +52,9 @@ export class CraneSystem {
       if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
       if (cr.yielding || r.reason === CLOSE_UP) { /* moving aside, or closing up in a convoy: not a wait of the ship's */ }
       // YARD_RULES Q7 (reporting only): a load whose tractor waits for a TP or the hand-over is a wait for the yard.
-      else if (r.reason === YARD_WAIT || (!cr.railWait && r.reason?.startsWith('waiting for tractor') && (this.loadWait(cr) === 'noTP' || this.loadWait(cr) === 'handover'))) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; }
-      else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; }
-      else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; }
+      else if (r.reason === YARD_WAIT || (!cr.railWait && r.reason?.startsWith('waiting for tractor') && (this.loadWait(cr) === 'noTP' || this.loadWait(cr) === 'handover'))) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; this.noteWait(cr, 'yard', r.waited); }
+      else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; this.noteWait(cr, 'rail', r.waited); }
+      else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; this.noteWait(cr, 'tractor', r.waited); }
     } else this.lastProgressT = this.t;
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1; cr.railMove = null;
@@ -72,6 +72,21 @@ export class CraneSystem {
   }
 
   /** Along-quay extent of the bay position a work instruction is in (both bays of a 20' pair). */
+  /** C5: log a crane's wait against the bay it is working (or going to next), merging short gaps. */
+  noteWait(this: Sim, cr: Crane, cause: WaitCause, dt: number): void {
+    const call = this.calls[this.activeCall];
+    if (!call || call.status !== 'working') return;
+    const id = cr.wi >= 0 ? cr.wi : cr.seq[cr.seqIdx];
+    const w = id !== undefined ? this.wis[id] : undefined;
+    const pos = w && w.call === call.id ? call.bays[w.bay].pos : -1;
+    const segs = this.waitSegs;
+    for (let i = segs.length - 1; i >= 0 && i >= segs.length - 6; i--) {
+      const s = segs[i];
+      if (s.crane === cr.id && s.pos === pos && s.cause === cause && s.end >= this.t - 30) { s.end = this.t + dt; return; }
+    }
+    segs.push({ crane: cr.id, pos, cause, start: this.t, end: this.t + dt });
+  }
+
   posExtent(this: Sim, wi: WI): { lo: number; hi: number } {
     const call = this.calls[wi.call];
     const xs = baysAt(call, call.bays[wi.bay].pos).map((b) => call.berthX + call.bays[b].dx);
