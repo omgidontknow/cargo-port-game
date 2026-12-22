@@ -872,3 +872,5 @@ The owner's picks were via the quay only, rolls cheaper than short-shipping, and
 - They are found about 40 min ahead, which is before tractors are sent for the bay, so the bay can still move. If the crane is about to start a bay with a restow nobody has found yet, it is found then (a safety net).
 - The lashing hold goes to the backlog. The cut-off call is next.
 
+## 2026-12-22: exports late against the cut-off dropped
+The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box stays as the export-timing call in Act I · 4 and Act I · 5. Nothing was built for it, so nothing is removed.
