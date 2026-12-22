@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Selected bays stand out: a thick white frame with a glow, while the other bays dim (crane lanes and split planner).
 - Act I · 4: the split planner now works like the crane lanes. Drag each bay from the bays-to-plan strip onto a crane's lane, along a lane to reorder, or back to the strip. While you drag, the lanes show the plan with the bay there, and the drop text shows the last box and the change. Crane lanes: much stronger contrast between locked bays (bright, solid) and draggable bays (dark, dashed). STS3 is late for a reason: it is finishing the MV Kestrel Bay at berth 2 until 02:25, shown on the map. Pulling it off early makes her late, which counts against service.
 - Act I · 4: the split planner now looks like the crane lanes. Each crane's bays sit on the time line at their forecast times, with the window, the shift change, STS3's join and the rail waits. Tap a bay to see what giving it to each crane does to the last box. Once a split is sent, a changed draft also shows how it compares with the sent one.
 - **Act I · 4: you plan the crane split.** When the ship's bay list arrives, tap each bay, then the crane to work it. A live forecast shows the last box against the berth window and the gang-hours. The clock waits while you plan, and sending the split starts the shift. The supervisor no longer re-splits the ship: it reports breakdowns and STS3's gang coming on, and the lanes are yours all night. Night trucks now come through the gate, so the rest of the port is running too.
