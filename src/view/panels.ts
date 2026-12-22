@@ -34,7 +34,7 @@ export function logHtml(sim: Sim, kinds?: string[]): string {
 export function vesselInfo(sim: Sim): string {
   const tractorRows = sim.tractors.map((t) => {
     const wi = t.wi >= 0 ? sim.wis[t.wi] : null;
-    return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn">${t.waitReason ?? ''}</td></tr>`;
+    return `<tr><td>${t.name}</td><td>${LEG[t.leg] ?? t.leg}</td><td>${wi ? `${wi.kind} #${wi.seq + 1}` : ''}</td><td>${t.load ? formatContainerNumber(t.load) : ''}</td><td class="warn" title="${t.waitReason ?? ''}">${t.waitReason ?? ''}</td></tr>`;
   }).join('');
   const rsRows = sim.rs.map((r) => `<tr><td>${r.name}</td><td>${r.job ? r.job.label.replace(/[A-Z]{4}\d{7}/, (m) => formatContainerNumber(m)) : 'idle'}</td><td>${r.program?.current?.label ?? ''}</td></tr>`).join('');
   // Every crane's list, in its own work order; with several cranes, a heading row per crane.
@@ -51,7 +51,7 @@ export function vesselInfo(sim: Sim): string {
     return `<tr class="crh"><th colspan="7">${cr.name} · ${left} of ${cr.seq.length} to do</th></tr>${rows}`;
   }).join('');
   return `
-    ${sim.tractors.length ? `<h3>Tractors</h3><table><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>` : ''}
+    ${sim.tractors.length ? `<h3>Tractors</h3><table class="trk"><colgroup><col class="c-id"><col class="c-do"><col class="c-wi"><col class="c-box"><col></colgroup><tr><th></th><th>doing</th><th>${term('WI')}</th><th>box</th><th>waiting</th></tr>${tractorRows}</table>` : ''}
     <h3>Yard: ${term('RS', 'reach stackers')}</h3>
     <table>${rsRows}</table>
     <div class="dim" style="margin-top:4px">Yard ${sim.yard.count()}/${sim.yard.capacity()} slots (${((sim.yard.count() / sim.yard.capacity()) * 100).toFixed(0)}%) · positions like ${term('Yardpos', 'A-05-2-3')} · tractors park at ${term('TP', 'TPs')} and wait in the ${term('Pool', 'pool')}</div>
