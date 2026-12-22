@@ -20,6 +20,7 @@ import { pulseHtml } from './pulse';
 import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
+import { hhmm } from './fmt';
 import { held, patchChildren, putText } from './dom';
 import { DEV_CASES, devCranes } from './devmenu';
 import { briefHtml, codexHtml, debriefHtml, type Pb } from './sheets';
@@ -567,7 +568,7 @@ function attach(g: GameLoop): void {
   $('banner').hidden = true;
   const role = g.sim.scenario.stint?.role;
   document.body.dataset.role = role ?? '';
-  document.body.classList.toggle('cranes', !role && g.sim.cranes.length > 1);
+  document.body.classList.toggle('cranes', (!role || role === 'quay') && g.sim.cranes.length > 1);
   // Guided first shift (D6): plain-English helper on for this shift (the player's own setting is not changed).
   if (g.sim.scenario.stint?.guided) { gateUi.plain = yardUi.plain = true; syncPlainBtn(); }
   else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }
@@ -580,7 +581,7 @@ function attach(g: GameLoop): void {
   // "My area": the gate clerk's lanes, trouble window and holding area; or the yard block and its TPs.
   renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 22]
     : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
-  $('myAreaBtn').hidden = !role;
+  $('myAreaBtn').hidden = !role || role === 'quay';
   info = null; renderInfo();
   // A new game starts the panel from scratch (the old scenario's console must not linger).
   panel.innerHTML = '';
@@ -790,6 +791,11 @@ function stintHud(): string {
   const sim = game.sim;
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
+  if (st.role === 'quay') {
+    const call = sim.calls[0];
+    const win = call && call.deadline >= 0 ? `window ${hhmm(call.deadline)}` : 'ship not alongside yet';
+    return `<b class="role">${st.title}</b><span class="left">${sim.stintEnded ? 'last box: shift over' : win}</span><button data-action="stint.debrief" title="${sim.stintEnded ? 'End-of-shift report' : 'How the night is going so far'}">Debrief</button>`;
+  }
   return `<b class="role">${st.title}</b><span class="left">${left > 0 ? `${Math.ceil(left / 60)} min left` : 'shift over'}</span><button data-action="stint.debrief" title="${left > 0 ? 'How the shift is going so far' : 'End-of-shift report'}">Debrief</button>`;
 }
 

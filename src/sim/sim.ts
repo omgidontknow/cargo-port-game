@@ -471,7 +471,14 @@ export class Sim {
   // ---------------------------------------------------------------- stints
   /** Stint state: who is in charge of what (the player takes over at stint.start). */
   get stintActive(): boolean { const s = this.scenario.stint; return !!s && this.t >= s.start; }
-  get stintEnded(): boolean { const s = this.scenario.stint; return !!s && this.t >= s.start + s.length; }
+  get stintEnded(): boolean {
+    const s = this.scenario.stint;
+    if (!s) return false;
+    if (this.t >= s.start + s.length) return true;
+    // A quay stint ends with the ship's last box.
+    const c = this.calls[0];
+    return !!s.endsWithShip && !!c && c.tLastMove >= s.start && c.status !== 'working';
+  }
   stintTick(): void {
     const s = this.scenario.stint;
     if (!s) return;

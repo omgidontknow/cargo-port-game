@@ -30,9 +30,10 @@ export function plansNow(sim: Sim): CranePlan[] {
   return memo.plans;
 }
 
-/** Shown when several cranes work a ship (not in the clerk / yard stints). */
+/** Shown when several cranes work a ship (not in the clerk / yard stints; the quay controller's stint is all lanes). */
 export function lanesWanted(sim: Sim): boolean {
-  return !sim.scenario.stint && sim.cranes.length > 1 && sim.calls[sim.activeCall]?.status === 'working';
+  const st = sim.scenario.stint;
+  return (!st || st.role === 'quay') && sim.cranes.length > 1 && sim.calls[sim.activeCall]?.status === 'working';
 }
 
 /** Other cranes a bay position may go to now (in place, west to east). */

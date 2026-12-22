@@ -276,6 +276,26 @@ Game: crane lanes: Feed first (pooled), − n + (fixed), Call STS3 (parked or jo
 Confidence: medium for the shape, low for the numbers
 Status: open
 
+## A-049 The night-shift Act (Act I · 4, quay controller)
+Tag:
+- REAL: a ship is judged against her berth window; dock labour is paid by the shift; leaving a box behind upsets the line.
+- SIMPLIFIED: the score has four separate grades: on time, labour against a budget, service to the line, and calls answered.
+- INVENTED:
+  - the night itself: STS1 breaks down 70 min into the work for 50 min; one export box arrives 70 min late, 100 min in; random breakdowns at 0.05 per crane-hour (15–45 min);
+  - the window: the last box 290 min after work starts;
+  - the labour budget: 40 gang-h;
+  - the penalty weights: 1.5 points per minute late (max 40), 2 per gang-hour over budget (max 30), 10 per box left behind (max 20), 5 per call left to the default (max 15).
+
+Tuned from measured runs (seeds 1–6, three bot policies):
+- with every call left to the supervisor, the ship is late by 0–24 min on 4 of 6 nights and pays 48 gang-h;
+- answering well can save gang-hours or minutes, but a greedy "fastest finish" policy was 29 min late on one night with random breakdowns.
+
+Real world: real berth windows and labour budgets come from the line's contract and the terminal's planning; these figures are not from a real terminal.
+
+Game: Act I · 4, scored in `stint.ts` (quayReport).
+Confidence: low for every number.
+Status: open (tune from playtests)
+
 ## A-048 Cost rates in pounds (the sim's cost ledger)
 Tag:
 - REAL that these costs exist: gangs are paid by the shift; overtime is paid at a premium; a line can claim for a short-shipped box.

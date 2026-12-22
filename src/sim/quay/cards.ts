@@ -66,6 +66,8 @@ export interface Card {
   def: string;
   /** Pauses the game when it comes up (C3; breakdowns). */
   weighty: boolean;
+  /** The forecast's ± when it came up (s), so its previews are read as the estimates they are. */
+  spread: number;
   expires: number;
   status: 'open' | 'answered' | 'expired' | 'lapsed';
   answer: string | null;
@@ -147,7 +149,7 @@ function stale(sim: Sim, c: Card): boolean {
  * (which expects the supervisor's next re-split, e.g. a crane joining) plus each answer's difference from the plain
  * forecast of the lanes as they stand (`base`), so every answer compares like for like with what the lanes show.
  */
-function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer'>, base = lastBox(cranePlans(sim))): void {
+function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer' | 'spread'>, base = lastBox(cranePlans(sim))): void {
   if (sim.cardKeys.has(c.key)) return;
   sim.cardKeys.add(c.key);
   const now = lastBox(sim.forecastNow());
@@ -155,7 +157,7 @@ function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnsw
     if (o.finish === null || !Number.isFinite(o.finish)) { o.finish = null; continue; }
     if (Number.isFinite(base) && Number.isFinite(now)) o.finish = now + (o.finish - base);
   }
-  const card: Card = { ...c, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1 };
+  const card: Card = { ...c, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1, spread: Number.isFinite(now) ? spreadNow(sim, now) : 0 };
   sim.cards.push(card);
   sim.log('ops', `Supervisor asks: ${card.title}`);
   sim.radio.announce('Supervisor', `${card.title} ${card.text}`, card.weighty ? 'warn' : 'info', sim.cranes[card.crane] ?? null);
@@ -417,7 +419,7 @@ export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {
   if (!sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: 'the box has longer to arrive', finish: fin(p) }, p)); }
   raise(sim, {
     kind: 'lateBox', crane: cr.id, cranes: [cr.id], pos, other: late.wi, key: `late:${late.wi}`,
-    title: `Late box for ${posLabel(call, pos)}.`,
+    title: `Late box for bay ${posLabel(call, pos)}.`,
     text: `An export box for ${cr.name}'s ${posLabel(call, pos)} is still on its way to the terminal, ETA ${hhmm(late.until)}${chip ? `; the bay is planned from ~${hhmm(chip.start)}` : ''}.`,
     options, def: 'wait', weighty: true, expires: Math.max(sim.t + 5 * 60, Math.min(late.until, chip ? chip.start : late.until)),
   });

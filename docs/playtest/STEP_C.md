@@ -23,16 +23,24 @@ Measured over 3 sandboxes × 3 seeds, one ship each (`sb-three`, `sb-breakdown`,
 
 Breakdowns and slow yard still mostly tie.
 
-## Try (about 20 min, phone or desktop)
-1. **Sandbox: Breakdown**, ×300. At about 01:06 a call comes in and the game slows to ×1.
-   - Is it clear what happened?
-   - Do the answers' finish times help you choose?
-   - Try "Call STS…" if it is offered.
-2. **Sandbox: Three cranes**, ×300 to the shift change, at about 02:30. You should get a gangs call. Is "order gangs / overtime / move a bay" a real choice now that each shows its gang-hours? Is "if it runs late" clear?
-3. **Sandbox: Uneven ship.** Re-split it yourself with drags, then watch which calls come.
-4. **Throughout:**
-   - Does ×1 on a call feel right, or is it too slow? (Pause is on the "On a call" button.)
-   - Are the radio lines and the ☎ pill noticeable without being noisy?
+## Try: Act I · 4, Quay controller: night shift (about 15–20 min, phone or desktop)
+Menu → Act I · 4. Read the brief, then play at ×30, or ×300 between calls. A call slows the game to ×1.
+1. **About 01:38, STS1 breaks down.** Try "Call STS3": its gang is already booked for this shift, so it costs nothing extra unless she runs past 04:00.
+2. **About 02:05, a late export box.** Wait for it, short-ship it, or work its bay last.
+3. **About 02:30, gangs past 04:00.** Order gangs (safe, 8 h each), overtime (cheaper, risky), or give a bay away.
+4. **Any time:** drag bays between cranes on the lanes, Feed first, and call or release STS3.
+5. **The debrief at her last box:** do the four grades feel fair? Does the calls list explain the night?
+6. **Try again (new night):** a different seed, so different random breakdowns.
+
+Things to tell me:
+- Is the berth window too tight or too loose?
+- Is the 40 gang-h labour budget fair?
+- Does ×1 on a call feel right?
+- Are the calls noticeable without being noisy?
+
+The sandboxes are still there for free play.
+
+Known: after a breakdown the forecast leans about 20 min pessimistic for an hour (BACKLOG #62).
 
 ## Questions for the owner
 - Should a call carry a trade-off you can feel? For example:

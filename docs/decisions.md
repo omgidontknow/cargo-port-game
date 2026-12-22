@@ -770,3 +770,43 @@ Labour is its own goal, beside time.
 - **Gang-hours are the source figure.** Money is worked out from them (£ per gang-hour), so the two always agree; a test checks it.
 - **The player still sees gang-hours.** The only £ on screen is a tooltip on the crane lanes, there for playtesting.
 - **Money is one goal, not the score** (pillars §3.4).
+
+## 2026-12-22: step C, C4 (the night-shift Act)
+**What it is.** Act I · 4 "Quay controller: night shift". It's the three-crane feeder with:
+- a west end heavier in the hold;
+- the supervisor's calls on;
+- one breakdown you'll always get (STS1, 70 min in);
+- one late export box;
+- a few random breakdowns.
+
+The owner asked to test step C in an Act rather than the sandboxes.
+
+**When it ends.** The stint ends with the ship's last box, not on the clock: the quay controller's night is the ship. The 10 h `length` is only a cap.
+
+**The score.** Four grades, no single number to maximise (pillars §3.4):
+- on time;
+- labour, in gang-hours against a budget;
+- service to the line (boxes left behind);
+- calls answered.
+
+Money (£) is shown in the numbers, not graded on its own. It would double-count labour.
+
+**Tuned with bot players**, not by feel:
+- the window tightened from 315 to 290 min, until leaving every call to the supervisor finished late on most nights;
+- the calls penalty went up from 3 to 5 per call, because doing nothing still scored a B.
+
+**The debrief lists every call:** its answer, who gave it, and the forecast with its ± at the time. That's the start of C5's causal trace; the full trace (each wait linked to a decision) is still C5.
+
+**Differences from the plan (§C4):**
+- the plan's clock times (22:20–00:10) don't fit the sim's day, which starts at 00:00. The ship works roughly 00:25–05:15, and the 04:00 shift change gives the gangs call;
+- there are no guided hints on first play yet.
+
+**§7 checklist:**
+- pillars: P1 berth window; P6 time against labour; P8 breakdowns; P3 lanes; P7 grades;
+- decisions on the lanes and in the calls;
+- soft information: the engineer's guess, the forecast's ±, random breakdowns;
+- the trace back to decisions is in the debrief's calls list;
+- calm, then calls from about 70 min in;
+- realism: A-049.
+
+**Found while building it:** after a breakdown the forecast leans about 20 min pessimistic for an hour or more, though still inside its ±. Logged as BACKLOG #62, not fixed here.
