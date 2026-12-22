@@ -419,7 +419,7 @@ export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {
   if (!sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: 'the box has longer to arrive', finish: fin(p) }, p)); }
   raise(sim, {
     kind: 'lateBox', crane: cr.id, cranes: [cr.id], pos, other: late.wi, key: `late:${late.wi}`,
-    title: `Late box for ${posLabel(call, pos)}.`,
+    title: `Late box for bay ${posLabel(call, pos)}.`,
     text: `An export box for ${cr.name}'s ${posLabel(call, pos)} is still on its way to the terminal, ETA ${hhmm(late.until)}${chip ? `; the bay is planned from ~${hhmm(chip.start)}` : ''}.`,
     options, def: 'wait', weighty: true, expires: Math.max(sim.t + 5 * 60, Math.min(late.until, chip ? chip.start : late.until)),
   });
