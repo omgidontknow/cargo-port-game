@@ -171,6 +171,7 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { label: 'Labour paid', value: `${Math.round(labour)} gang-h: ${shifts} gang-shift${shifts === 1 ? '' : 's'} × ${SHIFT_HOURS} h${otH > 0.01 ? `, ${otH.toFixed(1)} h overtime × ${OVERTIME_RATE}` : ''}`, term: 'GangHour', note: `tonight's budget: ${budget} gang-h` },
     { label: 'Cost of the night', value: `${gbp(L.entries.filter((e) => e.t >= t0).reduce((a, e) => a + e.gbp, 0))}`, note: costs ? `${costs} (placeholder rates)` : 'placeholder rates' },
     { label: 'Boxes left behind', value: String(short), term: 'ShortShip' },
+    ...(sim.berth2 ? [{ label: `Berth 2 (${sim.berth2.ship})`, value: sim.berth2.delay > 0 ? `${Math.round(sim.berth2.delay / 60)} min late: ${sim.cranes[sim.berth2.crane].name} pulled off her` : `on time: ${sim.cranes[sim.berth2.crane].name} finished her first` }] : []),
     { label: 'Calls', value: cards.length ? `${cards.length - missed} answered by you, ${missed} left to the supervisor` : 'none yet', term: 'Call' },
     { label: 'Crane breakdowns', value: brk > 0 ? `${Math.round(brk)} crane-min under repair` : 'none' },
   ];
@@ -178,6 +179,7 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { what: `Last box ${signedMin(late)} after the berth window`, points: late > 0 ? Math.min(40, (late / 60) * 1.5) : 0, dim: 'time' },
     { what: `Labour over budget (${Math.round(labour)} of ${budget} gang-h)`, points: Math.min(30, Math.max(0, labour - budget) * 2), dim: 'labour' },
     { what: `Export boxes left behind (${short})`, points: Math.min(20, short * 10), dim: 'service' },
+    ...(sim.berth2 && sim.berth2.delay > 0 ? [{ what: `The ${sim.berth2.ship} at berth 2 finished ${Math.round(sim.berth2.delay / 60)} min late (${sim.cranes[sim.berth2.crane].name} pulled off her)`, points: Math.min(20, sim.berth2.delay / 60 / 3), dim: 'service' }] : []),
     { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 5), dim: 'calls' },
   ];
   const defs: DimDef[] = [

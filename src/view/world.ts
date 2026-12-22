@@ -399,6 +399,7 @@ export class WorldRenderer {
     // Ship and hatch covers on the apron.
     const call = sim.calls[sim.activeCall];
     if (call && call.status !== 'gone') this.drawShip(g, sim);
+    this.drawBerth2(g, sim);
     if (call && call.status !== 'gone') for (const bay of call.bays) if (bay.hatch === 'apron') {
       // A 20' bay's half of its position's cover (the two halves read as one cover with a seam).
       const hw = bay.size === 20 ? 3.25 : 6.3, hx = call.berthX + bay.dx - hw;
@@ -554,6 +555,25 @@ export class WorldRenderer {
     this.label(g, 'Public road', x + 4, L.fenceY + 14, lf);
     this.label(g, 'to the motorway', -44, L.outY - 4, lf);
     if (this.cam.scale >= 3.2) { const sf = this.f(2.2); this.label(g, 'Gate 1', x - 12, L.gateY + 16.5, sf); this.label(g, 'Gate 2', x + 2, L.gateY + 16.5, sf); }
+  }
+
+  /** The ship at berth 2 (Act I · 4): STS3 finishes her before it joins ours. Her west end only; she runs off the map. */
+  private drawBerth2(g: CanvasRenderingContext2D, sim: Sim): void {
+    const b = sim.berth2;
+    if (!b || sim.t >= b.done + b.delay) return;
+    const cy = VESSEL_CLASS.centreY, hb = 16, x0 = 388, x1 = x0 + 170;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0 + 1.5, cy - hb + 1.5, x1 - x0, hb * 2);
+    g.fillStyle = '#23465a';
+    g.beginPath(); g.moveTo(x0, cy); g.quadraticCurveTo(x0 + 2, cy - hb, x0 + 14, cy - hb); g.lineTo(x1, cy - hb); g.lineTo(x1, cy + hb); g.lineTo(x0 + 14, cy + hb); g.quadraticCurveTo(x0 + 2, cy + hb, x0, cy); g.fill();
+    g.fillStyle = '#4d5459'; g.fillRect(x0 + 10, cy - hb + 1.2, x1 - x0, hb * 2 - 2.4);
+    // Her remaining boxes thin out as the night goes on (a picture, not simulated).
+    const left = Math.max(0, Math.min(1, (b.done + b.delay - sim.t) / 9000));
+    for (let i = 0; i < 6; i++) for (let r = 0; r < 9; r++) {
+      if (((i * 7 + r * 3) % 10) / 10 >= left) continue;
+      g.fillStyle = ['#b8732e', '#5b7f9a', '#8a3d3d', '#6b8a4a'][(i + r) % 4];
+      g.fillRect(x0 + 16 + i * 13.2, cy - hb + 3 + r * 3.1, 12.4, 2.6);
+    }
+    if (this.cam.scale >= 1.5) this.label(g, `${b.ship} · berth 2`, x0 + 14, cy - hb - 1.5, this.f(3));
   }
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {

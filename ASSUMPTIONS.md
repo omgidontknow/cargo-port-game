@@ -306,6 +306,11 @@ Game: Act I · 4, scored in `stint.ts` (quayReport).
 Confidence: low for every number.
 Status: open (tune from playtests)
 
+**STS3 is finishing another ship at berth 2 until about 02:25** (owner 2026-12-22, "make it late for a reason").
+- REAL: a crane shared between neighbouring berths finishes one ship before it moves to the next. Pulling it off early delays that ship.
+- INVENTED: the MV Kestrel Bay is a picture only. She isn't simulated: her finish is the join time, and pulling STS3 off her makes her late by the time left.
+- INVENTED: the service penalty is 1 point per 3 min late, at most 20. Our own ship's lateness costs 1.5 points a minute, so pulling STS3 early only pays when it saves a fair share of that time.
+
 ## A-048 Cost rates in pounds (the sim's cost ledger)
 Tag:
 - REAL that these costs exist: gangs are paid by the shift; overtime is paid at a premium; a line can claim for a short-shipped box.

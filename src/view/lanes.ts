@@ -153,6 +153,8 @@ export function shiftText(sim: Sim, v: ShiftView | null, base?: ShiftView | null
  */
 function craneControls(sim: Sim, cr: Crane, p: CranePlan): string {
   if (sim.calls[sim.activeCall]?.status !== 'working') return '';
+  const b2 = sim.berth2?.crane === cr.id && sim.t < sim.berth2.done ? sim.berth2 : null;
+  if (!cr.active && b2) return `<span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Pull ${cr.name} off the ${b2.ship} at berth 2 now: she then finishes ~${Math.round((b2.done - sim.t) / 60)} min late, which counts against your service. Its gang is paid from now.">Pull ${cr.name} off berth 2 (she'd be ~${Math.round((b2.done - sim.t) / 60)} min late)</button></span>`;
   if (!cr.active) return `<span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Call ${cr.name}'s gang now: it takes bays from its neighbours, and its gang is paid from now until you release it or the last box">Call ${cr.name}</button></span>`;
   const busy = cr.seqIdx < cr.seq.length || (!!cr.program && !cr.yielding);
   if (!busy && !p.chips.length) {
@@ -248,7 +250,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     if (down || (!cr.active && cr.joinAt >= 0)) {
       const l = pct(sim.t), r = Math.max(l + 4, pct(p.avail));
       const est = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
-      const lab = down ? `being fixed · engineer ~${est} min` : `joins ${hhmm(cr.joinAt)}`;
+      const lab = down ? `being fixed · engineer ~${est} min` : sim.berth2?.crane === cr.id && sim.t < sim.berth2.done ? `at berth 2 till ${hhmm(cr.joinAt)}` : `joins ${hhmm(cr.joinAt)}`;
       // The strip may be short: the longest wording that fits (the full one stays in the tooltip).
       const w = r - l;
       const shown = !down ? (w >= 9 ? lab : hhmm(cr.joinAt)) : w >= 30 ? lab : w >= 14 ? `fixing ~${est} min` : w >= 7 ? `~${est}m` : '';

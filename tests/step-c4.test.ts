@@ -137,4 +137,24 @@ describe('C4 night-shift Act', () => {
     s.run(3 * 3600);
     expect(s.landside!.stats.admitted).toBeGreaterThan(5);
   });
+
+  it('STS3 is on another ship at berth 2: on time if left, late (and a service penalty) if pulled off early', () => {
+    const left = createSim(scenarioById('quay-night'), 1);
+    planEven(left);
+    expect(left.berth2).toMatchObject({ ship: 'MV Kestrel Bay', crane: 2, delay: 0 });
+    left.run(3 * 3600);
+    expect(left.berth2!.delay).toBe(0);
+    const pulled = createSim(scenarioById('quay-night'), 1);
+    planEven(pulled);
+    pulled.run(30 * 60);
+    pulled.dispatch({ type: 'CALL_CRANE', crane: 2 }); pulled.step();
+    expect(pulled.lastReject).toBeFalsy();
+    const lateBy = pulled.berth2!.done - (pulled.t - 1);
+    expect(Math.abs(pulled.berth2!.delay - lateBy)).toBeLessThan(5);
+    pulled.run(3600);
+    const pens = stintReport(pulled)!.penalties.filter((p) => p.what.includes('berth 2'));
+    expect(pens.length).toBe(1);
+    expect(pens[0].points).toBeGreaterThan(0);
+    expect(stintReport(left)!.penalties.some((p) => p.what.includes('berth 2'))).toBe(false);
+  });
 });

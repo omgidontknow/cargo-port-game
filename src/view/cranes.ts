@@ -15,7 +15,7 @@ export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
   const t = st.text
     .replace(/^waiting: (STS\d) in the way$/, '⇆ $1').replace(/^waiting: (STS\d)$/, '⇆ $1')
     .replace(/^waiting: /, '⏳ ').replace(/^working bay /, '▶ ').replace(/^gantry to bay /, '→ ')
-    .replace('broken down', '✖ down').replace('moving aside', '→ aside').replace('joins later', 'later');
+    .replace('broken down', '✖ down').replace('moving aside', '→ aside').replace('joins later', 'later').replace(/^on the .* \(berth 2\)$/, 'berth 2');
   return { text: t, color: st.color };
 }
 
@@ -24,6 +24,7 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   if (c.downUntil >= 0) return { text: 'broken down', color: BAD };
   const call = sim.calls[sim.activeCall];
   if (c.yielding) return { text: c.railWait ? `waiting: ${sim.cranes[c.railWait.by].name}` : 'moving aside', color: c.railWait ? WARN : INFO };
+  if (!c.active && sim.berth2?.crane === c.id && sim.t < sim.berth2.done) return { text: `on the ${sim.berth2.ship} (berth 2)`, color: INFO };
   if (!c.active) return { text: c.joinAt >= 0 ? 'joins later' : 'parked', color: DIM };
   if (!c.program) return { text: c.seqIdx >= c.seq.length && c.seq.length ? 'finished' : 'idle', color: DIM };
   if (c.railWait) return { text: `waiting: ${sim.cranes[c.railWait.by].name} in the way`, color: WARN };

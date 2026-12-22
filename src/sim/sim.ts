@@ -239,6 +239,9 @@ export class Sim {
   splitSent = false;
   workFrom = -1;
   get playerSplit(): boolean { return !!this.scenario.playerSplit; }
+  /** A crane finishing another ship at berth 2 before it joins ours (scenario craneJoins[].busy): when she'd be
+   *  done, and how much later she finishes because it was pulled off her early (s). */
+  berth2: { ship: string; crane: number; done: number; delay: number } | null = null;
   /** Next "no plan yet" reminder on the radio. */
   planNagAt = -1;
   /** Re-splits so far (for tests, the debrief and the dev panel). */
@@ -422,6 +425,12 @@ export class Sim {
       if (!cr || cr.active) return this.reject(cr ? `${cr.name} is already working` : 'no such crane');
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
       if (c.type === 'CALL_CRANE') this.log('ops', `Controller: ${cr.name} called to ${call.name}; its gang is on from ${hhmm(this.t)}`);
+      const b2 = this.berth2;
+      if (b2 && b2.crane === cr.id && this.t < b2.done) {
+        b2.delay = b2.done - this.t;
+        this.log('ops', `Controller: ${cr.name} pulled off the ${b2.ship} at berth 2; she finishes ~${Math.round(b2.delay / 60)} min late`);
+        this.radio.announce('Supervisor', `${cr.name} off the ${b2.ship}. Berth 2 says she'll now finish ~${Math.round(b2.delay / 60)} min late; her line won't be happy.`, 'warn', cr);
+      }
       this.joinCrane(cr);
     }
     if (c.type === 'RELEASE_CRANE') {
@@ -738,6 +747,7 @@ export class Sim {
       const join = this.scenario.craneJoins?.find((j) => j.crane === cr.id);
       cr.active = !join;
       cr.joinAt = join ? base + join.after : -1;
+      if (join?.busy) this.berth2 = { ship: join.busy.ship, crane: cr.id, done: base + join.after, delay: 0 };
       cr.seq = []; cr.seqIdx = 0; cr.orderBase = cr.nextOrder;
       const br = this.scenario.craneBreaks?.find((b) => b.crane === cr.id);
       if (br) this.pendingBreaks.push({ crane: cr.id, at: base + br.after, minutes: br.minutes });
