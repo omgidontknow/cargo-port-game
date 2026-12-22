@@ -839,5 +839,10 @@ Owner, playing Act I · 4:
 - a selected bay lists each crane with the last box if it went there (± minutes against the draft);
 - once a split is sent, the summary compares the draft with it.
 
-Not built yet: dragging bays in the planner (tap only for now).
+**Then dragging** (owner: "draggable chips, just like the crane schedule, the same UI waiting for bays to be dropped in"). The planner uses the lanes' drag code:
+- drag from the bays-to-plan strip onto a crane's lane, along a lane to reorder, or back to the strip;
+- while dragging, the lanes show the what-if, and the drop text gives the last box and its change;
+- the drop point picks the place in that crane's order, as on the lanes;
+- tapping still works;
+- the strip always shows, so the lanes don't jump when a drag starts.
 

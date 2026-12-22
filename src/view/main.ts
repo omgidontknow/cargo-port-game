@@ -18,7 +18,7 @@ import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
-import { planGive, planHtml, planInit, PlanUi, planWanted } from './plan';
+import { planDropAt, planGive, planHtml, planInit, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { hhmm } from './fmt';
@@ -125,7 +125,7 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
 }
 actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
 // ---- Act I · 4: planning the crane split before work starts (a draft in the view; sending it is a command).
-const planUi: PlanUi = { groups: null, sel: null };
+const planUi: PlanUi = { groups: null, sel: null, drag: null };
 actions.on('plan.bay', (a) => {
   planUi.sel = a.n === undefined || planUi.sel === a.n ? null : a.n;
   renderer.hl.ship = planUi.sel ?? undefined;
@@ -138,6 +138,12 @@ actions.on('plan.give', (a) => {
   const next = [...game.sim.workByPos().keys()].find((p) => !planUi.groups!.some((g) => g.includes(p)));
   planUi.sel = next ?? null;
   renderer.hl.ship = planUi.sel ?? undefined;
+  renderLanes(true);
+});
+actions.on('plan.drop', (a) => {
+  if (a.m === undefined || a.n === undefined) return;
+  planUi.groups = planGive(planUi.groups ?? planInit(game.sim), a.m, a.n, a.x);
+  planUi.sel = null; renderer.hl.ship = undefined;
   renderLanes(true);
 });
 actions.on('plan.clear', () => { planUi.groups = game.sim.cranes.map(() => []); planUi.sel = null; renderer.hl.ship = undefined; renderLanes(true); });
@@ -731,15 +737,16 @@ function laneDragEnd(drop: boolean): void {
   const d = laneDrag;
   laneDrag = null;
   d?.ghost?.remove();
-  const to = laneUi.drag;
-  laneUi.drag = null;
-  if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos, x: to.at }, 'drag');
+  const to = laneUi.drag, pto = planUi.drag;
+  laneUi.drag = null; planUi.drag = null;
+  if (d?.on && drop && pto) actions.trigger('plan.drop', { n: pto.to, m: pto.pos, x: pto.at }, 'drag');
+  else if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos, x: to.at }, 'drag');
   else renderLanes(true);
 }
 function wireLaneDrag(): void {
   const host = document.getElementById('panel')!;
   host.addEventListener('pointerdown', (e) => {
-    const chip = (e.target as HTMLElement).closest<HTMLElement>('#lanes .chip.mv');
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('#lanes .chip.mv, #lanes .pbay.mv');
     if (!chip || e.button > 0) return;
     laneDrag = { pos: Number(chip.dataset.pos), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
   });
@@ -749,15 +756,30 @@ function wireLaneDrag(): void {
     if (!d.on) {
       if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 10) return;
       d.on = true;
-      const src = document.querySelector<HTMLElement>(`#lanes .chip[data-pos="${d.pos}"]`);
+      const src = document.querySelector<HTMLElement>(`#lanes .chip[data-pos="${d.pos}"], #lanes .pbay[data-pos="${d.pos}"]`);
       const g = (src?.cloneNode(true) as HTMLElement | undefined) ?? document.createElement('div');
       g.className = 'chip ghost'; g.removeAttribute('data-action'); g.removeAttribute('style'); g.removeAttribute('title');
       if (src) g.style.setProperty('--c', getComputedStyle(src).getPropertyValue('--c'));
       document.body.appendChild(g); d.ghost = g;
-      laneUi.sel = null;
+      laneUi.sel = null; planUi.sel = null;
     }
     e.preventDefault();
     d.ghost!.style.left = `${e.clientX - 28}px`; d.ghost!.style.top = `${e.clientY - 16}px`;
+    // Planning the split (Act I · 4): any crane's lane, or back to the bays to plan.
+    if (planWanted(game.sim)) {
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const ship = el?.closest<HTMLElement>('#lanes .pship');
+      const ptr = el?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
+      const pk = ship ? -1 : ptr ? Number(ptr.dataset.crane) : null;
+      let pn: PlanUi['drag'] = null;
+      if (pk === -1) pn = { pos: d.pos, to: -1 };
+      else if (pk !== null && !game.sim.planReach(game.sim.cranes[pk], d.pos)) {
+        const rc = ptr!.getBoundingClientRect();
+        pn = { pos: d.pos, to: pk, at: planDropAt(pk, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))) };
+      }
+      if (pn?.to !== planUi.drag?.to || pn?.at !== planUi.drag?.at) { planUi.drag = pn; renderLanes(true); }
+      return;
+    }
     const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
     const k = tr ? Number(tr.dataset.crane) : -1;
     // Where along that lane: the drop point picks the place in that crane's order (its own lane: a reorder).
