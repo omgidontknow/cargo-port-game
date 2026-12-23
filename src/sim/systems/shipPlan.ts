@@ -4,7 +4,7 @@ import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
 import { bayPos, baysAt, posLabel } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
-import { V, DT, RAIL_CFG, RAIL_MIN, RAIL_MAX, LASH_MIN_AHEAD } from './constants';
+import { V, DT, LASH_MIN_AHEAD } from './constants';
 
 /** How far ahead of a bay's planned start the lashers find a restow (INVENTED, A-051). */
 export const RESTOW_AHEAD = 40 * 60;
@@ -203,8 +203,8 @@ export class ShipPlanSystem {
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
     // RR5a (REAL): the cranes beyond it must still fit on the rail between it and the rail end.
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), n = this.cranes.length;
-    if (!canWork(dst.id, n, { lo: Math.min(...xs), hi: Math.max(...xs) }, RAIL_CFG)) {
-      const east = Math.max(...xs) > (RAIL_MIN + RAIL_MAX) / 2;
+    if (!canWork(dst.id, n, { lo: Math.min(...xs), hi: Math.max(...xs) }, this.railCfg)) {
+      const east = Math.max(...xs) > (this.railCfg.min + this.railCfg.max) / 2;
       const others = this.cranes.filter((c) => (east ? c.id > dst.id : c.id < dst.id)).map((c) => c.name);
       return `${others.join(' and ')} can't get out of the way: the rail ends ${east ? 'east' : 'west'} of ${posLabel(call, pos)}`;
     }

@@ -1,5 +1,6 @@
 import { corner, sCurve, Vec } from './geometry';
 import { Network, Stand } from './network';
+import { COLDHARBOUR, type TerminalDesc } from './terminal';
 
 /**
  * Coldharbour Phase 0 layout (metres; x along the quay, y increasing landward, water at y < 0).
@@ -35,6 +36,10 @@ export interface Layout {
   land: LandsideGeom | null;
   /** World extent to show: [x0, y0, x1, y1] (camera fit and clamp). */
   bounds: [number, number, number, number];
+  /** The description it was built from (D1), the rail ends, and the berths' ship x. */
+  terminal: TerminalDesc;
+  rail: { min: number; max: number };
+  berths: { name: string; x: number }[];
 }
 
 /** Landside road links/stands used by external trucks (Phase 1). */
@@ -64,22 +69,23 @@ const STAND_Y = 97;
 const SERVICE_Y = 17;
 const THROUGH_Y = 25;
 const CRANE_LANE_PITCH = 4; // m between working lanes under the crane (INVENTED, ~3.5–4 m lanes)
-const XW = 0; // west connector
-const XE = 440; // east connector
 const BOX_SPEED = 3.0;
 const LANE_SPEED = 7.0;
 const STAND_LEN = 24;
 /** Diverge/merge box length of the yard queue buffer, m: it must fit between the quay and the yard road (INVENTED). */
 const BUF_BOX = 8;
-const TRUCK_X = 430; // northbound truck road east of the block
-const EXIT_X = 176; // southbound truck exit west of the block
 
-export function buildLayout(opts: LayoutOptions): Layout {
+export function buildLayout(opts: LayoutOptions, T: TerminalDesc = COLDHARBOUR): Layout {
   const net = new Network();
+  const q = T.quay, XW = q.west, XE = q.east, LX0 = q.laneX0, LX1 = q.laneX1;
+  const TRUCK_X = T.truckX, EXIT_X = T.exitX;
+  if (T.blocks.length !== 1) throw new Error('one container block per terminal for now');
+  const B0 = T.blocks[0], BX = B0.x0, BW = B0.bays * 12.5;
+  const zoneEdges = (n: number) => Array.from({ length: n }, (_, i) => ({ x0: BX + (i * BW) / n, x1: BX + ((i + 1) * BW) / n }));
   const block: BlockGeom = {
-    x0: 190, bays: 16, bayPitch: 12.5, rows: 3, rowY0: 114.5, rowPitch: 2.6, aisleY: 106,
+    x0: BX, bays: B0.bays, bayPitch: 12.5, rows: 3, rowY0: 114.5, rowPitch: 2.6, aisleY: 106,
     // 1, 2 or 4 reach-stacker zones (four for the multi-crane scenarios: one transfer point each).
-    zones: opts.zones >= 4 ? [190, 240, 290, 340].map((x0) => ({ x0, x1: x0 + 50 })) : opts.zones === 2 ? [{ x0: 190, x1: 290 }, { x0: 290, x1: 390 }] : [{ x0: 190, x1: 390 }],
+    zones: zoneEdges(opts.zones >= 4 ? 4 : opts.zones === 2 ? 2 : 1),
   };
   const zoneOf = (x: number) => block.zones.findIndex((z) => x >= z.x0 && x < z.x1);
 
@@ -89,17 +95,17 @@ export function buildLayout(opts: LayoutOptions): Layout {
   const laneYs = Array.from({ length: nCranes }, (_, k) => SERVICE_Y + k * CRANE_LANE_PITCH);
   const throughY = nCranes <= 2 ? THROUGH_Y : SERVICE_Y + nCranes * CRANE_LANE_PITCH + 0.5;
   const nWestTop = net.node({ x: XW, y: 45 });
-  const svcStart = laneYs.map((y) => net.node({ x: 20, y }));
-  const nThrStart = net.node({ x: 20, y: throughY });
-  const westIn = (y: number, to: number) => ({ from: nWestTop, to, pts: corner({ x: XW, y: 45 }, { x: XW, y }, { x: 20, y }, 16) });
+  const svcStart = laneYs.map((y) => net.node({ x: LX0, y }));
+  const nThrStart = net.node({ x: LX0, y: throughY });
+  const westIn = (y: number, to: number) => ({ from: nWestTop, to, pts: corner({ x: XW, y: 45 }, { x: XW, y }, { x: LX0, y }, 16) });
   const qw = net.box('QW', [westIn(laneYs[0], svcStart[0]), westIn(throughY, nThrStart), ...laneYs.slice(1).map((y, k) => westIn(y, svcStart[k + 1]))], BOX_SPEED);
-  const svcEnd = laneYs.map((y) => net.node({ x: 410, y }));
-  const nThrEnd = net.node({ x: 410, y: throughY });
-  const lanes = laneYs.map((y, k) => net.lane(svcStart[k], svcEnd[k], [{ x: 20, y }, { x: 410, y }], 10, 'service', k === 0 ? 'service' : `service${k}`, LANE_SPEED, 5000));
+  const svcEnd = laneYs.map((y) => net.node({ x: LX1, y }));
+  const nThrEnd = net.node({ x: LX1, y: throughY });
+  const lanes = laneYs.map((y, k) => net.lane(svcStart[k], svcEnd[k], [{ x: LX0, y }, { x: LX1, y }], 10, 'service', k === 0 ? 'service' : `service${k}`, LANE_SPEED, 5000));
   const service = lanes[0];
-  net.lane(nThrStart, nThrEnd, [{ x: 20, y: throughY }, { x: 410, y: throughY }], 20, 'through', 'through', LANE_SPEED);
+  net.lane(nThrStart, nThrEnd, [{ x: LX0, y: throughY }, { x: LX1, y: throughY }], 20, 'through', 'through', LANE_SPEED);
   const nEastTop = net.node({ x: XE, y: 45 });
-  const eastOut = (from: number, y: number) => ({ from, to: nEastTop, pts: corner({ x: 410, y }, { x: XE, y }, { x: XE, y: 45 }, 16) });
+  const eastOut = (from: number, y: number) => ({ from, to: nEastTop, pts: corner({ x: LX1, y }, { x: XE, y }, { x: XE, y: 45 }, 16) });
   net.box('QE', [eastOut(svcEnd[0], laneYs[0]), eastOut(nThrEnd, throughY), ...laneYs.slice(1).map((y, k) => eastOut(svcEnd[k + 1], y))], BOX_SPEED);
 
   // --- East connector: past the east end of the crane rail it runs through the yard queue buffer (A-033): four
@@ -108,22 +114,23 @@ export function buildLayout(opts: LayoutOptions): Layout {
   const S = { x: 0, y: 1 }, E = { x: 1, y: 0 };
   const buf = axisStation(net, nEastTop, { x: XE, y: 45 }, S, E, [-6.5, 6.5, -13, 13], BUF_BOX, 'buffer', 'buffer', ['Q1', 'Q2', 'Q3', 'Q4']);
   const yBuf = buf.exitPt.y;
-  const nRoadE = net.node({ x: 407, y: ROAD_Y });
+  const RX = XE - 33; // the yard road's east end
+  const nRoadE = net.node({ x: RX, y: ROAD_Y });
   let nTruckIn = -1;
   if (!opts.landside) {
-    net.lane(buf.exit, nRoadE, [{ x: XE, y: yBuf }, ...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: 422, y: ROAD_Y }, ROAD_Y - yBuf), { x: 407, y: ROAD_Y }], 10, 'lane', 'eastConn', LANE_SPEED);
+    net.lane(buf.exit, nRoadE, [{ x: XE, y: yBuf }, ...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: XE - 18, y: ROAD_Y }, ROAD_Y - yBuf), { x: RX, y: ROAD_Y }], 10, 'lane', 'eastConn', LANE_SPEED);
   } else {
     // Yard entry box: tractors from the quay and trucks from the gate merge onto the yard road.
     nTruckIn = net.node({ x: TRUCK_X, y: 112 });
     net.box('YE', [
-      { from: buf.exit, to: nRoadE, pts: [...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: 425, y: ROAD_Y }, ROAD_Y - yBuf), { x: 407, y: ROAD_Y }] },
-      { from: nTruckIn, to: nRoadE, pts: [{ x: TRUCK_X, y: 112 }, ...corner({ x: TRUCK_X, y: 100 }, { x: TRUCK_X, y: ROAD_Y }, { x: 420, y: ROAD_Y }, 10), { x: 407, y: ROAD_Y }] },
+      { from: buf.exit, to: nRoadE, pts: [...corner({ x: XE, y: yBuf }, { x: XE, y: ROAD_Y }, { x: XE - 15, y: ROAD_Y }, ROAD_Y - yBuf), { x: RX, y: ROAD_Y }] },
+      { from: nTruckIn, to: nRoadE, pts: [{ x: TRUCK_X, y: 112 }, ...corner({ x: TRUCK_X, y: 100 }, { x: TRUCK_X, y: ROAD_Y }, { x: TRUCK_X - 10, y: ROAD_Y }, 10), { x: RX, y: ROAD_Y }] },
     ], BOX_SPEED);
   }
 
   // --- Yard stations (one stand each, landward of the road).
   let entry = nRoadE;
-  let x = 407;
+  let x = RX;
   const station = (cx: number, offsets: number[], kind: 'yard' | 'pool', boxLen: number) => {
     const half = boxLen + STAND_LEN / 2;
     const xIn = cx + half;
@@ -159,18 +166,18 @@ export function buildLayout(opts: LayoutOptions): Layout {
   };
 
   // Yard: four transfer points (TP), two per reach-stacker zone in the 2-RS layout.
-  for (const cx of [365, 315, 265, 215]) station(cx, [STAND_Y - ROAD_Y], 'yard', 13);
+  for (const cx of B0.tps) station(cx, [STAND_Y - ROAD_Y], 'yard', 13);
 
   // Truck exit: after the last transfer point, trucks leave the yard road southward to the out road.
   let nYardExit = -1;
   if (opts.landside) {
-    const nOn = net.node({ x: 172, y: ROAD_Y });
+    const nOn = net.node({ x: EXIT_X - 4, y: ROAD_Y });
     nYardExit = net.node({ x: EXIT_X, y: 106 });
     net.box('YX', [
-      { from: entry, to: nOn, pts: [{ x, y: ROAD_Y }, { x: 172, y: ROAD_Y }] },
-      { from: entry, to: nYardExit, pts: [{ x, y: ROAD_Y }, ...corner({ x: 186, y: ROAD_Y }, { x: EXIT_X, y: ROAD_Y }, { x: EXIT_X, y: 100 }, 10), { x: EXIT_X, y: 106 }], penalty: 1000 },
+      { from: entry, to: nOn, pts: [{ x, y: ROAD_Y }, { x: EXIT_X - 4, y: ROAD_Y }] },
+      { from: entry, to: nYardExit, pts: [{ x, y: ROAD_Y }, ...corner({ x: EXIT_X + 10, y: ROAD_Y }, { x: EXIT_X, y: ROAD_Y }, { x: EXIT_X, y: 100 }, 10), { x: EXIT_X, y: 106 }], penalty: 1000 },
     ], BOX_SPEED);
-    entry = nOn; x = 172;
+    entry = nOn; x = EXIT_X - 4;
   }
 
   // Pool / holding area: stands on both sides of the road (always >= tractor count).
@@ -178,23 +185,24 @@ export function buildLayout(opts: LayoutOptions): Layout {
   const perStation = opts.tractors > 8 ? 6 : 4;
   const poolStations = Math.max(2, Math.ceil(opts.tractors / perStation));
   const poolBoxes: { div: number; mer: number }[] = [];
-  let pcx = opts.landside ? 130 : 140;
+  let pcx = opts.landside ? T.poolX.landside : T.poolX.quayOnly;
   for (let i = 0; i < poolStations; i++) {
     poolBoxes.push(station(pcx, perStation === 6 ? [-7, 7, -14, 14, -21, 21] : [-7, 7, -14, 14], 'pool', 20));
     pcx -= 64;
   }
   if (x < 25) throw new Error('pool does not fit');
   // Road continues to the west connector and up to the quay.
-  net.lane(entry, nWestTop, [{ x, y: ROAD_Y }, ...corner({ x: 18, y: ROAD_Y }, { x: XW, y: ROAD_Y }, { x: XW, y: 72 }, 10), { x: XW, y: 45 }], 10, 'lane', 'westConn', LANE_SPEED);
+  net.lane(entry, nWestTop, [{ x, y: ROAD_Y }, ...corner({ x: XW + 18, y: ROAD_Y }, { x: XW, y: ROAD_Y }, { x: XW, y: 72 }, 10), { x: XW, y: 45 }], 10, 'lane', 'westConn', LANE_SPEED);
 
 
-  const land = opts.landside ? buildLandside(net, nTruckIn, nYardExit) : null;
+  const land = opts.landside ? buildLandside(net, nTruckIn, nYardExit, TRUCK_X, EXIT_X) : null;
 
   return {
     land,
-    bounds: land ? [-20, -40, 462, 340] : [-20, -40, 456, 137],
+    bounds: land ? T.bounds.landside : T.bounds.quayOnly,
+    terminal: T, rail: { min: q.railMin, max: q.railMax }, berths: T.berths,
     bufferStands: buf.ids, bufferBox: buf.inCell,
-    net, serviceLink: service.id, craneLanes: lanes.map((l) => l.id), serviceStartX: 20,
+    net, serviceLink: service.id, craneLanes: lanes.map((l) => l.id), serviceStartX: LX0,
     firstPoolBox: poolBoxes[0].div, releaseBox: poolBoxes[poolBoxes.length - 1].mer, quayBox: qw.cell,
     poolStandLinks: new Set(net.stands.filter((s) => s.kind === 'pool').map((s) => s.link)),
     block,
@@ -244,10 +252,9 @@ function axisStation(net: Network, entry: number, p0: Vec, dir: Vec, nrm: Vec, o
  *   y=186 x=412..60    out road and out-gate (OCR portal at x=100); public road out to the west
  *   x=176 y=106..170   truck exit from the yard road (southbound)
  */
-const COL_X = TRUCK_X;
 const OUT_Y = 186;
 const FENCE_Y = 296;
-function buildLandside(net: Network, nTruckIn: number, nYardExit: number): LandsideGeom {
+function buildLandside(net: Network, nTruckIn: number, nYardExit: number, COL_X: number, EXIT_X: number): LandsideGeom {
   const N = { x: 0, y: -1 }, E = { x: 1, y: 0 };
   const nSpawn = net.node({ x: COL_X, y: 352 });
   const nGateLine = net.node({ x: COL_X, y: 300 });
@@ -259,30 +266,30 @@ function buildLandside(net: Network, nTruckIn: number, nYardExit: number): Lands
   // Refusal diverge (y=196): refused trucks turn west onto the out road; admitted ones go on to the holding area.
   const yRef = tr.exitPt.y;
   const nHoldIn = net.node({ x: COL_X, y: yRef - 12 });
-  const nOutStart = net.node({ x: 412, y: OUT_Y });
+  const nOutStart = net.node({ x: COL_X - 18, y: OUT_Y });
   net.box('REF', [
     { from: tr.exit, to: nHoldIn, pts: [{ x: COL_X, y: yRef }, { x: COL_X, y: yRef - 12 }] },
-    { from: tr.exit, to: nOutStart, pts: [...corner({ x: COL_X, y: yRef }, { x: COL_X, y: OUT_Y }, { x: COL_X - 10, y: OUT_Y }, 10), { x: 412, y: OUT_Y }], penalty: 1000 },
+    { from: tr.exit, to: nOutStart, pts: [...corner({ x: COL_X, y: yRef }, { x: COL_X, y: OUT_Y }, { x: COL_X - 10, y: OUT_Y }, 10), { x: COL_X - 18, y: OUT_Y }], penalty: 1000 },
   ], BOX_SPEED);
   const hold = axisStation(net, nHoldIn, { x: COL_X, y: yRef - 12 }, N, E, [-7, 7, -14, 14], 12, 'hold', 'hold', ['H1', 'H2', 'H3', 'H4']);
   const yardLine = net.lane(hold.exit, nTruckIn, [hold.exitPt, { x: COL_X, y: 112 }], 12, 'lane', 'yardLine', LANE_SPEED);
   // Out road with the yard-exit merge, the out-gate portal and the public road out.
-  const nMergeIn = net.node({ x: 192, y: OUT_Y });
-  net.lane(nOutStart, nMergeIn, [{ x: 412, y: OUT_Y }, { x: 192, y: OUT_Y }], 12, 'lane', 'outRoad', LANE_SPEED);
+  const nMergeIn = net.node({ x: EXIT_X + 16, y: OUT_Y });
+  net.lane(nOutStart, nMergeIn, [{ x: COL_X - 18, y: OUT_Y }, { x: EXIT_X + 16, y: OUT_Y }], 12, 'lane', 'outRoad', LANE_SPEED);
   const nExitDown = net.node({ x: EXIT_X, y: 170 });
   net.lane(nYardExit, nExitDown, [{ x: EXIT_X, y: 106 }, { x: EXIT_X, y: 170 }], 12, 'lane', 'yardExit', LANE_SPEED);
-  const nMerged = net.node({ x: 164, y: OUT_Y });
+  const nMerged = net.node({ x: EXIT_X - 12, y: OUT_Y });
   net.box('OM', [
-    { from: nMergeIn, to: nMerged, pts: [{ x: 192, y: OUT_Y }, { x: 164, y: OUT_Y }] },
-    { from: nExitDown, to: nMerged, pts: [{ x: EXIT_X, y: 170 }, ...corner({ x: EXIT_X, y: 176 }, { x: EXIT_X, y: OUT_Y }, { x: 166, y: OUT_Y }, 10), { x: 164, y: OUT_Y }] },
+    { from: nMergeIn, to: nMerged, pts: [{ x: EXIT_X + 16, y: OUT_Y }, { x: EXIT_X - 12, y: OUT_Y }] },
+    { from: nExitDown, to: nMerged, pts: [{ x: EXIT_X, y: 170 }, ...corner({ x: EXIT_X, y: 176 }, { x: EXIT_X, y: OUT_Y }, { x: EXIT_X - 10, y: OUT_Y }, 10), { x: EXIT_X - 12, y: OUT_Y }] },
   ], BOX_SPEED);
   const nGateOut = net.node({ x: 60, y: OUT_Y });
-  const outGate = net.lane(nMerged, nGateOut, [{ x: 164, y: OUT_Y }, { x: 60, y: OUT_Y }], 12, 'lane', 'outGate', LANE_SPEED);
+  const outGate = net.lane(nMerged, nGateOut, [{ x: EXIT_X - 12, y: OUT_Y }, { x: 60, y: OUT_Y }], 12, 'lane', 'outGate', LANE_SPEED);
   const nGone = net.node({ x: -45, y: OUT_Y });
   const despawn = net.lane(nGateOut, nGone, [{ x: 60, y: OUT_Y }, { x: -45, y: OUT_Y }], 12, 'lane', 'pubOut', LANE_SPEED);
   return {
     spawnLink: spawn.id, gateStands: gate.ids, troubleStands: tr.ids, troubleThrough: tr.through, holdStands: hold.ids, yardLineLink: yardLine.id,
-    outGateLink: outGate.id, outGateStopS: 164 - 100, despawnLink: despawn.id,
+    outGateLink: outGate.id, outGateStopS: EXIT_X - 12 - 100, despawnLink: despawn.id,
     colX: COL_X, gateY: 300 - 12 - STAND_LEN / 2, troubleY: 244 - 12 - STAND_LEN / 2, holdY: yRef - 24 - STAND_LEN / 2,
     outY: OUT_Y, outGateX: 100, fenceY: FENCE_Y, fenceX0: -14,
   };

@@ -373,7 +373,8 @@ export class TractorSystem {
   tripGuess(this: Sim, cr: Crane): number {
     const stands = this.layout.net.stands.filter((s) => s.kind === 'yard');
     const yx = stands.reduce((a, s) => a + s.x, 0) / Math.max(1, stands.length);
-    const oneWay = Math.abs(410 - cr.x) + 75 + Math.abs(407 - yx);
+    const q = this.layout.terminal.quay;
+    const oneWay = Math.abs(q.laneX1 - cr.x) + 75 + Math.abs(q.east - 33 - yx);
     return 2 * oneWay / 5 + 120;
   }
   cycleGuess(this: Sim): number { return 120; }

@@ -59,6 +59,8 @@ export interface Scenario {
   vessel?: 'feeder500' | 'feeder700';
   /** The first ship's name, when the brief names her (default: from the name list). */
   shipName?: string;
+  /** The terminal it is played on (step D, D1: a TerminalDesc id in src/sim/terminal.ts); default Coldharbour as played since Phase 0. */
+  terminal?: string;
   /** STS cranes on the rail (default 1). STS1 is the westmost; each crane works its own lane. */
   cranes?: number;
   /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */

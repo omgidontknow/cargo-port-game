@@ -1,7 +1,7 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP, RAIL_MAX, RAIL_MIN, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
+import { CRANE_GAP, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
 import { posRange } from './quay/forecast';
 
 /** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
@@ -197,7 +197,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of sim.cranes) {
       const ps = sim.cranePositions(cr, cr.seqIdx).filter((p) => cr.seq.slice(cr.seqIdx).some((id) => sim.wis[id].status !== 'DONE' && sc.bays[sim.wis[id].bay].pos === p));
       if (!ps.length) continue;
-      const reachLo = RAIL_MIN + cr.id * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - cr.id) * CRANE_GAP;
+      const reachLo = sim.railCfg.min + cr.id * CRANE_GAP, reachHi = sim.railCfg.max - (n - 1 - cr.id) * CRANE_GAP;
       for (const p of ps) { const r = posRange(sc, p); if (r.lo < reachLo - 0.01 || r.hi > reachHi + 0.01) errs.push(`split: ${cr.name} can't reach position ${p}`); }
     }
   }

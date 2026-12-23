@@ -5,7 +5,7 @@ import { Program, Action, trapTime, trapFrac } from '../program';
 import { baysAt, bayPos, posLabel, rowY, setHatch, slotBaseZ, VESSEL_CLASS } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { railDecide, type RailCrane, type RailMove } from '../quay/rail';
-import { V, DT, ewma, CLOSE_UP, RAIL_CFG, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP, APRON_Y, BOX_H } from './constants';
+import { V, DT, ewma, CLOSE_UP, Z_CLEAR, Z_CHASSIS, Z_HATCH_SHIP, YARD_WAIT, CRANE_GAP, APRON_Y, BOX_H } from './constants';
 import type { Sim, Crane, WaitCause } from '../sim';
 
 export class CraneSystem {
@@ -135,7 +135,7 @@ export class CraneSystem {
    */
   railTick(this: Sim): void {
     const views = this.cranes.map((c) => this.railView(c));
-    const orders = railDecide(views, this.t, RAIL_CFG);
+    const orders = railDecide(views, this.t, this.railCfg);
     this.railOrders = orders;
     for (const cr of this.cranes) {
       const o = orders[cr.id], nx = views[cr.id].next;
