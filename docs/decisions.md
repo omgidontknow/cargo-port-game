@@ -927,3 +927,12 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
   - Act I · 4: 2–4 calls (the late box, the lashing hold, sometimes slow yard or rail held), plus the split.
   - Act I · 5: 3–7 calls (restow, late box, gang shift, slow yard, rail held), plus the split.
   - The plan's target is 6–12 decisions a night. With drags, feed-first and tractor changes, a human makes more than the bots, but the calls alone are below it. Not tuned: owner question.
+
+## 2026-12-23: step D proposed; Phase 6's "second berth" flagged
+- **Step D plan written** (`docs/plans/STEP_D_PLAN.md`), proposal only.
+- **The layout comes from data** (a terminal description: quay, berths, rail, blocks, roads, gate). That way Phase 6 (build and grow) and Phase 8 (greenfield) can add a berth or block without new code.
+- **Doc conflict flagged for the owner:**
+  - `05_BUILD_PLAN.md` Phase 6 has the player *build* the second berth.
+  - Act I · 5 already puts STS3 at berth 2, and the owner agreed to two berths on the map.
+  - Proposal: two berths from the start, and Phase 6 grows from there.
+- **Step D is a big change:** it stays on its branch until "merge it". D0 (several ships at once, no visible change) is the exception and merges when green.
