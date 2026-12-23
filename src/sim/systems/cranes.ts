@@ -93,7 +93,7 @@ export class CraneSystem {
   /** Along-quay extent of the bay position a work instruction is in (both bays of a 20' pair). */
   /** C5: log a crane's wait against the bay it is working (or going to next), merging short gaps. */
   noteWait(this: Sim, cr: Crane, cause: WaitCause, dt: number): void {
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(cr);
     if (!call || call.status !== 'working') return;
     const id = cr.wi >= 0 ? cr.wi : cr.seq[cr.seqIdx];
     const w = id !== undefined ? this.wis[id] : undefined;

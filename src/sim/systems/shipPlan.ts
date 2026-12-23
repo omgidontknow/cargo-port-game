@@ -12,7 +12,7 @@ export const RESTOW_AHEAD = 40 * 60;
 import { hhmm } from '../quay/supervisor';
 import { raiseLashHold, raiseLateBox, raiseRestow } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
-import type { Sim, Crane } from '../sim';
+import type { Sim, Crane, Berth } from '../sim';
 import { charge, chargeOvertime, closeOvertime } from '../ledger';
 import { GANG_SHIFT_GBP, OVERTIME_HOUR_GBP, SHORT_SHIP_CLAIM_GBP } from '../../data/costs';
 
@@ -26,9 +26,8 @@ const fcMemo = new WeakMap<Sim, { key: string; plans: CranePlan[]; order: number
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
   cranePositions(this: Sim, cr: Crane, from = 0): number[] {
-    const call = this.calls[this.activeCall];
     const out: number[] = [];
-    for (let i = from; i < cr.seq.length; i++) { const p = call.bays[this.wis[cr.seq[i]].bay].pos; if (out[out.length - 1] !== p) out.push(p); }
+    for (let i = from; i < cr.seq.length; i++) { const w = this.wis[cr.seq[i]], p = this.calls[w.call].bays[w.bay].pos; if (out[out.length - 1] !== p) out.push(p); }
     return out;
   }
 
@@ -112,7 +111,7 @@ export class ShipPlanSystem {
 
   /** Active cranes with work by forecast finish, latest first (ties: lower number); no forecast: by moves left. */
   findLong(this: Sim, plans: CranePlan[]): number[] {
-    const live = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0);
+    const live = this.quayCranes.filter((c) => c.active && this.movesLeft(c) > 0);
     const call = this.calls[this.activeCall];
     const end = this.cranes.map(() => -Infinity);
     if (call && call.status === 'working') for (const p of plans) if (Number.isFinite(p.end)) end[p.crane] = p.end;
@@ -121,7 +120,7 @@ export class ShipPlanSystem {
       const rest = live.filter((c) => !Number.isFinite(end[c.id])).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
       return [...withEnd.sort((a, b) => end[b.id] - end[a.id] || a.id - b.id), ...rest].map((c) => c.id);
     }
-    const act = this.cranes.filter((c) => c.active).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
+    const act = this.quayCranes.filter((c) => c.active).sort((a, b) => this.movesLeft(b) - this.movesLeft(a) || a.id - b.id);
     return act.map((c) => c.id);
   }
 
@@ -149,17 +148,16 @@ export class ShipPlanSystem {
    * Every position with work left must be in exactly one group. Returns whether anything moved.
    */
   applySplit(this: Sim, cranes: Crane[], groups: number[][]): boolean {
-    const call = this.calls[this.activeCall];
-    const posOf = (id: number) => call.bays[this.wis[id].bay].pos;
+    const posOf = (id: number) => { const w = this.wis[id]; return this.calls[w.call].bays[w.bay].pos; };
     const byPos = new Map<number, number[]>();
-    for (const cr of this.cranes) for (const id of cr.seq.slice(cr.seqIdx)) {
+    for (const cr of this.quayCranes) for (const id of cr.seq.slice(cr.seqIdx)) {
       const p = posOf(id);
       if (!byPos.has(p)) byPos.set(p, []);
       byPos.get(p)!.push(id);
     }
     const given = groups.flat();
     if (given.length !== byPos.size || new Set(given).size !== given.length || given.some((p) => !byPos.has(p))) throw new Error('split: positions missing or given twice');
-    if (this.cranes.some((cr) => !cranes.includes(cr) && cr.seqIdx < cr.seq.length)) throw new Error('split: a crane left out still has work');
+    if (this.quayCranes.some((cr) => !cranes.includes(cr) && cr.seqIdx < cr.seq.length)) throw new Error('split: a crane left out still has work');
     let changed = false;
     cranes.forEach((cr, i) => {
       const old = cr.seq.slice(cr.seqIdx);
@@ -185,7 +183,7 @@ export class ShipPlanSystem {
     const { cranes, result } = bestSplit(this);
     if (!Number.isFinite(result.finish)) return [];
     const owner = new Map<number, number>();
-    for (const cr of this.cranes) for (const id of cr.seq.slice(cr.seqIdx)) owner.set(call.bays[this.wis[id].bay].pos, cr.id);
+    for (const cr of this.quayCranes) for (const id of cr.seq.slice(cr.seqIdx)) owner.set(call.bays[this.wis[id].bay].pos, cr.id);
     if (!this.applySplit(cranes, result.groups)) return [];
     const moved: { pos: number; from: number; to: number }[] = [];
     cranes.forEach((cr, i) => { for (const p of result.groups[i]) if (owner.get(p) !== cr.id) moved.push({ pos: p, from: owner.get(p)!, to: cr.id }); });
@@ -198,7 +196,7 @@ export class ShipPlanSystem {
     const dst = this.cranes[to];
     if (!call || call.status !== 'working') return 'no ship being worked';
     if (!dst) return 'no such crane';
-    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
+    const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
     if (!src) return `bay position ${pos} is not in any crane's queue`;
     if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
     if (!dst.active) return `${dst.name} is not working this ship`;
@@ -219,7 +217,7 @@ export class ShipPlanSystem {
     const err = this.canMovePos(pos, to, at);
     if (err) return err;
     const call = this.calls[this.activeCall];
-    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos))!, dst = this.cranes[to];
+    const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos))!, dst = this.cranes[to];
     this.shiftPosition(src, dst, pos, at);
     if (player) this.splitOverride = true;
     this.log('ops', `${player ? 'Controller' : 'Dev'}: bay ${posLabel(call, pos)} ${src === dst ? `moved in ${dst.name}'s order` : `moved from ${src.name} to ${dst.name}`}`);
@@ -228,7 +226,7 @@ export class ShipPlanSystem {
 
   /** What a move would do to each crane's bays left (instruction ids, in order), for the forecast's preview. Pure. */
   previewMove(this: Sim, pos: number, to: number, at?: number): number[][] | null {
-    const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos)), dst = this.cranes[to];
+    const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos)), dst = this.cranes[to];
     if (!src || !dst || this.canMovePos(pos, to, at)) return null;
     const m = this.planMove(src, dst, pos, at);
     return this.cranes.map((cr) => (cr === dst ? m.d : cr === src ? m.s : cr.seq).slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE'));
@@ -240,8 +238,7 @@ export class ShipPlanSystem {
    * started: at the end). Pure.
    */
   planMove(this: Sim, src: Crane, dst: Crane, pos: number, at?: number): { s: number[]; d: number[] } {
-    const call = this.calls[this.activeCall];
-    const posOf = (id: number) => call.bays[this.wis[id].bay].pos;
+    const posOf = (id: number) => { const w = this.wis[id]; return this.calls[w.call].bays[w.bay].pos; };
     const ids = src.seq.filter((id) => posOf(id) === pos);
     const s = src.seq.filter((id) => posOf(id) !== pos);
     const base = dst === src ? s : dst.seq;
@@ -282,7 +279,7 @@ export class ShipPlanSystem {
   giveBays(this: Sim, j: Crane, positions: number[]): number[] {
     const given: number[] = [];
     for (const pos of [...positions].sort((a, b) => a - b)) {
-      const src = this.cranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
+      const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
       if (!src || src === j || !this.movable(src, pos)) continue;
       this.shiftPosition(src, j, pos);
       given.push(pos);
@@ -292,13 +289,13 @@ export class ShipPlanSystem {
 
   /** A crane joins the ship: the supervisor re-splits, so it takes untouched positions from its neighbours. */
   joinCrane(this: Sim, j: Crane): void {
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(j)!, mates = this.berths[j.berth].cranes;
     j.active = true; j.joinAt = -1;
     if (this.supervisor) { this.splitDue.push({ why: 'join', crane: j.id }); return; }
     for (let guard = 0; guard < 40; guard++) {
       // Step A's rule (supervisor off): take end positions from the busier neighbour until about even by moves.
-      const west = [...this.cranes].reverse().find((c) => c.id < j.id && c.active);
-      const east = this.cranes.find((c) => c.id > j.id && c.active);
+      const west = [...mates].reverse().find((c) => c.id < j.id && c.active);
+      const east = mates.find((c) => c.id > j.id && c.active);
       const opts: { c: Crane; pos: number }[] = [];
       // The ends that face the joining crane, by place on the ship (a bay handed back west sits last in work order).
       if (west) { const ps = this.cranePositions(west, west.seqIdx), e = Math.max(...ps); if (ps.length > 1 && this.movable(west, e)) opts.push({ c: west, pos: e }); }
@@ -321,12 +318,12 @@ export class ShipPlanSystem {
    * from the next shift; releasing it before then saves that. Its hours and idle hours are also kept (C1, A-045).
    */
   releaseCrane(this: Sim, id: number): string | null {
-    const cr = this.cranes[id], call = this.calls[this.activeCall];
+    const cr = this.cranes[id], call = cr && this.callOf(cr);
     if (!cr) return 'no such crane';
     if (!call || call.status !== 'working') return 'no ship being worked';
     if (!cr.active) return `${cr.name} is not working this ship`;
     if (cr.seqIdx < cr.seq.length || (cr.program && !cr.yielding)) return `${cr.name} still has bays: move them to another crane first`;
-    if (!this.cranes.some((c) => c !== cr && c.active)) return `${cr.name} is the last crane on the ship`;
+    if (!this.berths[cr.berth].cranes.some((c) => c !== cr && c.active)) return `${cr.name} is the last crane on the ship`;
     cr.active = false; cr.joinAt = -1;
     if (this.favour === cr.id) this.favour = -1;
     closeOvertime(this, cr.id);
@@ -458,7 +455,7 @@ export class ShipPlanSystem {
     }
     if (this.lateAt < 0 || this.t < this.lateAt || !call || call.status !== 'working') return;
     this.lateAt = -1;
-    const order = [this.longCrane(), ...this.cranes].filter((c): c is Crane => !!c && c.active);
+    const order = [this.longCrane(), ...this.quayCranes].filter((c): c is Crane => !!c && c.active);
     for (const cr of order) {
       for (const pos of this.cranePositions(cr, cr.seqIdx)) {
         if (!this.movable(cr, pos)) continue;
@@ -475,7 +472,7 @@ export class ShipPlanSystem {
 
   /** Leave a load behind (short-ship): its job is dropped from its crane's order; the slot sails empty. */
   shortShip(this: Sim, id: number): void {
-    const w = this.wis[id], cr = this.cranes[w.crane], call = this.calls[this.activeCall];
+    const w = this.wis[id], cr = this.cranes[w.crane], call = this.calls[w.call];
     cr.seq = cr.seq.filter((x) => x !== id);
     w.status = 'DONE'; w.tDone = this.t; w.shortShipped = true;
     this.renumber(cr);
@@ -487,10 +484,9 @@ export class ShipPlanSystem {
 
   /** Gang hours (C1): every crane working the ship is paid; with no bays left, the time is idle. */
   gangTick(this: Sim): void {
-    const call = this.calls[this.activeCall];
-    if (!call || call.status !== 'working') return;
     for (const cr of this.cranes) {
-      if (!cr.active) continue;
+      const call = this.callOf(cr);
+      if (!call || call.status !== 'working' || !cr.active) continue;
       cr.stats.gang += DT; this.kpi.gang += DT;
       const sh = shiftIndex(this.t);
       // Overtime (C2): past the shift change its gang works on (paid as overtime) till then; then a new gang is booked.
@@ -507,8 +503,13 @@ export class ShipPlanSystem {
   }
 
   vesselLifecycle(this: Sim): void {
-    if (this.pending && this.t >= this.pending.arriveAt) this.createCall(this.pending.id, this.pending.arriveAt);
-    const call = this.calls[this.activeCall];
+    for (const b of this.berths) this.berthLifecycle(b);
+  }
+
+  /** One berth's ship: arrival, all fast, work, last box, sailing, and the next ship's arrival (D0: per berth). */
+  berthLifecycle(this: Sim, b: Berth): void {
+    if (b.pending && this.t >= b.pending.arriveAt) this.createCall(b.pending.id, b.pending.arriveAt, b.id);
+    const call = this.calls[b.call];
     if (!call) return;
     const since = this.t - call.statusSince;
     const set = (s: VesselCall['status']) => { call.status = s; call.statusSince = this.t; };
@@ -518,7 +519,7 @@ export class ShipPlanSystem {
         const f = Math.min(1, since / T);
         const e = 1 - (1 - f) * (1 - f);
         call.x = call.berthX + 520 * (1 - e);
-        if (f >= 1) { call.x = call.berthX; call.tAllFast = this.t; set('alongside'); this.log('vessel', `${call.name}: all fast at berth 1. Lashers unlashing.`); }
+        if (f >= 1) { call.x = call.berthX; call.tAllFast = this.t; set('alongside'); this.log('vessel', `${call.name}: all fast at ${b.name.toLowerCase()}. Lashers unlashing.`); }
         break;
       }
       case 'alongside':
@@ -533,8 +534,8 @@ export class ShipPlanSystem {
         if (since >= 10 * 60) { if (!this.playerSplit) this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
-        if (this.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {
-          for (const c of this.cranes) c.joinAt = -1;
+        if (b.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {
+          for (const c of b.cranes) c.joinAt = -1;
           const hrs = (call.tLastMove - call.tFirstMove) / 3600;
           this.kpi.lastCallGcr = hrs > 0 ? call.moves / hrs : 0;
           set('finishing');
@@ -554,7 +555,7 @@ export class ShipPlanSystem {
           for (const bay of call.bays) for (const sec of [bay.hold, bay.deck]) for (const st of sec) for (const id of st) this.depart(id);
           for (const bay of call.bays) for (const sec of [bay.hold, bay.deck]) for (const st of sec) st.length = 0;
           this.kpi.callsCompleted++;
-          if (this.kpi.callsCompleted < this.scenario.calls) this.pending = { id: call.id + 1, arriveAt: this.t + this.scenario.callGapMinutes * 60 };
+          if (this.kpi.callsCompleted < this.scenario.calls) b.pending = { id: call.id + 1, arriveAt: this.t + this.scenario.callGapMinutes * 60 };
         }
         break;
       }

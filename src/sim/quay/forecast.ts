@@ -35,7 +35,7 @@ export function spreadSecs(now: number, t: number): number { return Math.max(600
  */
 export function spreadNow(sim: Sim, t: number): number {
   let soft = 0;
-  for (const c of sim.cranes) if (c.downUntil >= 0 && sim.t < c.downUntil) soft = Math.max(soft, 0.3 * Math.max(0, c.downGuess - sim.t));
+  for (const c of sim.quayCranes) if (c.downUntil >= 0 && sim.t < c.downUntil) soft = Math.max(soft, 0.3 * Math.max(0, c.downGuess - sim.t));
   return spreadSecs(sim.t, t) + Math.round(soft / 300) * 300;
 }
 
@@ -134,8 +134,8 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
   if (preview || !anticipate || !sim.supervisor || sim.splitOverride) return plans;
   // The supervisor's next move, as the planner expects it: a joining crane takes bays when it arrives; a broken
   // crane's bays are re-split when it is back (if that saves enough, as the supervisor would decide).
-  const joining = sim.cranes.some((c) => !c.active && c.joinAt >= 0);
-  const down = sim.cranes.some((c) => c.active && c.downUntil >= 0 && sim.t < c.downUntil);
+  const joining = sim.quayCranes.some((c) => !c.active && c.joinAt >= 0);
+  const down = sim.quayCranes.some((c) => c.active && c.downUntil >= 0 && sim.t < c.downUntil);
   if (!joining && !down) return plans;
   // Sticky, as a planner's plan is: keep the split it last expected unless a fresh one is at least MIN_SAVING better.
   // (Memory per sim, outside its saved state; only the sim's step updates it: Sim.updateForecast, #51.)
@@ -188,7 +188,7 @@ export function forecastPlans(sim: Sim): CranePlan[] {
 function simulate(sim: Sim, lists: number[][]): CranePlan[] {
   const call = sim.calls[sim.activeCall];
   const plans: CranePlan[] = sim.cranes.map((cr) => ({ crane: cr.id, chips: [], end: -Infinity, avail: availAt(sim, cr), waits: [], feed: [] }));
-  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const posOf = (id: number) => { const w = sim.wis[id]; return sim.calls[w.call].bays[w.bay].pos; };
   // The yard as the planner knows it: export boxes of each kind per zone; a booked box's zone (-1: already off the stack).
   const stock = new Map<string, number[]>(), boundZone = new Map<number, number>();
   const zones = sim.layout.block.zones.length;
@@ -378,9 +378,10 @@ function movePreview(sim: Sim, lists: number[][], pos: number, to: number, at?: 
 function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): { lists: number[][]; groups: Map<number, number[]> } | null {
   const call = sim.calls[sim.activeCall];
   const lists = cur.map((l) => l.slice());
-  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const posOf = (id: number) => { const w = sim.wis[id]; return sim.calls[w.call].bays[w.bay].pos; };
   const byPos = new Map<number, number[]>();
-  for (const l of lists) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  // This ship's work only (a crane at another berth keeps its own list).
+  for (const l of lists) for (const id of l) { if (call && sim.wis[id].call !== call.id) continue; const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
   let cranes: Crane[], groups: number[][];
   if (given) {
     // An earlier plan: still usable if every position with work left is in it (finished ones just drop out).
@@ -413,7 +414,7 @@ export function lastBox(plans: CranePlan[]): number {
 export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false): { cranes: Crane[]; specs: SplitCrane[]; positions: SplitPos[] } {
   const call = sim.calls[sim.activeCall];
   // A joining crane is in the split when asked for, or when it already holds bays (parked in the way, see Sim.startWork).
-  const cranes = sim.cranes.filter((c) => c.active || (c.joinAt >= 0 && (withJoining || c.seqIdx < c.seq.length)));
+  const cranes = sim.quayCranes.filter((c) => c.active || (c.joinAt >= 0 && (withJoining || c.seqIdx < c.seq.length)));
   if (!call) return { cranes, specs: [], positions: [] };
   const n = sim.cranes.length;
   const specs: SplitCrane[] = cranes.map((cr) => {
@@ -474,9 +475,9 @@ export function bestSplitPlans(sim: Sim): CranePlan[] {
 /** Each crane's instructions if `groups` were given out now, ordered as Sim.applySplit orders them. */
 function splitLists(sim: Sim, cur: number[][], cranes: Crane[], groups: number[][]): number[][] {
   const call = sim.calls[sim.activeCall];
-  const posOf = (id: number) => call.bays[sim.wis[id].bay].pos;
+  const posOf = (id: number) => { const w = sim.wis[id]; return sim.calls[w.call].bays[w.bay].pos; };
   const byPos = new Map<number, number[]>();
-  for (const l of cur) for (const id of l) { const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
+  for (const l of cur) for (const id of l) { if (call && sim.wis[id].call !== call.id) continue; const p = posOf(id); if (!byPos.has(p)) byPos.set(p, []); byPos.get(p)!.push(id); }
   const lists = cur.map((l) => l.slice());
   cranes.forEach((cr, i) => {
     const old = cur[cr.id], mine = new Set(groups[i].flatMap((p) => byPos.get(p) ?? []));

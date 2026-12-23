@@ -32,6 +32,12 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 ### D0. Several ships at once (sim, no visible change)
 - Today the sim has one active ship (`activeCall`, used in about 60 places in `src/sim` and 20 in `src/view`). D0 gives each berth its own call, and every system asks "which ship is this crane, job or tractor working?" instead.
 - No behaviour change: every scenario plays tick for tick as before (the sim fingerprint and the soak prove it). Merges on its own once green.
+- **Built (2026-12-23):**
+  - `Sim.berths` holds each berth's ship, its own crane list and its next arrival. `activeCall` and `pending` now mean berth 1's. `Crane.berth` and `callOf(cr)` say which ship a crane works.
+  - The ship's life (arrive, all fast, work, sail, the next arrival) runs per berth. So do gang hours, calling and releasing a crane, a crane joining, wait logging, the rail view, the ledger's ship, the radio and short-shipping, each with its own crane's or job's ship.
+  - The planner (split, forecast, calls, supervisor, late box, lashing, restow, the yard's due-out cues) is explicitly berth 1's (`quayCranes`). The rail simulation in the forecast keeps every crane on the rail, and only this ship's jobs are grouped by bay. Berth 2's planner comes with its NPC supervisor in D3.
+  - New invariants: call ids match their index; one berth per ship; every crane listed once, at its own berth. They have must-fail tests (`tests/berths.test.ts`).
+  - Proof of no change: 38 golden runs (every scenario, seeds 1 and 2, the quay bot and the good bot, a hash every game hour plus KPIs, cards, ledger and score) are identical before and after.
 
 ### D1. The terminal from data, then the two-berth layout (sim + views)
 - `layout.ts` builds from a terminal description. First the description of today's terminal, which must give the same layout (tested: same geometry, same fingerprints).
