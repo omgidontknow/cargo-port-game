@@ -98,6 +98,8 @@ export interface VesselCall {
   line: string;
   status: 'approaching' | 'alongside' | 'working' | 'finishing' | 'departing' | 'gone';
   x: number; // world x of ship origin (bow, west end)
+  /** Seaward offset of her centreline while she comes in or leaves (0 alongside; negative = out to sea). */
+  dy: number;
   berthX: number;
   bays: VesselBay[];
   holdRows: number[]; // row numbers in index order (landside -> seaside)
@@ -114,6 +116,18 @@ export interface VesselCall {
   statusSince: number;
   /** Berth window: the last box by this sim time (-1 none). Clock time rounded up to 5 min. */
   deadline: number;
+  /**
+   * The visit (step D, D2): her berth, planned arrival (ETA), when she actually arrived off the port, when her lines
+   * were let go, and when she should sail by (the berth window's end; -1 none). Before D2 a ship arrived straight at
+   * her berth: arrived = approach start, no anchor wait.
+   */
+  berth: number;
+  eta: number;
+  tArrived: number;
+  /** When she started in to her berth (anchor up, or straight from arrival). */
+  tApproach: number;
+  tLetGo: number;
+  sailBy: number;
 }
 
 export type TractorLeg =

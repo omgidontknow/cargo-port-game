@@ -591,6 +591,11 @@ export class WorldRenderer {
 
   private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
     const call = sim.calls[sim.activeCall];
+    g.save(); g.translate(0, call.dy); // out on the track while she comes in or leaves
+    try { this.drawShipAt(g, sim, call); } finally { g.restore(); }
+  }
+
+  private drawShipAt(g: CanvasRenderingContext2D, sim: Sim, call: Sim['calls'][number]): void {
     const cy = VESSEL_CLASS.centreY, hb = call.beam / 2;
     const x0 = call.x, x1 = call.x + call.loa;
     const hull = (dx: number, dy: number) => {

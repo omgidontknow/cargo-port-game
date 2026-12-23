@@ -10,11 +10,11 @@ import { YardBlock } from './yard';
 import { StdTimes } from './quay/stdtimes';
 import { CHECK_EVERY, hhmm, supervise, SplitWhy } from './quay/supervisor';
 import { answerCard, cardsTick, type Card } from './quay/cards';
-import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS } from './vessel';
+import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS, OUTER_TRACK } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
-import type { Scenario } from './scenarios';
+import type { Scenario, ShipVisit } from './scenarios';
 import { Radio } from './radio';
 import { canWork, type RailConfig, type RailMove, type RailOrder } from './quay/rail';
 import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, distribute, DUE_SOON_COST } from './systems/constants';
@@ -312,6 +312,12 @@ export class Sim {
   ledger: Ledger = newLedger(0);
   pendingCmds: Command[] = [];
   serial = 100000;
+  /**
+   * D2: scheduled ships not yet arrived (by actual arrival time), and ships waiting at anchor for their berth (in
+   * order of arrival: first come, first served).
+   */
+  expected: { i: number; visit: ShipVisit; at: number }[] = [];
+  anchorage: { i: number; visit: ShipVisit; arrived: number }[] = [];
   /** Berth 1's next arrival. */
   get pending(): PendingCall | null { return this.berths[0].pending; }
   set pending(v: PendingCall | null) { this.berths[0].pending = v; }
@@ -381,6 +387,17 @@ export class Sim {
 
     this.seedYard();
     if (scenario.calls > 0) this.createCall(0, 0);
+    if (scenario.schedule) {
+      // D2: each ship's actual arrival, ETA moved by the noise (its own stream, so the rest of the run is untouched).
+      const rng = Rng.create(`eta|${seed}`), sd = (scenario.etaNoise ?? 0) * 60;
+      scenario.schedule.forEach((v, i) => {
+        const b = v.berth ?? 0;
+        if (!this.berths[b]?.cranes.length) throw new Error(`${v.name}: berth ${b + 1} has no cranes`);
+        const noise = sd > 0 ? Math.max(-3 * sd, Math.min(3 * sd, rng.normal(0, sd))) : 0;
+        this.expected.push({ i, visit: v, at: Math.max(0, Math.round(v.eta * 60 + noise)) });
+      });
+      this.expected.sort((a, b) => a.at - b.at || a.i - b.i);
+    }
     if (scenario.landside) this.landside = new Landside(this, scenario.landside);
     this.radio = new Radio(this);
   }
@@ -600,11 +617,12 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- vessel calls
-  createCall(id: number, arriveAt: number, berth = 0): void {
+  createCall(id: number, arriveAt: number, berth = 0, visit?: { v: ShipVisit; arrived: number }): void {
     const sc = this.scenario;
     const bx = this.berths[berth].berthX;
-    const nameBase = (id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length];
-    const line = LINES[id % LINES.length];
+    const nameBase = visit?.v.name ?? ((id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length]);
+    const line = visit?.v.line ?? LINES[id % LINES.length];
+    const nDis = visit?.v.discharge ?? sc.discharge, nLoad = visit?.v.load ?? sc.load;
     const big = sc.vessel === 'feeder700';
     // Feeder 700: each position stowed 20' or 40' (seeded; about 40% 20' positions, INVENTED share).
     let bays = emptyBays();
@@ -617,16 +635,17 @@ export class Sim {
     }
     const call: VesselCall = {
       id, name: nameBase, voyage: `${String(101 + id).padStart(3, '0')}W`, line, status: 'approaching',
-      x: bx + 520, berthX: bx, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
+      x: bx + 520, dy: OUTER_TRACK, berthX: bx, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
       holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: big ? FEEDER_700.loa : VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
       tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt, deadline: -1,
+      berth, eta: visit ? visit.v.eta * 60 : arriveAt, tArrived: visit ? visit.arrived : arriveAt, tApproach: arriveAt, tLetGo: -1, sailBy: visit ? visit.v.sailBy * 60 : -1,
     };
     if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
     this.berths[berth].call = id;
     const worked = this.workedBays(call);
     // Inbound cargo for Coldharbour in the worked bays.
-    const perBay = distribute(sc.discharge, worked.length);
+    const perBay = distribute(nDis, worked.length);
     worked.forEach((b, i) => {
       const n = perBay[i];
       const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), call.holdRows.length * call.holdTiers);
@@ -656,8 +675,8 @@ export class Sim {
     // transhipment boxes left by the previous call.
     if (!sc.transhipLoop || id === 0) {
       // Outbound 20' boxes in proportion to the 20' bays they'll fill.
-      const n20 = big ? Math.round(sc.load * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
-      if (!sc.instantLandside) for (let i = 0; i < sc.load; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
+      const n20 = big ? Math.round(nLoad * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
+      if (!sc.instantLandside) for (let i = 0; i < nLoad; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
     }
     this.berths[berth].pending = null;
     call.statusSince = arriveAt;
@@ -858,6 +877,8 @@ export class Sim {
     if (this.scenario.lashHold) this.lashAt = this.t + this.scenario.lashHold.after;
     const by = this.scenario.lastBoxBy;
     if (by) call.deadline = Math.ceil((this.t + by * 60) / 300) * 300;
+    // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).
+    if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
     if (this.cranes.length > 1) {
       const plan = this.cranes.map((cr) => {
