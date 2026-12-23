@@ -991,3 +991,7 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - The live bay chip in the crane lanes never starts left of the now line.
 - Act I · 4's lashing hold is found 15 min into the work, not 25. With the cranes already at their bays they run a few minutes ahead, and at 25 min the only bay left far enough ahead was the crane's last, which made "work it last" disappear. The lashers now also prefer a bay that isn't the crane's last, and the late box never takes the held bay (one call per bay).
 - Tests tuned to exact timings were re-pointed: the rail-held call now comes from the breakdown scenario, seed 2 (crowded-rail no longer has an early rail hold now cranes start in place); the slow-yard 'work it last' check uses three-crane seed 2; the Q5 yard sample uses seed 4; and two staged tests pick a state that fits their purpose.
+
+## 2026-12-23: quick fixes on their own branch (owner)
+- Playtest fixes go on a short branch from main and merge on their own; big work stays on the session branch. Why: a merge carries the whole branch, so a quick fix otherwise waits for unfinished work to go green.
+- After a quick fix reaches main, main is merged back into the session branch with a normal merge (not `-X ours`), so the session branch's later file checkout onto main can't overwrite the fix.
