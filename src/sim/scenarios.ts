@@ -152,6 +152,14 @@ export const SCENARIOS: Scenario[] = [
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 315,
   },
   {
+    id: 'two-berth', group: 'test', name: 'Test: Two-berth terminal (one ship)',
+    blurb: 'The two-berth Coldharbour (step D): a quay 200 m longer, berth 2 empty for now, and block B east of block A. The three-crane feeder at berth 1, her export boxes in both blocks.',
+    terminal: 'coldharbour-2b',
+    tractors: 12, reachStackers: 2, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 330,
+  },
+  {
     id: 'crowded-rail', group: 'test', name: 'Test: Crowded rail (three cranes, seven bays)',
     blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
     tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,

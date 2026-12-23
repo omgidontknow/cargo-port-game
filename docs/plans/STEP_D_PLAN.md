@@ -43,6 +43,14 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - `layout.ts` builds from a terminal description. First the description of today's terminal, which must give the same layout (tested: same geometry, same fingerprints).
 - Then the two-berth description: quay and rail about doubled, berth 2 east of berth 1, a second yard block (its own reach stacker zones and transfer points), the tractor road and yard queue reaching both, the gate unchanged.
 - Site plan and schematic both draw it; camera fit and zoom work on a longer quay; phone layout checked. A screenshot pass for your approval before anything else builds on it.
+- **Built (2026-12-23), part 1, merges with D1:**
+  - `src/sim/terminal.ts` holds the terminal descriptions. `buildLayout(opts, terminal)` builds from one, and so do the sim's rail ends, berths and crane park.
+  - Coldharbour's description gives exactly the layout played since Phase 0: 13 layout hashes are tested in `tests/terminal.test.ts`, and the 38 golden runs are identical.
+- **Built, part 2 (waits for the screenshot pass):**
+  - `COLDHARBOUR_2B`: the quay, rail and road 200 m longer; berth 2 at x 300 (the gap is sourced, A-054); block B east of block A with four more transfer points. The yard is two blocks, bays numbered on from A.
+  - Test scenario 'two-berth': the three-crane feeder at berth 1, berth 2 empty until D2 and D3. It runs in the harness, and 6 runs (3 seeds, with and without fuzz) had no violations.
+  - Site plan and schematic draw it: block and berth labels, paving, rails and fence to the new east end.
+  - Not yet: two berths with the landside in the schematic (its gate drawing is tuned to Coldharbour's gate road). It's done when a scenario needs it.
 - Each scenario names its terminal description (§9 Q2). Today's scenarios and Acts keep today's one-berth layout, so their tuning, baselines and gates are unchanged. The two-berth layout is used by the new Act, a two-berth sandbox and its own soak scenarios.
 
 ### D2. Ships on a schedule (sim)

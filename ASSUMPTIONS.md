@@ -445,3 +445,8 @@ Built 2026-12-22, for Act I · 4.
 
 ## A-053 Debrief what-if replays (C5)
 INVENTED (a game device): real controllers get no replay of the night. The wait causes in "Where the time went" use the sim's own counters. Tractor, yard and rail waits are split as in Q7 of the yard rules.
+
+## A-054 The two-berth terminal (step D, D1)
+- REAL: berthed ships keep a clearance between them. The Singapore MPA's berthing clearance guideline for container terminals gives 20 m between ships of 100–180 m LOA. Hong Kong (Kwai Chung) gives 15 m at each end up to 200 m LOA. Berth 2's ship starts 30 m after the longest ship at berth 1 ends (a 170 m Feeder 700 from x 100), rounded up from the 20 m.
+- SIMPLIFIED: the yard is one stack of bays across two blocks (A, B), numbered on from block A (positions read B-01-2-3 and so on). Each block is split evenly into reach stacker zones with its own transfer points.
+- INVENTED: the 20 m cross aisle between blocks A and B; the quay, rail and road lengthened by exactly 200 m; the gate's road moving with the quay's east end.

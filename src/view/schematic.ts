@@ -270,7 +270,8 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     else lab(sim.cranes.length > 1 ? 'Crane lanes' : 'Crane lane', 0, 15.3, 3, 'left', true);
     if (sim.cranes.length === 1 || s >= 3.5) lab('Through lane', 0, ly.through - 1.7, 3, 'left', true);
   }
-  lab('Block A', 162, 114, 3.4, 'right');
+  // Block A in the space before its first bay; later blocks beside their first transfer point (the cross aisle is narrow).
+  sim.yard.g.parts.forEach((p, i) => lab(`Block ${p.name}`, i ? p.x0 + 25 : p.x0 - 28, i ? 124 : 114, 3.4, 'right'));
   if (F) {
     g.fillStyle = '#b7c2ca';
     const pg = D.onLink(F.outGateLink, F.outGateStopS).p;

@@ -8,7 +8,7 @@ import { fnv1a } from '../src/sim/rng';
  * exactly: these hashes were taken from the hand-built layout before the change. A deliberate change to Coldharbour's
  * geometry updates them (and retunes the Acts); anything else failing here is a bug.
  */
-const geom = (o: LayoutOptions) => fnv1a(JSON.stringify(buildLayout(o, COLDHARBOUR), (k, v) => (['terminal', 'rail', 'berths'].includes(k) ? undefined : v instanceof Set ? [...v] : v)));
+const geom = (o: LayoutOptions) => fnv1a(JSON.stringify(buildLayout(o, COLDHARBOUR), (k, v) => (['terminal', 'rail', 'berths', 'parts'].includes(k) ? undefined : v instanceof Set ? [...v] : v)));
 const CASES: [LayoutOptions, string][] = [
   [{"zones":2,"tractors":5,"landside":false,"cranes":1}, '3bee42e7'],
   [{"zones":1,"tractors":5,"landside":false,"cranes":1}, '5d6c4c9c'],

@@ -971,3 +971,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - Code about a crane or a job asks for that crane's or job's ship. The planner (split, forecast, calls, supervisor, scripted surprises, due-out cues) stays berth 1's, the quay seat's, until D3 gives berth 2 its own NPC planner. Threading a berth through the planner now would be untested code, since no scenario has two berths before D1.
 - The forecast's rail simulation keeps every crane on the rail, because the other berth's cranes are obstacles on the shared rail.
 - No behaviour change was the bar. It was proven by 38 golden runs (state hashes every game hour) compared before and after each step, plus `npm run check` and soak:quick.
+
+## 2026-12-23: D1, the terminal from data
+- A terminal is a `TerminalDesc` (quay and rail ends, berths, crane park, blocks with their transfer points, pool, gate road, bounds). Scenarios name one; the default is Coldharbour, so the Acts are unchanged.
+- **A second block joins the same yard** (one `YardBlock` across blocks A and B, bays numbered on), not a second yard. Every yard system already works through `bayX` and zones, so this keeps the change small. Separate yards per berth can come with the build-and-run game if a layout needs them.
+- **Berth spacing uses a real figure:** 20 m between ships of 100–180 m (Singapore MPA). Berth 2 starts 30 m after a Feeder 700 at berth 1.
+- The two-berth layout stays on the branch until the owner approves the screenshots (STEP_D_PLAN §8).

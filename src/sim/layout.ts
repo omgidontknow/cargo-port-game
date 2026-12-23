@@ -59,6 +59,8 @@ export interface LandsideGeom {
 
 export interface BlockGeom {
   x0: number; bays: number; bayPitch: number; rows: number; rowY0: number; rowPitch: number;
+  /** The blocks making up the yard, west to east (D1): first bay's x, bays, letter. Bays are numbered on across them. */
+  parts: { x0: number; bays: number; name: string }[];
   aisleY: number; zones: { x0: number; x1: number }[];
 }
 
@@ -79,13 +81,14 @@ export function buildLayout(opts: LayoutOptions, T: TerminalDesc = COLDHARBOUR):
   const net = new Network();
   const q = T.quay, XW = q.west, XE = q.east, LX0 = q.laneX0, LX1 = q.laneX1;
   const TRUCK_X = T.truckX, EXIT_X = T.exitX;
-  if (T.blocks.length !== 1) throw new Error('one container block per terminal for now');
-  const B0 = T.blocks[0], BX = B0.x0, BW = B0.bays * 12.5;
-  const zoneEdges = (n: number) => Array.from({ length: n }, (_, i) => ({ x0: BX + (i * BW) / n, x1: BX + ((i + 1) * BW) / n }));
+  // Reach-stacker zones: 1, 2 or 4 per block, each block split evenly.
+  const nz = opts.zones >= 4 ? 4 : opts.zones === 2 ? 2 : 1;
+  const zoneEdges = (bx: number, bw: number) => Array.from({ length: nz }, (_, i) => ({ x0: bx + (i * bw) / nz, x1: bx + ((i + 1) * bw) / nz }));
   const block: BlockGeom = {
-    x0: BX, bays: B0.bays, bayPitch: 12.5, rows: 3, rowY0: 114.5, rowPitch: 2.6, aisleY: 106,
+    x0: T.blocks[0].x0, bays: T.blocks.reduce((a, b) => a + b.bays, 0), bayPitch: 12.5,
+    parts: T.blocks.map((b, i) => ({ x0: b.x0, bays: b.bays, name: String.fromCharCode(65 + i) })), rows: 3, rowY0: 114.5, rowPitch: 2.6, aisleY: 106,
     // 1, 2 or 4 reach-stacker zones (four for the multi-crane scenarios: one transfer point each).
-    zones: zoneEdges(opts.zones >= 4 ? 4 : opts.zones === 2 ? 2 : 1),
+    zones: T.blocks.flatMap((b) => zoneEdges(b.x0, b.bays * 12.5)),
   };
   const zoneOf = (x: number) => block.zones.findIndex((z) => x >= z.x0 && x < z.x1);
 
@@ -166,7 +169,7 @@ export function buildLayout(opts: LayoutOptions, T: TerminalDesc = COLDHARBOUR):
   };
 
   // Yard: four transfer points (TP), two per reach-stacker zone in the 2-RS layout.
-  for (const cx of B0.tps) station(cx, [STAND_Y - ROAD_Y], 'yard', 13);
+  for (const cx of T.blocks.flatMap((b) => b.tps).sort((a, b) => b - a)) station(cx, [STAND_Y - ROAD_Y], 'yard', 13);
 
   // Truck exit: after the last transfer point, trucks leave the yard road southward to the out road.
   let nYardExit = -1;

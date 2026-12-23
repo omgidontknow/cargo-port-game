@@ -43,4 +43,25 @@ export const COLDHARBOUR: TerminalDesc = {
   bounds: { quayOnly: [-20, -40, 456, 137], landside: [-20, -40, 462, 340] },
 };
 
-export const TERMINALS: Record<string, TerminalDesc> = { [COLDHARBOUR.id]: COLDHARBOUR };
+/**
+ * Coldharbour with a second berth (step D): the quay, rail and lanes 200 m longer to the east, berth 2 at x 300, and
+ * block B east of block A behind it with its own four transfer points. The pool, the west end and the gate's layout are
+ * unchanged; the gate's road moves east with the quay's east end.
+ * - Berth 2's ship starts 30 m east of where the longest ship at berth 1 ends (a 170 m Feeder 700 from x 100 ends at
+ *   270). REAL minimum: the Singapore MPA's berthing clearance is 20 m between ships of 100–180 m LOA at container
+ *   terminals (Hong Kong: 15 m at each end up to 200 m). The 30 m used is rounded up from it.
+ * - Block B (x 410–610) leaves a 20 m cross aisle after block A (190–390). The aisle width is INVENTED (A-054).
+ */
+export const COLDHARBOUR_2B: TerminalDesc = {
+  id: 'coldharbour-2b',
+  name: 'Coldharbour (two berths)',
+  quay: { west: 0, east: 640, laneX0: 20, laneX1: 610, railMin: 20, railMax: 595 },
+  berths: [{ name: 'Berth 1', x: 100 }, { name: 'Berth 2', x: 300 }],
+  cranePark: { first: 125, spacing: 35 },
+  blocks: [{ x0: 190, bays: 16, tps: [365, 315, 265, 215] }, { x0: 410, bays: 16, tps: [585, 535, 485, 435] }],
+  poolX: { quayOnly: 140, landside: 130 },
+  truckX: 630, exitX: 176,
+  bounds: { quayOnly: [-20, -40, 656, 137], landside: [-20, -40, 662, 340] },
+};
+
+export const TERMINALS: Record<string, TerminalDesc> = { [COLDHARBOUR.id]: COLDHARBOUR, [COLDHARBOUR_2B.id]: COLDHARBOUR_2B };
