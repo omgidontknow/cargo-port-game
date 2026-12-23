@@ -1,6 +1,6 @@
 # Step D plan: a second berth on the map
 
-> Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9.
+> Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9 (Q1 and Q2 answered 2026-12-23).
 > Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `QUAY_LADDER.md` (Q3 "Two feeders" waits for this), `STEP_C_PLAN.md` (step C built, C1–C6), `05_BUILD_PLAN.md` (Phases 3, 5, 6, 7).
 > Sources: pillars (00) §2, §7, §8; domain (02) §2 (quay, anchorage), §6.1 (ship call steps), §10 (bunching, berth conflict), §11 (BMPH, port stay, berth schedule reliability).
 
@@ -26,7 +26,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 | **Business** (Phase 7: lines, contracts, windows, reputation) | `05_BUILD_PLAN.md`, demo `contracts` | Ships belong to lines and services with windows; per-ship KPIs | D's ships carry their line and window; their KPIs are what Phase 7 contracts are judged on. |
 | **Greenfield** (Phase 8: design quay, yard, gate) | `05_BUILD_PLAN.md` | Layout from data, checked by the same invariants | Same description, built by the player. |
 
-**A doc conflict to settle (§9 Q1):** Phase 6 says the player *builds* the second berth, growing from a small Coldharbour. But Act I already tells you STS3 is at berth 2 (Act I · 5's brief), and the owner said yes to "two berths on the map" (`DEMO_FEEDBACK_MAP.md` §5). My proposal: Coldharbour has had two berths all along (the Acts' story stands), and Phase 6 grows it from there: a third berth or a quay extension, more blocks, more cranes. The grow demo's monthly turns and lead times still fit.
+**Acts and the build-and-run game don't conflict (owner, 2026-12-23).** The Acts are contrived scenarios, each using part or all of a port's components. The build-and-run game (Phases 6 and 8) builds a port from scratch, or grows one. With the layout made from data, each Act names the terminal description it needs, and the player's own port is just another description. Phase 6's "second berth" is something the player builds in their port; Act I · 5's berth 2 is part of that scenario.
 
 ## 3. Build pieces (in order, each checked before the next)
 ### D0. Several ships at once (sim, no visible change)
@@ -37,7 +37,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - `layout.ts` builds from a terminal description. First the description of today's terminal, which must give the same layout (tested: same geometry, same fingerprints).
 - Then the two-berth description: quay and rail about doubled, berth 2 east of berth 1, a second yard block (its own reach stacker zones and transfer points), the tractor road and yard queue reaching both, the gate unchanged.
 - Site plan and schematic both draw it; camera fit and zoom work on a longer quay; phone layout checked. A screenshot pass for your approval before anything else builds on it.
-- Every scenario moves onto the new layout (one Coldharbour, §9 Q2). That changes distances, so the ship-length baselines, the honesty gate and the C6 gates are re-measured and the Acts retuned.
+- Each scenario names its terminal description (§9 Q2). Today's scenarios and Acts keep today's one-berth layout, so their tuning, baselines and gates are unchanged. The two-berth layout is used by the new Act, a two-berth sandbox and its own soak scenarios.
 
 ### D2. Ships on a schedule (sim)
 - A scenario lists ships: name, line, vessel class, berth, ETA, window. A free berth takes the next ship; a busy one sends her to anchor. Berthing and sailing as today (step A timings).
@@ -69,7 +69,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 
 ## 4. What does NOT change in step D
 - No crossing as a free decision, no gangs as a limited pool, no tide (step E). No linking seats (step F).
-- Gate and yard stints unchanged in what you do; their map is the new layout.
+- The existing Acts, gate and yard stints, and their layouts, are unchanged.
 - The player still sits at one berth.
 
 ## 5. Risks
@@ -77,7 +77,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 |---|---|
 | **Big refactor** (about 80 places assume one ship) | D0 alone, with zero behaviour change proven by fingerprints and the soak, before any new feature. |
 | **Layout change touches everything** | D1's first step reproduces today's layout from data exactly; the change to two berths is then one description. Screenshot pass for your approval. |
-| **Retuning** (every Act and gate was tuned on today's distances) | Re-measure with the bots and gates; your Acts' brief times may move by minutes. |
+| **Retuning** | Avoided: existing Acts keep their layout. The new two-berth scenarios get their own baselines and gates. |
 | **Traffic with two berths** (more tractors on a longer road) | The soak and sweep, as for step A; overlaps and deadlocks are blocking bugs. |
 | **Phone space** (two sets of lanes, a longer quay) | The other berth collapsed by default; the map fit tested on a phone first. |
 | **Performance** (more vehicles, two forecasts) | Measure the step time and forecast time per tick in D1 and D3; budget kept in `docs/testing.md`. |
@@ -101,11 +101,11 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - **UNVERIFIED, needs a source or your call:** the clear distance between two berthed ships (I've seen "about 10% of ship length" quoted, but I haven't sourced it); the boom-up rule for moving past a berthed ship (from the demo); the size of ETA noise for feeders. Each goes to `ASSUMPTIONS.md` as INVENTED until sourced.
 
 ## 8. Rough size
-About 7–9 sessions: D0 2, D1 2 (with the screenshot pass), D2 1, D3 1–2, D4 1, D5 and D6 1–2. This is a **big change** (the layout everyone has played, about 80 places in the sim): it stays on its branch and waits for your "merge it", except D0, which changes nothing you can see and merges when green.
+About 6–8 sessions: D0 2, D1 1–2 (with the screenshot pass), D2 1, D3 1–2, D4 1, D5 and D6 1. This is a **big change** (the layout everyone has played, about 80 places in the sim): it stays on its branch and waits for your "merge it", except D0, which changes nothing you can see and merges when green.
 
 ## 9. Questions for the owner
-1. **Second berth: there from the start, or built in Phase 6?** I propose it's there from the start (Act I already says so), and Phase 6 grows Coldharbour from two berths (a third berth, a quay extension, more blocks).
-2. **One layout for every scenario?** I propose yes: one Coldharbour, so every Act happens in the same complete port (your "Acts should be part of a complete port"). The cost is re-tuning every Act and gate on the new distances. The alternative keeps today's layout for the existing Acts and uses two berths only for new ones.
+1. ~~Second berth: there from the start, or built in Phase 6?~~ **Answered (2026-12-23): no conflict.** Acts are contrived scenarios with part or all of a port; the build-and-run game builds its own port from scratch.
+2. ~~One layout for every scenario?~~ **Answered with Q1:** each scenario names its own terminal description; existing Acts keep theirs (no retuning).
 3. **Tractors: a fleet per berth, or one shared pool?** I propose one fleet per berth for step D (clearer to read and to tune; terminals commonly assign tractors to a ship's cranes). A shared pool, or lending tractors between berths, can come in step E as a shift-manager decision.
 4. **The new Act: Act I · 6, or the start of Act II?** Two ships and an NPC supervisor next door feels like the step up to Act II (the control room), but it's still one seat.
 5. **The berth gap and the boom-up rule:** happy for me to use sourced figures where I can find them, and otherwise mark them INVENTED?

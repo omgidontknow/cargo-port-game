@@ -936,3 +936,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
   - Act I · 5 already puts STS3 at berth 2, and the owner agreed to two berths on the map.
   - Proposal: two berths from the start, and Phase 6 grows from there.
 - **Step D is a big change:** it stays on its branch until "merge it". D0 (several ships at once, no visible change) is the exception and merges when green.
+
+## 2026-12-23: Acts and the build-and-run game don't conflict (owner)
+- The owner: "The acts are contrived scenarios with part / all of the port components, whereas the build and run phase of the game can build a port from scratch."
+- So each scenario names the terminal description it needs. Phase 6's "second berth" is built in the player's own port; Act I · 5's berth 2 belongs to that scenario.
+- Step D keeps today's layout for the existing Acts, so they need no retuning. The two-berth layout is for new scenarios (STEP_D_PLAN §9 Q1–Q2 answered).
