@@ -77,6 +77,8 @@ export { TRUCK_ID0 };
 
 export interface Crane {
   id: number; name: string;
+  /** The berth it works (D0; one berth today). */
+  berth: number;
   x: number; trolleyY: number; hoistZ: number;
   load: string | null; // container id, 'HATCH' or null
   hatchBay: number;
@@ -194,6 +196,8 @@ export interface Kpi {
 export interface StintSnap { t: number; kpi: Kpi; rsStats: RS['stats'][]; rsIdle: number[]; blocked: number[] }
 
 export interface PendingCall { id: number; arriveAt: number }
+/** A berth (D0): its ship (an index into calls; -1 none), the cranes working it (west to east), its next arrival. */
+export interface Berth { id: number; name: string; call: number; cranes: Crane[]; pending: PendingCall | null; berthX: number }
 
 /** Sim's systems (src/sim/systems): their methods are Sim's own, written in separate files. */
 export interface Sim extends ShipPlanSystem, CraneSystem, TractorSystem, TransferSystem, ReachStackerSystem {}
@@ -209,7 +213,18 @@ export class Sim {
   yard: YardBlock;
   containers = new Map<string, Container>();
   calls: VesselCall[] = [];
-  activeCall = -1;
+  /**
+   * Step D (D0): the berths along the quay, each with at most one ship (its call; -1 none). Every scenario has one
+   * today; step D adds a second. A crane belongs to one berth at a time (`Crane.berth`).
+   */
+  berths: Berth[] = [{ id: 0, name: 'Berth 1', call: -1, cranes: [], pending: null, berthX: 100 }];
+  /** The ship at your berth (berth 1): the quay seat's ship, the one the Acts, the lanes and the calls are about. */
+  get activeCall(): number { return this.berths[0].call; }
+  set activeCall(v: number) { this.berths[0].call = v; }
+  /** The ship a crane is working: its berth's, if any. */
+  /** The cranes working your berth's ship (berth 1): the split, the forecast's split and the calls are about them. */
+  get quayCranes(): Crane[] { return this.berths[0].cranes; }
+  callOf(cr: Crane): VesselCall | undefined { return this.calls[this.berths[cr.berth].call]; }
   wis: WI[] = [];
   /** STS cranes on the rail, west to east (STS1 = 0). They never pass each other. */
   cranes: Crane[] = [];
@@ -294,7 +309,9 @@ export class Sim {
   ledger: Ledger = newLedger(0);
   pendingCmds: Command[] = [];
   serial = 100000;
-  pending: PendingCall | null = null;
+  /** Berth 1's next arrival. */
+  get pending(): PendingCall | null { return this.berths[0].pending; }
+  set pending(v: PendingCall | null) { this.berths[0].pending = v; }
   /** Scenario breakdowns still to come (sim time). */
   pendingBreaks: { crane: number; at: number; minutes: number }[] = [];
   leaving: { stand: number; veh: number }[] = [];
@@ -330,12 +347,14 @@ export class Sim {
       const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
-        id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
+        id: k, name: `STS${k + 1}`, berth: 0, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0, overtime: 0 }, gangShift: null, overtimeUntil: -1,
       });
     }
+    // One berth today: every crane works it (its own list, so D3 can move a crane between berths).
+    this.berths[0].cranes = [...this.cranes];
 
     // Reach stackers, one per zone; bodies cannot overlap because zones don't overlap.
     const half = 2.5;
@@ -449,7 +468,7 @@ export class Sim {
     }
     if (c.type === 'DEV_CALL_CRANE' || c.type === 'CALL_CRANE') {
       const cr = this.cranes[c.crane];
-      const call = this.calls[this.activeCall];
+      const call = cr && this.callOf(cr);
       if (!cr || cr.active) return this.reject(cr ? `${cr.name} is already working` : 'no such crane');
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
       if (c.type === 'CALL_CRANE') this.log('ops', `Controller: ${cr.name} called to ${call.name}; its gang is on from ${hhmm(this.t)}`);
@@ -573,8 +592,9 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- vessel calls
-  createCall(id: number, arriveAt: number): void {
+  createCall(id: number, arriveAt: number, berth = 0): void {
     const sc = this.scenario;
+    const bx = this.berths[berth].berthX;
     const nameBase = (id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length];
     const line = LINES[id % LINES.length];
     const big = sc.vessel === 'feeder700';
@@ -589,12 +609,13 @@ export class Sim {
     }
     const call: VesselCall = {
       id, name: nameBase, voyage: `${String(101 + id).padStart(3, '0')}W`, line, status: 'approaching',
-      x: 100 + 520, berthX: 100, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
+      x: bx + 520, berthX: bx, bays, holdRows: VESSEL_CLASS.holdRows, deckRows: VESSEL_CLASS.deckRows,
       holdTiers: VESSEL_CLASS.holdTiers, deckTiers: VESSEL_CLASS.deckTiers, loa: big ? FEEDER_700.loa : VESSEL_CLASS.loa, beam: VESSEL_CLASS.beam,
       tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt, deadline: -1,
     };
+    if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
-    this.activeCall = this.calls.length - 1;
+    this.berths[berth].call = id;
     const worked = this.workedBays(call);
     // Inbound cargo for Coldharbour in the worked bays.
     const perBay = distribute(sc.discharge, worked.length);
@@ -630,7 +651,7 @@ export class Sim {
       const n20 = big ? Math.round(sc.load * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
       if (!sc.instantLandside) for (let i = 0; i < sc.load; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
     }
-    this.pending = null;
+    this.berths[berth].pending = null;
     call.statusSince = arriveAt;
     this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
     // Act I · 4: the bay list (MOVINS) arrives with her, so the controller can plan the split before she is all fast.

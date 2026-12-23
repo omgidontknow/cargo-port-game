@@ -34,6 +34,16 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   const net = sim.layout.net;
   const tr = sim.traffic;
 
+  // 0. Berths (D0): calls[i].id is i; a berth's ship is a real call it alone holds; every crane works exactly one berth, whose list holds it.
+  sim.calls.forEach((c, i) => { if (c.id !== i) errs.push(`call ${c.name}: id ${c.id} at index ${i}`); });
+  const atBerth = new Set<number>();
+  for (const b of sim.berths) {
+    if (b.call >= 0 && !sim.calls[b.call]) errs.push(`${b.name}: no call ${b.call}`);
+    if (b.call >= 0) { if (atBerth.has(b.call)) errs.push(`${b.name}: call ${b.call} at two berths`); atBerth.add(b.call); }
+    for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
+  }
+  for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+
   // 1. Cells: every cell under a vehicle body is owned by that vehicle; owners are real vehicles.
   for (const v of tr.vehicles) {
     if (!Number.isFinite(v.s) || !Number.isFinite(v.v)) errs.push(`${v.name}: NaN position/speed`);

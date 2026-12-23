@@ -43,7 +43,9 @@ export function newLedger(cranes: number): Ledger {
 
 /** Charge a cost (one entry). */
 export function charge(sim: Sim, kind: CostKind, gbp: number, what: string, crane = -1): void {
-  const call = sim.calls[sim.activeCall] ? sim.activeCall : -1;
+  // The crane's ship when it is about a crane (D0), else the ship at your berth.
+  const b = crane >= 0 && sim.cranes[crane] ? sim.berths[sim.cranes[crane].berth].call : sim.activeCall;
+  const call = sim.calls[b] ? b : -1;
   sim.ledger.entries.push({ t: sim.t, kind, gbp, what, call, crane });
   sim.ledger.total[kind] += gbp;
 }

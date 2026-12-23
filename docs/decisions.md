@@ -965,3 +965,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - Like Airport CEO: the clock always runs at the speed you set. Buying, building and taking on services happen any time, each with its delivery time. Weekly and monthly reports, no turn screens.
 - The week is still the real sim. R0 measures whether it runs fast enough at top speed; the quiet stretches can fall back to the honest forecast if needed.
 - Every build-and-run question is now answered.
+
+## 2026-12-23: D0, berths and whose ship
+- Each berth holds one ship and its own list of cranes. A crane works one berth (`Crane.berth`); D3 moves cranes between the lists.
+- Code about a crane or a job asks for that crane's or job's ship. The planner (split, forecast, calls, supervisor, scripted surprises, due-out cues) stays berth 1's, the quay seat's, until D3 gives berth 2 its own NPC planner. Threading a berth through the planner now would be untested code, since no scenario has two berths before D1.
+- The forecast's rail simulation keeps every crane on the rail, because the other berth's cranes are obstacles on the shared rail.
+- No behaviour change was the bar. It was proven by 38 golden runs (state hashes every game hour) compared before and after each step, plus `npm run check` and soak:quick.
