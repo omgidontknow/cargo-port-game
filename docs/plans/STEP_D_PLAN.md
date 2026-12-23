@@ -1,6 +1,6 @@
 # Step D plan: a second berth on the map
 
-> Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9 (Q1 and Q2 answered 2026-12-23).
+> Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9 (all answered 2026-12-23).
 > Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `QUAY_LADDER.md` (Q3 "Two feeders" waits for this), `STEP_C_PLAN.md` (step C built, C1–C6), `05_BUILD_PLAN.md` (Phases 3, 5, 6, 7).
 > Sources: pillars (00) §2, §7, §8; domain (02) §2 (quay, anchorage), §6.1 (ship call steps), §10 (bunching, berth conflict), §11 (BMPH, port stay, berth schedule reliability).
 
@@ -12,7 +12,7 @@ Coldharbour gets its second berth for real: a longer quay with both berths on on
 - **Ships on a schedule.** Each ship has an arrival time, a berth window and a berth. A ship whose berth is still busy waits at anchor (a marker off the quay, with its waiting time counting). Berthing (pilot, tugs, lines) and sailing take time, as today.
 - **Berth 2 runs itself.** An NPC supervisor splits and works it with the step B and C rules (and the same imperfections). You watch it on the map, the Watch view and a read-only set of lanes.
 - **STS3 for real.** Today's "MV Kestrel Bay at berth 2" is faked off-screen. In step D she is on the map: STS3 works her, finishes, raises its boom and gantries to berth 1. Pull it early and you see Kestrel Bay slow down.
-- **A new Act (Q3 "Two feeders").** Two small ships, staggered. The decision is who gets the third crane, and when; then the second ship arrives early: make her wait at anchor, or give up a crane to start her.
+- **A new Act, Act I · 6 "Two feeders".** Two small ships, staggered. The decision is who gets the third crane, and when; then the second ship arrives early: make her wait at anchor, or give up a crane to start her.
 - **Per-ship KPIs** in the debrief and the Watch view: BMPH (berth moves per hour), port stay, time at anchor, on time against the window.
 
 ## 2. How step D fits the later Build and Run parts
@@ -47,7 +47,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 ### D3. Berth 2's NPC supervisor, and cranes between berths (sim)
 - Each berth has a supervisor: berth 2's runs as the step B/C supervisor does (splits, re-splits, answers its own calls with the defaults). Berth 1 is yours in an Act.
 - A crane belongs to one berth at a time. Moving to the other berth: boom up, gantry along the rail under the rail rules, boom down (the demo's boomUp rule). In D this only happens when a crane is handed over: a scenario event, or your Call / Release. Crossing as a decision on its own, for the shift manager, is step E.
-- Tractors: each berth has its own tractor fleet (§9 Q3), on the shared road.
+- Tractors: each berth has its own tractor fleet (owner, §9 Q3), on the shared road.
 - The rail rules already handle any number of cranes on one rail; they get a soak with six.
 
 ### D4. Views
@@ -55,7 +55,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - On the map: the anchorage marker with waiting ships and their ETA, berth labels, each ship's window, a crane changing berth (boom up while it travels).
 - The berth schedule as a simple time strip along the quay (ships as bars on their berth), not a table (§7 Q3).
 
-### D5. Act Q3 "Two feeders" (Act I · 6 or Act II · 1, §9 Q4)
+### D5. Act I · 6 "Two feeders" (QUAY_LADDER Q3)
 - Berth 1: your ship. Berth 2: an NPC ship finishing early in the night. Three cranes.
 - Decisions: the split; when to take STS3 from berth 2 (sooner helps you, slows her, and her line counts it); then a third ship arrives early for berth 2: hold her at anchor, or release a crane back to start her.
 - Calls as in step C, plus "ship arrived early" (new card) with previews for both ships.
@@ -106,6 +106,6 @@ About 6–8 sessions: D0 2, D1 1–2 (with the screenshot pass), D2 1, D3 1–2,
 ## 9. Questions for the owner
 1. ~~Second berth: there from the start, or built in Phase 6?~~ **Answered (2026-12-23): no conflict.** Acts are contrived scenarios with part or all of a port; the build-and-run game builds its own port from scratch.
 2. ~~One layout for every scenario?~~ **Answered with Q1:** each scenario names its own terminal description; existing Acts keep theirs (no retuning).
-3. **Tractors: a fleet per berth, or one shared pool?** I propose one fleet per berth for step D (clearer to read and to tune; terminals commonly assign tractors to a ship's cranes). A shared pool, or lending tractors between berths, can come in step E as a shift-manager decision.
-4. **The new Act: Act I · 6, or the start of Act II?** Two ships and an NPC supervisor next door feels like the step up to Act II (the control room), but it's still one seat.
-5. **The berth gap and the boom-up rule:** happy for me to use sourced figures where I can find them, and otherwise mark them INVENTED?
+3. ~~Tractors: a fleet per berth, or one shared pool?~~ **Answered: one fleet per berth.** A shared pool or lending tractors can come with the shift manager (step E).
+4. ~~The new Act: Act I · 6, or the start of Act II?~~ **Answered: Act I · 6.**
+5. ~~The berth gap and the boom-up rule~~ **Answered: use sourced real figures where I can find them; mark the rest INVENTED** in `ASSUMPTIONS.md`.

@@ -941,3 +941,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - The owner: "The acts are contrived scenarios with part / all of the port components, whereas the build and run phase of the game can build a port from scratch."
 - So each scenario names the terminal description it needs. Phase 6's "second berth" is built in the player's own port; Act I · 5's berth 2 belongs to that scenario.
 - Step D keeps today's layout for the existing Acts, so they need no retuning. The two-berth layout is for new scenarios (STEP_D_PLAN §9 Q1–Q2 answered).
+
+## 2026-12-23: step D answers (owner)
+- One tractor fleet per berth. A shared pool, or lending tractors, can come with the shift manager in step E.
+- The two-ship Act is Act I · 6 "Two feeders".
+- Real figures for the gap between berthed ships and the boom-up rule where a source can be found; anything unsourced is marked INVENTED in `ASSUMPTIONS.md`.
+- Every step D question is now answered. Building waits for the owner's go.
