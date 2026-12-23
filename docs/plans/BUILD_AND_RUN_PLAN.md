@@ -76,9 +76,12 @@ So step D's D0–D3 come first; R0's calendar and money can be built alongside D
 The first slice (R0–R3): about 6–8 sessions, after step D's D0–D3. It is a **big change** (a new mode on the menu): it stays on its branch until you say "merge it".
 
 ## 9. Questions for the owner
-1. **Time model:** a week played on the real sim, with a month turn between, as above? (The grow demo used one month a turn over three years; the contracts demo played each week on its own.)
-2. **Start small:** begin from small Coldharbour (one berth), and leave "from nothing" for later (R7)?
-3. **Your seat:** watch the week and drop into any seat when you choose, as above? Or play as the shift controller all the time (the Control Room, Phase 3)?
-4. **Failure:** no game over in the first slice, only losing a service? Or can the terminal go bust?
-5. **The first slice's length:** a quarter (about 12 weeks) with one tender?
-6. **The Phase 3 gate:** happy to start the open game before the Control Room is judged "fun on its own", keeping the first slice's building small?
+Answered 2026-12-23 (owner):
+- **Q2 Start small:** yes. Small Coldharbour (one berth) first; "from nothing" later (R7).
+- **Q3 Your seat:** "less about performing the individual roles and more about running the whole show". You run the terminal as its controller and manager (the Control Room, Phase 3), not by sitting in each seat. NPC staff do the jobs; you set priorities, answer the calls that come up the chain, and make the build, buy and service decisions. Dropping into a single seat stays possible but isn't the main loop. This changes R1: the week is played from a whole-terminal view, not watched.
+- **Q4 Failure:** the terminal can go bust. Rule to propose in R0: cash below an overdraft limit for several weeks running means bankruptcy (INVENTED until sourced); lines can also move their services.
+- **Q5 Length:** a quarter (about 12 weeks) with one tender.
+- **Q6 Phase 3 gate:** yes, start the open game now, with the first slice's building kept small.
+
+Still open:
+1. **Time model** (re-asked in plainer words): does time run continuously, with you speeding it up and slowing it down, and buying or building whenever you like (each thing with its delivery time), like Airport CEO? Or does it stop at the end of each week or month for a decisions screen, as the Grow demo did? My suggestion, given Q3: continuous time with speed control, a weekly report, and buying any time.
