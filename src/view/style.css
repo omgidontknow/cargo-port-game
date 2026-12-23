@@ -481,6 +481,8 @@ body.isPaused #pausePill { display: block; }
 .track .chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .track .chip small { color: var(--dim); font-size: 10px; }
 .track .chip.cur { background: color-mix(in srgb, var(--c) 48%, #161d23); }
+/* A bay with a restow still to finish (owner #67): an amber stripe along its top. */
+.track .chip.rst { box-shadow: inset 0 3px 0 #f2b134; }
 /* Movable chips are drag handles (they opt out of text selection; the owner rule allows it). */
 .track .chip.mv { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; border-style: dashed; }
 .track .chip.sel { outline: 2px solid var(--accent); outline-offset: -1px; }

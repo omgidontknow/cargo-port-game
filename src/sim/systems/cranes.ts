@@ -10,6 +10,7 @@ import type { Sim, Crane, WaitCause } from '../sim';
 
 export class CraneSystem {
   stepCrane(this: Sim, cr: Crane): void {
+    if (this.maint?.crane === cr.id) this.maintTick(cr);
     const call = this.callOf(cr);
     if (!cr.active && cr.joinAt >= 0 && this.t >= cr.joinAt - 1e-9 && call?.status === 'working') this.joinCrane(cr);
     for (const b of this.pendingBreaks) if (b.crane === cr.id && this.t >= b.at - 1e-9) { cr.breakPending = b.minutes; b.at = Infinity; }
@@ -405,7 +406,19 @@ export class CraneSystem {
     call.tLastMove = this.t;
     this.kpi.craneMovesTotal++;
     const id = wi.kind === 'DSCH' ? wi.container! : cr.load ?? wi.container!;
-    if (wi.kind === 'RESTOW_OFF' || wi.kind === 'RESTOW_ON') { this.kpi.restows++; this.log('coarri', `COARRI restow ${formatContainerNumber(id)} ${wi.kind === 'RESTOW_OFF' ? `${wi.from} to the quay` : `back on board at ${wi.to}`}`); return; }
+    if (wi.kind === 'RESTOW_OFF' || wi.kind === 'RESTOW_ON') {
+      this.kpi.restows++;
+      this.log('coarri', `COARRI restow ${formatContainerNumber(id)} ${wi.kind === 'RESTOW_OFF' ? `${wi.from} to the quay` : `back on board at ${wi.to}`}`);
+      // Owner #67: say when the restow boxes are all on the quay, and when they are all back on board.
+      const rs = this.restow;
+      if (rs) {
+        const left = (k: WI['kind']) => rs.wis.filter((w) => this.wis[w].kind === k && this.wis[w].status !== 'DONE' && w !== wi.id).length;
+        const n = rs.boxes.length, bay = posLabel(call, rs.pos);
+        if (wi.kind === 'RESTOW_OFF' && left('RESTOW_OFF') === 0) this.radio.announce(cr.name, `${n === 1 ? 'The Brennmark box is' : `All ${n} Brennmark boxes are`} off ${bay} and on the quay. ${n === 1 ? 'It goes' : 'They go'} back on once the bay's own work is done.`, 'info', cr);
+        if (wi.kind === 'RESTOW_ON' && left('RESTOW_ON') === 0) this.radio.announce(cr.name, `Restow at ${bay} done: ${n === 1 ? 'the Brennmark box is' : `all ${n} Brennmark boxes are`} back on board.`, 'good', cr);
+      }
+      return;
+    }
     this.log('coarri', `COARRI ${wi.kind === 'DSCH' ? 'discharged' : 'loaded'} ${formatContainerNumber(id)} ${wi.kind === 'DSCH' ? 'from' : 'to'} ${wi.kind === 'DSCH' ? wi.from : wi.to}`);
   }
 }

@@ -254,7 +254,7 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { label: 'Boxes left behind', value: String(short), term: 'ShortShip' },
     ...(sim.lashHold && sim.lashHold.found >= 0 ? [{ label: 'Lashing hold', value: `${posLabel(call, sim.lashHold.pos)} held ${Math.round((sim.lashHold.until - sim.lashHold.found) / 60)} min (guess ~${Math.round((sim.lashHold.guess - sim.lashHold.found) / 60)}); a crane stood by ${Math.round(sim.lashHold.waited / 60)} min`, term: 'Lashing', note: sim.lashHold.waited > 60 ? 'its gang paid while it waited' : 'no crane waited for it' }] : []),
     ...(sim.restow?.revealed ? [{ label: 'Restows', value: `${sim.kpi.restows - snap.kpi.restows} moves via the quay (${sim.restow.boxes.length} box${sim.restow.boxes.length === 1 ? '' : 'es'} for Brennmark at ${posLabel(call, sim.restow.pos)})`, term: 'Restow', note: 'billed to the line: the stow plan missed them' }] : []),
-    ...(sim.berth2 ? [{ label: `Berth 2 (${sim.berth2.ship})`, value: sim.berth2.delay > 0 ? `${Math.round(sim.berth2.delay / 60)} min late: ${sim.cranes[sim.berth2.crane].name} pulled off her` : `on time: ${sim.cranes[sim.berth2.crane].name} finished her first` }] : []),
+    ...(sim.maint ? [{ label: `${sim.cranes[sim.maint.crane].name} maintenance`, value: sim.maint.pulled >= 0 ? `called off at ${fmtT(sim.maint.pulled)}, unfinished${sim.maint.failed ? `: it broke down again later` : ': it held'}` : `finished ${fmtT(sim.maint.truth)} (engineers' estimate ${fmtT(sim.maint.guess)})` }] : []),
     { label: 'Calls', value: cards.length ? `${cards.length - missed} answered by you, ${missed} left to the supervisor` : 'none yet', term: 'Call' },
     { label: 'Crane breakdowns', value: brk > 0 ? `${Math.round(brk)} crane-min under repair` : 'none' },
   ];
@@ -262,7 +262,6 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { what: `Last box ${signedMin(late)} after the berth window`, points: late > 0 ? Math.min(40, (late / 60) * 1.5) : 0, dim: 'time' },
     { what: `Labour over budget (${Math.round(labour)} of ${budget} gang-h)`, points: Math.min(30, Math.max(0, labour - budget) * 2), dim: 'labour' },
     { what: `Export boxes left behind (${short})`, points: Math.min(20, short * 10), dim: 'service' },
-    ...(sim.berth2 && sim.berth2.delay > 0 ? [{ what: `The ${sim.berth2.ship} at berth 2 finished ${Math.round(sim.berth2.delay / 60)} min late (${sim.cranes[sim.berth2.crane].name} pulled off her)`, points: Math.min(20, sim.berth2.delay / 60 / 3), dim: 'service' }] : []),
     { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 5), dim: 'calls' },
   ];
   const defs: DimDef[] = [

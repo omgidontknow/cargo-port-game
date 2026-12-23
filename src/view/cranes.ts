@@ -15,7 +15,7 @@ export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
   const t = st.text
     .replace(/^waiting: (STS\d) in the way$/, '⇆ $1').replace(/^waiting: (STS\d)$/, '⇆ $1')
     .replace(/^waiting: /, '⏳ ').replace(/^working bay /, '▶ ').replace(/^gantry to bay /, '→ ')
-    .replace('broken down', '✖ down').replace('moving aside', '→ aside').replace('joins later', 'later').replace(/^on the .* \(berth 2\)$/, 'berth 2');
+    .replace('broken down', '✖ down').replace('moving aside', '→ aside').replace('joins later', 'later');
   return { text: t, color: st.color };
 }
 
@@ -24,7 +24,7 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   if (c.downUntil >= 0) return { text: 'broken down', color: BAD };
   const call = sim.calls[sim.activeCall];
   if (c.yielding) return { text: c.railWait ? `waiting: ${sim.cranes[c.railWait.by].name}` : 'moving aside', color: c.railWait ? WARN : INFO };
-  if (!c.active && sim.berth2?.crane === c.id && sim.t < sim.berth2.done) return { text: `on the ${sim.berth2.ship} (berth 2)`, color: INFO };
+  if (!c.active && sim.maint?.crane === c.id && sim.maint.pulled < 0 && sim.t < sim.maint.truth) return { text: 'maintenance', color: INFO };
   if (!c.active) return { text: c.joinAt >= 0 ? 'joins later' : 'parked', color: DIM };
   if (!c.program) return { text: c.seqIdx >= c.seq.length && c.seq.length ? 'finished' : 'idle', color: DIM };
   if (c.railWait) return { text: `waiting: ${sim.cranes[c.railWait.by].name} in the way`, color: WARN };
@@ -38,6 +38,9 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   if (act.startsWith('gantry')) return { text: act, color: INFO };
   const wi = c.wi >= 0 ? sim.wis[c.wi] : null;
   const where = wi && call ? ` bay ${String(call.bays[wi.bay].bayNo).padStart(2, '0')}` : '';
+  // A restow under way (owner #67): which of its moves, so it's clear the crane isn't on its own boxes.
+  const rs = sim.restow;
+  if (wi && rs && rs.wis.includes(wi.id)) return { text: `restow ${rs.wis.indexOf(wi.id) + 1}/${rs.wis.length}${where}`, color: WARN };
   return { text: `working${where}`, color: GOOD };
 }
 

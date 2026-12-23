@@ -64,9 +64,10 @@ export interface Scenario {
   /** STS cranes on the rail (default 1). STS1 is the westmost; each crane works its own lane. */
   cranes?: number;
   /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */
-  craneJoins?: { crane: number; after: number; busy?: { ship: string } }[];
-  /*  `busy`: why it joins late (Act I · 4, owner 2026-12-22): it is finishing another ship at berth 2, drawn east of
-      ours. Calling it early pulls it off her: she finishes that much later, which counts against service. */
+  craneJoins?: { crane: number; after: number; maint?: boolean }[];
+  /*  `maint`: why it joins late (Act I · 5, owner BACKLOG #69): it is in for planned maintenance that is overrunning.
+      `after` is the engineers' estimate; the real finish is seeded around it (A-058). Calling it early leaves the
+      job unfinished: it may fail again later in the night. */
   /** Tractor dispatch: pooled (share by weight, the long crane favoured) or fixed (dedicated per crane; not to be confused with labour gangs). */
   tractorMode?: 'pooled' | 'fixed';
   /** Test: a crane breaks down `after` seconds into the work, for `minutes` (the engineer guesses ±30%). */
@@ -283,7 +284,7 @@ export const SCENARIOS: Scenario[] = [
     // The rest of the port runs as usual: night trucks through the (automatic) gate, so the reach stackers serve
     // the gate as well as the ship (INVENTED rate, A-049).
     landside: { trucksPerHour: 8, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder700',
-    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600, busy: { ship: 'MV Kestrel Bay' } }], tractorMode: 'pooled', holdShare: [0.8, 0.45],
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600, maint: true }], tractorMode: 'pooled', holdShare: [0.8, 0.45],
     cards: true, playerSplit: true, craneBreaks: [{ crane: 0, after: 70 * 60, minutes: 50 }], lateBox: { after: 100 * 60, minutes: 70 }, restow: { pos: 7, boxes: 2 },
     randomBreaks: { perHour: 0.05, min: 15, max: 45 }, lastBoxBy: 290,
     stint: {
@@ -291,7 +292,7 @@ export const SCENARIOS: Scenario[] = [
       brief: [
         'You are the quay controller at berth 1 tonight. The MV Ardent Tern, a 170 m feeder, comes alongside just after midnight: 90 boxes off, 90 on. The rest of the port runs as usual: trucks through the gate, reach stackers serving both.',
         'First, plan the crane split: which crane works which bays. Her bay list is in; the gangs come on at 00:25 and can\'t start without it. The clock waits while you plan; sending the split starts it.',
-        'STS1 and STS2 work her from the start. STS3 is finishing the MV Kestrel Bay at berth 2, next door, until about 02:25; then it is yours. You can pull it off her sooner (Call STS3), but she then finishes that much later, and her line counts it against your service. A gang is paid the whole 8 h shift, with or without bays to work.',
+        'STS1 and STS2 work her from the start. STS3 is in for planned maintenance that is running over: the engineers say about 02:25, and they may be wrong either way. You can call it off sooner (Call STS3), but the job is then left unfinished and it may break down later tonight. A gang is paid the whole 8 h shift, with or without bays to work.',
         'The ship is finished when her slowest crane is (the long crane). Her berth window, the time her last box must be done by, shows on the plan and the lanes.',
         'The split stays yours all night: the berth supervisor reports breakdowns and repairs but moves no bays. Drag bays between cranes on the lanes, Feed first, call or release a crane, pooled or fixed tractors.',
         'The supervisor will still call you for some decisions: a late export box, a restow the lashers find, gangs running past the 04:00 shift change, a crane held up by its neighbour, a slow yard. No answer in time: the safe default.',

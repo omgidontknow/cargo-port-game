@@ -450,3 +450,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - REAL: berthed ships keep a clearance between them. The Singapore MPA's berthing clearance guideline for container terminals gives 20 m between ships of 100–180 m LOA. Hong Kong (Kwai Chung) gives 15 m at each end up to 200 m LOA. Berth 2's ship starts 30 m after the longest ship at berth 1 ends (a 170 m Feeder 700 from x 100), rounded up from the 20 m.
 - SIMPLIFIED: the yard is one stack of bays across two blocks (A, B), numbered on from block A (positions read B-01-2-3 and so on). Each block is split evenly into reach stacker zones with its own transfer points.
 - INVENTED: the 20 m cross aisle between blocks A and B; the quay, rail and road lengthened by exactly 200 m; the gate's road moving with the quay's east end.
+
+## A-058 STS3's planned maintenance overrunning (Act I · 5, BACKLOG #69)
+- REAL: cranes are taken out of service for planned maintenance, and the work can run over the engineers' estimate.
+- SIMPLIFIED: the engineers give one estimate and revise it once, 30 min before it is due (or say it's done if it finishes sooner).
+- INVENTED: the real finish, 15% early to 25% late on the time left; the 40% chance that a crane called off unfinished maintenance breaks down again that night, 60–180 min later, for 20–45 min. It replaces the berth-2 story (the MV Kestrel Bay was only a picture, with no boxes or tractors, owner 2026-12-23).

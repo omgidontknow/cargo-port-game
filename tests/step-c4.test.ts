@@ -3,7 +3,7 @@
  * time, labour, service and calls answered, and lists each call with what the forecast said.
  */
 import { describe, expect, it } from 'vitest';
-import { createSim, Sim } from '../src/sim/sim';
+import { createSim, MAINT_FAIL_ODDS, Sim } from '../src/sim/sim';
 import { SCENARIOS, scenarioById } from '../src/sim/scenarios';
 import { stintReport } from '../src/sim/stint';
 import { labourPaid } from '../src/sim/quay/labour';
@@ -138,24 +138,36 @@ describe('C4 night-shift Act', () => {
     expect(s.landside!.stats.admitted).toBeGreaterThan(5);
   });
 
-  it('STS3 is on another ship at berth 2: on time if left, late (and a service penalty) if pulled off early', () => {
-    const left = createSim(scenarioById('quay-night'), 1);
-    planEven(left);
-    expect(left.berth2).toMatchObject({ ship: 'MV Kestrel Bay', crane: 2, delay: 0 });
-    left.run(3 * 3600);
-    expect(left.berth2!.delay).toBe(0);
-    const pulled = createSim(scenarioById('quay-night'), 1);
-    planEven(pulled);
-    pulled.run(30 * 60);
-    pulled.dispatch({ type: 'CALL_CRANE', crane: 2 }); pulled.step();
-    expect(pulled.lastReject).toBeFalsy();
-    const lateBy = pulled.berth2!.done - (pulled.t - 1);
-    expect(Math.abs(pulled.berth2!.delay - lateBy)).toBeLessThan(5);
-    pulled.run(3600);
-    const pens = stintReport(pulled)!.penalties.filter((p) => p.what.includes('berth 2'));
-    expect(pens.length).toBe(1);
-    expect(pens[0].points).toBeGreaterThan(0);
-    expect(stintReport(left)!.penalties.some((p) => p.what.includes('berth 2'))).toBe(false);
+  it('STS3 is in maintenance that overruns (BACKLOG #69): the engineers revise, it joins at the real finish; called off early, it may fail later', () => {
+    const seen = { early: false, late: false, failed: false, held: false };
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const left = createSim(scenarioById('quay-night'), seed);
+      planEven(left);
+      const m = left.maint!;
+      expect(m).toMatchObject({ crane: 2, pulled: -1, revised: false });
+      expect(left.cranes[2].joinAt).toBe(m.guess);
+      while (!left.cranes[2].active && left.t < m.truth + 600) left.step();
+      expect(m.revised).toBe(true);
+      expect(Math.abs(left.t - m.truth)).toBeLessThan(2);
+      expect(left.radio.calls.some((c) => c.who === 'Engineer')).toBe(true);
+      if (m.truth < m.guess) seen.early = true; else seen.late = true;
+      const pulled = createSim(scenarioById('quay-night'), seed);
+      planEven(pulled);
+      pulled.run(40 * 60);
+      pulled.dispatch({ type: 'CALL_CRANE', crane: 2 }); pulled.step();
+      expect(pulled.lastReject).toBeFalsy();
+      expect(pulled.cranes[2].active).toBe(true);
+      const pm = pulled.maint!;
+      expect(pm.pulled).toBeGreaterThan(0);
+      expect(pm.failed).toBe(pm.failRoll < MAINT_FAIL_ODDS);
+      if (pm.failed) {
+        seen.failed = true;
+        expect(pulled.pendingBreaks.some((b) => b.crane === 2 && b.minutes === pm.failMin)).toBe(true);
+      } else seen.held = true;
+      expect(stintReport(pulled)!.lines.some((l) => /maintenance/.test(l.label) && /called off/.test(l.value))).toBe(true);
+      expect(stintReport(pulled)!.penalties.some((p) => /berth 2/.test(p.what))).toBe(false);
+    }
+    expect(seen).toEqual({ early: true, late: true, failed: true, held: true });
   });
 
 });

@@ -120,14 +120,6 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   for (const z of y.g.zones) { const a = Bk({ x: z.x1, y: 100 }), b = Bk({ x: z.x1, y: 124 }); g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, a.x, a.y, b.x, b.y); g.setLineDash([]); }
   for (const h of c.hl.stacks) { g.strokeStyle = h.color; g.lineWidth = 0.6; g.strokeRect(...rectVia(Bk, y.bayX(h.bay) - 6.4, y.rowY(h.row) - 1.5, y.bayX(h.bay) + 6.4, y.rowY(h.row) + 1.5)); }
 
-  // The ship at berth 2 (Act I · 4), while STS3 is still finishing her: her west end, running off the plan.
-  const b2 = sim.berth2;
-  if (b2 && sim.t < b2.done + b2.delay) {
-    const cy = VESSEL_CLASS.centreY;
-    g.fillStyle = '#23465a'; g.fillRect(...rectVia(Qy, 388, cy - 16, 470, cy + 16));
-    g.fillStyle = '#4b5258'; g.fillRect(...rectVia(Qy, 398, cy - 14.5, 470, cy + 14.5));
-    if (s >= 1.5) { g.fillStyle = '#c9d2d8'; g.font = c.f(3, true); tx(`${b2.ship} · berth 2`, Qy({ x: 400, y: 0 }).x, cy - 18, true); }
-  }
 
   // Ship and hatch covers on the apron.
   const call = sim.calls[sim.activeCall];

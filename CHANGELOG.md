@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Playtest fixes: restows now show while they happen (the crane's tag, an amber stripe on the bay in the crane lanes, a radio line when the boxes are on the quay and when they're back). In Act I · 5, STS3 is now in planned maintenance that's running over: the engineers' estimate can slip either way, and calling it off early risks it breaking down later in the night.
 - Two-berth Coldharbour (D1): terminals are now built from a description. Coldharbour plays exactly as before; a new two-berth layout (berth 2, block B, a longer quay) is in the test run 'Two-berth terminal'.
 - Behind the scenes (D0): the quay now has berths, each with its own ship and cranes, ready for a second ship alongside in step D. Nothing plays differently.
 - Quay checks (C6): bots now play every quay scenario in the soak (random answers, best preview, leave it to the supervisor). Fixed: a crane held by the lashers now gantries to the bay and waits there, instead of standing where it was and blocking its neighbour; the gang-shift call's "give bay N" answer now does exactly what it showed, and is withdrawn if the bay starts first.

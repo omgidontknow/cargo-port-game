@@ -977,3 +977,7 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **A second block joins the same yard** (one `YardBlock` across blocks A and B, bays numbered on), not a second yard. Every yard system already works through `bayX` and zones, so this keeps the change small. Separate yards per berth can come with the build-and-run game if a layout needs them.
 - **Berth spacing uses a real figure:** 20 m between ships of 100–180 m (Singapore MPA). Berth 2 starts 30 m after a Feeder 700 at berth 1.
 - The two-berth layout stays on the branch until the owner approves the screenshots (STEP_D_PLAN §8).
+
+## 2026-12-23: playtest fixes on their own branch (BACKLOG #67, #69)
+- Restows show while they happen (#67): the crane's tag reads "restow n/m", the bay's chip in the lanes gets an amber stripe and its tooltip counts the restow moves, and the radio says when the boxes are all on the quay and when they are back on board. No extra map label (owner).
+- STS3 in Act I · 5 (#69): planned maintenance overrunning replaces "finishing the MV Kestrel Bay at berth 2" (owner's pick: it keeps the decision). Calling it off early now risks a later breakdown instead of costing a service penalty for another ship (A-058). The berth-2 ship drawing is gone; a real berth-2 ship comes with step D.
