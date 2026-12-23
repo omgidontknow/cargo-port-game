@@ -960,3 +960,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - The first slice is a quarter (about 12 weeks) with one tender.
 - The open game starts before the Phase 3 "fun on its own" gate, with building kept small.
 - **The time model was re-asked:** continuous time with speed control, or turns. I suggested continuous.
+
+## 2026-12-23: build and run uses continuous time (owner: "A")
+- Like Airport CEO: the clock always runs at the speed you set. Buying, building and taking on services happen any time, each with its delivery time. Weekly and monthly reports, no turn screens.
+- The week is still the real sim. R0 measures whether it runs fast enough at top speed; the quiet stretches can fall back to the honest forecast if needed.
+- Every build-and-run question is now answered.
