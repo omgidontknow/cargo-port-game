@@ -4,7 +4,7 @@
 > Context: `01_GAME_DESIGN_BRIEF.md` §3 (Acts II–IV), §5 (core loops), §6 (time model); `05_BUILD_PLAN.md` Phases 3–8; `00_AGENCY_AND_FUN.md` §2, §5, §7; `STEP_D_PLAN.md` (two berths, layout from data, schedule); the demos `demos/grow` (Grow Coldharbour) and `demos/contracts` (decisions 2026-12-17).
 
 ## 0. The goal in one line
-You run a terminal of your own over weeks and months: ships come on a schedule, your staff (NPCs) work them on the same sim as the Acts, you drop into any seat when it matters, and between weeks you decide what to build, buy and promise, so the terminal grows (or loses its services).
+You run a terminal of your own over weeks and months, as its controller and manager: ships come on a schedule, your staff (NPCs) work them on the same sim as the Acts, and you run the whole show live, with time always running at the speed you choose, deciding what to build, buy and promise as you go, so the terminal grows (or goes bust).
 
 ## 1. Where it sits
 - **Acts** are contrived scenarios: one seat, part or all of a port, a set night (owner, 2026-12-23). They teach.
@@ -17,7 +17,7 @@ You run a terminal of your own over weeks and months: ships come on a schedule, 
 |---|---|---|---|
 | **Shift** (hours) | Ships worked, trucks through the gate, the yard | Any seat's decisions: split, calls, gate, yard (the Acts' consoles) | The full sim, as today, at ×1 to ×300 |
 | **Week** | The schedule: ships arrive, wait at anchor, berth, sail | Drop into a shift, or let it run; staff and gangs per shift | The full sim, headless at top speed (in a worker), with the map optional |
-| **Month** | Money, orders arriving, lines' demand, tenders | Build, buy, hire, bid for a service | A turn screen between weeks |
+| **Month** | Money, orders arriving, lines' demand, tenders | Build, buy, hire, bid for a service, any time | The same running clock (owner, 2026-12-23: continuous time, no turns); a monthly report |
 
 The week runs on the real sim, so what you build changes what happens (a second block shortens tractor trips, a fourth crane changes the split). It is not a separate estimate. Whether a whole week is fast enough headless is measured in R0 (§3); if it isn't, quiet stretches fall back to the honest forecast (step B), checked against the sim like the forecast gate.
 
@@ -25,7 +25,7 @@ The week runs on the real sim, so what you build changes what happens (a second 
 - **Start:** a small terminal: one berth, one crane rail with two cranes, one yard block with reach stackers, the gate. One weekly feeder service with a berth window. Money in £ (the ledger exists; rates are placeholders, A-050).
 - **Each week:** the service's ships call on schedule (with ETA noise). NPC staff run every seat with the step B–C rules. You watch at speed and drop into any seat (quay controller, yard, gate) when something goes wrong, then hand back.
 - **End of week:** a report per ship (BMPH, port stay, waiting at anchor, on time against the window) and per week (moves, truck turn time, money in and out), with "where the time went".
-- **Each month:** decisions with lead times and costs:
+- **Any time** (the clock keeps running; pause or slow it to think): decisions with lead times and costs:
   - buy a crane (long lead time, from the grow demo), tractors, reach stackers;
   - extend or add a yard block (built over weeks, part of the yard out of use meanwhile);
   - hire gangs (labour per shift);
@@ -36,7 +36,7 @@ The week runs on the real sim, so what you build changes what happens (a second 
 Built in this order, each checked before the next:
 - **R0. The campaign core (headless).** Calendar, the week runner (the real sim, many ships, both scale steps), money, orders with lead times, demand. Measure: how long a week takes headless. Tests: deterministic from a seed; a week replays the same.
 - **R1. The week on the map.** Watch a week at speed, the schedule strip (from step D), drop into a seat and hand back (the seat's NPC takes over again with your changes kept).
-- **R2. The month turn.** The decisions above, each previewed with an honest estimate ("a third crane: about −40 min per ship, £… a month"), with the uncertainty shown.
+- **R2. Build and buy while it runs.** The decisions above, from a panel you open any time (the clock keeps running unless you pause), each previewed with an honest estimate ("a third crane: about −40 min per ship, £… a month"), with the uncertainty shown.
 - **R3. Checks and tuning.** Bots: a hands-off player, a "buy against your own forecast" player and a "buy when the tender opens" player (the grow demo's three, which each win in some seeds); soaks of a whole quarter; honesty of the month previews against what the weeks then do.
 
 ## 4. Later slices (each its own plan, after the first is played)
@@ -58,7 +58,7 @@ So step D's D0–D3 come first; R0's calendar and money can be built alongside D
 ## 6. §7 checklist
 1. **Pillars:** P12 stakes beyond the shift (the main one: keep and win services); P5 automation as a reward (later slices); P2 your past self (a cramped block bought cheap costs you every week); P6 trade-offs (buy ahead or wait; one more service on today's capacity); P8 things go wrong (ETA noise, breakdowns, a slump the forecast can't see).
 2. **Decisions and trade-offs:** monthly build and buy against money and lead times; whether to take a service; when to drop into a shift. The grow demo showed three different strategies each winning on some seeds.
-3. **On the map:** the week plays on the map; building (R4) is placing things on the map. The month turn is a screen, kept short.
+3. **On the map:** the week plays on the map; building (R4) is placing things on the map. Buying and ordering is a panel over the running map, not a separate screen.
 4. **Soft information:** demand forecasts, ETA noise, the tender's chances, all shown as estimates.
 5. **See it going wrong:** ships waiting at anchor, windows missed, the week report, the line's warnings.
 6. **Trace it back:** the week's "where the time went" names the shortage (cranes, tractors, yard), so a bad week points at the build or buy decision behind it.
@@ -83,5 +83,5 @@ Answered 2026-12-23 (owner):
 - **Q5 Length:** a quarter (about 12 weeks) with one tender.
 - **Q6 Phase 3 gate:** yes, start the open game now, with the first slice's building kept small.
 
-Still open:
-1. **Time model** (re-asked in plainer words): does time run continuously, with you speeding it up and slowing it down, and buying or building whenever you like (each thing with its delivery time), like Airport CEO? Or does it stop at the end of each week or month for a decisions screen, as the Grow demo did? My suggestion, given Q3: continuous time with speed control, a weekly report, and buying any time.
+All answered.
+1. ~~**Time model**~~ **Answered: A, continuous time with speed control, buying and building any time, weekly reports (no turns).** The question was: does time run continuously, with you speeding it up and slowing it down, and buying or building whenever you like (each thing with its delivery time), like Airport CEO? Or does it stop at the end of each week or month for a decisions screen, as the Grow demo did? My suggestion, given Q3: continuous time with speed control, a weekly report, and buying any time.
