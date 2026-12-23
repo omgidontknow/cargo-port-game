@@ -77,6 +77,8 @@ export { TRUCK_ID0 };
 
 export interface Crane {
   id: number; name: string;
+  /** The berth it works (D0; one berth today). */
+  berth: number;
   x: number; trolleyY: number; hoistZ: number;
   load: string | null; // container id, 'HATCH' or null
   hatchBay: number;
@@ -209,7 +211,16 @@ export class Sim {
   yard: YardBlock;
   containers = new Map<string, Container>();
   calls: VesselCall[] = [];
-  activeCall = -1;
+  /**
+   * Step D (D0): the berths along the quay, each with at most one ship (its call; -1 none). Every scenario has one
+   * today; step D adds a second. A crane belongs to one berth at a time (`Crane.berth`).
+   */
+  berths: { id: number; name: string; call: number }[] = [{ id: 0, name: 'Berth 1', call: -1 }];
+  /** The ship at your berth (berth 1): the quay seat's ship, the one the Acts, the lanes and the calls are about. */
+  get activeCall(): number { return this.berths[0].call; }
+  set activeCall(v: number) { this.berths[0].call = v; }
+  /** The ship a crane is working: its berth's, if any. */
+  callOf(cr: Crane): VesselCall | undefined { return this.calls[this.berths[cr.berth].call]; }
   wis: WI[] = [];
   /** STS cranes on the rail, west to east (STS1 = 0). They never pass each other. */
   cranes: Crane[] = [];
@@ -330,7 +341,7 @@ export class Sim {
       const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
-        id: k, name: `STS${k + 1}`, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
+        id: k, name: `STS${k + 1}`, berth: 0, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0, overtime: 0 }, gangShift: null, overtimeUntil: -1,

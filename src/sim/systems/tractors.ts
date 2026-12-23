@@ -244,7 +244,7 @@ export class TractorSystem {
 
   /** Moves left in the bay position a crane is at (or going to). */
   posMovesLeft(this: Sim, cr: Crane): number {
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(cr);
     if (!call || cr.seqIdx >= cr.seq.length) return 0;
     const pos = call.bays[this.wis[cr.seq[cr.seqIdx]].bay].pos;
     let n = 0;

@@ -10,7 +10,7 @@ import type { Sim, Crane, WaitCause } from '../sim';
 
 export class CraneSystem {
   stepCrane(this: Sim, cr: Crane): void {
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(cr);
     if (!cr.active && cr.joinAt >= 0 && this.t >= cr.joinAt - 1e-9 && call?.status === 'working') this.joinCrane(cr);
     for (const b of this.pendingBreaks) if (b.crane === cr.id && this.t >= b.at - 1e-9) { cr.breakPending = b.minutes; b.at = Infinity; }
     // Random breakdowns (step C, seeded, their own stream): only while working the ship, one at a time per crane.
@@ -114,7 +114,7 @@ export class CraneSystem {
 
   /** What the rail rules see of a crane: where it is, its next position, whether it can move, its move, its T. */
   railView(this: Sim, cr: Crane): RailCrane {
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(cr);
     let next: RailCrane['next'] = null;
     if (call && call.status === 'working' && cr.active) {
       const id = cr.wi >= 0 && !cr.yielding ? cr.wi : cr.seqIdx < cr.seq.length ? cr.seq[cr.seqIdx] : -1;
@@ -165,7 +165,7 @@ export class CraneSystem {
     if (r.k === 'first') return `${by.name} goes first`;
     if (r.k === 'pass') return `waiting for ${by.name} to pass`;
     const w = by.wi >= 0 ? this.wis[by.wi] : by.seqIdx < by.seq.length ? this.wis[by.seq[by.seqIdx]] : null;
-    const call = this.calls[this.activeCall];
+    const call = this.callOf(by);
     return w && call ? `waiting for ${by.name} to finish bay ${String(call.bays[w.bay].bayNo).padStart(2, '0')}` : `waiting for ${by.name} to finish`;
   }
 

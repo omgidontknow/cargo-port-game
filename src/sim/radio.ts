@@ -153,10 +153,10 @@ export class Radio {
   private craneWaiting(cr: Crane): number {
     const r = cr.waitReason;
     const counts = !!r && r !== 'held by controller' && (this.sim.cranes.length === 1 || r === YARD_WAIT || r.startsWith('waiting for tractor'));
-    return this.held(this.ck(cr, 'crane'), counts && this.craneWorking());
+    return this.held(this.ck(cr, 'crane'), counts && this.craneWorking(cr));
   }
-  private craneWorking(): boolean {
-    const c = this.sim.calls[this.sim.activeCall];
+  private craneWorking(cr: Crane): boolean {
+    const c = this.sim.callOf(cr);
     return !!c && c.status === 'working';
   }
   private cranePos(cr: Crane): Vec { return { x: cr.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
@@ -186,7 +186,7 @@ export class Radio {
       }
     }
     this.lastMoves[i] = moves;
-    if (!this.craneWorking()) this.streakMoves[i] = moves;
+    if (!this.craneWorking(cr)) this.streakMoves[i] = moves;
   }
 
   private yard(): void {
