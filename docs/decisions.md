@@ -895,3 +895,35 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Where the time went:** waits are logged per crane, bay and cause. Each is linked to the call about that kind of trouble, else the latest decision about the bay, else about the crane. A crane-first link tied a lashing wait to a later slow-yard call (found in testing).
 - **Rejected commands** are flagged in the command log and left out of the decisions.
 
+
+## 2026-12-23: C6 bots in the soak, and what they found
+- **Three quay bots** (`src/game/bots.ts`, `makeQuayBot`) send only the commands the lanes and call cards send:
+  - **fuzz**: a random split, random answers after a random wait (some past expiry, so the default applies), the odd bay moved;
+  - **best**: the even split, then the answer whose preview finishes first (ties go to less labour, then the default);
+  - **leave**: the even split, every call left to the supervisor.
+- **Where they run:** every quay scenario with calls (Acts I · 4 and I · 5, the three sandboxes), pooled and fixed.
+  - `tests/quayfuzz.soak.test.ts`: fuzz, seeds 1–10; even seeds add breakdowns and dev pokes.
+  - `tests/quaygate.soak.test.ts`: best against leave, seeds 1–8, plus preview honesty.
+  - Both are in the CI Soak matrix; `soak:quick` plays both Acts with the fuzz bot once.
+- **New invariants** (plan §4):
+  - every call's default is one of its answers;
+  - no call stays open past its expiry, or after the bay it is about is finished;
+  - a closed call carries an answer it offered;
+  - every answer a bot sent was applied.
+- **Best against leave, the gate:**
+  - the last box no later on average;
+  - no later on at least 60% of nights;
+  - over 15 min later on at most 10%;
+  - Acts: a score no lower on at least 70% of nights.
+  - A first gate (more than 5 min later on at most 10%) failed on Act I · 5. Paired nights differ by noise as well as by the answer: dropping or moving a job shifts every random draw after it. On seed 7, short-shipping previewed 4 min sooner and finished 11 min later; on seeds 4, 5, 8 and 9 it finished sooner. Best is 6 min sooner on average and scores no lower on 16 of 16 nights. Overtime was checked separately: same finish as ordering a gang, as previewed.
+- **Preview honesty:** the applied answer's preview against the real last box.
+  - Calls raised within 90 min of the last box: the step B band at 1 h out (median ≤ 7 min, ≥ 85% within 15, mean within ±4). Measured: median 2.8 min, 100% within 15, mean 0.0 (84 calls).
+  - All calls: inside the ± shown at least 70%. Measured 96%. Further out, previews lean pessimistic (mean +14 min; BACKLOG #64).
+- **Bugs found and fixed** (each a regression seed first):
+  - **Deadlock:** a crane held by the lashers stood where it was, keeping an early claim on the rail it couldn't use, so its neighbour waited on it (Act I · 4, seed 7: 15 min stall). It now gantries to the held bay and stands by there, which is what the forecast already assumed.
+  - **Gang-shift call:** its "give bay N to the neighbour" answer re-picked the bay and crane when applied, so it could do something other than what it showed. It now applies what it offered, and the answer is withdrawn (the call stays open for the shift question) once that bay starts. This also caused the best bot losing on sb-uneven.
+  - **Checker gaps:** restow boxes on the apron weren't counted (container count one short), and a crane held by the lashers wasn't a real reason to stand in the stall check.
+- **Calls a night (bots, measured):**
+  - Act I · 4: 2–4 calls (the late box, the lashing hold, sometimes slow yard or rail held), plus the split.
+  - Act I · 5: 3–7 calls (restow, late box, gang shift, slow yard, rail held), plus the split.
+  - The plan's target is 6–12 decisions a night. With drags, feed-first and tractor changes, a human makes more than the bots, but the calls alone are below it. Not tuned: owner question.

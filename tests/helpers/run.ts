@@ -2,7 +2,7 @@ import { createSim, Sim } from '../../src/sim/sim';
 import { scenarioById, Scenario } from '../../src/sim/scenarios';
 import { checkInvariants } from '../../src/sim/invariants';
 import { Rng } from '../../src/sim/rng';
-import { makeBot } from '../../src/game/bots';
+import { makeBot, type QuayBot } from '../../src/game/bots';
 
 export interface RunResult { sim: Sim; violations: string[]; }
 
@@ -12,7 +12,7 @@ export interface Breaks { rate: number; min: number; max: number }
 /** About 10% of the time one crane is down, a few minutes at a time (like the old test-only hold it replaced). */
 export const BREAKS: Breaks = { rate: 0.0002, min: 1, max: 10 };
 
-export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; breaks?: Breaks; bot?: 'good' | 'fuzz'; onTick?: (sim: Sim) => void } = {}): RunResult {
+export function runChecked(scenario: Scenario | string, seed: number, opts: { hours?: number; untilGone?: boolean; fuzz?: boolean; fuzzRate?: number; breaks?: Breaks; bot?: 'good' | 'fuzz'; quayBot?: QuayBot; untilStintEnd?: boolean; onTick?: (sim: Sim) => void } = {}): RunResult {
   const sc = typeof scenario === 'string' ? scenarioById(scenario) : scenario;
   const sim = createSim(sc, seed);
   const end = (opts.hours ?? 12) * 3600;
@@ -22,8 +22,11 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
   let violations: string[] = [];
   const bot = opts.bot ? makeBot(opts.bot, seed) : null;
   const send = (c: Parameters<typeof sim.dispatch>[0]) => sim.dispatch(c);
+  const qb = opts.quayBot;
+  let checked = 0;
   while (sim.t < end) {
     bot?.step(sim, send);
+    qb?.step(sim, send);
     // Random breakdowns of any crane (they replaced the test-only hold, 2026-12-18).
     const br = opts.breaks ?? BREAKS;
     if (fuzz && fuzz.next() < br.rate) sim.dispatch({ type: 'DEV_BREAK', crane: fuzz.int(0, sim.cranes.length - 1), minutes: fuzz.int(br.min, br.max) });
@@ -52,7 +55,14 @@ export function runChecked(scenario: Scenario | string, seed: number, opts: { ho
     try { sim.step(); } catch (e) { violations = [`exception at t=${sim.t}: ${(e as Error).message}`]; break; }
     opts.onTick?.(sim);
     violations = checkInvariants(sim);
+    // C6: every answer a bot sent was applied (the call shows it), unless the call lapsed or closed first.
+    if (qb) for (; checked < qb.sent.length && qb.sent[checked].t < sim.tick; checked++) {
+      const a = qb.sent[checked], c = sim.cards[a.id];
+      if (c && c.status === 'open') violations.push(`answer ${a.option} to call ${a.id} (${c.kind}) not applied`);
+      else if (c && c.status === 'answered' && c.answer !== a.option) violations.push(`call ${a.id} (${c.kind}) answered ${c.answer}, bot sent ${a.option}`);
+    }
     if (violations.length) break;
+    if (opts.untilStintEnd && sim.stintEnded) break;
     if (opts.untilGone && sim.calls[0]?.status === 'gone') break;
   }
   return { sim, violations };

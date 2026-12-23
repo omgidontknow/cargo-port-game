@@ -3,7 +3,8 @@ import type { Breaks } from './helpers/run';
  * Regression seeds: every run the soak or the deep sweep ever caught failing, kept for good (owner, 2026-12-16:
  * "soaks keep finding issues"). The quick soak and CI replay them all; add one before fixing a new failure.
  */
-export interface Regression { scenario: string; seed: number; hours: number; fuzz: boolean; fuzzRate?: number; breaks?: Breaks; found: string; what: string }
+/** quayBot (C6): the quay controller bot plays the Act (split, calls), run to the end of the stint; tractorMode overrides the scenario's. */
+export interface Regression { scenario: string; seed: number; hours: number; fuzz: boolean; fuzzRate?: number; breaks?: Breaks; quayBot?: 'fuzz' | 'best' | 'leave'; tractorMode?: 'pooled' | 'fixed'; found: string; what: string }
 
 export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-cranes', seed: 4, hours: 7 * 24, fuzz: true, found: '2026-12-16', what: 'T4 blocked 3 h: two cranes waiting on the rail for each other after a bay moved anywhere' },
@@ -23,4 +24,10 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'soak-fixed', seed: 1404, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 110 min for STS3, idle 1 min at 2d 16:30' },
   { scenario: 'soak-cranes', seed: 1411, hours: 7 * 24, fuzz: true, fuzzRate: 4, found: '2026-12-18', what: 'sweep #3: rail: STS1 waiting 102 min for STS2, idle 1 min at 0d 08:30' },
   { scenario: 'soak-fixed', seed: 2, hours: 7 * 24, fuzz: true, breaks: { rate: 0.001, min: 5, max: 40 }, found: '2026-12-18', what: 'CI soak: stall at 6d 16:17: fixed tractors 5/5/1 with 10 tractors, STS3 never got one' },
+  { scenario: 'quay-feeder', seed: 4, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: rail early warning on STS2 held by the lashers (a held crane read as an unexplained rail wait: checker gap)' },
+  { scenario: 'quay-feeder', seed: 1, hours: 12, fuzz: false, quayBot: 'fuzz', tractorMode: 'fixed', found: '2026-12-23', what: 'C6 bot soak: same, fixed tractors' },
+  { scenario: 'quay-night', seed: 1, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: container count one short while a restowed box sat on the apron (checker gap)' },
+  { scenario: 'quay-feeder', seed: 7, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: stall, nothing moved for 901 s (pooled and fixed)' },
+  { scenario: 'sb-uneven', seed: 3, hours: 16, fuzz: false, quayBot: 'leave', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 9 is finished' },
+  { scenario: 'sb-three', seed: 6, hours: 16, fuzz: true, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 3 is finished' },
 ];

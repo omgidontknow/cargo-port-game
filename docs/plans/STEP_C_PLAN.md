@@ -53,6 +53,7 @@ You run the ship side of a night shift: the cranes drive themselves, you shape t
 
 ### C6. Checks and tuning
 - See §4.
+- **Built 2026-12-23:** quay bots (fuzz, best preview, leave it) in the CI soak over every quay scenario, pooled and fixed (`tests/quayfuzz.soak.test.ts`, `tests/quaygate.soak.test.ts`); the §4 call invariants; the best-vs-leave and preview-honesty gates. Found and fixed: a held crane deadlocking the rail, the gang-shift call's "give a bay" answer, two checker gaps (`docs/decisions.md`, 2026-12-23). Calls a night measured (2–4 in Act I · 4, 3–7 in Act I · 5); tuning towards 6–12 decisions waits for the owner.
 
 ## 3. What does NOT change in step C
 - One berth (step D adds the second), no tide, no crossing cranes between ships (step E).

@@ -18,6 +18,12 @@ export class CraneSystem {
     if (rb && this.rngBreaks && cr.active && call?.status === 'working' && cr.downUntil < 0 && cr.breakPending <= 0 && cr.seqIdx < cr.seq.length) {
       if (this.rngBreaks.next() < (rb.perHour * DT) / 3600) { cr.breakPending = this.rngBreaks.int(rb.min, rb.max); this.randomBreakCount++; }
     }
+    // On its way to a held bay but not yet given the move: if the hold has lifted or the bay has gone elsewhere, it plans
+    // afresh (its job's own gantry, or the next bay).
+    if (cr.toHold && cr.program && !cr.railMove) {
+      const n = cr.seqIdx < cr.seq.length ? this.wis[cr.seq[cr.seqIdx]] : null;
+      if (!n || !this.lashHeld(n)) { cr.program = null; cr.toHold = false; }
+    }
     if (!cr.program) {
       cr.target = cr.x; cr.railWait = null;
       if (cr.breakPending > 0) {
@@ -38,12 +44,24 @@ export class CraneSystem {
       this.restowCheck(cr);
       const wi = this.wis[cr.seq[cr.seqIdx]];
       // The lashing hold: nobody works the bay till the gear is replaced. The crane stands by (its gang paid).
-      if (this.lashHeld(wi)) { cr.waitReason = 'held: lashing gear'; this.lashHold!.waited += DT; this.kpi.craneWaitLash += DT; this.noteWait(cr, 'lashing', DT); return; }
-      cr.wi = wi.id;
-      wi.status = 'ACTIVE';
-      cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
-      cr.program = this.craneProgram(call, wi, cr);
-      cr.handled = false;
+      // The crane goes to the bay first and stands by there (as the forecast has it, C6): it holds its place on the rail
+      // as Working there, and makes no claim it can't use (seed 7: held away from the bay with an early request, it
+      // kept its neighbour waiting for a move it would not make). The job itself waits, so tractors and the call see
+      // the bay untouched.
+      if (this.lashHeld(wi)) {
+        const e = this.posExtent(wi), bx = call.x + call.bays[wi.bay].dx;
+        if (cr.x < e.lo - 0.01 || cr.x > e.hi + 0.01) {
+          const acts: Action[] = [];
+          this.gantryActs(cr, acts, cr.x, bx, `gantry to bay ${String(call.bays[wi.bay].bayNo).padStart(2, '0')} (held)`, wi);
+          cr.program = new Program(acts); cr.toHold = true;
+        } else { cr.waitReason = 'held: lashing gear'; this.lashHold!.waited += DT; this.kpi.craneWaitLash += DT; this.noteWait(cr, 'lashing', DT); return; }
+      } else {
+        cr.wi = wi.id;
+        wi.status = 'ACTIVE';
+        cr.wiStart = this.t; cr.wiWait = 0; cr.wiRail = 0;
+        cr.program = this.craneProgram(call, wi, cr);
+        cr.handled = false;
+      }
     }
     const r = cr.program.step(DT);
     if (cr.load !== null && !cr.yielding) cr.handled = true;
@@ -59,6 +77,7 @@ export class CraneSystem {
     if (cr.program.done) {
       cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1; cr.railMove = null;
       if (cr.yielding) cr.yielding = false;
+      else if (cr.toHold) cr.toHold = false; // at the held bay: the job starts once the lashers are done
       else {
         if (cr.wi >= 0) {
           const busy = this.cranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
@@ -169,7 +188,7 @@ export class CraneSystem {
     this.gantryMove(cr, acts, cr.x, m.to, `move aside for ${o?.k === 'aside' ? this.cranes[o.for].name : 'a neighbour'}`);
     cr.program = new Program(acts);
     cr.railMove = m; cr.convoy = m.lead; cr.target = m.to;
-    cr.yielding = true; cr.yieldTo = m.to; cr.wi = -1;
+    cr.yielding = true; cr.yieldTo = m.to; cr.wi = -1; cr.toHold = false;
   }
 
   /**

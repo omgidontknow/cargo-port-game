@@ -109,6 +109,8 @@ export interface Crane {
   breakPending: number;
   /** Gantrying out of another crane's way (no work instruction). */
   yielding: boolean;
+  /** Gantrying to a bay the lashers hold, to stand by there (C6); no job started. */
+  toHold?: boolean;
   /** Waiting on another crane along the rail: who, the stretch needed, since when. */
   railWait: { by: number; lo: number; hi: number; since: number } | null;
   /** Where a crane moving aside is going (rail order, RR6). */

@@ -49,3 +49,64 @@ export function makeBot(kind: 'good' | 'fuzz', seed: number): Bot {
     },
   };
 }
+
+/**
+ * Quay controller bots (step C, C6), for the soak. They send only the commands the lanes and the call cards send.
+ * - fuzz: a random split, random answers after a random wait (some left to lapse), the odd bay moved at random;
+ * - best: the even split, then every call answered at once with the answer whose preview finishes first (ties: the
+ *   one with less labour, then the default); answers with no preview are skipped (FORECAST_SPEC FC3);
+ * - leave: the even split, then every call left to the supervisor's default.
+ * `sent` records each answer (card id, option, tick) so the soak can check that it was applied.
+ */
+export interface QuayBot extends Bot { sent: { id: number; option: string; t: number }[] }
+
+export function makeQuayBot(kind: 'fuzz' | 'best' | 'leave', seed: number): QuayBot {
+  const rng = Rng.create(`qbot${kind}${seed}`);
+  const due = new Map<number, number>();
+  let splitTries = 0;
+  const sent: QuayBot['sent'] = [];
+  return {
+    sent,
+    step(sim, send) {
+      const call = sim.calls[sim.activeCall];
+      if (!call) return;
+      // The split, once the bay list is in (the lanes' planner).
+      if (sim.playerSplit && !sim.splitSent && sim.workFrom >= 0 && (call.status === 'approaching' || call.status === 'alongside')) {
+        if (sim.t < sim.workFrom - 20 * 60 || sim.tick % 20 !== 0) return;
+        let groups = sim.evenGroups();
+        if (kind === 'fuzz' && splitTries < 3) {
+          const pos = [...sim.workByPos().keys()].sort((a, b) => a - b);
+          const cuts = sim.cranes.slice(1).map(() => rng.int(0, pos.length)).sort((a, b) => a - b);
+          groups = sim.cranes.map((_, k) => pos.slice(k === 0 ? 0 : cuts[k - 1], k === cuts.length ? pos.length : cuts[k]));
+        }
+        splitTries++;
+        send({ type: 'PLAN_SPLIT', groups });
+        return;
+      }
+      if (call.status !== 'working') return;
+      for (const c of sim.cards) {
+        if (c.status !== 'open' || kind === 'leave') continue;
+        if (kind === 'best') {
+          const ok = c.options.filter((o) => o.finish !== null);
+          if (!ok.length) continue;
+          const pick = ok.reduce((b, o) => (o.finish! < b.finish! - 30 || (Math.abs(o.finish! - b.finish!) <= 30 && ((o.labour ?? 0) < (b.labour ?? 0) - 0.5 || (Math.abs((o.labour ?? 0) - (b.labour ?? 0)) <= 0.5 && o.id === c.def))) ? o : b));
+          if (sent.some((x) => x.id === c.id)) continue;
+          sent.push({ id: c.id, option: pick.id, t: sim.tick });
+          send({ type: 'ANSWER_CARD', id: c.id, option: pick.id });
+          continue;
+        }
+        // fuzz: think for a while (sometimes past the call's expiry: the default then applies), then any answer.
+        if (!due.has(c.id)) due.set(c.id, sim.t + rng.next() * Math.max(60, (c.expires - c.t) * 1.3));
+        if (sim.t < due.get(c.id)! || sent.some((x) => x.id === c.id)) continue;
+        const o = rng.pick(c.options);
+        sent.push({ id: c.id, option: o.id, t: sim.tick });
+        send({ type: 'ANSWER_CARD', id: c.id, option: o.id });
+      }
+      // fuzz: now and then move a bay that hasn't started, anywhere in a crane's order (as a drag on the lanes).
+      if (kind === 'fuzz' && sim.cranes.length > 1 && rng.next() < 0.0003) {
+        const pos = [...sim.workByPos().keys()];
+        if (pos.length) send({ type: 'MOVE_POS', pos: rng.pick(pos), crane: rng.int(0, sim.cranes.length - 1), at: rng.next() < 0.5 ? rng.int(0, 4) : undefined });
+      }
+    },
+  };
+}
