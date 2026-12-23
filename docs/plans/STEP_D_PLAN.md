@@ -46,7 +46,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - **Built (2026-12-23), part 1, merges with D1:**
   - `src/sim/terminal.ts` holds the terminal descriptions. `buildLayout(opts, terminal)` builds from one, and so do the sim's rail ends, berths and crane park.
   - Coldharbour's description gives exactly the layout played since Phase 0: 13 layout hashes are tested in `tests/terminal.test.ts`, and the 38 golden runs are identical.
-- **Built, part 2 (waits for the screenshot pass):**
+- **Built, part 2 (screenshots approved by the owner, merged 2026-12-23):**
   - `COLDHARBOUR_2B`: the quay, rail and road 200 m longer; berth 2 at x 300 (the gap is sourced, A-054); block B east of block A with four more transfer points. The yard is two blocks, bays numbered on from A.
   - Test scenario 'two-berth': the three-crane feeder at berth 1, berth 2 empty until D2 and D3. It runs in the harness, and 6 runs (3 seeds, with and without fuzz) had no violations.
   - Site plan and schematic draw it: block and berth labels, paving, rails and fence to the new east end.

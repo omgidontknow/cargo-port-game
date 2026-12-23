@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Two-berth Coldharbour (D1, on the branch): terminals are now built from a description. Coldharbour plays exactly as before; a new two-berth layout (berth 2, block B, a longer quay) is in the test run 'Two-berth terminal'.
+- Two-berth Coldharbour (D1): terminals are now built from a description. Coldharbour plays exactly as before; a new two-berth layout (berth 2, block B, a longer quay) is in the test run 'Two-berth terminal'.
 - Behind the scenes (D0): the quay now has berths, each with its own ship and cranes, ready for a second ship alongside in step D. Nothing plays differently.
 - Quay checks (C6): bots now play every quay scenario in the soak (random answers, best preview, leave it to the supervisor). Fixed: a crane held by the lashers now gantries to the bay and waits there, instead of standing where it was and blocking its neighbour; the gang-shift call's "give bay N" answer now does exactly what it showed, and is withdrawn if the bay starts first.
 - Quay debrief (C5): "Where the time went" lists the biggest crane waits by bay and cause, each with the decision before it. "What if you hadn't?" replays the night without one of your decisions (or with the supervisor's even split instead of yours) and shows the real difference in last box, labour and cost.
