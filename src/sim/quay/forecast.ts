@@ -5,7 +5,7 @@
  * Estimates use the terminal's standard times per kind of move plus an allowance for tractors bunching.
  */
 import type { Crane, Sim } from '../sim';
-import { CRANE_GAP, RAIL_CFG, RAIL_MAX, RAIL_MIN } from '../sim';
+import { CRANE_GAP } from '../sim';
 import { railDecide, type RailCrane, type RailMove } from './rail';
 import type { VesselCall, WI } from '../types';
 import { baysAt, boxFeet, posLabel } from '../vessel';
@@ -283,7 +283,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       const stop = neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
       return { x: x[k], next: r && it ? { lo: r.lo, hi: r.hi, x: it.x } : null, stop, move: move[k], T: T[k], started: !!r && same(worked[k], r.lo, r.hi) };
     });
-    const orders = railDecide(view, t, RAIL_CFG);
+    const orders = railDecide(view, t, sim.railCfg);
     const working = sim.cranes.map(() => false);
     sim.cranes.forEach((_, k) => {
       const o = orders[k], nx = view[k].next;
@@ -419,7 +419,7 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
   const n = sim.cranes.length;
   const specs: SplitCrane[] = cranes.map((cr) => {
     const k = cr.id;
-    let reachLo = RAIL_MIN + k * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - k) * CRANE_GAP;
+    let reachLo = sim.railCfg.min + k * CRANE_GAP, reachHi = sim.railCfg.max - (n - 1 - k) * CRANE_GAP;
     // A broken crane can't move out of the way: its neighbours can only reach up to a gap from it.
     for (const o of sim.cranes) {
       // So can a crane due to join later (parked where it is till then, RAIL_RULES TC8).

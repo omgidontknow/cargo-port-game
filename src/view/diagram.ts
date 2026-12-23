@@ -96,8 +96,9 @@ export class Diagram {
   }
   /** Areas moved as one piece (quay, block, pool, gate column); null elsewhere. */
   private area(w: Vec): Vec | null {
-    if (w.x >= 395 && w.y > 248 && w.y <= 300) return INGATE(w);
-    if (w.y <= 248 && w.x >= -10 && w.x <= 460) return QUAY(w);
+    const xE = this.L.terminal.quay.east;
+    if (w.x >= xE - 45 && w.y > 248 && w.y <= 300) return INGATE(w);
+    if (w.y <= 248 && w.x >= -10 && w.x <= xE + 20) return QUAY(w);
     return null;
   }
   /** Diagram box around what lies inside a world rectangle: its roads, and any moved-as-one areas. */

@@ -59,6 +59,8 @@ export interface Scenario {
   vessel?: 'feeder500' | 'feeder700';
   /** The first ship's name, when the brief names her (default: from the name list). */
   shipName?: string;
+  /** The terminal it is played on (step D, D1: a TerminalDesc id in src/sim/terminal.ts); default Coldharbour as played since Phase 0. */
+  terminal?: string;
   /** STS cranes on the rail (default 1). STS1 is the westmost; each crane works its own lane. */
   cranes?: number;
   /** Cranes that join later: seconds after work starts (until then parked east, off the ship). */
@@ -148,6 +150,14 @@ export const SCENARIOS: Scenario[] = [
     tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 315,
+  },
+  {
+    id: 'two-berth', group: 'test', name: 'Test: Two-berth terminal (one ship)',
+    blurb: 'The two-berth Coldharbour (step D): a quay 200 m longer, berth 2 empty for now, and block B east of block A. The three-crane feeder at berth 1, her export boxes in both blocks.',
+    terminal: 'coldharbour-2b',
+    tractors: 12, reachStackers: 2, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 330,
   },
   {
     id: 'crowded-rail', group: 'test', name: 'Test: Crowded rail (three cranes, seven bays)',

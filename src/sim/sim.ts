@@ -3,6 +3,7 @@ import { newLedger, type Ledger } from './ledger';
 import { fnv1a, Rng } from './rng';
 import { makeContainerNumber } from './iso6346';
 import { buildLayout, Layout } from './layout';
+import { COLDHARBOUR, TERMINALS } from './terminal';
 import { Traffic } from './traffic';
 import { Program } from './program';
 import { YardBlock } from './yard';
@@ -15,8 +16,8 @@ import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
 import type { Scenario } from './scenarios';
 import { Radio } from './radio';
-import { canWork, type RailMove, type RailOrder } from './quay/rail';
-import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, RAIL_MAX, distribute, DUE_SOON_COST } from './systems/constants';
+import { canWork, type RailConfig, type RailMove, type RailOrder } from './quay/rail';
+import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, distribute, DUE_SOON_COST } from './systems/constants';
 import { ShipPlanSystem } from './systems/shipPlan';
 import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
@@ -217,7 +218,9 @@ export class Sim {
    * Step D (D0): the berths along the quay, each with at most one ship (its call; -1 none). Every scenario has one
    * today; step D adds a second. A crane belongs to one berth at a time (`Crane.berth`).
    */
-  berths: Berth[] = [{ id: 0, name: 'Berth 1', call: -1, cranes: [], pending: null, berthX: 100 }];
+  berths: Berth[] = [];
+  /** The rail rules' settings for this terminal's rail (RAIL_CFG with its ends). */
+  railCfg: RailConfig;
   /** The ship at your berth (berth 1): the quay seat's ship, the one the Acts, the lanes and the calls are about. */
   get activeCall(): number { return this.berths[0].call; }
   set activeCall(v: number) { this.berths[0].call = v; }
@@ -337,14 +340,19 @@ export class Sim {
     this.rngOps = this.rng.fork('ops');
     if (scenario.randomBreaks) this.rngBreaks = Rng.create(`breaks|${seed}`);
     const nCranes = Math.max(1, scenario.cranes ?? 1);
-    this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes });
+    const terminal = TERMINALS[scenario.terminal ?? COLDHARBOUR.id];
+    if (!terminal) throw new Error(`no terminal ${scenario.terminal}`);
+    this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes }, terminal);
+    this.railCfg = { ...RAIL_CFG, min: this.layout.rail.min, max: this.layout.rail.max };
+    this.berths = this.layout.berths.map((b, id) => ({ id, name: b.name, call: -1, cranes: [], pending: null, berthX: b.x }));
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
     this.tractorMode = scenario.tractorMode ?? 'pooled';
     this.cardsOn = !!scenario.cards;
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
     for (let k = 0; k < nCranes; k++) {
-      const x = k === 0 ? 125 : RAIL_MAX - (nCranes - 1 - k) * 35;
+      const park = terminal.cranePark;
+      const x = k === 0 ? park.first : this.layout.rail.max - (nCranes - 1 - k) * park.spacing;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
         id: k, name: `STS${k + 1}`, berth: 0, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
@@ -731,7 +739,7 @@ export class Sim {
   planReach(c: Crane, pos: number): string | null {
     const call = this.calls[this.activeCall];
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
-    if (!canWork(c.id, this.cranes.length, { lo, hi }, RAIL_CFG)) return `${c.name} can't reach ${posLabel(call, pos)}: the other cranes can't get out of its way before the rail ends`;
+    if (!canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg)) return `${c.name} can't reach ${posLabel(call, pos)}: the other cranes can't get out of its way before the rail ends`;
     for (const j of this.cranes) {
       if (j === c || j.active || j.joinAt < 0) continue;
       if (j.id < c.id ? lo < j.x + (c.id - j.id) * CRANE_GAP : hi > j.x - (j.id - c.id) * CRANE_GAP) return `${c.name} can't reach ${posLabel(call, pos)} while ${j.name} is parked in the way (it joins later)`;
@@ -837,7 +845,7 @@ export class Sim {
       // A crane due to join later stays where it is parked till it joins (RAIL_RULES TC8): a position only reachable
       // past it goes to the nearest crane that can reach it (often the joining crane itself, BACKLOG #36).
       const xs = baysAt(call, posList[i]).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
-      const reaches = (c: Crane) => canWork(c.id, this.cranes.length, { lo, hi }, RAIL_CFG) && this.cranes.every((j) => j === c || j.active || j.joinAt < 0 || (j.id < c.id ? lo >= j.x + (c.id - j.id) * CRANE_GAP : hi <= j.x - (j.id - c.id) * CRANE_GAP));
+      const reaches = (c: Crane) => canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg) && this.cranes.every((j) => j === c || j.active || j.joinAt < 0 || (j.id < c.id ? lo >= j.x + (c.id - j.id) * CRANE_GAP : hi <= j.x - (j.id - c.id) * CRANE_GAP));
       const who = reaches(active[k]) ? active[k] : [...this.cranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
       who.seq.push(...list.map((w) => w.id));
     });

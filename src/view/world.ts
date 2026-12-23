@@ -287,20 +287,22 @@ export class WorldRenderer {
     const F = L.land;
     const yEnd = F ? F.fenceY : L.block.rowY0 + 24;
     const xW = F ? F.fenceX0 : -40;
+    // The terminal's east end (D1: from its description; Coldharbour's quay ends at 440).
+    const xE = L.terminal.quay.east;
 
     // Ground: grass beyond the fence, terminal paving inside it, water off the quay.
     g.fillStyle = P.grass; g.fillRect(-600, -600, 2000, 1400);
-    g.fillStyle = P.concrete; g.fillRect(xW, 0, 520 - xW, yEnd);
+    g.fillStyle = P.concrete; g.fillRect(xW, 0, xE + 80 - xW, yEnd);
     g.fillStyle = P.water; g.fillRect(-600, -600, 2000, 600);
     // Quay edge: capping beam, fenders and bollards.
     g.fillStyle = PLAN.capping; g.fillRect(-600, 0, 2000, 1.4);
-    g.fillStyle = PLAN.fender; for (let x = -20; x < 480; x += 12) g.fillRect(x, -0.7, 2.4, 0.8);
-    g.fillStyle = '#1b1e21'; for (let x = -14; x < 480; x += 15) { g.beginPath(); g.arc(x, 2.4, 0.55, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = PLAN.fender; for (let x = -20; x < xE + 40; x += 12) g.fillRect(x, -0.7, 2.4, 0.8);
+    g.fillStyle = '#1b1e21'; for (let x = -14; x < xE + 40; x += 15) { g.beginPath(); g.arc(x, 2.4, 0.55, 0, Math.PI * 2); g.fill(); }
     // Crane rails (steel pairs).
     g.strokeStyle = '#a7b0b6'; g.lineWidth = 0.18;
-    for (const ry of [L.laneY.railSea, L.laneY.railLand]) { line(g, -10, ry - 0.4, 455, ry - 0.4); line(g, -10, ry + 0.4, 455, ry + 0.4); }
+    for (const ry of [L.laneY.railSea, L.laneY.railLand]) { line(g, -10, ry - 0.4, xE + 15, ry - 0.4); line(g, -10, ry + 0.4, xE + 15, ry + 0.4); }
     // Hatch cover landing area: painted yellow box.
-    g.strokeStyle = PLAN.yellow; g.lineWidth = 0.3; g.setLineDash([1.6, 1]); g.strokeRect(-6, 5.3, 456, 7.4); g.setLineDash([]);
+    g.strokeStyle = PLAN.yellow; g.lineWidth = 0.3; g.setLineDash([1.6, 1]); g.strokeRect(-6, 5.3, xE + 16, 7.4); g.setLineDash([]);
 
     if (F) {
       // Fence with posts, and public roads beyond it.
@@ -312,7 +314,7 @@ export class WorldRenderer {
         for (let i = 0; i <= n; i++) g.fillRect(x0 + ((x1 - x0) * i) / n - 0.25, y0 + ((y1 - y0) * i) / n - 0.25, 0.5, 0.5);
       };
       fence(F.fenceX0, 50, F.fenceX0, F.outY - 6); fence(F.fenceX0, F.outY + 6, F.fenceX0, F.fenceY);
-      fence(F.fenceX0, F.fenceY, F.colX - 16, F.fenceY); fence(F.colX + 16, F.fenceY, 520, F.fenceY);
+      fence(F.fenceX0, F.fenceY, F.colX - 16, F.fenceY); fence(F.colX + 16, F.fenceY, xE + 80, F.fenceY);
     }
     if (this.hl.zone !== null) {
       const z = sim.yard.g.zones[this.hl.zone];
@@ -509,8 +511,9 @@ export class WorldRenderer {
       const x0 = Math.min(...pts.map((p) => p.x)), ym = (Math.min(...pts.map((p) => p.y)) + Math.max(...pts.map((p) => p.y))) / 2;
       const t = `Yard queue ${sim.yardQueue.length}/${q.length}`, font = this.f(2.4, true); g.font = font;
       this.label(g, t, x0 - 2.5 - g.measureText(t).width, ym, font, '#f2b134'); }
-    this.label(g, 'Block A', 192, 129, lf);
+    for (const p of sim.yard.g.parts) this.label(g, `Block ${p.name}`, p.x0 + 2, 129, lf);
     this.label(g, 'Quay · berth 1', 4, 46, lf);
+    for (const b of sim.layout.berths.slice(1)) this.label(g, b.name, b.x, 46, lf);
     if (F) this.drawLandsideLabels(g, sim);
   }
 

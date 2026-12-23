@@ -1,7 +1,7 @@
 import { boxFeet } from './vessel';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
-import { CRANE_GAP, RAIL_MAX, RAIL_MIN, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
+import { CRANE_GAP, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
 import { posRange } from './quay/forecast';
 
 /** Last time every crane was stopped for a real reason, per sim (the stall check's clock). */
@@ -59,7 +59,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // 2. Geometric double-check: no two vehicle bodies closer than their widths.
   if (opt.geometry) {
     const poses = tr.vehicles.map((v) => tr.pose(v, 5));
-    for (const p of poses) if (p.front.x < -60 || p.front.x > 480 || p.front.y < -60 || p.front.y > 360) errs.push('vehicle outside world');
+    for (const p of poses) if (p.front.x < sim.layout.bounds[0] - 40 || p.front.x > sim.layout.bounds[2] + 24 || p.front.y < -60 || p.front.y > 360) errs.push('vehicle outside world');
     for (let i = 0; i < tr.vehicles.length; i++) for (let j = i + 1; j < tr.vehicles.length; j++) {
       const a = tr.vehicles[i], b = tr.vehicles[j];
       const fa = poses[i].front, fb = poses[j].front;
@@ -197,7 +197,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of sim.cranes) {
       const ps = sim.cranePositions(cr, cr.seqIdx).filter((p) => cr.seq.slice(cr.seqIdx).some((id) => sim.wis[id].status !== 'DONE' && sc.bays[sim.wis[id].bay].pos === p));
       if (!ps.length) continue;
-      const reachLo = RAIL_MIN + cr.id * CRANE_GAP, reachHi = RAIL_MAX - (n - 1 - cr.id) * CRANE_GAP;
+      const reachLo = sim.railCfg.min + cr.id * CRANE_GAP, reachHi = sim.railCfg.max - (n - 1 - cr.id) * CRANE_GAP;
       for (const p of ps) { const r = posRange(sc, p); if (r.lo < reachLo - 0.01 || r.hi > reachHi + 0.01) errs.push(`split: ${cr.name} can't reach position ${p}`); }
     }
   }
