@@ -73,6 +73,8 @@ export interface Card {
   answer: string | null;
   tAnswer: number;
   key: string;
+  /** A shift change's "give a bay" answer: the crane it goes to (as offered; -1 none). */
+  moveTo?: number;
 }
 
 /** How often the cards look at the forecast for something to raise (s). */
@@ -112,6 +114,7 @@ export function cardsTick(sim: Sim): void {
   }
   for (const c of sim.cards) {
     if (c.status !== 'open') continue;
+    withdrawMove(sim, c);
     if (stale(sim, c)) { c.status = 'lapsed'; sim.log('ops', `Supervisor: ${c.title} (no longer needed)`); continue; }
     if (sim.t >= c.expires) { apply(sim, c, c.def, false); }
   }
@@ -132,6 +135,19 @@ export function answerCard(sim: Sim, id: number, option: string): string | null 
   if (!c.options.some((o) => o.id === option)) return 'no such answer';
   apply(sim, c, option, true);
   return null;
+}
+
+/**
+ * A shift change's "give a bay to a neighbour" answer, once that bay has started (its own crane got to it first): the
+ * answer is withdrawn and the call stays open for the shift question (C6: it used to sit there, offering a finished bay).
+ */
+function withdrawMove(sim: Sim, c: Card): void {
+  if (c.kind !== 'gangShift' || c.pos < 0) return;
+  const call = sim.calls[sim.activeCall];
+  if (!sim.wis.some((w) => w.call === sim.activeCall && call.bays[w.bay].pos === c.pos && (w.status !== 'PLANNED' || w.tractor !== -1))) return;
+  sim.log('ops', `Supervisor: ${posLabel(call, c.pos)} has started: "${c.options.find((o) => o.id === 'move')?.label}" is off the call`);
+  c.options = c.options.filter((o) => o.id !== 'move');
+  c.pos = -1; c.moveTo = -1;
 }
 
 /** The card no longer applies (the crane is back, the wait has gone, the shift has changed). */
@@ -214,7 +230,8 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
   }
   if (c.kind === 'gangShift') {
     if (option === 'overtime') for (const k of c.cranes) sim.cranes[k].overtimeUntil = c.other + OVERTIME_MAX;
-    if (option === 'move') { const m = moveOff(sim, cr); if (m) sim.movePosition(m.pos, m.to, true); }
+    // The bay and crane it offered (C6: it used to re-pick them here, so the answer could differ from its preview).
+    if (option === 'move' && c.pos >= 0 && (c.moveTo ?? -1) >= 0) sim.movePosition(c.pos, c.moveTo!, true);
   }
 }
 
@@ -318,7 +335,7 @@ function raiseGangShift(sim: Sim, plans: CranePlan[]): void {
   const m = moveOff(sim, first);
   if (m) options.push(opt(sim, { id: 'move', label: `Give ${posLabel(call, m.pos)} to ${sim.cranes[m.to].name}`, detail: `${first.name} may finish before ${hhmm(S)}`, finish: fin(m.plans) }, m.plans));
   raise(sim, {
-    kind: 'gangShift', crane: first.id, cranes: past.map((p) => p.crane), pos: m ? m.pos : -1, other: S, key,
+    kind: 'gangShift', crane: first.id, cranes: past.map((p) => p.crane), pos: m ? m.pos : -1, other: S, key, moveTo: m ? m.to : -1,
     title: `Gangs past ${hhmm(S)}.`,
     text: `Forecast: ${names}. The shift changes at ${hhmm(S)}.`,
     options, def: 'order', weighty: false, expires: S,

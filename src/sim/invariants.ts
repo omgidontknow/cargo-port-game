@@ -143,6 +143,9 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   let stuckAt = stuckSeen.get(sim);
   if (!stuckAt) { stuckAt = new Map(); stuckSeen.set(sim, stuckAt); }
   const orders = sim.railOrders;
+  // Held by the lashers (A-052): standing at its next bay till the gear is replaced, a real reason to stand (the stall
+  // check below). On the rail it is Working there, so the rail checks need no exception for it.
+  const held = (i: number): boolean => { const cr = sim.cranes[i], id = cr.seq[cr.seqIdx]; return !cr.program && id !== undefined && sim.lashHeld(sim.wis[id]); };
   const realWait = (i: number): boolean => {
     const seen = new Set<number>([i]);
     let cur = i;
@@ -189,6 +192,8 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     }
   }
   for (const r of sim.rs) if (r.load) mark(r.load, r.name);
+  // Restow via the quay (A-051): boxes landed on the apron under the crane, until they go back aboard.
+  if (sim.restow) for (const id of sim.restow.apron) { mark(id, 'apron'); if (sim.containers.get(id)?.loc.k !== 'apron') errs.push(`apron loc mismatch ${id}`); }
   if (seen.size !== sim.containers.size) errs.push(`container count: ${sim.containers.size} known, ${seen.size} located`);
   if (sim.kpi.createdBoxes - sim.kpi.departedBoxes !== sim.containers.size) errs.push(`conservation: created ${sim.kpi.createdBoxes} - departed ${sim.kpi.departedBoxes} != ${sim.containers.size}`);
 
@@ -285,7 +290,7 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
   // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || held(c.id) || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
   // A crane with no tractor because every tractor is queued for a crane stopped for a real reason waits for that crane
   // too (sweep #1, seed 1003: a bay given to the third crane while the other two, one broken down, held all twelve; a
   // queued tractor can't back out of a one-way lane). Owner question in the overnight report.
@@ -307,6 +312,20 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   for (const st of net.stands) {
     const cell = net.cells[net.links[st.link].cells[0].cell];
     if (cell.owner !== -1 && st.bookedBy !== cell.owner) errs.push(`stand ${st.name} occupied by ${cell.owner} but booked by ${st.bookedBy}`);
+  }
+  // C6: the supervisor's calls. Every call can be answered (its default among its answers); none stays open past its
+  // expiry (the default applies then); none stays open once the bay it is about is finished; every closed call
+  // carries an answer it offered.
+  const cc = sim.calls[sim.activeCall];
+  for (const c of sim.cards) {
+    if (!c.options.length || !c.options.some((o) => o.id === c.def)) errs.push(`call ${c.id} (${c.kind}): its default is not one of its answers`);
+    if (c.status === 'open') {
+      if (sim.t > c.expires + 2) errs.push(`call ${c.id} (${c.kind}) still open ${Math.round(sim.t - c.expires)} s past its expiry`);
+      if (c.pos >= 0 && cc && cc.status === 'working') {
+        const at = sim.wis.filter((w) => w.call === cc.id && cc.bays[w.bay].pos === c.pos);
+        if (at.length && at.every((w) => w.status === 'DONE')) errs.push(`call ${c.id} (${c.kind}) still open after bay ${c.pos} is finished`);
+      }
+    } else if ((c.status === 'answered' || c.status === 'expired') && !c.options.some((o) => o.id === c.answer)) errs.push(`call ${c.id} (${c.kind}) closed with an answer it never offered`);
   }
   return errs;
 }

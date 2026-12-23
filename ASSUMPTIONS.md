@@ -434,7 +434,7 @@ Built 2026-12-22, for Act I · 4.
 - REAL: the lashing gang unlashes a bay ahead of the crane. Damaged or missing twistlocks and lashing bars have to be replaced before the bay is worked.
 - SIMPLIFIED:
   - the whole bay position is held, deck and hold;
-  - the crane stands by before it moves there (it doesn't gantry over to wait);
+  - the crane gantries to the held bay and stands by there, holding its place on the rail as if working it (C6, 2026-12-23; it used to stand where it was, which the forecast didn't match and which could leave a neighbour waiting on it);
   - tractors aren't sent for the bay until 3 min before the hold actually lifts.
 - INVENTED:
   - 25 min into the work, the lashers find damaged gear at the next bay of the crane forecast to finish last, at least 10 min ahead (`LASH_MIN_AHEAD`), with nothing sent for it yet, and not the late box's bay;

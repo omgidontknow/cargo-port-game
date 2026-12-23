@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Quay checks (C6): bots now play every quay scenario in the soak (random answers, best preview, leave it to the supervisor). Fixed: a crane held by the lashers now gantries to the bay and waits there, instead of standing where it was and blocking its neighbour; the gang-shift call's "give bay N" answer now does exactly what it showed, and is withdrawn if the bay starts first.
 - Quay debrief (C5): "Where the time went" lists the biggest crane waits by bay and cause, each with the decision before it. "What if you hadn't?" replays the night without one of your decisions (or with the supervisor's even split instead of yours) and shows the real difference in last box, labour and cost.
 - Lashing hold in Act I · 4: the lashers find damaged gear on a bay due soon and hold it about 35 min (their guess ±30%). A call lets you wait, work it last, or give it to the other crane, with each answer's finish time. The lanes show a "held: lashing" band, the ship a dashed amber outline, and the debrief a line.
 - Restows in Act I · 5: the lashers find two boxes for a later port on top of a bay, not on the bay list. They come off to the quay and go back on (4 extra moves), shown on the map. A call lets you shift them now, work the bay last, or give it to the neighbouring crane. The debrief lists the restows, billed to the line.

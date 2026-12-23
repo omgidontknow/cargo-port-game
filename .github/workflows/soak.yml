@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        file: [soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8, stepb, stress, regress0, regress1, regress2]
+        file: [soak1, soak2, soak3, soak4, soak5, soak6, soak7, soak8, stepb, stress, quayfuzz, quaygate, regress0, regress1, regress2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -5,6 +5,9 @@
 | File | Lines at review | Kept because |
 |---|---|---|
 | `src/sim/landside.ts` | 594 | One system (trucks, gate, out-gate) with one state machine; splitting would scatter it. Review when the gate grows. |
-| `src/sim/sim.ts` | 639 | Split overnight 2026-12-18: what's left is the core (setup, commands, the step, calls, fingerprint). |
+| `src/sim/sim.ts` | 879 | Split overnight 2026-12-18: what's left is the core (setup, commands, the step, calls, fingerprint). Reviewed 2026-12-23 (C6): grew with step C's state (calls, late box, lashing hold, restow, waits, ledger). Next split: the step C event state and its commands into their own file. |
 | `src/view/world.ts` | 711 | The map renderer; layers drawn in order. Split by layer when it next grows. |
 | `src/view/main.ts` | 763 | Split 2026-12-21 (C3): consoles into `gate.ts` / `yard.ts` / `fmt.ts`; panel tables, safe DOM writes, dev menu and sheets into their own files. What's left is the page wiring (actions, lifecycle, the panel's render). |
+| `src/sim/quay/cards.ts` | 511 | The supervisor's calls: one raise/stale/apply set per kind, read side by side. Split by kind when it next grows. |
+| `src/sim/quay/forecast.ts` | 523 | One stepping forecast loop (rail, yard feed, holds); splitting the loop would hide the order it steps in. |
+| `src/sim/systems/shipPlan.ts` | 579 | The ship's work plan and its events (splits, late box, restow, lashing hold). Split the events out when the next one is added. |
