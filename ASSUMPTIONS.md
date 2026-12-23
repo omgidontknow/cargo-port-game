@@ -450,3 +450,20 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - REAL: berthed ships keep a clearance between them. The Singapore MPA's berthing clearance guideline for container terminals gives 20 m between ships of 100–180 m LOA. Hong Kong (Kwai Chung) gives 15 m at each end up to 200 m LOA. Berth 2's ship starts 30 m after the longest ship at berth 1 ends (a 170 m Feeder 700 from x 100), rounded up from the 20 m.
 - SIMPLIFIED: the yard is one stack of bays across two blocks (A, B), numbered on from block A (positions read B-01-2-3 and so on). Each block is split evenly into reach stacker zones with its own transfer points.
 - INVENTED: the 20 m cross aisle between blocks A and B; the quay, rail and road lengthened by exactly 200 m; the gate's road moving with the quay's east end.
+
+## A-055 Ships on a schedule and the anchorage (step D, D2)
+- REAL: ships wait at anchor when no berth is free (`02_DOMAIN_REFERENCE` §2), and they arrive early or late against their ETA.
+- REAL: the per-ship KPIs follow `02_DOMAIN_REFERENCE` §11. BMPH is the ship's moves ÷ time at berth (all fast to let go). Port stay runs from arrival off the port to departure, with the wait at anchor reported separately. "On time" means let go by the end of the berth window.
+- SIMPLIFIED: berths are given first come, first served. Real berth allocation also weighs windows, lines and contracts.
+- SIMPLIFIED: the last box is due 20 min before she should sail (the lifecycle's lashing and pilot time).
+- INVENTED: the size of the arrival noise. It is normally distributed with a standard deviation set per scenario (20 min in the test run), capped at 3 standard deviations. Unverified until sourced.
+
+## A-056 Ships come in and leave on an outer track
+- REAL: a ship is brought alongside by tugs, pushed sideways onto the berth (`02_DOMAIN_REFERENCE` §2).
+- SIMPLIFIED: she comes up a straight track 40 m seaward of the berth line (centreline), which keeps her clear of any ship alongside. She stops off her berth and is pushed in over the last 30% of the 15 min approach. Leaving, she is pulled off first, then goes west along the track.
+- INVENTED: the 40 m offset and the time split.
+
+## A-057 Cranes are pre-positioned before the ship berths, booms up
+- REAL: cranes are placed before a ship arrives, with booms raised clear of the berth; they are not moved while she is being berthed, and booms come down only once she is secured. Sources: [Port Authority of NSW HMI 001-2023, Port Botany boom-out crane operations](https://www.portauthoritynsw.com.au/sites/default/files/2025-07/HMI%20001-2023%20Port%20Botany%20-%20Boom%20Out%20Crane%20Operations.pdf); [MxSoCal vessel–terminal gantry crane safety letter](https://mxsocal.org/assets/pdf/hsp/app-n-vessel---terminal-gantry-crane-safety-letter.pdf); [Marine Pilots, safe working with harbour cranes](https://www.marine-pilots.com/articles/13503-safe-working-with-harbour-cranes). Idle booms are topped up (raised).
+- SIMPLIFIED: each crane goes straight to its first bay (the split is known when she arrives, from her MOVINS), not to a holding spot mid-ship. A move is started only while she is on the outer track, and only if it ends before the tugs push her in; otherwise it waits until she is all fast. The boom is drawn raised (shortened, seen from above) whenever its berth has no ship secured.
+- INVENTED: none beyond A-056's timings.

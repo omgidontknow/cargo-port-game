@@ -977,3 +977,17 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **A second block joins the same yard** (one `YardBlock` across blocks A and B, bays numbered on), not a second yard. Every yard system already works through `bayX` and zones, so this keeps the change small. Separate yards per berth can come with the build-and-run game if a layout needs them.
 - **Berth spacing uses a real figure:** 20 m between ships of 100–180 m (Singapore MPA). Berth 2 starts 30 m after a Feeder 700 at berth 1.
 - The two-berth layout stays on the branch until the owner approves the screenshots (STEP_D_PLAN §8).
+
+## 2026-12-23: D2, ships on a schedule
+- A scenario may list ships (`schedule`: name, line, berth, ETA, sail-by, cargo). Each one's actual arrival is the ETA moved by seeded noise drawn from its own random stream, so nothing else in the run changes. A ship arriving at a busy berth waits at anchor; the first at anchor takes a berth when it frees (first come, first served, A-055).
+- Per-ship KPIs are computed from the ship's own timestamps (`src/sim/shipKpis.ts`), not kept as running totals, so they can't drift.
+- Every ship's plan (work instructions and split) is now built when she arrives, with work due to start 25 min later. Before, only the Acts did this. It lets the cranes be in place when she berths (A-057). The deadline, late box, lashing hold and split clock all count from that planned start, as the Acts already did.
+- Views stay for D4: the test run shows the schedule's ships berthing and sailing. Ships at anchor are not drawn yet.
+
+## 2026-12-23: owner playtest fixes (Act I · 5)
+- One message per event: when a call card is raised, the lashers' radio report of the same restow or lashing hold is not posted as well.
+- Ships no longer sail through a ship alongside: they use an outer track and are pushed in sideways (A-056). The berth-2 ship gets a proper hull on the schematic.
+- Cranes are pre-positioned with booms up before the ship berths (A-057; owner asked "is that realistic?", then "yes, pre-position the cranes").
+- The live bay chip in the crane lanes never starts left of the now line.
+- Act I · 4's lashing hold is found 15 min into the work, not 25. With the cranes already at their bays they run a few minutes ahead, and at 25 min the only bay left far enough ahead was the crane's last, which made "work it last" disappear. The lashers now also prefer a bay that isn't the crane's last, and the late box never takes the held bay (one call per bay).
+- Tests tuned to exact timings were re-pointed: the rail-held call now comes from the breakdown scenario, seed 2 (crowded-rail no longer has an early rail hold now cranes start in place); the slow-yard 'work it last' check uses three-crane seed 2; the Q5 yard sample uses seed 4; and two staged tests pick a state that fits their purpose.

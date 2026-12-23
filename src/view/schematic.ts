@@ -10,7 +10,7 @@ import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import { APRON_Y } from '../sim/systems/constants';
 import { FLOW_FENCE, type Diagram } from './diagram';
-import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
+import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
 
@@ -247,11 +247,12 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     const rsY = L.laneY.railSea, rlY = L.laneY.railLand;
     g.globalAlpha = 0.92;
     g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, hw * 2, 2); g.fillRect(x - hw, rlY - 1, hw * 2, 2);
-    g.fillStyle = c.colors.crane; g.fillRect(x - 2, -38, 4, 76);
+    const tip = boomUp(sim, cr) ? rsY - 9 : -38; // boom up: ends just past the waterside rail
+    g.fillStyle = c.colors.crane; g.fillRect(x - 2, tip, 4, 38 - tip);
     g.fillStyle = c.colors.craneDark; g.fillRect(x - hw, rsY - 1, 2, rlY - rsY + 2); g.fillRect(x + hw - 2, rsY - 1, 2, rlY - rsY + 2);
     g.globalAlpha = 1;
     const multi = sim.cranes.length > 1;
-    if (multi) { g.fillStyle = CRANE_TINT[cr.id % CRANE_TINT.length]; g.fillRect(x - 2, -38, 4, 2.2); g.fillRect(x - 2, 35.8, 4, 2.2); }
+    if (multi) { g.fillStyle = CRANE_TINT[cr.id % CRANE_TINT.length]; g.fillRect(x - 2, tip, 4, 2.2); g.fillRect(x - 2, 35.8, 4, 2.2); }
     const k = 1 + Math.max(0, hz) / 60, bw = 6.1 * k;
     g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2, 6, 4);
     if (cr.load === 'HATCH') { g.fillStyle = c.colors.hatch; g.fillRect(x - bw * 1.03, ty - 3 * k, bw * 2.06, 6 * k); }

@@ -292,7 +292,7 @@ export const SCENARIOS: Scenario[] = [
     transhipLoop: false, instantLandside: false, backgroundImports: 10,
     landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder500', shipName: 'MV Wren',
     cranes: 2, tractorMode: 'pooled', holdShare: [0.9, 0.2],
-    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lashHold: { after: 25 * 60, minutes: 35 }, lastBoxBy: LASTBOX_FEEDER,
+    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lashHold: { after: 15 * 60, minutes: 35 }, lastBoxBy: LASTBOX_FEEDER,
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 4 * 3600, speed: 10, endsWithShip: true, labourBudget: 16,
       brief: [

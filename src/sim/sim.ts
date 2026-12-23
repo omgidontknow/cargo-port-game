@@ -114,6 +114,8 @@ export interface Crane {
   yielding: boolean;
   /** Gantrying to a bay the lashers hold, to stand by there (C6); no job started. */
   toHold?: boolean;
+  /** Gantrying to its first bay before the ship is in (pre-positioning, booms up), to this x; no job started. */
+  toPre?: number;
   /** Waiting on another crane along the rail: who, the stretch needed, since when. */
   railWait: { by: number; lo: number; hi: number; since: number } | null;
   /** Where a crane moving aside is going (rail order, RR6). */
@@ -681,9 +683,10 @@ export class Sim {
     this.berths[berth].pending = null;
     call.statusSince = arriveAt;
     this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
-    // Act I · 4: the bay list (MOVINS) arrives with her, so the controller can plan the split before she is all fast.
+    // The bay list (MOVINS) arrives with her, so the split is planned before she is all fast (by the controller in an
+    // Act, else by the planner), and the cranes can be waiting at their first bays when she berths.
     // Approach 15 min + lashers 10 min (the lifecycle's times): work can start about 25 min after arrival.
-    if (sc.playerSplit) this.startWork(call, arriveAt + 25 * 60);
+    this.startWork(call, arriveAt + 25 * 60);
   }
 
   /** Share of a bay's boxes stowed in the hold: the scenario's west-to-east ramp, else the usual share. */
@@ -872,11 +875,11 @@ export class Sim {
     // The berth supervisor's split (step B): by expected time, not by count of moves.
     this.refreshPlanTimes();
     if (active.length > 1 && this.supervisor) this.replan();
-    this.lastSplitT = this.t; this.nextSplitCheck = this.t + CHECK_EVERY;
-    if (this.scenario.lateBox) this.lateAt = this.t + this.scenario.lateBox.after;
-    if (this.scenario.lashHold) this.lashAt = this.t + this.scenario.lashHold.after;
+    this.lastSplitT = base; this.nextSplitCheck = base + CHECK_EVERY;
+    if (this.scenario.lateBox) this.lateAt = base + this.scenario.lateBox.after;
+    if (this.scenario.lashHold) this.lashAt = base + this.scenario.lashHold.after;
     const by = this.scenario.lastBoxBy;
-    if (by) call.deadline = Math.ceil((this.t + by * 60) / 300) * 300;
+    if (by) call.deadline = Math.ceil((base + by * 60) / 300) * 300;
     // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).
     if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);

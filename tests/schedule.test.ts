@@ -99,3 +99,42 @@ describe('one message per event (owner bug: duplicate restow alerts)', () => {
     expect(s.radio.calls.filter((c) => c.who === 'Lashing gang' && /Brennmark/.test(c.msg))).toEqual([]);
   });
 });
+
+describe('cranes pre-positioned before she berths (A-057; owner: "yes, pre-position the cranes")', () => {
+  it('each crane is at its first bay before work starts, and none moves while the tugs push her in', () => {
+    for (const id of ['crowded-rail', 'three-crane']) {
+      const s = createSim(scenarioById(id), 1);
+      const c = s.calls[0];
+      const xs = () => s.cranes.map((cr) => cr.x);
+      let pushX: number[] | null = null;
+      while (c.status !== 'working') {
+        s.step();
+        if (c.status === 'approaching' && c.dy > -40 + 1e-9) {
+          pushX ??= xs();
+          expect(xs()).toEqual(pushX); // still during the push
+        }
+      }
+      expect(pushX).not.toBeNull();
+      for (const cr of s.cranes) {
+        if (!cr.active || cr.seqIdx >= cr.seq.length) continue;
+        const w = s.wis[cr.seq[cr.seqIdx]];
+        expect(cr.x).toBeCloseTo(c.berthX + c.bays[w.bay].dx, 6);
+      }
+    }
+  });
+
+  it('with no split yet (an Act), cranes wait where they are; once it is sent they go to their bays', () => {
+    const s = createSim(scenarioById('quay-feeder'), 1);
+    const x0 = s.cranes.map((cr) => cr.x);
+    for (let i = 0; i < 600; i++) s.step();
+    expect(s.cranes.map((cr) => cr.x)).toEqual(x0);
+    const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
+    s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, 2), pos.slice(2)] });
+    while (s.calls[0].status !== 'working') s.step();
+    const c = s.calls[0];
+    for (const cr of s.cranes) {
+      const w = s.wis[cr.seq[cr.seqIdx]];
+      expect(cr.x).toBeCloseTo(c.berthX + c.bays[w.bay].dx, 6);
+    }
+  });
+});

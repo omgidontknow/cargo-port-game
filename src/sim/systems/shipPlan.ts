@@ -423,7 +423,9 @@ export class ShipPlanSystem {
         const untouched = (pos: number) => this.wis.every((w) => w.call !== call.id || call.bays[w.bay].pos !== pos || (w.status === 'PLANNED' && w.tractor === -1));
         // Not the late box's bay: one call per bay.
         const latePos = this.lateBox ? call.bays[this.wis[this.lateBox.wi].bay].pos : -1;
-        const chip = p.chips.find((c) => c.start >= this.t + LASH_MIN_AHEAD && c.pos !== latePos && untouched(c.pos));
+        // Rather not its last bay, so "work it last" is a real choice (pre-positioned cranes run a few minutes ahead).
+        const ok = (c: (typeof p.chips)[number]) => c.start >= this.t + LASH_MIN_AHEAD && c.pos !== latePos && untouched(c.pos);
+        const chip = p.chips.slice(0, -1).find(ok) ?? p.chips.find(ok);
         if (chip) { best = { cr, pos: chip.pos, start: chip.start }; break; }
       }
       if (best) {
@@ -461,6 +463,7 @@ export class ShipPlanSystem {
     for (const cr of order) {
       for (const pos of this.cranePositions(cr, cr.seqIdx)) {
         if (!this.movable(cr, pos)) continue;
+        if (this.lashHold && this.lashHold.found >= 0 && !this.lashHold.lifted && this.lashHold.pos === pos) continue; // one call per bay
         const loads = cr.seq.slice(cr.seqIdx).filter((id) => this.wis[id].kind === 'LOAD' && call.bays[this.wis[id].bay].pos === pos && this.untouched(this.wis[id]));
         if (!loads.length) continue;
         const wi = loads[loads.length - 1];
@@ -560,7 +563,7 @@ export class ShipPlanSystem {
           }
           break;
         }
-        if (since >= 10 * 60) { if (!this.playerSplit) this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
+        if (since >= 10 * 60) { set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
         if (b.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {

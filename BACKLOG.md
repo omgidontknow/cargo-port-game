@@ -70,6 +70,9 @@ Numbered. "backlog: …" adds an item; "do N" builds item N.
 - without the breakdown it is within a few minutes all night (04:32–04:39 against 04:31).
 
 It stays inside its ± throughout, so the honesty gate passes, but it overstates a breakdown's cost by about 20 min for an hour or more. Look at how the forecast handles the re-split after a repair, and the drift re-splits it doesn't expect. Add a breakdown case like this to the honesty gate first. |
+| 66 | KPIs | Is "Waiting at TPs" a good measure? (owner, 2026-12-23.) Today the tile shows the average number of tractors waiting at the transfer points. Owner's alternatives: the number waiting for a TP (queued, not served), or the count waiting beyond an agreed norm (a target time, as service levels are set). Check what real terminals track (unverified: they usually measure the time trucks and tractors wait against a target, not a raw count), then pick and relabel. |
+| 67 | Quay | Restow under way, but nothing shows it (owner, 2026-12-23, Act I · 5): STS2 seemed to be doing a restow (boxes off to the quay and back) with no radio line and no mark in its lane. Show it while it happens: the restow moves in the crane's lane (as chips/marks on that bay), a crane tag such as "restow: 1 of 4", and a radio line when it starts and when the boxes are back on board. Check first that it was the restow and not another move. |
+| 68 | UI | Dev menu is cluttered (owner, 2026-12-23). Its scenario picker and game-speed controls repeat what the top bar already has (the scenario dropdown and ×1 / ×5 / ×30 / ×300). Remove the duplicates and keep only dev-only tools (send trucks, cases, debug views); group what's left. |
 
 ## Closed (most recent first)
 

@@ -10,6 +10,16 @@ export const CRANE_TINT = ['#b9a3e3', '#d8c38a', '#8fc1b9', '#e3a3c8'];
 const GOOD = '#5cc98a', WARN = '#f2b134', BAD = '#ef5b52', INFO = '#6cb6ff', DIM = '#8a959c';
 
 /** Short form for the map tag (a few characters, so neighbouring cranes' tags don't collide). */
+/**
+ * Is the crane's boom raised? REAL: booms are up while a ship comes alongside or leaves, and idle booms are topped
+ * up; they come down once she is secured (A-057). Down over the ship being worked, and over the ship at berth 2.
+ */
+export function boomUp(sim: Sim, c: Crane): boolean {
+  if (sim.berth2?.crane === c.id && sim.t < sim.berth2.done + sim.berth2.delay && !c.active) return false;
+  const call = sim.callOf(c);
+  return !call || !(call.status === 'alongside' || call.status === 'working' || call.status === 'finishing');
+}
+
 export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
   const st = craneStatus(sim, c);
   const t = st.text

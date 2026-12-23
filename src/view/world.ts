@@ -8,7 +8,7 @@ import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { drawSchematic, SCHEM } from './schematic';
 import { Diagram } from './diagram';
-import { CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
+import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
 
 /** Colour-blind-safe status colours (Okabe-Ito). */
 export const COLORS = {
@@ -688,7 +688,9 @@ export class WorldRenderer {
     const multi = sim.cranes.length > 1;
     // Long shadow (the crane is ~50 m tall): boom and portal thrown to the south-east.
     g.fillStyle = 'rgba(0,0,0,0.22)';
-    g.fillRect(x - 2.2 + 7, -38 + 7, 4.4, 88); g.fillRect(x - P + 4, rs - 1 + 4, P * 2, rl - rs + 2);
+    // Boom up (no ship secured): seen from above it ends just past the waterside rail, and throws a longer shadow.
+    const up = boomUp(sim, c), tip = up ? rs - 9 : -38;
+    g.fillRect(x - 2.2 + (up ? 11 : 7), tip + (up ? 11 : 7), 4.4, 50 - tip); g.fillRect(x - P + 4, rs - 1 + 4, P * 2, rl - rs + 2);
     // Portal: sill beams on the rails, four legs, cross girders.
     g.fillStyle = COLORS.craneDark;
     g.fillRect(x - P, rs - 1, P * 2, 2); g.fillRect(x - P, rl - 1, P * 2, 2);
@@ -696,13 +698,14 @@ export class WorldRenderer {
     g.fillStyle = '#4f5b64'; for (const [lx, ly] of [[x - P, rs - 1.5], [x + P - 3, rs - 1.5], [x - P, rl - 1.5], [x + P - 3, rl - 1.5]]) g.fillRect(lx, ly, 3, 3);
     // Boom (over the water) and girder (backreach), lattice edges.
     g.globalAlpha = 0.94;
-    g.fillStyle = COLORS.crane; g.fillRect(x - 2.2, -38, 4.4, 88);
+    g.fillStyle = COLORS.crane; g.fillRect(x - 2.2, tip, 4.4, 50 - tip);
     g.strokeStyle = '#8c98a1'; g.lineWidth = 0.18;
-    g.beginPath(); for (let yy = -38; yy < 50; yy += 3) { g.moveTo(x - 2.2, yy); g.lineTo(x + 2.2, yy + 3); } g.stroke();
+    g.beginPath(); for (let yy = tip; yy < 50; yy += 3) { g.moveTo(x - 2.2, yy); g.lineTo(x + 2.2, yy + 3); } g.stroke();
+    if (up) { g.fillStyle = '#c6ced3'; g.fillRect(x - 2.6, tip - 0.6, 5.2, 1.6); } // the raised boom's tip, nearest the eye
     g.globalAlpha = 1;
     // Machinery house; with several cranes each has its own colour band (never a status colour).
     g.fillStyle = '#9aa6ae'; g.fillRect(x - 3.2, 42, 6.4, 7);
-    if (multi) { g.fillStyle = CRANE_TINT[c.id % CRANE_TINT.length]; g.fillRect(x - 3.2, 42, 6.4, 2.2); g.fillRect(x - 2.2, -38, 4.4, 2.2); }
+    if (multi) { g.fillStyle = CRANE_TINT[c.id % CRANE_TINT.length]; g.fillRect(x - 3.2, 42, 6.4, 2.2); g.fillRect(x - 2.2, tip, 4.4, 2.2); }
     // Trolley + spreader (size hints at hoist height).
     const k = 1 + Math.max(0, hz) / 60;
     g.fillStyle = '#2d3a44'; g.fillRect(x - 3, ty - 2.2, 6, 4.4);

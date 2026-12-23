@@ -166,7 +166,8 @@ describe('yard rules (YARD_RULES.md)', () => {
   })), 300_000);
 
   it('Q5: a box not due soon is not set down on boxes due soon (must fail with the cost off)', () => {
-    const sim = createSim(scenarioById('three-crane'), 3);
+    // Seed 4 (3 until cranes were pre-positioned, A-057, which moved the samples): few states bury a box at all.
+    const sim = createSim(scenarioById('three-crane'), 4);
     let buried = 0, buriedOff = 0, samples = 0, sameWhenSoon = 0, soonSamples = 0;
     while (sim.t < 5 * 3600) {
       for (let i = 0; i < 600 * 5; i++) sim.step(); // every 10 min
