@@ -947,3 +947,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - The two-ship Act is Act I · 6 "Two feeders".
 - Real figures for the gap between berthed ships and the boom-up rule where a source can be found; anything unsourced is marked INVENTED in `ASSUMPTIONS.md`.
 - Every step D question is now answered. Building waits for the owner's go.
+
+## 2026-12-23: build-and-run plan proposed; step D started
+- Owner: "Can we kick off the build and run phase too?" Agreed as a plan first (`docs/plans/BUILD_AND_RUN_PLAN.md`), with step D building alongside it. The plan's first slice needs step D's D0–D3: several ships, the layout from data, a schedule, a supervisor per berth.
+- The plan's pieces are named R0–R7, to keep them apart from step B's B1–B7.
+- **Gate flagged:** `05_BUILD_PLAN.md` has the Control Room proven fun before building and business are added; the plan asks the owner (§9 Q6).
