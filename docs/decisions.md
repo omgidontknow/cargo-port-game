@@ -995,3 +995,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 ## 2026-12-23: quick fixes on their own branch (owner)
 - Playtest fixes go on a short branch from main and merge on their own; big work stays on the session branch. Why: a merge carries the whole branch, so a quick fix otherwise waits for unfinished work to go green.
 - After a quick fix reaches main, main is merged back into the session branch with a normal merge (not `-X ours`), so the session branch's later file checkout onto main can't overwrite the fix.
+
+## 2026-12-23: the soak's "best" quay bot plays more like a sensible player
+- The CI calls gate (quaygate) failed after pre-positioning: the ship now finishes earlier, and the best bot short-shipped the late export box (−10 points) even when waiting still made the berth window; in Act I · 5 it chased a 4-min preview gain inside a ±55 min spread and lost 36–50 min on seed 6 to noise.
+- Fix, in the bot only (no game change): an answer with a hidden cost (short-shipping's claim) only when no other answer finishes inside the window; finishes within 5 min count as a tie (less labour, then the default wins). Gate after: Act I · 4 mean −3.0 min, no seed later, score no lower 16/16; Act I · 5 mean −1.8, none later, 16/16.
+- Main passed before only narrowly: there too the bot short-shipped every Act I · 4 night and won on score only because "leave" lost more points for missed calls.
