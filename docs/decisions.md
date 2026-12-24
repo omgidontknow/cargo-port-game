@@ -1013,3 +1013,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Choice:** only the end crane facing the other berth can go, because cranes can't pass on the rail. Its untouched bays go to the nearest mate that can take them, and then that berth's supervisor re-splits. It keeps the bay it has started and leaves once that bay is done.
 - **Why:** this is the real constraint, and the decision stays the player's (or the scenario's). Moving cranes on their own judgement is step E.
 - **Harness:** on two-berth terminals the test tranship loop chains per berth (a ship's discharge is the next ship's load at the same berth). Otherwise the two berths' ships wait on each other's boxes.
+
+## 2026-12-24: the berth schedule is a strip in the side panel, the anchorage a chip on the map (D4)
+- **Choice:** the schedule is a time strip at the top of the panel, one row per berth (§7 Q3: not a table), rather than drawn along the quay on the map. A strip along the quay would fight the cranes, ships and labels for space, and it can't show time on the phone. The anchorage is an HTML chip on the map, so its text is selectable and it works in both map views. Ships at anchor are off the map to the east, where they come in from.
+- **Honesty:** the chip and the strip give an expected ship's published ETA, never the hidden real arrival (the noisy one the sim draws).
+- **Lanes:** you see only your berth's cranes. The next berth's end crane appears as a one-line "Call STSn over", and the other berth's lanes follow read-only. A test run stays read-only all through, and the hand-over is played in the new sandbox.

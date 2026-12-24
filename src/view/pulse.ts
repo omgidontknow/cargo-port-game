@@ -64,7 +64,7 @@ function rateAt(hs: HealthSample[], i: number, win = 15): number {
 function craneLines(sim: Sim): string[] {
   if (sim.cranes.length < 2 || sim.calls[sim.activeCall]?.status !== 'working') return [];
   const long = sim.longCrane();
-  return sim.cranes.map((c) => {
+  return sim.quayCranes.map((c) => {
     const n = c.seq.filter((id) => sim.wis[id].order >= 0).length;
     const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0;
     const st = craneStatus(sim, c), tag = craneTag(sim, c); // short form in the bar (#56); the full one on hover
@@ -81,7 +81,7 @@ function tiles(sim: Sim): Tile[] {
   const k = sim.kpi;
   const call = sim.calls[sim.activeCall];
   if (sim.scenario.calls > 0 && call) {
-    const total = sim.cranes.reduce((n, c) => n + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
+    const total = sim.quayCranes.reduce((n, c) => n + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
     const off = all.length - hs.length;
     const rates = hs.map((_, i) => rateAt(all, off + i));
     const working = call.status === 'working' || call.status === 'finishing';

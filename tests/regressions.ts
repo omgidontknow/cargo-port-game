@@ -29,6 +29,7 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'quay-night', seed: 1, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: container count one short while a restowed box sat on the apron (checker gap)' },
   { scenario: 'quay-feeder', seed: 7, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: stall, nothing moved for 901 s (pooled and fixed)' },
   { scenario: 'sb-uneven', seed: 3, hours: 16, fuzz: false, quayBot: 'leave', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 9 is finished' },
-  { scenario: 'sb-three', seed: 6, hours: 16, fuzz: true, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 3 is finished' },  { scenario: 'soak-berths', seed: 21, hours: 48, fuzz: true, fuzzRate: 4, found: '2026-12-24', what: 'D3 quick soak: exception at 1d 04:06, a ship at a berth with no cranes left after hand-overs' },
+  { scenario: 'sb-three', seed: 6, hours: 16, fuzz: true, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 3 is finished' },
+  { scenario: 'soak-berths', seed: 21, hours: 48, fuzz: true, fuzzRate: 4, found: '2026-12-24', what: 'D3 quick soak: exception at 1d 04:06, a ship at a berth with no cranes left after hand-overs' },
   { scenario: 'soak-berths', seed: 27, hours: 48, fuzz: true, fuzzRate: 4, found: '2026-12-24', what: 'D3 fuzz: stall, nothing moved for 901 s at 1d 16:40 (checker gap: berth 2 waiting for her ship to be unlashed)' },
 ];

@@ -29,10 +29,21 @@ export function craneTag(sim: Sim, c: Crane): { text: string; color: string } {
   return { text: t, color: st.color };
 }
 
-/** What a crane is doing, in a few words, with a status colour. */
+/** What a crane is doing, in a few words, with a status colour (and where it goes next, when handed over: D4). */
 export function craneStatus(sim: Sim, c: Crane): { text: string; color: string } {
+  const s = statusNow(sim, c);
+  const to = c.handTo !== undefined && c.handTo >= 0 ? sim.berths[c.handTo] : null;
+  return to && !s.text.startsWith('to ') ? { text: `${s.text}, then ${to.name.toLowerCase()}`, color: s.color } : s;
+}
+
+function statusNow(sim: Sim, c: Crane): { text: string; color: string } {
   if (c.downUntil >= 0) return { text: 'broken down', color: BAD };
-  const call = sim.calls[sim.activeCall];
+  // Its own berth's ship (D3: each berth works its own).
+  const call = sim.calls[sim.berths[c.berth]?.call ?? sim.activeCall];
+  // Changing berth (D3): handed over, finishing its bay; or travelling, boom up.
+  const other = c.handTo !== undefined && c.handTo >= 0 ? sim.berths[c.handTo] : null;
+  if (other && c.seqIdx >= c.seq.length && (!c.program || c.yielding)) return { text: `to ${other.name.toLowerCase()}`, color: INFO };
+  if (c.transit && !c.railWait) return { text: `boom up, to ${sim.berths[c.berth].name.toLowerCase()}`, color: INFO };
   if (c.yielding) return { text: c.railWait ? `waiting: ${sim.cranes[c.railWait.by].name}` : 'moving aside', color: c.railWait ? WARN : INFO };
   if (!c.active && sim.maint?.crane === c.id && sim.maint.pulled < 0 && sim.t < sim.maint.truth) return { text: 'maintenance', color: INFO };
   if (!c.active) return { text: c.joinAt >= 0 ? 'joins later' : 'parked', color: DIM };
@@ -54,9 +65,14 @@ export function craneStatus(sim: Sim, c: Crane): { text: string; color: string }
   return { text: `working${where}`, color: GOOD };
 }
 
+/** Every berth's ship that is in (approaching, alongside, worked or leaving): D4 draws them all. */
+export function shipsNow(sim: Sim): Sim['calls'][number][] {
+  return sim.berths.map((b) => sim.calls[b.call]).filter((c): c is Sim['calls'][number] => !!c && c.status !== 'gone');
+}
+
 /** A crane's bay positions still to do, as labels ("01·03 06 …"). */
 export function craneQueue(sim: Sim, c: Crane): string {
-  const call = sim.calls[sim.activeCall];
+  const call = sim.calls[sim.berths[c.berth]?.call ?? sim.activeCall];
   if (!call) return '';
   return sim.cranePositions(c, c.seqIdx).map((p) => posLabel(call, p)).join(' ');
 }

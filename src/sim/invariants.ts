@@ -43,6 +43,8 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
   }
   for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+  // Every KPI is a number (D4: a counter array sized for four yard zones read NaN on the eight-zone yard).
+  for (const [k, v] of Object.entries(sim.kpi)) if (Array.isArray(v) ? v.some((x) => !Number.isFinite(x)) : typeof v === 'number' && Number.isNaN(v)) errs.push(`kpi ${k} is not a number`);
   // D3: a crane works only its berth's ship (its work in hand, and the jobs still in its queue); a tractor only for
   // its own berth's cranes; a ship's cranes are her berth's.
   for (const cr of sim.cranes) {

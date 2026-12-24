@@ -404,6 +404,8 @@ export class Sim {
     this.berths = this.layout.berths.map((b, id) => ({ id, name: b.name, call: -1, cranes: [], pending: null, berthX: b.x, sup: newBerthSup() }));
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
+    // One waiting-time counter per yard zone (the two-berth yard has eight; D4 fix: it was fixed at four).
+    if (this.yard.g.zones.length > this.kpi.tpWait.length) this.kpi.tpWait = this.yard.g.zones.map(() => 0);
     for (const b of this.berths) b.sup.tractorMode = scenario.tractorMode ?? 'pooled';
     this.cardsOn = !!scenario.cards;
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.

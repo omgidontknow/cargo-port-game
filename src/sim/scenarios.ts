@@ -378,6 +378,7 @@ SCENARIOS.push(
   sandbox('three-crane', 'sb-three', 'Sandbox: Three-crane feeder', 'Free play. A 170 m feeder: STS1 and STS2 from the start, STS3 due two hours in (or call it sooner). Move bays, feed a crane first, switch tractors pooled or fixed, call and release cranes. No score.'),
   sandbox('breakdown', 'sb-breakdown', 'Sandbox: Breakdown, fixed tractors', 'Free play. Three cranes on the Feeder 700, tractors fixed to cranes (− / + on each lane); STS2 breaks down 30 min after work starts (about 01:00, after the move it is on), for an hour. No score.'),
   sandbox('uneven-ship', 'sb-uneven', 'Sandbox: Uneven ship, two cranes', 'Free play. The west end is all hold work, the east end all deck boxes: the even split is not even in time. Re-split it yourself. No score.'),
+  sandbox('two-ships', 'sb-two', 'Sandbox: Two berths, two ships', 'Free play (step D). Two feeders at once on the two-berth Coldharbour: you run berth 1, berth 2\'s supervisor runs hers, and more ships are on the berth schedule. Call STS4 over from berth 2 when you need it (her ship slows down), or send STS3 there once it runs out of bays. No score.'),
 );
 
 /** The menu's groups, in order (owner, 2026-12-21). */

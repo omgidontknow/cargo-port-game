@@ -15,6 +15,8 @@ import { costTotal } from '../sim/ledger';
 export interface LaneUi {
   /** Watch view: read only (no drag, no taps, no hand back). */
   watch?: boolean;
+  /** D4: another berth's lanes (read only): its heading in place of "Crane lanes". */
+  title?: string;
   /** Unfolded (desktop default) or one summary line (phone default). */
   open: boolean;
   /** Selected bay position (tap-then-tap; also outlined on the map). */
@@ -24,10 +26,12 @@ export interface LaneUi {
 }
 
 /** The forecast for this tick (the lanes and the Ship tile share it). */
-let memo: { sim: Sim; tick: number; plans: CranePlan[] } | null = null;
+/** (Per berth: the current berth's ship, D4.) */
+const memo = new Map<number, { sim: Sim; tick: number; plans: CranePlan[] }>();
 export function plansNow(sim: Sim): CranePlan[] {
-  if (!memo || memo.sim !== sim || memo.tick !== sim.tick) memo = { sim, tick: sim.tick, plans: forecastPlans(sim) };
-  return memo.plans;
+  let m = memo.get(sim.cur);
+  if (!m || m.sim !== sim || m.tick !== sim.tick) memo.set(sim.cur, m = { sim, tick: sim.tick, plans: forecastPlans(sim) });
+  return m.plans;
 }
 
 /** Shown when several cranes work a ship (not in the clerk / yard stints; the quay controller's stint is all lanes). */
@@ -38,12 +42,12 @@ export function lanesWanted(sim: Sim): boolean {
 
 /** Other cranes a bay position may go to now (in place, west to east). */
 export function targets(sim: Sim, pos: number): number[] {
-  return sim.cranes.filter((c) => sim.canMovePos(pos, c.id) === null).map((c) => c.id);
+  return sim.quayCranes.filter((c) => sim.canMovePos(pos, c.id) === null).map((c) => c.id);
 }
 
 /** Can this bay be dragged at all: to another crane, or along its own crane's lane (reorder)? */
 export function draggable(sim: Sim, pos: number): boolean {
-  const own = sim.cranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos));
+  const own = sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos));
   return !!own && (targets(sim, pos).length > 0 || sim.canMovePos(pos, own.id, 0) === null);
 }
 
@@ -159,7 +163,9 @@ function craneControls(sim: Sim, cr: Crane, p: CranePlan): string {
   const busy = cr.seqIdx < cr.seq.length || (!!cr.program && !cr.yielding);
   if (!busy && !p.chips.length) {
     const idle = Math.round(cr.stats.gangIdle / 60);
-    return `<span class="lct"><span class="gi" title="Its gang is paid while it waits with no bays">${idle ? `gang idle ${idle} min` : 'no bays'}</span><button class="small" data-action="quay.releaseCrane:${cr.id}" title="Stand ${cr.name}'s gang down: it parks and costs nothing more. You can call it back (a new call).">Release</button></span>`;
+    const to = sendTo(sim, cr);
+    const send = to ? `<button class="small" data-action="quay.sendCrane:${cr.id}>${to.id}" title="Hand ${cr.name} over to ${to.name.toLowerCase()}${sim.calls[to.call] && sim.calls[to.call].status !== 'gone' ? ` and the ${sim.calls[to.call].name}` : ''}: it booms up, travels along the rail and its gang goes with it. Only the end crane next to that berth can go (cranes can't pass each other).">To ${to.name.toLowerCase()}</button>` : '';
+    return `<span class="lct"><span class="gi" title="Its gang is paid while it waits with no bays">${idle ? `gang idle ${idle} min` : 'no bays'}</span>${send}<button class="small" data-action="quay.releaseCrane:${cr.id}" title="Stand ${cr.name}'s gang down: it parks and costs nothing more. You can call it back (a new call).">Release</button></span>`;
   }
   if (sim.tractorMode === 'pooled') {
     const on = sim.favour === cr.id;
@@ -168,6 +174,24 @@ function craneControls(sim: Sim, cr: Crane, p: CranePlan): string {
   const want = sim.fixedWant();
   const n = want ? want[cr.id] : sim.tractors.filter((t) => t.fixedTo === cr.id).length;
   return `<span class="lct tn" title="Fixed tractors: ${cr.name}'s own tractors. + takes one from the crane with most; − gives one to the long crane. Once a crane finishes, the long crane gets its need first and the rest are shared by need.">${'tractors'} <button class="small" data-action="quay.tractors:minus:${cr.id}" aria-label="One tractor fewer for ${cr.name}">−</button><b>${n}</b><button class="small" data-action="quay.tractors:plus:${cr.id}" aria-label="One more tractor for ${cr.name}">+</button></span>`;
+}
+
+/** D4: the next berth this crane could be handed over to (it's the end crane facing it, and not its berth's last). */
+function sendTo(sim: Sim, cr: Crane): Sim['berths'][number] | null {
+  const own = sim.berths[cr.berth];
+  if (!own || own.cranes.length < 2 || (cr.handTo !== undefined && cr.handTo >= 0)) return null;
+  if (own.cranes[own.cranes.length - 1] === cr && sim.berths[cr.berth + 1]) return sim.berths[cr.berth + 1];
+  if (own.cranes[0] === cr && cr.berth > 0) return sim.berths[cr.berth - 1];
+  return null;
+}
+
+/** D4: the neighbouring berths' end cranes facing this berth, which Call would hand over (not their berth's last). */
+function callable(sim: Sim): Crane[] {
+  const b = sim.cur, out: Crane[] = [];
+  const w = sim.berths[b - 1], e = sim.berths[b + 1];
+  if (w && w.cranes.length > 1) out.push(w.cranes[w.cranes.length - 1]);
+  if (e && e.cranes.length > 1) out.push(e.cranes[0]);
+  return out.filter((c) => !(c.handTo !== undefined && c.handTo >= 0));
 }
 
 /** Each ship's time-line span, s (see lanesHtml). */
@@ -187,7 +211,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     : `<span class="who" title="The berth supervisor splits the ship between the cranes and re-splits when a crane breaks down, comes back or joins">Supervisor's split</span>`;
   const lv = slackLevel(last, call.deadline);
   const tm = ro || call.status !== 'working' || sim.cranes.length < 2 ? '' : `<button class="small tmode" data-action="quay.tractorMode:${sim.tractorMode === 'pooled' ? 'fixed' : 'pooled'}" title="${sim.tractorMode === 'pooled' ? 'Pooled: any tractor serves any crane (the long crane, or the one you feed first, gets a bigger share). Tap for fixed tractors per crane.' : 'Fixed: each crane has its own tractors (− / + on its lane). Tap for pooled tractors.'}">${term('Pooled', `tractors ${sim.tractorMode}`)}</button>`;
-  let h = `<h3 class="lnh">${term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${tm}${fold}</h3>`;
+  let h = `<h3 class="lnh">${ui.title ?? term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${tm}${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
   h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="lab" title="Gang-hours paid so far for this ship: every gang ordered (a whole 8 h shift each) plus overtime at ×1.5. Costs so far: £${Math.round(costTotal(sim.ledger)).toLocaleString('en-GB')} (placeholder rates).">${term('GangHour', 'labour')} ${Math.round(labourPaid(sim.kpi))} gang-h</span><span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
   if (!ui.open && !ui.watch) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
@@ -219,7 +243,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   h += '</div>';
 
   const selT = ui.sel !== null ? targets(sim, ui.sel) : [];
-  for (const cr of sim.cranes) {
+  for (const cr of sim.quayCranes) {
     const p = shown[cr.id];
     if (!cr.active && cr.joinAt < 0 && !p.chips.length) {
       // Parked (not on this ship, or released): one line, with Call (step C, C1).
@@ -307,14 +331,19 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     if (Number.isFinite(pvLast)) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
     h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
   }
+  // A neighbouring berth's end crane, to call over (D3 hand-over): it finishes its bay there first.
+  if (!ro && call.status === 'working') for (const cr of callable(sim)) {
+    const theirs = sim.calls[sim.berths[cr.berth].call];
+    h += `<div class="lane parked other" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">at ${sim.berths[cr.berth].name.toLowerCase()}${theirs && theirs.status === 'working' ? `, on the ${theirs.name}` : ''}</span><span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Ask for ${cr.name} from ${sim.berths[cr.berth].name.toLowerCase()}: it finishes the bay in hand there, its other bays go to its mates (that ship slows down), then it booms up and comes to you with its gang.">Call ${cr.name} over</button></span></div></div>`;
+  }
 
   // Selected bay: where it can go, with the what-if for each (tap-then-tap; also works with a keyboard).
   if (ui.sel !== null) {
-    const owner = sim.cranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(ui.sel!));
+    const owner = sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(ui.sel!));
     const lab = posLabel(call, ui.sel);
     if (!owner) h += `<div class="lsel">Bay ${lab} is done.</div>`;
     else if (!selT.length && sim.canMovePos(ui.sel, owner.id, 0) !== null) {
-      const why = sim.cranes.filter((k) => k !== owner).map((k) => sim.canMovePos(ui.sel!, k.id)).filter(Boolean)[0] ?? sim.canMovePos(ui.sel, owner.id, 0) ?? 'no other crane';
+      const why = sim.quayCranes.filter((k) => k !== owner).map((k) => sim.canMovePos(ui.sel!, k.id)).filter(Boolean)[0] ?? sim.canMovePos(ui.sel, owner.id, 0) ?? 'no other crane';
       h += `<div class="lsel">Bay ${lab} (${owner.name}) stays: ${why}.</div>`;
     } else {
       // Next in its own crane's order (the first bay it hasn't started), then each other crane.
