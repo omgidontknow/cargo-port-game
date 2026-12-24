@@ -1003,3 +1003,13 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 ## 2026-12-23: playtest fixes on their own branch (BACKLOG #67, #69)
 - Restows show while they happen (#67): the crane's tag reads "restow n/m", the bay's chip in the lanes gets an amber stripe and its tooltip counts the restow moves, and the radio says when the boxes are all on the quay and when they are back on board. No extra map label (owner).
 - STS3 in Act I · 5 (#69): planned maintenance overrunning replaces "finishing the MV Kestrel Bay at berth 2" (owner's pick: it keeps the decision). Calling it off early now risks a later breakdown instead of costing a service penalty for another ship (A-058). The berth-2 ship drawing is gone; a real berth-2 ship comes with step D.
+
+## 2026-12-24: two berths run on one set of code, through a "current berth" pointer (D3)
+- **Choice:** the supervisor, split, forecast, calls, dispatch and fleet code read and write "the current berth" (`sim.cur`, set with `inBerth`), and each per-berth loop runs once for each berth. The alternative, passing a berth to every function, would have touched about 80 call sites for the same result.
+- **Rule:** rail physics, crane-id arrays and the invariants stay global. Berth 1 is the player's (calls, player split); other berths are NPC (re-splits on, default answers).
+- **Check:** single-berth runs are identical before and after (42 golden fingerprints).
+
+## 2026-12-24: a crane changes berth only by hand-over, the end crane only (D3)
+- **Choice:** only the end crane facing the other berth can go, because cranes can't pass on the rail. Its untouched bays go to the nearest mate that can take them, and then that berth's supervisor re-splits. It keeps the bay it has started and leaves once that bay is done.
+- **Why:** this is the real constraint, and the decision stays the player's (or the scenario's). Moving cranes on their own judgement is step E.
+- **Harness:** on two-berth terminals the test tranship loop chains per berth (a ship's discharge is the next ship's load at the same berth). Otherwise the two berths' ships wait on each other's boxes.

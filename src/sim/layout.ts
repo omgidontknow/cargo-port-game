@@ -185,12 +185,13 @@ export function buildLayout(opts: LayoutOptions, T: TerminalDesc = COLDHARBOUR):
 
   // Pool / holding area: stands on both sides of the road (always >= tractor count).
   // Up to 8 tractors: two stations of four; more (multi-crane scenarios): a third row each side.
-  const perStation = opts.tractors > 8 ? 6 : 4;
+  // Two berths' fleets (D3, over 12 tractors): a fourth row each side.
+  const perStation = opts.tractors > 12 ? 8 : opts.tractors > 8 ? 6 : 4;
   const poolStations = Math.max(2, Math.ceil(opts.tractors / perStation));
   const poolBoxes: { div: number; mer: number }[] = [];
   let pcx = opts.landside ? T.poolX.landside : T.poolX.quayOnly;
   for (let i = 0; i < poolStations; i++) {
-    poolBoxes.push(station(pcx, perStation === 6 ? [-7, 7, -14, 14, -21, 21] : [-7, 7, -14, 14], 'pool', 20));
+    poolBoxes.push(station(pcx, perStation === 8 ? [-7, 7, -14, 14, -21, 21, -28, 28] : perStation === 6 ? [-7, 7, -14, 14, -21, 21] : [-7, 7, -14, 14], 'pool', 20));
     pcx -= 64;
   }
   if (x < 25) throw new Error('pool does not fit');

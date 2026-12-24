@@ -67,7 +67,9 @@ export type Command =
   /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
   | { type: 'CALL_CRANE'; crane: number }
   /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
-  | { type: 'RELEASE_CRANE'; crane: number }
+  | { type: 'RELEASE_CRANE'; crane: number; to?: number }
+  /** Dev/testing (D3): hand a crane over to another berth (the scenarios' hand-overs use the same rule). */
+  | { type: 'DEV_HAND_CRANE'; crane: number; to: number }
   /** Player (step C, C2): answer a supervisor's call (a card) with one of its options. */
   | { type: 'ANSWER_CARD'; id: number; option: string }
   /** Dev/testing: supervisor's calls (cards) on or off. */
@@ -78,8 +80,12 @@ export { TRUCK_ID0 };
 
 export interface Crane {
   id: number; name: string;
-  /** The berth it works (D0; one berth today). */
+  /** The berth it works (D0); it changes at a hand-over (D3). */
   berth: number;
+  /** D3: handed over to this berth, leaving once its bay in hand is done (-1: staying). */
+  handTo?: number;
+  /** D3: on its way from another berth, boom up, till it starts its first job here. */
+  transit?: boolean;
   x: number; trolleyY: number; hoistZ: number;
   load: string | null; // container id, 'HATCH' or null
   hatchBay: number;
@@ -200,7 +206,15 @@ export interface StintSnap { t: number; kpi: Kpi; rsStats: RS['stats'][]; rsIdle
 
 export interface PendingCall { id: number; arriveAt: number }
 /** A berth (D0): its ship (an index into calls; -1 none), the cranes working it (west to east), its next arrival. */
-export interface Berth { id: number; name: string; call: number; cranes: Crane[]; pending: PendingCall | null; berthX: number }
+/** A berth's supervisor and plan state (D3: one per berth; the Sim's fields of the same names read the current berth's). */
+export interface BerthSup {
+  favour: number; splitDue: { why: SplitWhy; crane: number; viaCard?: boolean }[]; lateAt: number; lashAt: number; lastSplitT: number;
+  nextSplitCheck: number; splitOverride: boolean; splitSent: boolean; workFrom: number; planNagAt: number; tractorMode: 'pooled' | 'fixed';
+  splits: { t: number; why: SplitWhy; what: string }[]; fixedPlan: number[] | null;
+}
+export const newBerthSup = (): BerthSup => ({ favour: -1, splitDue: [], lateAt: -1, lashAt: -1, lastSplitT: -Infinity, nextSplitCheck: 0, splitOverride: false,
+  splitSent: false, workFrom: -1, planNagAt: -1, tractorMode: 'pooled', splits: [], fixedPlan: null });
+export interface Berth { id: number; name: string; call: number; cranes: Crane[]; pending: PendingCall | null; berthX: number; sup: BerthSup }
 
 /** Sim's systems (src/sim/systems): their methods are Sim's own, written in separate files. */
 export interface Sim extends ShipPlanSystem, CraneSystem, TractorSystem, TransferSystem, ReachStackerSystem {}
@@ -224,11 +238,18 @@ export class Sim {
   /** The rail rules' settings for this terminal's rail (RAIL_CFG with its ends). */
   railCfg: RailConfig;
   /** The ship at your berth (berth 1): the quay seat's ship, the one the Acts, the lanes and the calls are about. */
-  get activeCall(): number { return this.berths[0].call; }
-  set activeCall(v: number) { this.berths[0].call = v; }
+  /**
+   * D3: the berth the sim is working on right now. The supervisor, the forecast and the calls run once per berth with
+   * this set (see inBerth); everywhere else, and for the views, it is 0: the player's berth.
+   */
+  cur = 0;
+  /** Run fn with `cur` set to berth b, and put it back after. */
+  inBerth<T>(b: number, fn: () => T): T { const was = this.cur; this.cur = b; try { return fn(); } finally { this.cur = was; } }
+  get activeCall(): number { return this.berths[this.cur].call; }
+  set activeCall(v: number) { this.berths[this.cur].call = v; }
   /** The ship a crane is working: its berth's, if any. */
   /** The cranes working your berth's ship (berth 1): the split, the forecast's split and the calls are about them. */
-  get quayCranes(): Crane[] { return this.berths[0].cranes; }
+  get quayCranes(): Crane[] { return this.berths[this.cur].cranes; }
   callOf(cr: Crane): VesselCall | undefined { return this.calls[this.berths[cr.berth].call]; }
   wis: WI[] = [];
   /** STS cranes on the rail, west to east (STS1 = 0). They never pass each other. */
@@ -239,22 +260,33 @@ export class Sim {
   get craneSeq(): number[] { return this.cranes[0].seq; }
   get seqIdx(): number { return this.cranes[0].seqIdx; }
   /** Tractor dispatch (A4): pooled with a favoured crane (-1: the long crane), or fixed to cranes. */
-  tractorMode: 'pooled' | 'fixed';
-  favour = -1;
+  get tractorMode(): 'pooled' | 'fixed' { return this.berths[this.cur].sup.tractorMode; }
+  set tractorMode(v: 'pooled' | 'fixed') { this.berths[this.cur].sup.tractorMode = v; }
+  get favour(): number { return this.berths[this.cur].sup.favour; }
+  set favour(v: number) { this.berths[this.cur].sup.favour = v; }
   /** Berth supervisor on (step B: splits by expected time and re-splits on events) or off (step A's even split). */
-  supervisor = true;
+  /** The player's berth may switch its supervisor off (dev); berth 2's NPC supervisor is always on (D3). */
+  private supervisorOn = true;
+  get supervisor(): boolean { return this.cur === 0 ? this.supervisorOn : true; }
+  set supervisor(v: boolean) { this.supervisorOn = v; }
   /** Events for the supervisor to look at this tick (a crane down, repaired, joining). */
-  splitDue: { why: SplitWhy; crane: number; viaCard?: boolean }[] = [];
+  get splitDue(): { why: SplitWhy; crane: number; viaCard?: boolean }[] { return this.berths[this.cur].sup.splitDue; }
+  set splitDue(v: { why: SplitWhy; crane: number; viaCard?: boolean }[]) { this.berths[this.cur].sup.splitDue = v; }
   /** The supervisor's calls (step C, C2): on, the cards raised so far, keys already raised, next look. */
-  cardsOn: boolean;
+  /** Calls come to the player only, at berth 1; berth 2's supervisor takes its defaults without asking (D3). */
+  private cardsOnAll = false;
+  get cardsOn(): boolean { return this.cur === 0 && this.cardsOnAll; }
+  set cardsOn(v: boolean) { this.cardsOnAll = v; }
   cards: Card[] = [];
   cardKeys = new Set<string>();
   nextCardCheck = 0;
   /** Since when each crane has had no tractors while they all queue for stopped cranes (-1: not now). */
   starvedSince: number[] = [];
   /** The late box (scenario lateBox): when it is due to be held, and the load held back until when. */
-  lateAt = -1;
-  lashAt = -1;
+  get lateAt(): number { return this.berths[this.cur].sup.lateAt; }
+  set lateAt(v: number) { this.berths[this.cur].sup.lateAt = v; }
+  get lashAt(): number { return this.berths[this.cur].sup.lashAt; }
+  set lashAt(v: number) { this.berths[this.cur].sup.lashAt = v; }
   lashNext = 0;
   lateBox: { wi: number; until: number } | null = null;
   /** The restow surprise (scenario restow): the bay, its boxes for a later port, whether the lashers have reported it,
@@ -276,14 +308,19 @@ export class Sim {
   /** Random breakdowns so far (for tests and the debrief). */
   randomBreakCount = 0;
   /** Last re-split, and the next drift check (sim time). */
-  lastSplitT = -Infinity;
-  nextSplitCheck = 0;
+  get lastSplitT(): number { return this.berths[this.cur].sup.lastSplitT; }
+  set lastSplitT(v: number) { this.berths[this.cur].sup.lastSplitT = v; }
+  get nextSplitCheck(): number { return this.berths[this.cur].sup.nextSplitCheck; }
+  set nextSplitCheck(v: number) { this.berths[this.cur].sup.nextSplitCheck = v; }
   /** The player has the split (step B, B7): the supervisor suggests instead of moving bays. */
-  splitOverride = false;
+  get splitOverride(): boolean { return this.berths[this.cur].sup.splitOverride; }
+  set splitOverride(v: boolean) { this.berths[this.cur].sup.splitOverride = v; }
   /** The controller plans the split (scenario.playerSplit): the plan sent yet, and when work can start (lashers done). */
-  splitSent = false;
-  workFrom = -1;
-  get playerSplit(): boolean { return !!this.scenario.playerSplit; }
+  get splitSent(): boolean { return this.berths[this.cur].sup.splitSent; }
+  set splitSent(v: boolean) { this.berths[this.cur].sup.splitSent = v; }
+  get workFrom(): number { return this.berths[this.cur].sup.workFrom; }
+  set workFrom(v: number) { this.berths[this.cur].sup.workFrom = v; }
+  get playerSplit(): boolean { return this.cur === 0 && !!this.scenario.playerSplit; }
   /** A crane finishing another ship at berth 2 before it joins ours (scenario craneJoins[].busy): when she'd be
    *  done, and how much later she finishes because it was pulled off her early (s). */
   /**
@@ -293,9 +330,11 @@ export class Sim {
    */
   maint: { crane: number; guess: number; truth: number; revised: boolean; pulled: number; failRoll: number; failAfter: number; failMin: number; failed: boolean } | null = null;
   /** Next "no plan yet" reminder on the radio. */
-  planNagAt = -1;
+  get planNagAt(): number { return this.berths[this.cur].sup.planNagAt; }
+  set planNagAt(v: number) { this.berths[this.cur].sup.planNagAt = v; }
   /** Re-splits so far (for tests, the debrief and the dev panel). */
-  splits: { t: number; why: SplitWhy; what: string }[] = [];
+  get splits(): { t: number; why: SplitWhy; what: string }[] { return this.berths[this.cur].sup.splits; }
+  set splits(v: { t: number; why: SplitWhy; what: string }[]) { this.berths[this.cur].sup.splits = v; }
   /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
   stdTimes = new StdTimes();
   /**
@@ -307,9 +346,12 @@ export class Sim {
   planTimesAt = 0;
   refreshPlanTimes(): void { this.planTimes = this.stdTimes.clone(); this.planTimesAt = this.t; }
   /** Fixed: tractors wanted per crane (null: even among the cranes with work). */
-  fixedPlan: number[] | null = null;
+  get fixedPlan(): number[] | null { return this.berths[this.cur].sup.fixedPlan; }
+  set fixedPlan(v: number[] | null) { this.berths[this.cur].sup.fixedPlan = v; }
   rs: RS[] = [];
   tractors: Tractor[] = [];
+  /** The current berth's tractor fleet (D3; see `cur`). */
+  get fleet(): Tractor[] { return this.tractors.every((t) => t.berth === this.cur) ? this.tractors : this.tractors.filter((t) => t.berth === this.cur); }
   events: LogEvent[] = [];
   eventsHash = '0';
   kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneWaitLash: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0, restows: 0 };
@@ -326,10 +368,12 @@ export class Sim {
   expected: { i: number; visit: ShipVisit; at: number }[] = [];
   anchorage: { i: number; visit: ShipVisit; arrived: number }[] = [];
   /** Berth 1's next arrival. */
-  get pending(): PendingCall | null { return this.berths[0].pending; }
-  set pending(v: PendingCall | null) { this.berths[0].pending = v; }
+  get pending(): PendingCall | null { return this.berths[this.cur].pending; }
+  set pending(v: PendingCall | null) { this.berths[this.cur].pending = v; }
   /** Scenario breakdowns still to come (sim time). */
   pendingBreaks: { crane: number; at: number; minutes: number }[] = [];
+  /** D3: the scenario's hand-overs still to do (tried each minute from their time till they can happen). */
+  pendingHands: { crane: number; to: number; at: number }[] = [];
   leaving: { stand: number; veh: number }[] = [];
   /** Yard queue (A-033): laden tractors that left the crane before a transfer point was free, in order. */
   yardQueue: number[] = [];
@@ -357,25 +401,32 @@ export class Sim {
     if (!terminal) throw new Error(`no terminal ${scenario.terminal}`);
     this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes }, terminal);
     this.railCfg = { ...RAIL_CFG, min: this.layout.rail.min, max: this.layout.rail.max };
-    this.berths = this.layout.berths.map((b, id) => ({ id, name: b.name, call: -1, cranes: [], pending: null, berthX: b.x }));
+    this.berths = this.layout.berths.map((b, id) => ({ id, name: b.name, call: -1, cranes: [], pending: null, berthX: b.x, sup: newBerthSup() }));
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
     this.yard = new YardBlock(this.layout.block, V(EQ.reachStacker.maxTiersByRow));
-    this.tractorMode = scenario.tractorMode ?? 'pooled';
+    for (const b of this.berths) b.sup.tractorMode = scenario.tractorMode ?? 'pooled';
     this.cardsOn = !!scenario.cards;
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
+    // D3: with cranes for several berths, each berth's cranes start over it, a park spacing apart (west to east).
+    const per = scenario.berthCranes;
+    const berthOf = (k: number) => { let n = 0; for (const [b, c] of (per ?? []).entries()) { n += c; if (k < n) return b; } return 0; };
+    const firstOf = (b: number) => (per ?? []).slice(0, b).reduce((a, c) => a + c, 0);
     for (let k = 0; k < nCranes; k++) {
       const park = terminal.cranePark;
-      const x = k === 0 ? park.first : this.layout.rail.max - (nCranes - 1 - k) * park.spacing;
+      const bk = berthOf(k);
+      const x = per ? this.layout.berths[bk].x + (park.first - terminal.berths[0].x) + (k - firstOf(bk)) * park.spacing
+        : k === 0 ? park.first : this.layout.rail.max - (nCranes - 1 - k) * park.spacing;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
-        id: k, name: `STS${k + 1}`, berth: 0, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
+        id: k, name: `STS${k + 1}`, berth: bk, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0, overtime: 0 }, gangShift: null, overtimeUntil: -1,
       });
     }
     // One berth today: every crane works it (its own list, so D3 can move a crane between berths).
-    this.berths[0].cranes = [...this.cranes];
+    for (const b of this.berths) b.cranes = this.cranes.filter((c) => c.berth === b.id);
+    this.pendingHands = (scenario.handovers ?? []).map((h) => ({ ...h }));
 
     // Reach stackers, one per zone; bodies cannot overlap because zones don't overlap.
     const half = 2.5;
@@ -385,15 +436,18 @@ export class Sim {
 
     // Tractors start parked in the pool.
     const pool = this.layout.net.stands.filter((s) => s.kind === 'pool');
+    const fleetOf = (i: number) => { let n = 0; for (const [b, k] of (scenario.fleets ?? []).entries()) { n += k; if (i < n) return b; } return 0; };
     for (let i = 0; i < scenario.tractors; i++) {
       const st = pool[i];
       const veh = this.traffic.spawn(i, `T${i + 1}`, V(EQ.tractor.length), V(EQ.tractor.width), V(EQ.tractor.maxSpeed), st.link, st.stopS);
       st.bookedBy = i;
-      this.tractors.push({ id: i, name: `T${i + 1}`, veh, load: null, wi: -1, leg: 'inPool', stand: st.id, decided: -1, legSince: 0, waitReason: null, fixedTo: -1 });
+      this.tractors.push({ id: i, name: `T${i + 1}`, berth: fleetOf(i), veh, load: null, wi: -1, leg: 'inPool', stand: st.id, decided: -1, legSince: 0, waitReason: null, fixedTo: -1 });
     }
 
     this.seedYard();
     if (scenario.calls > 0) this.createCall(0, 0);
+    // D3: more berths with ships back to back; the first ship at each comes 20 min after the one before.
+    for (const b of scenario.callBerths ?? []) if (b > 0 && this.berths[b]) this.berths[b].pending = { id: -1, arriveAt: b * 20 * 60 };
     if (scenario.schedule) {
       // D2: each ship's actual arrival, ETA moved by the noise (its own stream, so the rest of the run is untouched).
       const rng = Rng.create(`eta|${seed}`), sd = (scenario.etaNoise ?? 0) * 60;
@@ -417,14 +471,15 @@ export class Sim {
     this.pendingCmds = [];
     this.stintTick();
     this.vesselLifecycle();
+    if (this.pendingHands.length) this.handTick();
     this.lateBoxTick();
     this.restowTick();
     this.lashTick();
     if (this.cranes.length > 1) this.railTick();
-    for (const cr of this.cranes) this.stepCrane(cr);
+    for (const cr of this.cranes) this.inBerth(cr.berth, () => this.stepCrane(cr));
     this.gangTick();
     for (const r of this.rs) this.stepRS(r);
-    this.updateForecast(); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
+    for (const b of this.berths) if (b.cranes.length) this.inBerth(b.id, () => this.updateForecast()); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
     if (!this.scenario.instantLandside) this.dispatchTractors();
     this.landside?.beforeTraffic();
     this.traffic.step(this.t, {
@@ -448,7 +503,7 @@ export class Sim {
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
     if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
     if (this.cardsOn) cardsTick(this);
-    if (this.cranes.length > 1 && this.supervisor) supervise(this);
+    for (const b of this.berths) if (b.cranes.length > 1) this.inBerth(b.id, () => { if (this.supervisor) supervise(this); });
     this.radio.step();
     this.tick++;
     this.t = this.tick * DT;
@@ -467,6 +522,19 @@ export class Sim {
   }
 
   applyCommand(c: Command): void {
+    // D3: the player sits at berth 1. A command for another berth's crane is refused (handing a crane over is its own
+    // command); a dev command runs in that crane's berth.
+    const ck = 'crane' in c && typeof c.crane === 'number' ? this.cranes[c.crane] : undefined;
+    if (ck && ck.berth !== 0) {
+      // Calling the next berth's end crane over (D3): a hand-over to your berth, decided there.
+      if (c.type === 'CALL_CRANE') { this.commandLog.push({ t: this.t, cmd: c }); const err = this.inBerth(ck.berth, () => this.handCrane(ck.id, 0, 'Controller')); return err ? this.reject(err) : undefined; }
+      if (!c.type.startsWith('DEV_')) { this.commandLog.push({ t: this.t, cmd: c }); return this.reject(`${ck.name} works ${this.berths[ck.berth].name.toLowerCase()}: not yours`); }
+      return this.inBerth(ck.berth, () => this.applyCommandHere(c));
+    }
+    this.applyCommandHere(c);
+  }
+
+  private applyCommandHere(c: Command): void {
     this.commandLog.push({ t: this.t, cmd: c });
     if (c.type === 'RS_ORDER') {
       const r = this.rs[c.rs];
@@ -513,6 +581,15 @@ export class Sim {
       }
       this.joinCrane(cr);
     }
+    if (c.type === 'DEV_HAND_CRANE') {
+      const err = this.handCrane(c.crane, c.to, 'Dev');
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'RELEASE_CRANE' && c.to !== undefined && c.to !== this.cranes[c.crane]?.berth) {
+      const err = this.handCrane(c.crane, c.to, 'Controller');
+      if (err) return this.reject(err);
+      return;
+    }
     if (c.type === 'RELEASE_CRANE') {
       const err = this.releaseCrane(c.crane);
       if (err) return this.reject(err);
@@ -556,7 +633,7 @@ export class Sim {
     }
     if (c.type === 'TRACTOR_MODE') {
       // Into fixed: a tractor busy for a crane stays with that crane (changes come only between trips).
-      if (c.mode === 'fixed' && this.tractorMode !== 'fixed') for (const t of this.tractors) t.fixedTo = t.wi >= 0 ? this.wis[t.wi].crane : -1;
+      if (c.mode === 'fixed' && this.tractorMode !== 'fixed') for (const t of this.fleet) t.fixedTo = t.wi >= 0 ? this.wis[t.wi].crane : -1;
       this.tractorMode = c.mode;
       if (c.favour !== undefined) this.favour = c.favour;
       if (c.sizes !== undefined) this.fixedPlan = c.sizes.length ? c.sizes.slice(0, this.cranes.length) : null;
@@ -626,6 +703,10 @@ export class Sim {
 
   // ---------------------------------------------------------------- vessel calls
   createCall(id: number, arriveAt: number, berth = 0, visit?: { v: ShipVisit; arrived: number }): void {
+    this.inBerth(berth, () => this.createCallHere(id, arriveAt, berth, visit));
+  }
+
+  private createCallHere(id: number, arriveAt: number, berth: number, visit?: { v: ShipVisit; arrived: number }): void {
     const sc = this.scenario;
     const bx = this.berths[berth].berthX;
     const nameBase = visit?.v.name ?? ((id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length]);
@@ -651,6 +732,12 @@ export class Sim {
     if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
     this.berths[berth].call = id;
+    // The tranship loop (INVENTED, a harness): her discharge is the next ship's load. With two berths (D3) the chain
+    // runs per berth: the boxes wait in the yard for the next ship at this berth (-3 - berth till she arrives).
+    const perBerth = this.berths.length > 1;
+    const loopOut = perBerth ? -3 - berth : id + 1;
+    const firstHere = perBerth ? !this.calls.some((c) => c !== call && c.berth === berth) : id === 0;
+    if (perBerth && sc.transhipLoop) for (const c of this.containers.values()) if (c.outCall === -3 - berth) c.outCall = id;
     const worked = this.workedBays(call);
     // Inbound cargo for Coldharbour in the worked bays.
     const perBay = distribute(nDis, worked.length);
@@ -658,8 +745,8 @@ export class Sim {
       const n = perBay[i];
       const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), call.holdRows.length * call.holdTiers);
       const nDeck = Math.min(n - nHold, call.deckRows.length * call.deckTiers);
-      for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
-      for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
+      for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
+      for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
     });
     // The restow surprise: boxes for a later port on top of one worked bay's deck stacks, not in the bay list.
     if (sc.restow && id === 0) {
@@ -681,7 +768,7 @@ export class Sim {
     }
     // Outbound boxes: exports pre-stacked in the yard (they arrived by truck over the previous days), or
     // transhipment boxes left by the previous call.
-    if (!sc.transhipLoop || id === 0) {
+    if (!sc.transhipLoop || firstHere) {
       // Outbound 20' boxes in proportion to the 20' bays they'll fill.
       const n20 = big ? Math.round(nLoad * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
       if (!sc.instantLandside) for (let i = 0; i < nLoad; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
@@ -705,7 +792,7 @@ export class Sim {
   }
 
   /** Bays with cargo to work this call (Feeder 500 with one crane: the first four; otherwise all of them). */
-  workedBays(call: VesselCall): number[] { return this.scenario.vessel === 'feeder700' || this.cranes.length > 1 ? call.bays.map((_, i) => i) : [0, 1, 2, 3]; }
+  workedBays(call: VesselCall): number[] { return this.scenario.vessel === 'feeder700' || this.quayCranes.length > 1 ? call.bays.map((_, i) => i) : [0, 1, 2, 3]; }
 
   putOnShip(call: VesselCall, bay: number, row: number, tier: number, deck: boolean, flow: Container['flow'], outCall: number, pod = 'COLDHARBOUR'): void {
     const c = this.newContainer(flow, outCall, call.line, pod, call.bays[bay].size);
@@ -768,7 +855,7 @@ export class Sim {
     const call = this.calls[this.activeCall];
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
     if (!canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg)) return `${c.name} can't reach ${posLabel(call, pos)}: the other cranes can't get out of its way before the rail ends`;
-    for (const j of this.cranes) {
+    for (const j of this.quayCranes) {
       if (j === c || j.active || j.joinAt < 0) continue;
       if (j.id < c.id ? lo < j.x + (c.id - j.id) * CRANE_GAP : hi > j.x - (j.id - c.id) * CRANE_GAP) return `${c.name} can't reach ${posLabel(call, pos)} while ${j.name} is parked in the way (it joins later)`;
     }
@@ -793,7 +880,7 @@ export class Sim {
     }
     const left = [...byPos.keys()].filter((p) => !seen.has(p));
     if (left.length) return `${left.map((p) => posLabel(call, p)).join(', ')} not given to a crane`;
-    for (const cr of this.cranes) {
+    for (const cr of this.quayCranes) {
       cr.seq = groups[cr.id].flatMap((p) => byPos.get(p)!); cr.seqIdx = 0;
       this.renumber(cr);
     }
@@ -801,7 +888,7 @@ export class Sim {
     this.splitOverride = true;
     const first = !this.splitSent;
     this.splitSent = true;
-    const plan = this.cranes.map((cr) => `${cr.name} ${groups[cr.id].length ? groups[cr.id].map((p) => posLabel(call, p)).join(' ') : 'none'}`).join('; ');
+    const plan = this.quayCranes.map((cr) => `${cr.name} ${groups[cr.id].length ? groups[cr.id].map((p) => posLabel(call, p)).join(' ') : 'none'}`).join('; ');
     this.log('ops', `Controller: crane split ${first ? 'sent' : 'changed'}: ${plan}`);
     const now = call.status === 'alongside' && this.t >= this.workFrom;
     this.radio.announce('Supervisor', `${first ? 'Split received' : 'New split received'}. Gangs ${now ? 'starting now' : `start at ${hhmm(this.workFrom)}`}.`, 'info', null);
@@ -812,7 +899,7 @@ export class Sim {
   evenGroups(): number[][] {
     const byPos = this.workByPos(), posList = [...byPos.keys()];
     const groups: number[][] = this.cranes.map(() => []);
-    const active = this.cranes.filter((c) => c.active);
+    const active = this.quayCranes.filter((c) => c.active);
     const moves = posList.map((p) => byPos.get(p)!.filter((id) => this.wis[id].kind === 'DSCH' || this.wis[id].kind === 'LOAD').length);
     const total = moves.reduce((a, b) => a + b, 0) || 1;
     let before = 0;
@@ -822,10 +909,21 @@ export class Sim {
       // A crane due to join later stays where it is parked till it joins (RAIL_RULES TC8): a position only reachable
       // past it goes to the nearest crane that can reach it (often the joining crane itself, BACKLOG #36).
       const reaches = (c: Crane) => this.planReach(c, p) === null;
-      const who = reaches(active[k]) ? active[k] : [...this.cranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
+      const who = reaches(active[k]) ? active[k] : [...this.quayCranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
       groups[who.id].push(p);
     });
     return groups;
+  }
+
+  /** D3: the scenario's hand-overs, each tried once a minute from its time until the rule lets it go. */
+  handTick(): void {
+    for (const h of this.pendingHands) {
+      if (this.t < h.at - 1e-9 || this.tick % Math.round(60 / DT) !== 0) continue;
+      const cr = this.cranes[h.crane];
+      if (!cr || cr.berth === h.to) { h.at = Infinity; continue; }
+      if (this.inBerth(cr.berth, () => this.handCrane(h.crane, h.to, 'Shift manager')) === null) h.at = Infinity;
+    }
+    this.pendingHands = this.pendingHands.filter((h) => h.at < Infinity);
   }
 
   /** Act I · 5: the engineers revise their estimate 30 min before it (or say it's done, if sooner). */
@@ -856,7 +954,7 @@ export class Sim {
       return wi;
     }));
     // Which cranes work her from the start; the rest join later (parked until then).
-    for (const cr of this.cranes) {
+    for (const cr of this.quayCranes) {
       const join = this.scenario.craneJoins?.find((j) => j.crane === cr.id);
       cr.active = !join;
       cr.joinAt = join ? base + join.after : -1;
@@ -884,7 +982,7 @@ export class Sim {
       return;
     }
     // Even split (by moves) into contiguous runs of positions, west to east (REAL practice: no crane crosses another).
-    const active = this.cranes.filter((c) => c.active);
+    const active = this.quayCranes.filter((c) => c.active);
     const moves = byPos.map((l) => l.filter((w) => w.kind === 'DSCH' || w.kind === 'LOAD').length);
     const total = moves.reduce((a, b) => a + b, 0) || 1;
     let before = 0;
@@ -894,11 +992,11 @@ export class Sim {
       // A crane due to join later stays where it is parked till it joins (RAIL_RULES TC8): a position only reachable
       // past it goes to the nearest crane that can reach it (often the joining crane itself, BACKLOG #36).
       const xs = baysAt(call, posList[i]).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
-      const reaches = (c: Crane) => canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg) && this.cranes.every((j) => j === c || j.active || j.joinAt < 0 || (j.id < c.id ? lo >= j.x + (c.id - j.id) * CRANE_GAP : hi <= j.x - (j.id - c.id) * CRANE_GAP));
-      const who = reaches(active[k]) ? active[k] : [...this.cranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
+      const reaches = (c: Crane) => canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg) && this.quayCranes.every((j) => j === c || j.active || j.joinAt < 0 || (j.id < c.id ? lo >= j.x + (c.id - j.id) * CRANE_GAP : hi <= j.x - (j.id - c.id) * CRANE_GAP));
+      const who = reaches(active[k]) ? active[k] : [...this.quayCranes].filter(reaches).sort((a, b) => Math.abs(a.id - active[k].id) - Math.abs(b.id - active[k].id))[0] ?? active[k];
       who.seq.push(...list.map((w) => w.id));
     });
-    for (const cr of this.cranes) this.renumber(cr);
+    for (const cr of this.quayCranes) this.renumber(cr);
     // The berth supervisor's split (step B): by expected time, not by count of moves.
     this.refreshPlanTimes();
     if (active.length > 1 && this.supervisor) this.replan();
@@ -910,8 +1008,8 @@ export class Sim {
     // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).
     if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
-    if (this.cranes.length > 1) {
-      const plan = this.cranes.map((cr) => {
+    if (this.quayCranes.length > 1) {
+      const plan = this.quayCranes.map((cr) => {
         const ps = this.cranePositions(cr);
         return `${cr.name} ${ps.length ? ps.map((p) => posLabel(call, p)).join(' ') : cr.joinAt >= 0 ? 'joins later' : 'parked'}`;
       });

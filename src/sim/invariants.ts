@@ -43,6 +43,18 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
   }
   for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+  // D3: a crane works only its berth's ship (its work in hand, and the jobs still in its queue); a tractor only for
+  // its own berth's cranes; a ship's cranes are her berth's.
+  for (const cr of sim.cranes) {
+    const call = sim.berths[cr.berth].call;
+    if (cr.wi >= 0 && sim.wis[cr.wi].call !== call) errs.push(`${cr.name} (berth ${cr.berth + 1}) works another berth's ship (${sim.calls[sim.wis[cr.wi].call]?.name})`);
+    for (let i = cr.seqIdx; i < cr.seq.length; i++) if (sim.wis[cr.seq[i]].call !== call) { errs.push(`${cr.name} (berth ${cr.berth + 1}) has a job for another berth's ship queued`); break; }
+  }
+  for (const t of sim.tractors) {
+    if (t.wi < 0) continue;
+    const w = sim.wis[t.wi];
+    if (w.crane >= 0 && sim.cranes[w.crane].berth !== t.berth) errs.push(`${t.name} (berth ${t.berth + 1}'s fleet) works for ${sim.cranes[w.crane].name} at berth ${sim.cranes[w.crane].berth + 1}`);
+  }
 
   // 1. Cells: every cell under a vehicle body is owned by that vehicle; owners are real vehicles.
   for (const v of tr.vehicles) {
@@ -299,15 +311,18 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   const call = sim.calls[sim.activeCall];
   // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
   // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
+  // (D3: a crane whose berth's ship isn't being worked yet, alongside or unlashing, waits for her: a real reason.)
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || held(c.id) || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || held(c.id) || sim.calls[sim.berths[c.berth].call]?.status !== 'working' || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
   // A crane with no tractor because every tractor is queued for a crane stopped for a real reason waits for that crane
   // too (sweep #1, seed 1003: a bay given to the third crane while the other two, one broken down, held all twelve; a
   // queued tractor can't back out of a one-way lane). Owner question in the overnight report.
   const starved = (c: typeof sim.cranes[number]): boolean => {
     if (c.waitReason !== 'waiting for tractor') return false;
-    if (sim.tractors.some((t) => t.wi < 0)) return false;
-    return sim.tractors.every((t) => { const o = sim.cranes[sim.wis[t.wi].crane]; return o !== c && stopped(o); });
+    // Its own berth's fleet (D3: one fleet per berth).
+    const fleet = sim.tractors.filter((t) => t.berth === c.berth);
+    if (fleet.some((t) => t.wi < 0)) return false;
+    return fleet.every((t) => { const o = sim.cranes[sim.wis[t.wi].crane]; return o !== c && stopped(o); });
   };
   // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
   // Finished cranes are no reason on their own (overnight audit): a ship still working with every crane finished and

@@ -118,23 +118,36 @@ export class TractorSystem {
 
   dispatchTractors(this: Sim): void {
     this.serveYardQueue();
-    const multi = this.cranes.length > 1;
+    // D3: each berth's fleet works its own berth's cranes; the yard queue is shared.
+    const live = this.berths.filter((b) => b.cranes.length);
+    for (const b of live) this.inBerth(b.id, () => this.dispatchStopped());
+    this.relaunchYardWaiters();
+    for (const b of live) this.inBerth(b.id, () => this.dispatchAssign());
+  }
+
+  /** The current berth: fixed tractors rebalanced; tractors for a stopped crane parked, handed back or held. */
+  dispatchStopped(this: Sim): void {
+    const multi = this.quayCranes.length > 1;
     if (multi && this.tractorMode === 'fixed') this.updateFixed();
-    if (multi) for (const c of this.cranes) {
+    if (multi) for (const c of this.quayCranes) {
       if (!this.craneStopped(c)) continue;
       this.parkLoaded(c);
       if (this.expectedWait(c) > this.driveFromHolding(c)) this.handBack(c);
       this.releaseFront(c);
     }
-    this.relaunchYardWaiters();
+  }
+
+  /** The current berth: its cranes' next jobs to its free tractors. */
+  dispatchAssign(this: Sim): void {
+    const multi = this.quayCranes.length > 1;
     const skip = new Set<number>();
     // Strictly in each crane's order: never assign its WI k+1 before WI k (keeps its queue deadlock-free).
     for (let guard = 0; guard < 20; guard++) {
-      const cr = multi ? this.pickCrane(skip) : this.cranes[0];
+      const cr = multi ? this.pickCrane(skip) : this.quayCranes[0];
       const wi = cr ? this.nextUnassigned(cr) : null;
       if (!cr || !wi) break;
       const giveUp = () => { if (!multi) return true; skip.add(cr.id); return false; };
-      const free = this.tractors.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
+      const free = this.fleet.filter((t) => this.isFree(t) && (!multi || this.tractorMode !== 'fixed' || t.fixedTo === cr.id));
       if (!free.length) { if (giveUp()) break; continue; }
       if (wi.kind === 'LOAD') {
         // YARD_RULES §P "get a box": the job goes out with no box, only while a fitting box is not yet spoken for (P2).
@@ -173,7 +186,7 @@ export class TractorSystem {
       }
     }
     // Free tractors with nothing to do go to the pool.
-    for (const t of this.tractors) if (t.wi === -1 && t.leg === 'idle') this.goToPool(t);
+    for (const t of this.fleet) if (t.wi === -1 && t.leg === 'idle') this.goToPool(t);
   }
 
   /**
@@ -349,11 +362,11 @@ export class TractorSystem {
    * down). The need is measured (tractorsNeeded), so the last crane gets as many as it can really use.
    */
   tractorCap(this: Sim, cr: Crane): number {
-    if (this.cranes.length < 2) return Infinity;
-    const working = this.cranes.filter((c) => c.active && this.movesLeft(c) > 0).length;
+    if (this.quayCranes.length < 2) return Infinity;
+    const working = this.quayCranes.filter((c) => c.active && this.movesLeft(c) > 0).length;
     const need = Math.ceil(this.tractorsNeeded(cr)) + 2;
     if (working < 2) return Math.max(1, need);
-    return Math.max(1, Math.min(need, Math.floor((this.tractors.length - 1) / (working - 1))));
+    return Math.max(1, Math.min(need, Math.floor((this.fleet.length - 1) / (working - 1))));
   }
 
   /** Tractors working for a crane right now (on their way, at it, or taking its box to the yard). */
@@ -386,12 +399,12 @@ export class TractorSystem {
    */
   tractorsNeeded(this: Sim, cr: Crane): number {
     const trip = this.tripAvg[cr.id] ?? this.tripGuess(cr), cycle = this.cycleAvg[cr.id] ?? this.cycleGuess();
-    return Math.max(1, Math.min(this.tractors.length, trip / Math.max(30, cycle)));
+    return Math.max(1, Math.min(this.fleet.length, trip / Math.max(30, cycle)));
   }
 
   /** Pooled: the working crane furthest below its share (the favoured or long crane weighs 1.6x), capped at need + 1. */
   pickCrane(this: Sim, skip: Set<number>): Crane | null {
-    const cands = this.cranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c) && this.holding(c) < this.tractorCap(c));
+    const cands = this.quayCranes.filter((c) => !skip.has(c.id) && this.craneTakesTractors(c) && this.nextUnassigned(c) && this.holding(c) < this.tractorCap(c));
     if (!cands.length) return null;
     // Fixed: each crane has its own tractors, but cranes still share yard transfer points and boxes. Ask first for the
     // crane with fewest tractors on its work (the one about to stand idle), not always the lowest-numbered one, which
@@ -415,8 +428,8 @@ export class TractorSystem {
   updateFixed(this: Sim): void {
     const want = this.fixedWant();
     if (!want) return;
-    const have = this.cranes.map((c) => this.tractors.filter((t) => t.fixedTo === c.id).length);
-    for (const t of this.tractors) {
+    const have = this.cranes.map((c) => this.fleet.filter((t) => t.fixedTo === c.id).length);
+    for (const t of this.fleet) {
       if (!this.isFree(t)) continue;
       const g = t.fixedTo;
       if (g >= 0 && have[g] <= want[g]) continue;
@@ -431,13 +444,13 @@ export class TractorSystem {
 
   /** Fixed tractors: each crane's number now (TR3 fixed (a)–(b3)), or null with no crane working. */
   fixedWant(this: Sim): number[] | null {
-    const working = this.cranes.filter((c) => c.active && this.nextUnassigned(c));
+    const working = this.quayCranes.filter((c) => c.active && this.nextUnassigned(c));
     if (!working.length) return null;
     const want = this.cranes.map(() => 0);
-    const n = this.tractors.length;
+    const n = this.fleet.length;
     // TR3 fixed (b3), BACKLOG #54: once a crane on this ship has finished, the long crane gets tractors up to its need
     // first, and the rest go to the other working cranes in proportion to their need (round trip ÷ cycle).
-    const finished = this.cranes.some((c) => c.seq.length > 0 && c.seqIdx >= c.seq.length && !(c.program && !c.yielding));
+    const finished = this.quayCranes.some((c) => c.seq.length > 0 && c.seqIdx >= c.seq.length && !(c.program && !c.yielding));
     const long = this.longestWorking();
     if (finished && long && working.includes(long) && working.length > 1) {
       want[long.id] = Math.min(n, Math.ceil(this.tractorsNeeded(long)));

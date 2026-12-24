@@ -104,7 +104,7 @@ export function cardsTick(sim: Sim): void {
     return;
   }
   // A breakdown: the supervisor waits for your answer (its 'down' event becomes a card).
-  if (sim.supervisor && sim.cranes.length > 1 && !sim.playerSplit) {
+  if (sim.supervisor && sim.quayCranes.length > 1 && !sim.playerSplit) {
     for (let i = sim.splitDue.length - 1; i >= 0; i--) {
       const d = sim.splitDue[i];
       if (d.why !== 'down' || d.viaCard) continue;
@@ -261,7 +261,7 @@ function raiseBreakdown(sim: Sim, cr: Crane): void {
 
 /** A crane that could be called to the ship (parked, or due later), nearest the broken one. */
 function callable(sim: Sim, cr: Crane): Crane | null {
-  return sim.cranes.filter((c) => !c.active && c.downUntil < 0).sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id))[0] ?? null;
+  return sim.quayCranes.filter((c) => !c.active && c.downUntil < 0).sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id))[0] ?? null;
 }
 
 /** Each crane's plan if crane j came on now and the supervisor re-split (j's join is always taken). */
@@ -276,7 +276,7 @@ function withCrane(sim: Sim, j: Crane): CranePlan[] {
 // ------------------------------------------------------------------ rail held
 
 function raiseRailHeld(sim: Sim, plans: CranePlan[]): void {
-  if (sim.cranes.length < 2) return;
+  if (sim.quayCranes.length < 2) return;
   const call = sim.calls[sim.activeCall];
   for (const p of plans) {
     const cr = sim.cranes[p.crane];
@@ -347,7 +347,7 @@ function moveOff(sim: Sim, cr: Crane): { pos: number; to: number; finish: number
   const ps = sim.cranePositions(cr, cr.seqIdx);
   for (const pos of [...ps].reverse()) {
     let best: { pos: number; to: number; finish: number | null; plans: CranePlan[] } | null = null;
-    for (const o of sim.cranes) {
+    for (const o of sim.quayCranes) {
       if (o === cr || !o.active || Math.abs(o.id - cr.id) !== 1 || sim.canMovePos(pos, o.id)) continue;
       const p = preview(sim, pos, o.id), f = fin(p);
       if (!best || (f ?? Infinity) < (best.finish ?? Infinity)) best = { pos, to: o.id, finish: f, plans: p };
@@ -401,9 +401,9 @@ export function starved(sim: Sim, cr: Crane): boolean {
 }
 
 function raiseNoTractors(sim: Sim): void {
-  if (sim.cranes.length < 2) return;
+  if (sim.quayCranes.length < 2) return;
   const call = sim.calls[sim.activeCall];
-  for (const cr of sim.cranes) {
+  for (const cr of sim.quayCranes) {
     if (!starved(sim, cr)) { sim.starvedSince[cr.id] = -1; continue; }
     if ((sim.starvedSince[cr.id] ?? -1) < 0) sim.starvedSince[cr.id] = sim.t;
     if (sim.t - sim.starvedSince[cr.id] < NO_TRACTORS_MIN) continue;
@@ -415,7 +415,7 @@ function raiseNoTractors(sim: Sim): void {
     // Its next bay it hasn't started, to a working neighbour.
     let gpos = -1, gto = -1;
     for (const pos of ps) {
-      const to = sim.cranes.find((o) => o !== cr && o.active && Math.abs(o.id - cr.id) === 1 && !(o.downUntil >= 0 && sim.t < o.downUntil) && !sim.canMovePos(pos, o.id));
+      const to = sim.quayCranes.find((o) => o !== cr && o.active && Math.abs(o.id - cr.id) === 1 && !(o.downUntil >= 0 && sim.t < o.downUntil) && !sim.canMovePos(pos, o.id));
       if (to) { gpos = pos; gto = to.id; const p = preview(sim, pos, to.id); options.push(opt(sim, { id: 'give', label: `Give ${posLabel(call, pos)} to ${to.name}`, detail: `${to.name} works it`, finish: fin(p) }, p)); break; }
     }
     if (sim.tractorMode === 'pooled' && sim.favour !== cr.id) options.push({ id: 'feed', label: `Feed ${cr.name} first`, detail: 'the next tractors freed go to it (effect not forecast)', finish: null, labour: null });
@@ -444,7 +444,7 @@ export function raiseRestow(sim: Sim, cr: Crane, pos: number, n: number): void {
   const at = laterAt(sim, cr);
   if (!sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: `${cr.name} does its other bays first`, finish: fin(p) }, p)); }
   let give: { to: number; plans: CranePlan[]; f: number } | null = null;
-  for (const k of sim.cranes) {
+  for (const k of sim.quayCranes) {
     if (k === cr || !k.active || sim.canMovePos(pos, k.id)) continue;
     const p = preview(sim, pos, k.id); const f = lastBox(p);
     if (!give || f < give.f) give = { to: k.id, plans: p, f };
@@ -472,7 +472,7 @@ export function raiseLashHold(sim: Sim, cr: Crane, pos: number, guessMin: number
   const left = sim.cranePositions(cr, cr.seqIdx);
   if (left[left.length - 1] !== pos && !sim.canMovePos(pos, cr.id, at)) { const p = preview(sim, pos, cr.id, at); options.push(opt(sim, { id: 'later', label: `Work ${posLabel(call, pos)} last`, detail: `${cr.name} does its other bays while the gear is swapped`, finish: fin(p) }, p)); }
   let give: { to: number; plans: CranePlan[]; f: number } | null = null;
-  for (const k of sim.cranes) {
+  for (const k of sim.quayCranes) {
     if (k === cr || !k.active || sim.canMovePos(pos, k.id)) continue;
     const p = preview(sim, pos, k.id); const f = lastBox(p);
     if (!give || f < give.f) give = { to: k.id, plans: p, f };

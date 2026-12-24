@@ -21,7 +21,13 @@ import { GANG_SHIFT_GBP, OVERTIME_HOUR_GBP, SHORT_SHIP_CLAIM_GBP } from '../../d
  * Written only by the sim's step (updateForecast), so a view reading it never changes what the sim sees; per sim,
  * outside its saved state (saves replay the commands, which rebuild it).
  */
-const fcMemo = new WeakMap<Sim, { key: string; plans: CranePlan[]; order: number[] }>();
+type FcMemo = { key: string; plans: CranePlan[]; order: number[] };
+/** The stored forecast, one per berth (D3): read and written for the sim's current berth. */
+const fcStore = new WeakMap<Sim, Map<number, FcMemo>>();
+const fcMemo = {
+  get: (sim: Sim): FcMemo | undefined => fcStore.get(sim)?.get(sim.cur),
+  set: (sim: Sim, m: FcMemo): void => { let b = fcStore.get(sim); if (!b) fcStore.set(sim, (b = new Map())); b.set(sim.cur, m); },
+};
 
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
@@ -205,7 +211,7 @@ export class ShipPlanSystem {
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), n = this.cranes.length;
     if (!canWork(dst.id, n, { lo: Math.min(...xs), hi: Math.max(...xs) }, this.railCfg)) {
       const east = Math.max(...xs) > (this.railCfg.min + this.railCfg.max) / 2;
-      const others = this.cranes.filter((c) => (east ? c.id > dst.id : c.id < dst.id)).map((c) => c.name);
+      const others = this.quayCranes.filter((c) => (east ? c.id > dst.id : c.id < dst.id)).map((c) => c.name);
       return `${others.join(' and ')} can't get out of the way: the rail ends ${east ? 'east' : 'west'} of ${posLabel(call, pos)}`;
     }
     // Anywhere (owner, 2026-12-16: "move wherever, with impact visible"): cranes that need the same stretch of rail
@@ -317,6 +323,63 @@ export class ShipPlanSystem {
    * REAL: a gang is paid for the whole shift, so a crane kept on (even with no bays) past a shift change costs a gang
    * from the next shift; releasing it before then saves that. Its hours and idle hours are also kept (C1, A-045).
    */
+  /**
+   * D3: hand crane `id` over to berth `to` (the next berth along: cranes can't pass each other on the rail, so only
+   * the end crane facing it can go). Its untouched bays go to the nearest crane staying (that berth's supervisor then
+   * re-splits); it finishes the bay in hand, then leaves (switchBerth). REAL: cranes on one rail serve neighbouring
+   * berths and are moved between ships (02_DOMAIN_REFERENCE §2); SIMPLIFIED: only as a hand-over, decided by a person.
+   */
+  handCrane(this: Sim, id: number, to: number, who: string): string | null {
+    const cr = this.cranes[id];
+    if (!cr) return 'no such crane';
+    const from = this.berths[cr.berth], dst = this.berths[to];
+    if (!dst || to === cr.berth) return 'no such berth';
+    if (Math.abs(to - cr.berth) !== 1) return `${cr.name} can't pass the cranes between it and ${dst.name.toLowerCase()}`;
+    const end = to > cr.berth ? from.cranes[from.cranes.length - 1] : from.cranes[0];
+    if (end !== cr) return `only ${end.name}, at the ${to > cr.berth ? 'east' : 'west'} end of ${from.name.toLowerCase()}, can go to ${dst.name.toLowerCase()}: the cranes can't pass each other`;
+    if (cr.handTo !== undefined && cr.handTo >= 0) return `${cr.name} is already on its way to ${this.berths[cr.handTo].name.toLowerCase()}`;
+    if (cr.downUntil >= 0 || cr.breakPending > 0) return `${cr.name} is broken down`;
+    const mates = from.cranes.filter((c) => c !== cr && c.active && !(c.downUntil >= 0 && this.t < c.downUntil));
+    const call = this.calls[from.call];
+    const working = !!call && call.status !== 'gone' && cr.active;
+    // A berth keeps at least one crane (her next ship needs one to start; SIMPLIFIED).
+    if (from.cranes.length <= 1) return `${cr.name} is ${from.name.toLowerCase()}'s last crane`;
+    if (working && !mates.length && this.movesLeft(cr) > 0) return `${cr.name} is the last crane working the ${call.name}`;
+    // Its bays nobody has touched go to the nearest crane staying, nearest first.
+    const left: number[] = [];
+    if (working) {
+      const near = [...mates].sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id));
+      for (const pos of this.cranePositions(cr, cr.seqIdx)) {
+        if (!this.movable(cr, pos)) continue;
+        const m = near.find((c) => this.canMovePos(pos, c.id) === null);
+        if (!m) { left.push(pos); continue; }
+        this.shiftPosition(cr, m, pos);
+      }
+      if (left.length) return `${cr.name}'s ${left.map((p) => posLabel(call, p)).join(', ')} can't go to another crane`;
+      if (this.supervisor && !this.playerSplit) this.splitDue.push({ why: 'hand', crane: -1 });
+    }
+    cr.handTo = to;
+    if (this.favour === cr.id) this.favour = -1;
+    this.log('ops', `${who}: ${cr.name} to ${dst.name.toLowerCase()}${working ? ` once its bay in hand is done; its other bays go to ${from.name.toLowerCase()}'s other cranes` : ''}`);
+    this.radio.announce(from.id === 0 ? 'Supervisor' : `${from.name} supervisor`, `${cr.name} going to ${dst.name.toLowerCase()}${working ? ' after this bay' : ''}.`, 'info', cr);
+    return null;
+  }
+
+  /** D3: the crane leaves its berth for handTo: boom up, it gantries there under the rail rules and joins her ship. */
+  switchBerth(this: Sim, cr: Crane): void {
+    const from = this.berths[cr.berth], to = this.berths[cr.handTo!];
+    from.cranes = from.cranes.filter((c) => c !== cr);
+    to.cranes = [...to.cranes, cr].sort((a, b) => a.id - b.id);
+    cr.berth = to.id; cr.handTo = -1; cr.transit = true;
+    cr.seq = []; cr.seqIdx = 0; cr.orderBase = cr.nextOrder;
+    cr.active = false; cr.joinAt = -1;
+    this.log('crane', `${cr.name} boom up, moving from ${from.name.toLowerCase()} to ${to.name.toLowerCase()}`);
+    this.inBerth(to.id, () => {
+      const call = this.calls[to.call];
+      if (call && (call.status === 'approaching' || call.status === 'alongside' || call.status === 'working')) this.joinCrane(cr);
+    });
+  }
+
   releaseCrane(this: Sim, id: number): string | null {
     const cr = this.cranes[id], call = cr && this.callOf(cr);
     if (!cr) return 'no such crane';
@@ -509,7 +572,7 @@ export class ShipPlanSystem {
 
   vesselLifecycle(this: Sim): void {
     if (this.expected.length || this.anchorage.length) this.scheduleTick();
-    for (const b of this.berths) this.berthLifecycle(b);
+    for (const b of this.berths) this.inBerth(b.id, () => this.berthLifecycle(b));
   }
 
   /**
@@ -537,7 +600,8 @@ export class ShipPlanSystem {
 
   /** One berth's ship: arrival, all fast, work, last box, sailing, and the next ship's arrival (D0: per berth). */
   berthLifecycle(this: Sim, b: Berth): void {
-    if (b.pending && this.t >= b.pending.arriveAt) this.createCall(b.pending.id, b.pending.arriveAt, b.id);
+    // The call's id is its place in the list when she arrives (D3: two berths' ships interleave).
+    if (b.pending && this.t >= b.pending.arriveAt) this.createCall(this.calls.length, b.pending.arriveAt, b.id);
     const call = this.calls[b.call];
     if (!call) return;
     const since = this.t - call.statusSince;
