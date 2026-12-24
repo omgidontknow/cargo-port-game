@@ -10,7 +10,8 @@ import type { Vehicle } from '../sim/traffic';
 import { boxHalf, rowY, VESSEL_CLASS } from '../sim/vessel';
 import { APRON_Y } from '../sim/systems/constants';
 import { FLOW_FENCE, type Diagram } from './diagram';
-import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
+import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF, shipsNow } from './cranes';
+import { shipTitle } from './schedule';
 
 export const SCHEM = { bg: '#2b3136', water: '#123047', quay: '#3a4148', outside: '#20262a', label: '#8796a3' };
 
@@ -122,8 +123,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
 
 
   // Ship and hatch covers on the apron.
-  const call = sim.calls[sim.activeCall];
-  if (call && call.status !== 'gone') {
+  for (const call of shipsNow(sim)) {
     const cy = VESSEL_CLASS.centreY, hb = call.beam / 2;
     const x0 = call.x, x1 = call.x + call.loa;
     // Out on the track while she comes in or leaves: her drawing moves seaward by dy.
@@ -144,9 +144,9 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
       for (const [rowNo, id] of rows) if (id) { const bc = sim.containers.get(id), hb = boxHalf(bc); fill(c.boxColor(bc), bx - hb, rowY(rowNo) - 1.15, bx + hb, rowY(rowNo) + 1.15); }
       if (s >= 3) { g.fillStyle = '#c9d2d8'; g.font = c.f(2.2); tx(String(bay.bayNo).padStart(2, '0'), Qy({ x: bx, y: 0 }).x - 1.3, cy - hb - 1 + call.dy); }
     }
-    g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(`${call.name}  ${call.voyage}`, Qy({ x: x0 + 12, y: 0 }).x, T ? -39 : cy - hb - 4 + call.dy, true); // turned: beyond the boom tips
+    g.fillStyle = '#e7eef3'; g.font = c.f(3, true); tx(shipTitle(call), Qy({ x: x0 + 12, y: 0 }).x, T ? -39 : cy - hb - 4 + call.dy, true); // turned: beyond the boom tips
     const lh = sim.lashHold;
-    if (lh && lh.found >= 0 && !lh.lifted) {
+    if (lh && lh.found >= 0 && !lh.lifted && call.id === sim.activeCall) {
       const bs = call.bays.filter((b) => b.pos === lh.pos);
       if (bs.length) {
         const lo = Math.min(...bs.map((b) => call.x + b.dx - (b.size === 20 ? 3.25 : 6.3))), hi = Math.max(...bs.map((b) => call.x + b.dx + (b.size === 20 ? 3.25 : 6.3)));
@@ -155,7 +155,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
       }
     }
     const rs = sim.restow;
-    if (rs && rs.apron.length) {
+    if (rs && rs.apron.length && call.id === sim.activeCall) {
       const top = sim.containers.get(rs.apron[rs.apron.length - 1]), hbx = boxHalf(top);
       fill(c.boxColor(top && { ...top, outCall: 0 }), rs.x - hbx, APRON_Y - 1.15, rs.x + hbx, APRON_Y + 1.15);
       g.strokeStyle = '#f2b134'; g.lineWidth = 0.4; g.strokeRect(...rectVia(Qy, rs.x - hbx - 0.5, APRON_Y - 1.65, rs.x + hbx + 0.5, APRON_Y + 1.65));

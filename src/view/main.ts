@@ -19,6 +19,7 @@ import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
+import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
@@ -198,6 +199,7 @@ let callAlert: string | null = null;
 actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1 }));
 actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
+actions.on('quay.sendCrane', (a) => { const [k, b] = (a.s ?? '').split('>').map(Number); if (Number.isInteger(k) && Number.isInteger(b)) sendChecked({ type: 'RELEASE_CRANE', crane: k, to: b }); });
 actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled' }));
 actions.on('quay.tractors', (a) => {
   const sim = game.sim, i = a.n;
@@ -722,6 +724,7 @@ window.addEventListener('pagehide', doAutosave);
 
 let panelHtml = { c: '', i: '' };
 let tickerCache = '';
+let anchorCache = '';
 let infoHtml = '';
 function renderInfo(): void {
   const el = $('info');
@@ -757,13 +760,24 @@ function renderLanes(force = false): void {
     if (h !== lanesCache && (force || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
     return;
   }
-  if (!lanesWanted(sim)) {
-    if (lanesCache) { el.innerHTML = ''; lanesCache = ''; el.hidden = true; laneUi.sel = null; renderer.hl.ship = undefined; }
+  // D4: the berth schedule strip, your berth's lanes, and the other berths' lanes (read only, their supervisor's).
+  const parts: string[] = [];
+  if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
+  if (lanesWanted(sim)) {
+    // A selected bay that has gone (done, or moved by the supervisor to a crane it can't leave) drops out.
+    if (laneUi.sel !== null && !sim.quayCranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))) { laneUi.sel = null; renderer.hl.ship = undefined; }
+    parts.push(lanesHtml(sim, laneUi));
+  } else if (laneUi.sel !== null) { laneUi.sel = null; renderer.hl.ship = undefined; }
+  if (laneUi.open) for (const b of sim.berths.slice(1)) {
+    const c = sim.calls[b.call];
+    if (!c || c.status !== 'working' || !b.cranes.length) continue;
+    parts.push(`<div class="lothers">${sim.inBerth(b.id, () => lanesHtml(sim, { watch: true, open: true, sel: null, drag: null, title: `${b.name} · ${c.name} <span class="dim">(their supervisor's; read only)</span>` }))}</div>`);
+  }
+  if (!parts.length) {
+    if (lanesCache) { el.innerHTML = ''; lanesCache = ''; el.hidden = true; }
     return;
   }
-  // A selected bay that has gone (done, or moved by the supervisor to a crane it can't leave) drops out.
-  if (laneUi.sel !== null && !sim.cranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))) { laneUi.sel = null; renderer.hl.ship = undefined; }
-  const h = lanesHtml(sim, laneUi);
+  const h = parts.join('');
   if (h !== lanesCache && (force || laneDrag?.on || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
 }
 
@@ -857,6 +871,8 @@ function renderPanel(force = false): void {
   const i = radioHtml(sim) + (role === 'gate' ? gateInfo() : role === 'yard' ? logHtml(sim) : vesselInfo(sim) + (sim.landside ? truckTable(sim) : '') + logHtml(sim));
   const tk = tickerHtml(sim);
   if (tk !== tickerCache && !held($('ticker'))) { $('ticker').innerHTML = tk; tickerCache = tk; }
+  const an = anchorageHtml(sim);
+  if (an !== anchorCache && !held($('anchorage'))) { $('anchorage').innerHTML = an; $('anchorage').hidden = !an; anchorCache = an; }
   const pc = $('pc'), pi = $('pi');
   if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; }
   if (role === 'gate') {

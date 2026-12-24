@@ -8,7 +8,8 @@ import type { Vec } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { drawSchematic, SCHEM } from './schematic';
 import { Diagram } from './diagram';
-import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF } from './cranes';
+import { boomUp, CRANE_TINT, craneTag, PORTAL_HALF, shipsNow } from './cranes';
+import { shipTitle } from './schedule';
 
 /** Colour-blind-safe status colours (Okabe-Ito). */
 export const COLORS = {
@@ -400,8 +401,8 @@ export class WorldRenderer {
     }
 
     // Ship and hatch covers on the apron.
-    const call = sim.calls[sim.activeCall];
-    if (call && call.status !== 'gone') this.drawShip(g, sim);
+    const ships = shipsNow(sim);
+    for (const call of ships) this.drawShip(g, sim, call);
     // Restow via the quay: the boxes landed on the apron under the crane (top box drawn; ×n when stacked).
     const rs = sim.restow;
     if (rs && rs.apron.length) {
@@ -411,7 +412,7 @@ export class WorldRenderer {
       g.strokeStyle = '#f2b134'; g.lineWidth = Math.max(0.3, 1.2 / this.cam.scale); g.strokeRect(rs.x - hb - 0.5, APRON_Y - 1.65, hb * 2 + 1, 3.3);
       if (this.cam.scale >= 2) this.label(g, `restow${rs.apron.length > 1 ? ` ×${rs.apron.length}` : ''}`, rs.x + hb + 1, APRON_Y + 0.8, this.f(2));
     }
-    if (call && call.status !== 'gone') for (const bay of call.bays) if (bay.hatch === 'apron') {
+    for (const call of ships) for (const bay of call.bays) if (bay.hatch === 'apron') {
       // A 20' bay's half of its position's cover (the two halves read as one cover with a seam).
       const hw = bay.size === 20 ? 3.25 : 6.3, hx = call.berthX + bay.dx - hw;
       g.fillStyle = PLAN.shadow; g.fillRect(hx + 0.4, 6.4, hw * 2, 6);
@@ -511,8 +512,8 @@ export class WorldRenderer {
       const t = `Yard queue ${sim.yardQueue.length}/${q.length}`, font = this.f(2.4, true); g.font = font;
       this.label(g, t, x0 - 2.5 - g.measureText(t).width, ym, font, '#f2b134'); }
     for (const p of sim.yard.g.parts) this.label(g, `Block ${p.name}`, p.x0 + 2, 129, lf);
-    this.label(g, 'Quay · berth 1', 4, 46, lf);
-    for (const b of sim.layout.berths.slice(1)) this.label(g, b.name, b.x, 46, lf);
+    if (sim.layout.berths.length > 1) for (const b of sim.layout.berths) this.label(g, b.name, b.x, 46, lf);
+    else this.label(g, 'Quay · berth 1', 4, 46, lf);
     if (F) this.drawLandsideLabels(g, sim);
   }
 
@@ -569,8 +570,7 @@ export class WorldRenderer {
     if (this.cam.scale >= 3.2) { const sf = this.f(2.2); this.label(g, 'Gate 1', x - 12, L.gateY + 16.5, sf); this.label(g, 'Gate 2', x + 2, L.gateY + 16.5, sf); }
   }
 
-  private drawShip(g: CanvasRenderingContext2D, sim: Sim): void {
-    const call = sim.calls[sim.activeCall];
+  private drawShip(g: CanvasRenderingContext2D, sim: Sim, call: Sim['calls'][number]): void {
     g.save(); g.translate(0, call.dy); // out on the track while she comes in or leaves
     try { this.drawShipAt(g, sim, call); } finally { g.restore(); }
   }
@@ -603,7 +603,7 @@ export class WorldRenderer {
       if (this.cam.scale >= 3) this.label(g, String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1, this.f(bay.size === 20 ? 1.8 : 2.2));
     });
     // The bay position picked in the crane lanes: an accent outline across the ship.
-    if (this.hl.ship !== undefined) {
+    if (this.hl.ship !== undefined && call.id === sim.activeCall) {
       const bs = call.bays.filter((b) => b.pos === this.hl.ship);
       if (bs.length) {
         const lo = Math.min(...bs.map((b) => call.x + b.dx - (b.size === 20 ? 3.25 : 6.3))), hi = Math.max(...bs.map((b) => call.x + b.dx + (b.size === 20 ? 3.25 : 6.3)));
@@ -628,7 +628,7 @@ export class WorldRenderer {
     g.fillStyle = '#ece6da'; g.fillRect(x1 - 15, cy - 7, 9, 14);
     g.fillStyle = '#c8c1b4'; g.fillRect(x1 - 15, cy - 9, 2, 18); // bridge wings
     g.fillStyle = '#2a2a2a'; g.fillRect(x1 - 7, cy - 1.6, 2.6, 3.2);
-    this.label(g, `${call.name}  ${call.voyage}`, x0 + 12, cy + hb + 4.2 - call.beam - 8, this.f(3, true));
+    this.label(g, shipTitle(call), x0 + 12, cy + hb + 4.2 - call.beam - 8, this.f(3, true));
   }
 
   private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, cab = COLORS.tractor, refused = false, awaiting = false): void {
