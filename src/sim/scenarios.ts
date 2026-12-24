@@ -53,6 +53,8 @@ export interface Scenario {
   name: string;
   blurb: string;
   tractors: number;
+  /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
+  fleets?: number[];
   reachStackers: 1 | 2 | 4;
   discharge: number;
   load: number;

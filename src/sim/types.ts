@@ -138,6 +138,8 @@ export type TractorLeg =
 export interface Tractor {
   id: number;
   name: string;
+  /** The berth whose fleet it is in (D3: one fleet per berth, on the shared roads). */
+  berth: number;
   veh: Vehicle;
   load: string | null;
   wi: number; // current WI or -1

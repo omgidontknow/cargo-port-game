@@ -35,13 +35,13 @@ export class CraneSystem {
         cr.downGuess = this.t + cr.breakPending * 60 * (0.7 + 0.6 * this.rngOps.next());
         cr.breakPending = 0;
         this.log('crane', `${cr.name} broken down: engineer expects about ${Math.max(5, Math.round((cr.downGuess - this.t) / 300) * 5)} min`);
-        if (this.cranes.length > 1) this.splitDue.push({ why: 'down', crane: cr.id });
+        if (this.quayCranes.length > 1) this.splitDue.push({ why: 'down', crane: cr.id });
       }
       if (cr.downUntil >= 0) {
         if (this.t < cr.downUntil - 1e-9) { cr.waitReason = 'broken down'; this.kpi.craneDown += DT; cr.stats.down += DT; this.noteWait(cr, 'down', DT); return; }
         cr.downUntil = -1; cr.downGuess = -1;
         this.log('crane', `${cr.name} repaired, back in service`);
-        if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
+        if (this.quayCranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
       // Before she is in: to its first bay, booms up, while that is safe (preTarget), then it waits there.
       const pre = this.preTarget(cr);
@@ -95,7 +95,7 @@ export class CraneSystem {
       else if (cr.toPre !== undefined) cr.toPre = undefined; // at its first bay, ready: no job done
       else {
         if (cr.wi >= 0) {
-          const busy = this.cranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
+          const busy = this.quayCranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
           this.stdTimes.observe(this.wis[cr.wi], this.t - cr.wiStart - cr.wiRail, cr.id, cr.wiWait - cr.wiRail, busy);
           const own = this.t - cr.wiStart - cr.wiWait;
           if (own > 0) this.cycleAvg[cr.id] = ewma(this.cycleAvg[cr.id] ?? this.cycleGuess(), own);

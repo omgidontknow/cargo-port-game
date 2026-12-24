@@ -21,7 +21,13 @@ import { GANG_SHIFT_GBP, OVERTIME_HOUR_GBP, SHORT_SHIP_CLAIM_GBP } from '../../d
  * Written only by the sim's step (updateForecast), so a view reading it never changes what the sim sees; per sim,
  * outside its saved state (saves replay the commands, which rebuild it).
  */
-const fcMemo = new WeakMap<Sim, { key: string; plans: CranePlan[]; order: number[] }>();
+type FcMemo = { key: string; plans: CranePlan[]; order: number[] };
+/** The stored forecast, one per berth (D3): read and written for the sim's current berth. */
+const fcStore = new WeakMap<Sim, Map<number, FcMemo>>();
+const fcMemo = {
+  get: (sim: Sim): FcMemo | undefined => fcStore.get(sim)?.get(sim.cur),
+  set: (sim: Sim, m: FcMemo): void => { let b = fcStore.get(sim); if (!b) fcStore.set(sim, (b = new Map())); b.set(sim.cur, m); },
+};
 
 export class ShipPlanSystem {
   /** Bay positions in a crane's queue, in order. */
@@ -205,7 +211,7 @@ export class ShipPlanSystem {
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), n = this.cranes.length;
     if (!canWork(dst.id, n, { lo: Math.min(...xs), hi: Math.max(...xs) }, this.railCfg)) {
       const east = Math.max(...xs) > (this.railCfg.min + this.railCfg.max) / 2;
-      const others = this.cranes.filter((c) => (east ? c.id > dst.id : c.id < dst.id)).map((c) => c.name);
+      const others = this.quayCranes.filter((c) => (east ? c.id > dst.id : c.id < dst.id)).map((c) => c.name);
       return `${others.join(' and ')} can't get out of the way: the rail ends ${east ? 'east' : 'west'} of ${posLabel(call, pos)}`;
     }
     // Anywhere (owner, 2026-12-16: "move wherever, with impact visible"): cranes that need the same stretch of rail
@@ -509,7 +515,7 @@ export class ShipPlanSystem {
 
   vesselLifecycle(this: Sim): void {
     if (this.expected.length || this.anchorage.length) this.scheduleTick();
-    for (const b of this.berths) this.berthLifecycle(b);
+    for (const b of this.berths) this.inBerth(b.id, () => this.berthLifecycle(b));
   }
 
   /**

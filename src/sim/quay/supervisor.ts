@@ -72,7 +72,7 @@ function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
   }
   // What would move, and to whom (a plan to say out loud).
   const owner = new Map<number, number>();
-  for (const c of sim.cranes) for (const id of c.seq.slice(c.seqIdx)) owner.set(call.bays[sim.wis[id].bay].pos, c.id);
+  for (const c of sim.quayCranes) for (const id of c.seq.slice(c.seqIdx)) owner.set(call.bays[sim.wis[id].bay].pos, c.id);
   const gets = new Map<number, number[]>();
   cranes.forEach((c, i) => { for (const p of result.groups[i]) if (owner.get(p) !== c.id) { if (!gets.has(c.id)) gets.set(c.id, []); gets.get(c.id)!.push(p); } });
   if (!gets.size) {

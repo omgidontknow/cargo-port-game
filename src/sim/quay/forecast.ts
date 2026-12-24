@@ -63,6 +63,7 @@ export interface CranePlan {
 
 /** Remaining work instructions of a crane, in its order. */
 export function remaining(sim: Sim, cr: Crane): number[] {
+  if (cr.berth !== sim.cur) return []; // D3: another berth's crane has no work on this ship
   return cr.seq.slice(cr.seqIdx).filter((id) => sim.wis[id].status !== 'DONE');
 }
 
@@ -280,7 +281,8 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       const it = items[k][idx[k]];
       const r = it ? posRange(call, it.pos) : null;
       const out = plans[k].avail > t + 1e-9;
-      const stop = neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
+      // Another berth's crane (D3): a fixed obstacle on the rail, as this berth's planner can't move it.
+      const stop = cr.berth !== sim.cur ? 'broken' : neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
       return { x: x[k], next: r && it ? { lo: r.lo, hi: r.hi, x: it.x } : null, stop, move: move[k], T: T[k], started: !!r && same(worked[k], r.lo, r.hi) };
     });
     const orders = railDecide(view, t, sim.railCfg);
@@ -321,7 +323,7 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
     // cranes working at that point (StdTimes.waitPer), not the all-cranes average of the busy middle of the ship.
     // BACKLOG #55: the allowance is for cranes getting in each other's way (tractors bunching), so a ship worked by one
     // crane gets none. (Taking it off a multi-crane ship's last crane as well made the breakdown forecasts optimistic.)
-    const dur = (it: Item, _k: number) => moveSeconds(it, nw, sim.cranes.length);
+    const dur = (it: Item, _k: number) => moveSeconds(it, nw, sim.quayCranes.length);
     let dt = Infinity;
     sim.cranes.forEach((_, k) => {
       if (plans[k].avail > t + 1e-9 && idx[k] < items[k].length) dt = Math.min(dt, plans[k].avail - t);
@@ -423,7 +425,8 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
     // A broken crane can't move out of the way: its neighbours can only reach up to a gap from it.
     for (const o of sim.cranes) {
       // So can a crane due to join later (parked where it is till then, RAIL_RULES TC8).
-      if (ignoreDown || o === cr || !(o.downUntil >= 0 && sim.t < o.downUntil || !o.active && o.joinAt >= 0)) continue;
+      // And another berth's crane (D3): working her ship, it won't make room for this one.
+      if (o === cr || !(o.berth !== sim.cur || !ignoreDown && (o.downUntil >= 0 && sim.t < o.downUntil || !o.active && o.joinAt >= 0))) continue;
       if (o.id < k) reachLo = Math.max(reachLo, o.x + CRANE_GAP * (k - o.id));
       else reachHi = Math.min(reachHi, o.x - CRANE_GAP * (o.id - k));
     }
