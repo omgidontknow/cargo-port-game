@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Playtest fixes: restows now show while they happen (the crane's tag, an amber stripe on the bay in the crane lanes, a radio line when the boxes are on the quay and when they're back). In Act I · 5, STS3 is now in planned maintenance that's running over: the engineers' estimate can slip either way, and calling it off early risks it breaking down later in the night.
 - Ships on a schedule (D2) and playtest fixes: a new test run, 'Ships on a schedule', has four feeders that arrive about their ETA and wait at anchor when the berth is busy, with per-ship KPIs (moves per hour at berth, port stay, wait at anchor, on time) in the sim. Fixed from your playtest: a restow or lashing hold now gives one message, not a radio line as well as the card; ships come in on a track seaward of the berth and are pushed in sideways, so they no longer sail over the ship at berth 2 (now drawn as a proper ship on the schematic); cranes move to their first bays with booms up before the ship berths, as real terminals do; the live bay in the crane lanes no longer pokes left of the now line.
 - Two-berth Coldharbour (D1): terminals are now built from a description. Coldharbour plays exactly as before; a new two-berth layout (berth 2, block B, a longer quay) is in the test run 'Two-berth terminal'.
 - Behind the scenes (D0): the quay now has berths, each with its own ship and cranes, ready for a second ship alongside in step D. Nothing plays differently.

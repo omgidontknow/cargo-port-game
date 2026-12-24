@@ -3,7 +3,7 @@
  * berth window. Read-only HTML over sim state. Taps go through named actions (`quay.selectBay`, `quay.moveBay`, `quay.nextBay`,
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
-import { CRANE_GAP, type Crane, type Sim } from '../sim/sim';
+import { CRANE_GAP, MAINT_FAIL_ODDS, type Crane, type Sim } from '../sim/sim';
 import { cranePlans, forecastPlans, lastBox, spreadNow, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
@@ -153,8 +153,8 @@ export function shiftText(sim: Sim, v: ShiftView | null, base?: ShiftView | null
  */
 function craneControls(sim: Sim, cr: Crane, p: CranePlan): string {
   if (sim.calls[sim.activeCall]?.status !== 'working') return '';
-  const b2 = sim.berth2?.crane === cr.id && sim.t < sim.berth2.done ? sim.berth2 : null;
-  if (!cr.active && b2) return `<span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Pull ${cr.name} off the ${b2.ship} at berth 2 now: she then finishes ~${Math.round((b2.done - sim.t) / 60)} min late, which counts against your service. Its gang is paid from now.">Pull ${cr.name} off berth 2 (she'd be ~${Math.round((b2.done - sim.t) / 60)} min late)</button></span>`;
+  const mt = sim.maint?.crane === cr.id && sim.maint.pulled < 0 && sim.t < sim.maint.truth ? sim.maint : null;
+  if (!cr.active && mt) return `<span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Call ${cr.name} off its maintenance now (engineers' estimate ~${hhmm(cr.joinAt)}). The job is left unfinished: about a ${Math.round(MAINT_FAIL_ODDS * 100)}% chance it breaks down later tonight. Its gang is paid from now.">Call ${cr.name} off maintenance (risky)</button></span>`;
   if (!cr.active) return `<span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Call ${cr.name}'s gang now: it takes bays from its neighbours, and its gang is paid from now until you release it or the last box">Call ${cr.name}</button></span>`;
   const busy = cr.seqIdx < cr.seq.length || (!!cr.program && !cr.yielding);
   if (!busy && !p.chips.length) {
@@ -250,7 +250,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     if (down || (!cr.active && cr.joinAt >= 0)) {
       const l = pct(sim.t), r = Math.max(l + 4, pct(p.avail));
       const est = Math.max(5, Math.round((cr.downGuess - sim.t) / 300) * 5);
-      const lab = down ? `being fixed · engineer ~${est} min` : sim.berth2?.crane === cr.id && sim.t < sim.berth2.done ? `at berth 2 till ${hhmm(cr.joinAt)}` : `joins ${hhmm(cr.joinAt)}`;
+      const lab = down ? `being fixed · engineer ~${est} min` : sim.maint?.crane === cr.id ? `maintenance till ~${hhmm(cr.joinAt)}` : `joins ${hhmm(cr.joinAt)}`;
       // The strip may be short: the longest wording that fits (the full one stays in the tooltip).
       const w = r - l;
       const shown = !down ? (w >= 9 ? lab : hhmm(cr.joinAt)) : w >= 30 ? lab : w >= 14 ? `fixing ~${est} min` : w >= 7 ? `~${est}m` : '';
@@ -296,9 +296,11 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       const cur = k === 0 && cr.wi >= 0 && !down;
       // Locked in (owner, 2026-12-22): its boxes are on the way (or the crane is on it), so it stays where it is.
       const lk = !dr && !ro;
-      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : lk ? ` · locked in: ${cur ? `${cr.name} is working it` : 'its boxes are already on the way'}, so it stays where it is` : ''}`;
+      // A restow still to finish on this bay (owner #67): an amber stripe, and the tooltip says so.
+      const rsw = sim.restow?.revealed && sim.restow.pos === c.pos ? sim.restow.wis.filter((w) => sim.wis[w].status !== 'DONE').length : 0;
+      const tip = `Bay ${c.label} · ${c.moves} move${c.moves === 1 ? '' : 's'}${rsw ? ` (incl. ${rsw} restow move${rsw === 1 ? '' : 's'}: Brennmark boxes off to the quay and back)` : ''} · ~${hhmm(c.start)}–${hhmm(c.end)}${dr ? ` · drag along ${cr.name}'s lane to reorder${tg.length ? `, or to ${tg.map((t) => sim.cranes[t].name).join(' or ')}` : ''}` : lk ? ` · locked in: ${cur ? `${cr.name} is working it` : 'its boxes are already on the way'}, so it stays where it is` : ''}`;
       if (planned) { h += `<div class="chip plan${tiny}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label}: ${cr.name} takes it when it joins (the supervisor's plan) · ~${hhmm(c.start)}–${hhmm(c.end)}"><b>${c.label}</b><small>${c.moves}</small></div>`; return; }
-      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${lk ? ' lk' : ''}${cur ? ' cur' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : lk && !tiny ? '<i class="lock" aria-hidden="true"></i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
+      h += `<div class="chip${tiny}${dr ? ' mv' : ''}${lk ? ' lk' : ''}${cur ? ' cur' : ''}${rsw ? ' rst' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : lk && !tiny ? '<i class="lock" aria-hidden="true"></i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;

@@ -120,23 +120,6 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   for (const z of y.g.zones) { const a = Bk({ x: z.x1, y: 100 }), b = Bk({ x: z.x1, y: 124 }); g.strokeStyle = '#59646d'; g.lineWidth = 0.2; g.setLineDash([1.5, 1.5]); line(g, a.x, a.y, b.x, b.y); g.setLineDash([]); }
   for (const h of c.hl.stacks) { g.strokeStyle = h.color; g.lineWidth = 0.6; g.strokeRect(...rectVia(Bk, y.bayX(h.bay) - 6.4, y.rowY(h.row) - 1.5, y.bayX(h.bay) + 6.4, y.rowY(h.row) + 1.5)); }
 
-  // The ship at berth 2 (Act I · 4), while STS3 is still finishing her: her west end, running off the plan.
-  const b2 = sim.berth2;
-  if (b2 && sim.t < b2.done + b2.delay) {
-    const cy = VESSEL_CLASS.centreY, hb = 16, x0 = 388, x1 = 470;
-    g.fillStyle = '#23465a';
-    poly(g, [[x0, cy], [x0 + 2, cy - hb * 0.8], [x0 + 14, cy - hb], [x1, cy - hb], [x1, cy + hb], [x0 + 14, cy + hb], [x0 + 2, cy + hb * 0.8]].map(([px, py]) => Qy({ x: px, y: py })));
-    g.closePath(); g.fill();
-    g.fillStyle = '#4b5258'; g.fillRect(...rectVia(Qy, x0 + 10, cy - hb + 1.5, x1, cy + hb - 1.5));
-    // Her remaining boxes thin out as the night goes on (a picture, not simulated; as the site plan).
-    const left = Math.max(0, Math.min(1, (b2.done + b2.delay - sim.t) / 9000));
-    for (let i = 0; i < 5; i++) for (let r = 0; r < 9; r++) {
-      if (((i * 7 + r * 3) % 10) / 10 >= left) continue;
-      g.fillStyle = ['#b8732e', '#5b7f9a', '#8a3d3d', '#6b8a4a'][(i + r) % 4];
-      g.fillRect(...rectVia(Qy, x0 + 16 + i * 13.2, cy - hb + 3 + r * 3.1, x0 + 28.4 + i * 13.2, cy - hb + 5.6 + r * 3.1));
-    }
-    if (s >= 1.5) { g.fillStyle = '#c9d2d8'; g.font = c.f(3, true); tx(`${b2.ship} · berth 2`, Qy({ x: 400, y: 0 }).x, cy - 18, true); }
-  }
 
   // Ship and hatch covers on the apron.
   const call = sim.calls[sim.activeCall];

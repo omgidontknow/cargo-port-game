@@ -133,7 +133,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     const n = g.reduce((a, p) => a + moves(p).length, 0);
     const tint = `--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}`;
     const isLong = Number.isFinite(pl.end) && pl.end === isLongEnd && plans.filter((q) => q.chips.length).length > 1;
-    const from = cr.joinAt >= 0 ? sim.berth2?.crane === cr.id ? `on the ${sim.berth2.ship} (berth 2) till ${hhmm(cr.joinAt)}` : `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
+    const from = cr.joinAt >= 0 ? sim.maint?.crane === cr.id ? `maintenance, engineers say ~${hhmm(cr.joinAt)}` : `${term('Gang', 'gang on')} ${hhmm(cr.joinAt)}` : `from ${start}`;
     const fc = g.length ? `${isLong ? `<b class="lg">${term('LongCrane', 'long')}</b> ` : ''}${n} moves · done ~${Number.isFinite(pl.end) ? hhmm(pl.end) : '–'}` : cr.joinAt >= 0 ? 'no bays: its gang stands idle (paid)' : 'no bays';
     const give = ui.sel !== null && !sim.planReach(cr, ui.sel) && owner.get(ui.sel) !== cr.id;
     h += `<div class="lane${give || ui.drag?.to === cr.id ? ' drop' : ''}" style="${tint}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="fc${isLong ? ' long' : ''}">${fc}</span></div>`;
@@ -141,7 +141,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     let right = 0;
     if (cr.joinAt >= 0) {
       const l = pct(sim.workFrom), r = Math.max(l + 4, pct(cr.joinAt));
-      h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: ${sim.berth2?.crane === cr.id ? `finishing the ${sim.berth2.ship} at berth 2 until` : 'its gang comes on at'} ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `${sim.berth2?.crane === cr.id ? 'berth 2 till' : 'joins'} ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;
+      h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: ${sim.maint?.crane === cr.id ? 'in planned maintenance (overrunning); the engineers expect it back at' : 'its gang comes on at'} ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `${sim.maint?.crane === cr.id ? 'maint. till' : 'joins'} ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;
       right = r;
     }
     for (const c of pl.chips) {

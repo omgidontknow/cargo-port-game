@@ -286,7 +286,12 @@ export class Sim {
   get playerSplit(): boolean { return !!this.scenario.playerSplit; }
   /** A crane finishing another ship at berth 2 before it joins ours (scenario craneJoins[].busy): when she'd be
    *  done, and how much later she finishes because it was pulled off her early (s). */
-  berth2: { ship: string; crane: number; done: number; delay: number } | null = null;
+  /**
+   * Act I · 5 (BACKLOG #69): a crane in planned maintenance that is overrunning. The engineers' estimate (`guess`,
+   * shown) and the real finish (`truth`); they revise 30 min before their estimate. Called off early (`pulled`): the
+   * job is left unfinished, and with odds `failOdds` it breaks down later (A-058, INVENTED figures).
+   */
+  maint: { crane: number; guess: number; truth: number; revised: boolean; pulled: number; failRoll: number; failAfter: number; failMin: number; failed: boolean } | null = null;
   /** Next "no plan yet" reminder on the radio. */
   planNagAt = -1;
   /** Re-splits so far (for tests, the debrief and the dev panel). */
@@ -499,11 +504,12 @@ export class Sim {
       if (!cr || cr.active) return this.reject(cr ? `${cr.name} is already working` : 'no such crane');
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
       if (c.type === 'CALL_CRANE') this.log('ops', `Controller: ${cr.name} called to ${call.name}; its gang is on from ${hhmm(this.t)}`);
-      const b2 = this.berth2;
-      if (b2 && b2.crane === cr.id && this.t < b2.done) {
-        b2.delay = b2.done - this.t;
-        this.log('ops', `Controller: ${cr.name} pulled off the ${b2.ship} at berth 2; she finishes ~${Math.round(b2.delay / 60)} min late`);
-        this.radio.announce('Supervisor', `${cr.name} off the ${b2.ship}. Berth 2 says she'll now finish ~${Math.round(b2.delay / 60)} min late; her line won't be happy.`, 'warn', cr);
+      const m = this.maint;
+      if (m && m.crane === cr.id && m.pulled < 0 && this.t < m.truth) {
+        m.pulled = this.t;
+        this.log('ops', `Controller: ${cr.name} called off maintenance ~${Math.round((m.truth - this.t) / 60)} min before it was done; the job is left unfinished`);
+        this.radio.announce('Engineer', `${cr.name} is yours, but we hadn't finished: we'll come back to it after the ship. Until then it may let you down.`, 'warn', cr);
+        if (m.failRoll < MAINT_FAIL_ODDS) { this.pendingBreaks.push({ crane: cr.id, at: this.t + m.failAfter, minutes: m.failMin }); m.failed = true; }
       }
       this.joinCrane(cr);
     }
@@ -822,6 +828,20 @@ export class Sim {
     return groups;
   }
 
+  /** Act I · 5: the engineers revise their estimate 30 min before it (or say it's done, if sooner). */
+  maintTick(cr: Crane): void {
+    const m = this.maint;
+    if (!m || m.crane !== cr.id || m.revised || m.pulled >= 0) return;
+    if (this.t < Math.min(m.truth, m.guess - 30 * 60)) return;
+    m.revised = true;
+    cr.joinAt = m.truth;
+    const d = Math.round((m.truth - m.guess) / 60);
+    const msg = m.truth <= this.t ? `${cr.name}'s maintenance is done${d < -2 ? `, ${-d} min early` : ''}. It's yours.`
+      : d > 2 ? `${cr.name}: we need longer than we said. Now about ${hhmm(m.truth)}, ${d} min later.` : `${cr.name}: on course, done about ${hhmm(m.truth)}.`;
+    this.radio.announce('Engineer', msg, d > 2 ? 'warn' : 'info', cr);
+    this.log('crane', `Engineer: ${cr.name} maintenance ${m.truth <= this.t ? 'done' : `now due ~${hhmm(m.truth)}`}`);
+  }
+
   startWork(call: VesselCall, base = this.t): void {
     const loads = this.loadPlan(call);
     const workedPos = new Set(this.workedBays(call).map((b) => call.bays[b].pos));
@@ -840,7 +860,14 @@ export class Sim {
       const join = this.scenario.craneJoins?.find((j) => j.crane === cr.id);
       cr.active = !join;
       cr.joinAt = join ? base + join.after : -1;
-      if (join?.busy) this.berth2 = { ship: join.busy.ship, crane: cr.id, done: base + join.after, delay: 0 };
+      if (join?.maint) {
+        // Its own random stream, so nothing else in the run changes. The real finish: 15% early to 25% late on the
+        // time left (overruns run long more often than short); if called off, a failure 60-180 min later, 20-45 min.
+        const r = Rng.create(`maint|${this.seed}`);
+        const left = base + join.after - this.t;
+        this.maint = { crane: cr.id, guess: base + join.after, truth: Math.round(this.t + left * (0.85 + 0.4 * r.next())), revised: false, pulled: -1,
+          failRoll: r.next(), failAfter: r.int(60, 180) * 60, failMin: r.int(20, 45), failed: false };
+      }
       cr.seq = []; cr.seqIdx = 0; cr.orderBase = cr.nextOrder;
       const br = this.scenario.craneBreaks?.find((b) => b.crane === cr.id);
       if (br) this.pendingBreaks.push({ crane: cr.id, at: base + br.after, minutes: br.minutes });
@@ -927,5 +954,8 @@ const VESSEL_NAMES = ['MV Ardent Tern', 'MV Saltholm Trader', 'MV Grey Plover', 
 for (const S of [ShipPlanSystem, CraneSystem, TractorSystem, TransferSystem, ReachStackerSystem]) {
   for (const k of Object.getOwnPropertyNames(S.prototype)) if (k !== 'constructor') Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(S.prototype, k)!);
 }
+
+/** Odds that a crane called off unfinished maintenance breaks down later in the night (INVENTED, A-058). */
+export const MAINT_FAIL_ODDS = 0.4;
 
 export function createSim(scenario: Scenario, seed: number | string): Sim { return new Sim(scenario, seed); }
