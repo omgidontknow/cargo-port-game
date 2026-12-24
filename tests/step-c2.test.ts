@@ -85,7 +85,8 @@ describe('C2 breakdown call', () => {
 describe('C2 crane held by its neighbour', () => {
   it('is raised from the forecast; give and later move the bay (must fail if the answer does nothing)', () => {
     for (const option of ['give', 'later'] as const) {
-      const s = on('crowded-rail', 1);
+      // Cranes pre-positioned before she berths (A-057): the hold now comes from STS2's breakdown, not the first gantry.
+      const s = on('breakdown', 2);
       until(s, () => !!open(s, 'railHeld'));
       const c = open(s, 'railHeld')!;
       expect(c).toBeTruthy();
@@ -126,7 +127,7 @@ describe('C2 answers', () => {
     const off = createSim(scenarioById('crowded-rail'), 1);
     untilWorking(off);
     expect(cmd(off, { type: 'ANSWER_CARD', id: 0, option: 'leave' })).toMatch(/off/);
-    const s = on('crowded-rail', 1);
+    const s = on('breakdown', 2);
     until(s, () => !!open(s, 'railHeld'));
     const c = open(s, 'railHeld')!;
     expect(cmd(s, { type: 'ANSWER_CARD', id: c.id, option: 'nope' })).toMatch(/no such answer/);
@@ -220,7 +221,7 @@ describe('C2b late box (scripted)', () => {
 
 describe('C2b slow yard', () => {
   it('raised from the forecast feed; work it last moves the bay; feed first favours the crane', () => {
-    const s = on('uneven-ship', 2);
+    const s = on('three-crane', 2);
     until(s, () => !!s.cards.find((c) => c.kind === 'slowYard' && c.status === 'open' && c.options.some((o) => o.id === 'later')));
     const c = s.cards.find((k) => k.kind === 'slowYard' && k.status === 'open' && k.options.some((o) => o.id === 'later'))!;
     expect(c.def).toBe('leave');

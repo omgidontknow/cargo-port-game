@@ -284,7 +284,8 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     p.chips.forEach((c, k) => {
       // True times (owner: a 1-box bay drawn 12% wide looked like 20 min and pushed the next bay late). A sliver too
       // narrow for its label hides it; the tooltip and tap still say which bay.
-      const l = Math.max(pct(c.start), right), r = Math.max(pct(c.end), l + 0.8);
+      // Never left of the now line (owner: the live bay leaked past it): what's before now is drawn faded as done.
+      const l = Math.max(pct(c.start), pct(sim.t), right), r = Math.max(pct(c.end), l + 0.8);
       right = r;
       const tiny = r - l < 7 ? ' tiny' : '';
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).

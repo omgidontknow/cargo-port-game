@@ -57,6 +57,7 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - A scenario lists ships: name, line, vessel class, berth, ETA, window. A free berth takes the next ship; a busy one sends her to anchor. Berthing and sailing as today (step A timings).
 - Arrival noise: the ETA can move by a seeded amount (REAL: ships arrive early and late; the size INVENTED until sourced).
 - Per-ship KPIs: BMPH, port stay, waiting at anchor, on time (`02_DOMAIN_REFERENCE` §11 definitions).
+- **Built (2026-12-23):** `Scenario.schedule` and `etaNoise`, `Sim.expected` and `Sim.anchorage`, `src/sim/shipKpis.ts`, test scenario 'schedule' (four feeders, two cranes), `tests/schedule.test.ts`. The vessel class is the scenario's for now (one class per run). Every ship's plan is built on arrival (work due 25 min later) so cranes pre-position (A-057). Ships use an outer track to come in and leave (A-056). Ships at anchor are not drawn yet (D4).
 
 ### D3. Berth 2's NPC supervisor, and cranes between berths (sim)
 - Each berth has a supervisor: berth 2's runs as the step B/C supervisor does (splits, re-splits, answers its own calls with the defaults). Berth 1 is yours in an Act.

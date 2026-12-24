@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Ships on a schedule (D2) and playtest fixes: a new test run, 'Ships on a schedule', has four feeders that arrive about their ETA and wait at anchor when the berth is busy, with per-ship KPIs (moves per hour at berth, port stay, wait at anchor, on time) in the sim. Fixed from your playtest: a restow or lashing hold now gives one message, not a radio line as well as the card; ships come in on a track seaward of the berth and are pushed in sideways, so they no longer sail over the ship at berth 2 (now drawn as a proper ship on the schematic); cranes move to their first bays with booms up before the ship berths, as real terminals do; the live bay in the crane lanes no longer pokes left of the now line.
 - Two-berth Coldharbour (D1): terminals are now built from a description. Coldharbour plays exactly as before; a new two-berth layout (berth 2, block B, a longer quay) is in the test run 'Two-berth terminal'.
 - Behind the scenes (D0): the quay now has berths, each with its own ship and cranes, ready for a second ship alongside in step D. Nothing plays differently.
 - Quay checks (C6): bots now play every quay scenario in the soak (random answers, best preview, leave it to the supervisor). Fixed: a crane held by the lashers now gantries to the bay and waits there, instead of standing where it was and blocking its neighbour; the gang-shift call's "give bay N" answer now does exactly what it showed, and is withdrawn if the bay starts first.

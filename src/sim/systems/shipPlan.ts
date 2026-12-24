@@ -1,7 +1,7 @@
 /** The ship's plan: crane splits, bay moves, joining cranes and the vessel lifecycle. Methods of Sim (src/sim/sim.ts), moved here unchanged; installed on Sim.prototype. */
 import EQ from '../../data/equipment.json';
 import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
-import { bayPos, baysAt, posLabel } from '../vessel';
+import { bayPos, baysAt, posLabel, OUTER_TRACK } from '../vessel';
 import type { VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, DT, LASH_MIN_AHEAD } from './constants';
@@ -375,7 +375,8 @@ export class ShipPlanSystem {
     this.refreshPlanTimes();
     const n = offs.length;
     this.log('vessel', `Lashers at ${posLabel(call, rs.pos)}: ${n} box${n === 1 ? '' : 'es'} for Brennmark on deck, not on the bay list; restow via the quay (+${2 * n} moves for ${cr.name})`);
-    this.radio.announce('Lashing gang', `Bay ${posLabel(call, rs.pos)}: ${n} box${n === 1 ? '' : 'es'} for Brennmark sitting on top, not on our list. ${n === 1 ? 'It has' : 'They have'} to come off to the quay and go back on after: ${2 * n} more moves for ${cr.name}.`, 'warn', cr);
+    // With cards on, the card is the one message (it says the same and asks what to do); no radio duplicate.
+    if (!this.cardsOn) this.radio.announce('Lashing gang', `Bay ${posLabel(call, rs.pos)}: ${n} box${n === 1 ? '' : 'es'} for Brennmark sitting on top, not on our list. ${n === 1 ? 'It has' : 'They have'} to come off to the quay and go back on after: ${2 * n} more moves for ${cr.name}.`, 'warn', cr);
     if (this.cardsOn) raiseRestow(this, cr, rs.pos, n);
   }
 
@@ -422,7 +423,9 @@ export class ShipPlanSystem {
         const untouched = (pos: number) => this.wis.every((w) => w.call !== call.id || call.bays[w.bay].pos !== pos || (w.status === 'PLANNED' && w.tractor === -1));
         // Not the late box's bay: one call per bay.
         const latePos = this.lateBox ? call.bays[this.wis[this.lateBox.wi].bay].pos : -1;
-        const chip = p.chips.find((c) => c.start >= this.t + LASH_MIN_AHEAD && c.pos !== latePos && untouched(c.pos));
+        // Rather not its last bay, so "work it last" is a real choice (pre-positioned cranes run a few minutes ahead).
+        const ok = (c: (typeof p.chips)[number]) => c.start >= this.t + LASH_MIN_AHEAD && c.pos !== latePos && untouched(c.pos);
+        const chip = p.chips.slice(0, -1).find(ok) ?? p.chips.find(ok);
         if (chip) { best = { cr, pos: chip.pos, start: chip.start }; break; }
       }
       if (best) {
@@ -433,7 +436,8 @@ export class ShipPlanSystem {
         h.guess = this.t + h.minutes * 60 * (0.7 + 0.6 * this.rngOps.next());
         const g = Math.max(5, Math.round((h.guess - this.t) / 300) * 5);
         this.log('vessel', `Lashers at ${posLabel(call, h.pos)}: damaged lashing gear, bay held about ${g} min while it is replaced`);
-        this.radio.announce('Lashing gang', `Bay ${posLabel(call, h.pos)}: a twistlock's sheared and two bars are bent. Nobody works that bay till we've swapped them: about ${g} minutes.`, 'warn', cr);
+        // With cards on, the card is the one message (it says the same and asks what to do); no radio duplicate.
+        if (!this.cardsOn) this.radio.announce('Lashing gang', `Bay ${posLabel(call, h.pos)}: a twistlock's sheared and two bars are bent. Nobody works that bay till we've swapped them: about ${g} minutes.`, 'warn', cr);
         if (this.cardsOn) raiseLashHold(this, cr, h.pos, g);
         return;
       }
@@ -459,6 +463,7 @@ export class ShipPlanSystem {
     for (const cr of order) {
       for (const pos of this.cranePositions(cr, cr.seqIdx)) {
         if (!this.movable(cr, pos)) continue;
+        if (this.lashHold && this.lashHold.found >= 0 && !this.lashHold.lifted && this.lashHold.pos === pos) continue; // one call per bay
         const loads = cr.seq.slice(cr.seqIdx).filter((id) => this.wis[id].kind === 'LOAD' && call.bays[this.wis[id].bay].pos === pos && this.untouched(this.wis[id]));
         if (!loads.length) continue;
         const wi = loads[loads.length - 1];
@@ -503,7 +508,31 @@ export class ShipPlanSystem {
   }
 
   vesselLifecycle(this: Sim): void {
+    if (this.expected.length || this.anchorage.length) this.scheduleTick();
     for (const b of this.berths) this.berthLifecycle(b);
+  }
+
+  /**
+   * Ships on a schedule (D2): a ship arriving off the port goes to anchor; the first at anchor for a free berth (no
+   * ship, or hers gone) weighs anchor and comes in. REAL: ships wait at anchor when no berth is free
+   * (02_DOMAIN_REFERENCE §2); first come, first served is SIMPLIFIED (real berth allocation weighs windows and lines).
+   */
+  scheduleTick(this: Sim): void {
+    while (this.expected.length && this.t >= this.expected[0].at - 1e-9) {
+      const e = this.expected.shift()!, b = this.berths[e.visit.berth ?? 0];
+      this.anchorage.push({ i: e.i, visit: e.visit, arrived: this.t });
+      const late = Math.round((this.t - e.visit.eta * 60) / 60);
+      const busy = this.calls[b.call] && this.calls[b.call].status !== 'gone';
+      if (busy) this.log('vessel', `${e.visit.name} arrived off Coldharbour${late ? ` (${Math.abs(late)} min ${late > 0 ? 'late' : 'early'})` : ''}: ${b.name.toLowerCase()} busy, anchored to wait`);
+    }
+    for (const b of this.berths) {
+      if (this.calls[b.call] && this.calls[b.call].status !== 'gone') continue;
+      const k = this.anchorage.findIndex((a) => (a.visit.berth ?? 0) === b.id);
+      if (k < 0) continue;
+      const a = this.anchorage.splice(k, 1)[0];
+      if (this.t > a.arrived + 1e-9) this.log('vessel', `${a.visit.name}: anchor up after ${Math.round((this.t - a.arrived) / 60)} min, coming in to ${b.name.toLowerCase()}`);
+      this.createCall(this.calls.length, this.t, b.id, { v: a.visit, arrived: a.arrived });
+    }
   }
 
   /** One berth's ship: arrival, all fast, work, last box, sailing, and the next ship's arrival (D0: per berth). */
@@ -515,11 +544,14 @@ export class ShipPlanSystem {
     const set = (s: VesselCall['status']) => { call.status = s; call.statusSince = this.t; };
     switch (call.status) {
       case 'approaching': {
+        // She comes up the outer track, clear of any ship alongside, stops off her berth, and the tugs push her
+        // sideways onto it (REAL: tug-assisted berthing, 02_DOMAIN_REFERENCE §2; timings INVENTED as in step A).
         const T = 15 * 60;
         const f = Math.min(1, since / T);
-        const e = 1 - (1 - f) * (1 - f);
-        call.x = call.berthX + 520 * (1 - e);
-        if (f >= 1) { call.x = call.berthX; call.tAllFast = this.t; set('alongside'); this.log('vessel', `${call.name}: all fast at ${b.name.toLowerCase()}. Lashers unlashing.`); }
+        const fa = Math.min(1, f / 0.7), fb = Math.max(0, (f - 0.7) / 0.3);
+        call.x = call.berthX + 520 * (1 - fa) * (1 - fa);
+        call.dy = OUTER_TRACK * (1 - fb * fb * (3 - 2 * fb));
+        if (f >= 1) { call.x = call.berthX; call.dy = 0; call.tAllFast = this.t; set('alongside'); this.log('vessel', `${call.name}: all fast at ${b.name.toLowerCase()}. Lashers unlashing.`); }
         break;
       }
       case 'alongside':
@@ -531,7 +563,7 @@ export class ShipPlanSystem {
           }
           break;
         }
-        if (since >= 10 * 60) { if (!this.playerSplit) this.startWork(call); set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
+        if (since >= 10 * 60) { set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
         if (b.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {
@@ -543,12 +575,15 @@ export class ShipPlanSystem {
         }
         break;
       case 'finishing':
-        if (since >= 20 * 60) { set('departing'); this.log('vessel', `${call.name}: let go, departing`); }
+        if (since >= 20 * 60) { set('departing'); call.tLetGo = this.t; this.log('vessel', `${call.name}: let go, departing`); }
         break;
       case 'departing': {
+        // Tugs pull her off the berth onto the outer track, then she leaves west along it.
         const T = 12 * 60;
         const f = Math.min(1, since / T);
-        call.x = call.berthX - 600 * f * f;
+        const fa = Math.min(1, f / 0.3), fb = Math.max(0, (f - 0.3) / 0.7);
+        call.dy = OUTER_TRACK * fa * fa * (3 - 2 * fa);
+        call.x = call.berthX - 600 * fb * fb;
         if (f >= 1) {
           set('gone');
           call.tDeparted = this.t;

@@ -273,7 +273,8 @@ describe('invariants audit: each rule fails when broken', () => {
       if (hit) return;
       const a = s.tractors.find((t) => t.leg === 'toCrane' && t.wi >= 0 && !lanes.has(s.traffic.currentLink(t.veh)) && !s.layout.poolStandLinks.has(s.traffic.currentLink(t.veh)));
       if (!a) return;
-      const b = s.tractors.find((t) => t !== a && t.wi >= 0 && s.wis[t.wi].crane === s.wis[a.wi].crane);
+      // The one in front must not be waiting itself, or the staged block is a wait cycle (deadlock), not a queue.
+      const b = s.tractors.find((t) => t !== a && t.wi >= 0 && s.wis[t.wi].crane === s.wis[a.wi].crane && !t.veh.blockedBy);
       if (!b) return;
       a.veh.blockedBy = 'traffic'; a.veh.blockedSince = s.t - 200; a.veh.blockedCell = b.veh.cells[b.veh.firstHeld].cell;
       hit = checkInvariants(s).join(' | ');

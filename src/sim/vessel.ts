@@ -10,6 +10,9 @@ import type { VesselBay, VesselCall, WI, WeightClass } from './types';
  * hold tiers 02,04,...; deck tiers 82,84,...
  * The ship lies port side alongside, so even rows are nearest the quay.
  */
+/** A ship coming in or leaving keeps this far seaward of the berth line (m, centreline), clear of ships alongside (INVENTED, A-056). */
+export const OUTER_TRACK = -40;
+
 export const VESSEL_CLASS = {
   name: 'Feeder 500',
   loa: 132, // m

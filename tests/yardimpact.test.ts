@@ -104,10 +104,12 @@ describe('Yard console: jobs show the orders already given', () => {
     const g = new GameLoop('yard-stint', 1);
     const ui = { job: null as number | null, src: null, hint: false, plain: false, slots: false, focus: null };
     const hl = { vehicles: new Set<number>(), stacks: [], zone: null };
-    let job = yardJobs(g.sim, 0).find((j) => j.kind === 'drop');
-    for (let i = 0; i < 4000 && !job; i++) { g.sim.step(); job = yardJobs(g.sim, 0).find((j) => j.kind === 'drop'); }
-    expect(job).toBeTruthy();
     const count = (h: string) => (h.match(/class="jobst/g) ?? []).length;
+    // A drop nobody is on yet (no job shows a status): ordering it must add one.
+    const pick = () => count(yardConsoleHtml(g.sim, ui, hl as never)) === 0 ? yardJobs(g.sim, 0).find((j) => j.kind === 'drop') : undefined;
+    let job = pick();
+    for (let i = 0; i < 8000 && !job; i++) { g.sim.step(); job = pick(); }
+    expect(job).toBeTruthy();
     const before = count(yardConsoleHtml(g.sim, ui, hl as never));
     ui.job = job!.stand;
     const spot = g.sim.zoneSpots(0).find((s) => g.sim.yard.stacks[s.bay][s.row].length < g.sim.yard.maxTiers[s.row])!;

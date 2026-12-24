@@ -53,12 +53,16 @@ export function makeBot(kind: 'good' | 'fuzz', seed: number): Bot {
 /**
  * Quay controller bots (step C, C6), for the soak. They send only the commands the lanes and the call cards send.
  * - fuzz: a random split, random answers after a random wait (some left to lapse), the odd bay moved at random;
- * - best: the even split, then every call answered at once with the answer whose preview finishes first (ties: the
- *   one with less labour, then the default); answers with no preview are skipped (FORECAST_SPEC FC3);
+ * - best: the even split, then every call answered at once with the answer whose preview finishes first (ties, within
+ *   5 min: the one with less labour, then the default); answers with no preview are skipped (FORECAST_SPEC FC3); an answer with
+ *   a hidden cost (short-shipping's claim) only if no other one finishes inside the berth window;
  * - leave: the even split, then every call left to the supervisor's default.
  * `sent` records each answer (card id, option, tick) so the soak can check that it was applied.
  */
 export interface QuayBot extends Bot { sent: { id: number; option: string; t: number }[] }
+
+/** Finishes this close count as a tie for the best bot: well inside every ± a call shows, so a player wouldn't chase them. */
+const TIE = 5 * 60;
 
 export function makeQuayBot(kind: 'fuzz' | 'best' | 'leave', seed: number): QuayBot {
   const rng = Rng.create(`qbot${kind}${seed}`);
@@ -87,9 +91,14 @@ export function makeQuayBot(kind: 'fuzz' | 'best' | 'leave', seed: number): Quay
       for (const c of sim.cards) {
         if (c.status !== 'open' || kind === 'leave') continue;
         if (kind === 'best') {
-          const ok = c.options.filter((o) => o.finish !== null);
+          let ok = c.options.filter((o) => o.finish !== null);
           if (!ok.length) continue;
-          const pick = ok.reduce((b, o) => (o.finish! < b.finish! - 30 || (Math.abs(o.finish! - b.finish!) <= 30 && ((o.labour ?? 0) < (b.labour ?? 0) - 0.5 || (Math.abs((o.labour ?? 0) - (b.labour ?? 0)) <= 0.5 && o.id === c.def))) ? o : b));
+          // A sensible player pays a cost the finish doesn't show (a short-shipped box's claim) only when they must:
+          // skip those answers if one without that cost still finishes inside the berth window.
+          const dl = call.deadline;
+          const free = ok.filter((o) => !o.cost);
+          if (dl >= 0 && free.some((o) => o.finish! <= dl)) ok = free;
+          const pick = ok.reduce((b, o) => (o.finish! < b.finish! - TIE || (Math.abs(o.finish! - b.finish!) <= TIE && ((o.labour ?? 0) < (b.labour ?? 0) - 0.5 || (Math.abs((o.labour ?? 0) - (b.labour ?? 0)) <= 0.5 && o.id === c.def))) ? o : b));
           if (sent.some((x) => x.id === c.id)) continue;
           sent.push({ id: c.id, option: pick.id, t: sim.tick });
           send({ type: 'ANSWER_CARD', id: c.id, option: pick.id });
