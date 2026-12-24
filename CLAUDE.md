@@ -10,6 +10,7 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 - Each session works on its own branch. Commit working changes with short, clear messages and push the branch.
 - Merge to `main` only when all checks pass. **`main` must always be playable**: it is what I playtest.
 - Big experiments stay on their branch until I say "merge it" or "bin it". Never commit broken code.
+- Quick fixes from my playtests go on their own short branch from `main` (`claude/fix-<topic>-<n>`) and merge on their own, so they don't wait for big work. After one lands, merge `main` back into the session branch with a normal merge (never "keep ours"), so a later merge can't undo the fix.
 - Merge to `main` automatically once all checks pass (check, soak when `src/sim` changed, browser smoke, CI); don't ask first. Report the check results and the live build ref afterwards. The live build ref is always the last thing said after a merge, with a link to main (https://omgidontknow.github.io/cargo-port-game/). Big experiments still wait for "merge it".
 - Never pipe git commands through `tail` (or anything else): a failure must stop the command.
 - No fixed `sleep` waits. Run long jobs (check, soak, CI) in the background and wait on a condition that ends as soon as it's met (the job finishing, CI concluding).

@@ -978,6 +978,28 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Berth spacing uses a real figure:** 20 m between ships of 100–180 m (Singapore MPA). Berth 2 starts 30 m after a Feeder 700 at berth 1.
 - The two-berth layout stays on the branch until the owner approves the screenshots (STEP_D_PLAN §8).
 
+## 2026-12-23: D2, ships on a schedule
+- A scenario may list ships (`schedule`: name, line, berth, ETA, sail-by, cargo). Each one's actual arrival is the ETA moved by seeded noise drawn from its own random stream, so nothing else in the run changes. A ship arriving at a busy berth waits at anchor; the first at anchor takes a berth when it frees (first come, first served, A-055).
+- Per-ship KPIs are computed from the ship's own timestamps (`src/sim/shipKpis.ts`), not kept as running totals, so they can't drift.
+- Every ship's plan (work instructions and split) is now built when she arrives, with work due to start 25 min later. Before, only the Acts did this. It lets the cranes be in place when she berths (A-057). The deadline, late box, lashing hold and split clock all count from that planned start, as the Acts already did.
+- Views stay for D4: the test run shows the schedule's ships berthing and sailing. Ships at anchor are not drawn yet.
+
+## 2026-12-23: owner playtest fixes (Act I · 5)
+- One message per event: when a call card is raised, the lashers' radio report of the same restow or lashing hold is not posted as well.
+- Ships no longer sail through a ship alongside: they use an outer track and are pushed in sideways (A-056). The berth-2 ship gets a proper hull on the schematic.
+- Cranes are pre-positioned with booms up before the ship berths (A-057; owner asked "is that realistic?", then "yes, pre-position the cranes").
+- The live bay chip in the crane lanes never starts left of the now line.
+- Act I · 4's lashing hold is found 15 min into the work, not 25. With the cranes already at their bays they run a few minutes ahead, and at 25 min the only bay left far enough ahead was the crane's last, which made "work it last" disappear. The lashers now also prefer a bay that isn't the crane's last, and the late box never takes the held bay (one call per bay).
+- Tests tuned to exact timings were re-pointed: the rail-held call now comes from the breakdown scenario, seed 2 (crowded-rail no longer has an early rail hold now cranes start in place); the slow-yard 'work it last' check uses three-crane seed 2; the Q5 yard sample uses seed 4; and two staged tests pick a state that fits their purpose.
+
+## 2026-12-23: quick fixes on their own branch (owner)
+- Playtest fixes go on a short branch from main and merge on their own; big work stays on the session branch. Why: a merge carries the whole branch, so a quick fix otherwise waits for unfinished work to go green.
+- After a quick fix reaches main, main is merged back into the session branch with a normal merge (not `-X ours`), so the session branch's later file checkout onto main can't overwrite the fix.
+
+## 2026-12-23: the soak's "best" quay bot plays more like a sensible player
+- The CI calls gate (quaygate) failed after pre-positioning: the ship now finishes earlier, and the best bot short-shipped the late export box (−10 points) even when waiting still made the berth window; in Act I · 5 it chased a 4-min preview gain inside a ±55 min spread and lost 36–50 min on seed 6 to noise.
+- Fix, in the bot only (no game change): an answer with a hidden cost (short-shipping's claim) only when no other answer finishes inside the window; finishes within 5 min count as a tie (less labour, then the default wins). Gate after: Act I · 4 mean −3.0 min, no seed later, score no lower 16/16; Act I · 5 mean −1.8, none later, 16/16.
+- Main passed before only narrowly: there too the bot short-shipped every Act I · 4 night and won on score only because "leave" lost more points for missed calls.
 ## 2026-12-23: playtest fixes on their own branch (BACKLOG #67, #69)
 - Restows show while they happen (#67): the crane's tag reads "restow n/m", the bay's chip in the lanes gets an amber stripe and its tooltip counts the restow moves, and the radio says when the boxes are all on the quay and when they are back on board. No extra map label (owner).
 - STS3 in Act I · 5 (#69): planned maintenance overrunning replaces "finishing the MV Kestrel Bay at berth 2" (owner's pick: it keeps the decision). Calling it off early now risks a later breakdown instead of costing a service penalty for another ship (A-058). The berth-2 ship drawing is gone; a real berth-2 ship comes with step D.

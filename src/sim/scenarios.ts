@@ -36,6 +36,18 @@ export interface StintConfig {
   brief: string[];
 }
 
+/** One ship on the schedule (D2). Times in minutes from the start. */
+export interface ShipVisit {
+  name: string;
+  line?: string;
+  berth?: number;
+  /** Planned arrival off the port, and when she should sail by (the berth window's end). */
+  eta: number;
+  sailBy: number;
+  discharge?: number;
+  load?: number;
+}
+
 export interface Scenario {
   id: string;
   name: string;
@@ -44,8 +56,15 @@ export interface Scenario {
   reachStackers: 1 | 2 | 4;
   discharge: number;
   load: number;
-  /** Number of vessel calls; Infinity = keep calling (soak). */
+  /** Number of vessel calls; Infinity = keep calling (soak). 0 with a schedule: the schedule's ships instead. */
   calls: number;
+  /**
+   * Ships on a schedule (step D, D2): each arrives at her ETA (moved by etaNoise), berths if her berth is free, else
+   * waits at anchor (first come, first served) until it is. Cargo defaults to the scenario's.
+   */
+  schedule?: ShipVisit[];
+  /** Arrival noise: standard deviation of the actual arrival around the ETA, minutes (INVENTED size, A-055). */
+  etaNoise?: number;
   callGapMinutes: number;
   /** Soak harness: discharged boxes are transhipment boxes for the next call, so the yard stays in steady state. */
   transhipLoop: boolean;
@@ -161,6 +180,19 @@ export const SCENARIOS: Scenario[] = [
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 330,
   },
   {
+    id: 'schedule', group: 'test', name: 'Test: Ships on a schedule (anchorage)',
+    blurb: 'Four feeders on the berth schedule (step D). Some arrive while the berth is still busy and wait at anchor. Arrivals move about ±20 min around their ETA. Two cranes; each ship loads what the one before discharged.',
+    tractors: 10, reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 2, tractorMode: 'pooled', etaNoise: 20,
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', eta: 0, sailBy: 190 },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', eta: 135, sailBy: 360 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', eta: 300, sailBy: 540 },
+      { name: 'MV Brennmark', line: 'Northwind Lines', eta: 510, sailBy: 720 },
+    ],
+  },
+  {
     id: 'crowded-rail', group: 'test', name: 'Test: Crowded rail (three cranes, seven bays)',
     blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
     tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
@@ -261,7 +293,7 @@ export const SCENARIOS: Scenario[] = [
     transhipLoop: false, instantLandside: false, backgroundImports: 10,
     landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] }, vessel: 'feeder500', shipName: 'MV Wren',
     cranes: 2, tractorMode: 'pooled', holdShare: [0.9, 0.2],
-    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lashHold: { after: 25 * 60, minutes: 35 }, lastBoxBy: LASTBOX_FEEDER,
+    cards: true, playerSplit: true, lateBox: { after: 20 * 60, minutes: 25 }, lashHold: { after: 15 * 60, minutes: 35 }, lastBoxBy: LASTBOX_FEEDER,
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 4 * 3600, speed: 10, endsWithShip: true, labourBudget: 16,
       brief: [

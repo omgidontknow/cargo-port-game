@@ -25,8 +25,10 @@ export class CraneSystem {
       const n = cr.seqIdx < cr.seq.length ? this.wis[cr.seq[cr.seqIdx]] : null;
       if (!n || !this.lashHeld(n)) { cr.program = null; cr.toHold = false; }
     }
+    // Pre-positioning: its first bay changed (a new split) before it was given the move: plan afresh.
+    if (cr.toPre !== undefined && cr.program && !cr.railMove && cr.toPre !== this.preTarget(cr)) { cr.program = null; cr.toPre = undefined; }
     if (!cr.program) {
-      cr.target = cr.x; cr.railWait = null;
+      cr.target = cr.x; cr.railWait = null; cr.toPre = undefined;
       if (cr.breakPending > 0) {
         // Breaks down between moves (SIMPLIFIED: never with a box in the spreader). The engineer's guess is not the truth.
         cr.downUntil = this.t + cr.breakPending * 60;
@@ -40,6 +42,17 @@ export class CraneSystem {
         cr.downUntil = -1; cr.downGuess = -1;
         this.log('crane', `${cr.name} repaired, back in service`);
         if (this.cranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
+      }
+      // Before she is in: to its first bay, booms up, while that is safe (preTarget), then it waits there.
+      const pre = this.preTarget(cr);
+      if (pre !== null && call && call.status !== 'working') {
+        const wi = this.wis[cr.seq[cr.seqIdx]];
+        if (Math.abs(cr.x - pre) > 0.01) {
+          const acts: Action[] = [];
+          this.gantryActs(cr, acts, cr.x, pre, `to bay ${String(call.bays[wi.bay].bayNo).padStart(2, '0')}, ready for her`, wi);
+          cr.program = new Program(acts); cr.toPre = pre;
+        } else cr.waitReason = null;
+        return;
       }
       if (!call || call.status !== 'working' || cr.seqIdx >= cr.seq.length) { cr.waitReason = null; return; }
       this.restowCheck(cr);
@@ -79,6 +92,7 @@ export class CraneSystem {
       cr.program = null; cr.target = cr.x; cr.railWait = null; cr.convoy = -1; cr.railMove = null;
       if (cr.yielding) cr.yielding = false;
       else if (cr.toHold) cr.toHold = false; // at the held bay: the job starts once the lashers are done
+      else if (cr.toPre !== undefined) cr.toPre = undefined; // at its first bay, ready: no job done
       else {
         if (cr.wi >= 0) {
           const busy = this.cranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
@@ -113,11 +127,31 @@ export class CraneSystem {
     return { lo: Math.min(...xs), hi: Math.max(...xs) };
   }
 
+  /**
+   * Pre-positioning (REAL: cranes are placed before the ship berths, booms up, and do not move while she is brought
+   * alongside; booms down once she is secured. Port Authority of NSW HMI 001-2023; MxSoCal gantry crane safety letter;
+   * A-057). Where a crane with a first bay should be before work starts: that bay's x, while she is out on the track
+   * with time for the move to finish before the tugs push her in, or once she is all fast. null: not now.
+   */
+  preTarget(this: Sim, cr: Crane): number | null {
+    const call = this.callOf(cr);
+    if (!call || !cr.active || cr.seqIdx >= cr.seq.length || cr.downUntil >= 0) return null;
+    if (call.status !== 'approaching' && call.status !== 'alongside') return null;
+    const wi = this.wis[cr.seq[cr.seqIdx]];
+    const x = call.berthX + call.bays[wi.bay].dx;
+    if (call.status === 'approaching' && !cr.railMove) {
+      // Started only if it ends before the push (the lifecycle's approach: 15 min, the push its last 30%).
+      const push = call.statusSince + 0.7 * 15 * 60;
+      if (this.t + trapTime(Math.abs(x - cr.x), V(EQ.sts.gantrySpeed), 0.2) > push - 1e-9) return null;
+    }
+    return x;
+  }
+
   /** What the rail rules see of a crane: where it is, its next position, whether it can move, its move, its T. */
   railView(this: Sim, cr: Crane): RailCrane {
     const call = this.callOf(cr);
     let next: RailCrane['next'] = null;
-    if (call && call.status === 'working' && cr.active) {
+    if (call && (call.status === 'working' || this.preTarget(cr) !== null) && cr.active) {
       const id = cr.wi >= 0 && !cr.yielding ? cr.wi : cr.seqIdx < cr.seq.length ? cr.seq[cr.seqIdx] : -1;
       if (id >= 0) {
         const wi = this.wis[id], e = this.posExtent(wi);
