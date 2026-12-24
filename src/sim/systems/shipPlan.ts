@@ -342,6 +342,8 @@ export class ShipPlanSystem {
     const mates = from.cranes.filter((c) => c !== cr && c.active && !(c.downUntil >= 0 && this.t < c.downUntil));
     const call = this.calls[from.call];
     const working = !!call && call.status !== 'gone' && cr.active;
+    // A berth keeps at least one crane (her next ship needs one to start; SIMPLIFIED).
+    if (from.cranes.length <= 1) return `${cr.name} is ${from.name.toLowerCase()}'s last crane`;
     if (working && !mates.length && this.movesLeft(cr) > 0) return `${cr.name} is the last crane working the ${call.name}`;
     // Its bays nobody has touched go to the nearest crane staying, nearest first.
     const left: number[] = [];

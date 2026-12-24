@@ -311,15 +311,18 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
   const call = sim.calls[sim.activeCall];
   // A crane that waits on the rail behind a broken-down or held crane is held up for a real reason too, and so is a
   // crane not on the quay yet (it may already hold bays under your split, BACKLOG #36).
+  // (D3: a crane whose berth's ship isn't being worked yet, alongside or unlashing, waits for her: a real reason.)
   const stopped = (c: typeof sim.cranes[number], depth = 0): boolean =>
-    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || held(c.id) || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
+    !c.active || c.downUntil >= 0 || c.seqIdx >= c.seq.length || held(c.id) || sim.calls[sim.berths[c.berth].call]?.status !== 'working' || (!!c.railWait && depth < sim.cranes.length && stopped(sim.cranes[c.railWait.by], depth + 1));
   // A crane with no tractor because every tractor is queued for a crane stopped for a real reason waits for that crane
   // too (sweep #1, seed 1003: a bay given to the third crane while the other two, one broken down, held all twelve; a
   // queued tractor can't back out of a one-way lane). Owner question in the overnight report.
   const starved = (c: typeof sim.cranes[number]): boolean => {
     if (c.waitReason !== 'waiting for tractor') return false;
-    if (sim.tractors.some((t) => t.wi < 0)) return false;
-    return sim.tractors.every((t) => { const o = sim.cranes[sim.wis[t.wi].crane]; return o !== c && stopped(o); });
+    // Its own berth's fleet (D3: one fleet per berth).
+    const fleet = sim.tractors.filter((t) => t.berth === c.berth);
+    if (fleet.some((t) => t.wi < 0)) return false;
+    return fleet.every((t) => { const o = sim.cranes[sim.wis[t.wi].crane]; return o !== c && stopped(o); });
   };
   // Time with every crane stopped for a real reason doesn't count towards a stall (the clock starts when one could move).
   // Finished cranes are no reason on their own (overnight audit): a ship still working with every crane finished and
