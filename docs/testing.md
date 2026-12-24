@@ -27,6 +27,8 @@
 
 Pass criteria for every seed run: `docs/seed-criteria.md`.
 
+Performance budget (step D, measured 2026-12-24 without invariant checks): a game hour should cost at most about 1 s of compute, so ×16 play stays far under one core. Measured: 'soak-cranes' (one berth, three cranes, 12 tractors) 1.0 s per game hour (128 µs a step); 'soak-berths' (two berths, six cranes, 16 tractors) 0.8 s per game hour (97 µs a step).
+
 Adding a scenario or rung: add it to the harness list in `tests/harness.test.ts`.
 
 ## Build tag

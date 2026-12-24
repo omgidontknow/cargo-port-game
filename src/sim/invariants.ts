@@ -43,6 +43,18 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
   }
   for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+  // D3: a crane works only its berth's ship (its work in hand, and the jobs still in its queue); a tractor only for
+  // its own berth's cranes; a ship's cranes are her berth's.
+  for (const cr of sim.cranes) {
+    const call = sim.berths[cr.berth].call;
+    if (cr.wi >= 0 && sim.wis[cr.wi].call !== call) errs.push(`${cr.name} (berth ${cr.berth + 1}) works another berth's ship (${sim.calls[sim.wis[cr.wi].call]?.name})`);
+    for (let i = cr.seqIdx; i < cr.seq.length; i++) if (sim.wis[cr.seq[i]].call !== call) { errs.push(`${cr.name} (berth ${cr.berth + 1}) has a job for another berth's ship queued`); break; }
+  }
+  for (const t of sim.tractors) {
+    if (t.wi < 0) continue;
+    const w = sim.wis[t.wi];
+    if (w.crane >= 0 && sim.cranes[w.crane].berth !== t.berth) errs.push(`${t.name} (berth ${t.berth + 1}'s fleet) works for ${sim.cranes[w.crane].name} at berth ${sim.cranes[w.crane].berth + 1}`);
+  }
 
   // 1. Cells: every cell under a vehicle body is owned by that vehicle; owners are real vehicles.
   for (const v of tr.vehicles) {

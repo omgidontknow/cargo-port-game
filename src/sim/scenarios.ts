@@ -53,6 +53,12 @@ export interface Scenario {
   name: string;
   blurb: string;
   tractors: number;
+  /** D3: berths besides berth 1 that also get ships back to back (`calls`, `callGapMinutes`). */
+  callBerths?: number[];
+  /** D3: scripted hand-overs: crane `crane` goes to berth `to` at `at` (game seconds), as a dev hand-over. */
+  handovers?: { crane: number; to: number; at: number }[];
+  /** D3: cranes per berth, west to east (they add up to `cranes`); default: all at berth 1. */
+  berthCranes?: number[];
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;
@@ -182,6 +188,20 @@ export const SCENARIOS: Scenario[] = [
     cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 330,
   },
   {
+    id: 'two-ships', group: 'test', name: 'Test: Two berths, two ships at once',
+    blurb: 'The two-berth Coldharbour (step D, D3): three cranes and eight tractors per berth, a ship at each berth and more on the schedule. Berth 2 is run by its own supervisor; you watch berth 1.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', etaNoise: 20,
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: 0, sailBy: 200 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: 20, sailBy: 220 },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 180, sailBy: 400 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 230, sailBy: 450 },
+    ],
+  },
+  {
     id: 'schedule', group: 'test', name: 'Test: Ships on a schedule (anchorage)',
     blurb: 'Four feeders on the berth schedule (step D). Some arrive while the berth is still busy and wait at anchor. Arrivals move about ±20 min around their ETA. Two cranes; each ship loads what the one before discharged.',
     tractors: 10, reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
@@ -221,6 +241,16 @@ export const SCENARIOS: Scenario[] = [
     tractors: 12, reachStackers: 4, discharge: 60, load: 60, calls: Infinity, callGapMinutes: 45,
     transhipLoop: true, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
     cranes: 3, craneJoins: [{ crane: 2, after: 3600 }], craneBreaks: [{ crane: 1, after: 40 * 60, minutes: 30 }], tractorMode: 'pooled',
+  },
+  {
+    id: 'soak-berths', group: 'test', name: 'Test: Soak, two berths, ships back to back',
+    blurb: 'Test harness (D3): the two-berth Coldharbour, three cranes and eight tractors per berth, ships back to back at both berths; STS3 and STS4 change berth every few hours and STS5 breaks down every call.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 50, load: 50, calls: Infinity, callGapMinutes: 40,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', callBerths: [1],
+    craneBreaks: [{ crane: 4, after: 40 * 60, minutes: 30 }],
+    handovers: Array.from({ length: 28 }, (_, i) => ({ crane: i % 4 < 2 ? 3 : 2, to: i % 2 === 0 ? (i % 4 < 2 ? 0 : 1) : (i % 4 < 2 ? 1 : 0), at: (2 + i * 5.5) * 3600 })),
   },
   {
     id: 'soak-fixed', group: 'test', name: 'Test: Soak, crowded rail, ships back to back (fixed tractors)',

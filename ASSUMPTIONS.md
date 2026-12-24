@@ -471,3 +471,7 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - REAL: cranes are taken out of service for planned maintenance, and the work can run over the engineers' estimate.
 - SIMPLIFIED: the engineers give one estimate and revise it once, 30 min before it is due (or say it's done if it finishes sooner).
 - INVENTED: the real finish, 15% early to 25% late on the time left; the 40% chance that a crane called off unfinished maintenance breaks down again that night, 60–180 min later, for 20–45 min. It replaces the berth-2 story (the MV Kestrel Bay was only a picture, with no boxes or tractors, owner 2026-12-23).
+## A-059 Two berths at once, cranes handed over (step D3)
+- REAL: cranes on one quay rail serve neighbouring berths and are moved between ships; they cannot pass each other, so only the end crane next to the other berth can go; it travels with its boom up.
+- SIMPLIFIED: each berth has its own tractor fleet, never shared (owner, STEP_D_PLAN §9 Q3); a crane moves only when handed over by a person (scenario event or your Call / Release), never on the shift manager's own judgement (step E); a handed-over crane finishes its bay in hand, and its other untouched bays go to the nearest crane staying.
+- INVENTED: the 8-tractor transfer stations (8 stands per station) when a terminal has more than 12 tractors; the test tranship loop chaining ships per berth.

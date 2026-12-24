@@ -15,6 +15,7 @@ const GOOD = '#5cc98a', WARN = '#f2b134', BAD = '#ef5b52', INFO = '#6cb6ff', DIM
  * up; they come down once she is secured (A-057). Down over the ship being worked; up on a crane in maintenance.
  */
 export function boomUp(sim: Sim, c: Crane): boolean {
+  if (c.transit) return true; // changing berth (D3): boom up while it travels
   const call = sim.callOf(c);
   return !call || !(call.status === 'alongside' || call.status === 'working' || call.status === 'finishing');
 }

@@ -67,7 +67,9 @@ export type Command =
   /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
   | { type: 'CALL_CRANE'; crane: number }
   /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
-  | { type: 'RELEASE_CRANE'; crane: number }
+  | { type: 'RELEASE_CRANE'; crane: number; to?: number }
+  /** Dev/testing (D3): hand a crane over to another berth (the scenarios' hand-overs use the same rule). */
+  | { type: 'DEV_HAND_CRANE'; crane: number; to: number }
   /** Player (step C, C2): answer a supervisor's call (a card) with one of its options. */
   | { type: 'ANSWER_CARD'; id: number; option: string }
   /** Dev/testing: supervisor's calls (cards) on or off. */
@@ -78,8 +80,12 @@ export { TRUCK_ID0 };
 
 export interface Crane {
   id: number; name: string;
-  /** The berth it works (D0; one berth today). */
+  /** The berth it works (D0); it changes at a hand-over (D3). */
   berth: number;
+  /** D3: handed over to this berth, leaving once its bay in hand is done (-1: staying). */
+  handTo?: number;
+  /** D3: on its way from another berth, boom up, till it starts its first job here. */
+  transit?: boolean;
   x: number; trolleyY: number; hoistZ: number;
   load: string | null; // container id, 'HATCH' or null
   hatchBay: number;
@@ -366,6 +372,8 @@ export class Sim {
   set pending(v: PendingCall | null) { this.berths[this.cur].pending = v; }
   /** Scenario breakdowns still to come (sim time). */
   pendingBreaks: { crane: number; at: number; minutes: number }[] = [];
+  /** D3: the scenario's hand-overs still to do (tried each minute from their time till they can happen). */
+  pendingHands: { crane: number; to: number; at: number }[] = [];
   leaving: { stand: number; veh: number }[] = [];
   /** Yard queue (A-033): laden tractors that left the crane before a transfer point was free, in order. */
   yardQueue: number[] = [];
@@ -399,19 +407,26 @@ export class Sim {
     for (const b of this.berths) b.sup.tractorMode = scenario.tractorMode ?? 'pooled';
     this.cardsOn = !!scenario.cards;
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
+    // D3: with cranes for several berths, each berth's cranes start over it, a park spacing apart (west to east).
+    const per = scenario.berthCranes;
+    const berthOf = (k: number) => { let n = 0; for (const [b, c] of (per ?? []).entries()) { n += c; if (k < n) return b; } return 0; };
+    const firstOf = (b: number) => (per ?? []).slice(0, b).reduce((a, c) => a + c, 0);
     for (let k = 0; k < nCranes; k++) {
       const park = terminal.cranePark;
-      const x = k === 0 ? park.first : this.layout.rail.max - (nCranes - 1 - k) * park.spacing;
+      const bk = berthOf(k);
+      const x = per ? this.layout.berths[bk].x + (park.first - terminal.berths[0].x) + (k - firstOf(bk)) * park.spacing
+        : k === 0 ? park.first : this.layout.rail.max - (nCranes - 1 - k) * park.spacing;
       const laneY = this.layout.laneY.cranes[k];
       this.cranes.push({
-        id: k, name: `STS${k + 1}`, berth: 0, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
+        id: k, name: `STS${k + 1}`, berth: bk, x, trolleyY: laneY, hoistZ: Z_CLEAR, load: null, hatchBay: -1, program: null, wi: -1, waitReason: null,
         seq: [], seqIdx: 0, lane: this.layout.craneLanes[k], laneY, releasedThrough: -1, passedThrough: -1, nextOrder: 0, orderBase: 0,
         active: true, joinAt: -1, target: x, downUntil: -1, downGuess: -1, breakPending: 0, yielding: false, yieldTo: -1, convoy: -1, railT: null, railPos: null, railMove: null, railWait: null, wiStart: -1, wiWait: 0, wiRail: 0,
         stats: { moves: 0, tFirst: -1, tLast: -1, waitTractor: 0, waitYard: 0, waitRail: 0, down: 0, gang: 0, gangIdle: 0, shifts: 0, overtime: 0 }, gangShift: null, overtimeUntil: -1,
       });
     }
     // One berth today: every crane works it (its own list, so D3 can move a crane between berths).
-    this.berths[0].cranes = [...this.cranes];
+    for (const b of this.berths) b.cranes = this.cranes.filter((c) => c.berth === b.id);
+    this.pendingHands = (scenario.handovers ?? []).map((h) => ({ ...h }));
 
     // Reach stackers, one per zone; bodies cannot overlap because zones don't overlap.
     const half = 2.5;
@@ -431,6 +446,8 @@ export class Sim {
 
     this.seedYard();
     if (scenario.calls > 0) this.createCall(0, 0);
+    // D3: more berths with ships back to back; the first ship at each comes 20 min after the one before.
+    for (const b of scenario.callBerths ?? []) if (b > 0 && this.berths[b]) this.berths[b].pending = { id: -1, arriveAt: b * 20 * 60 };
     if (scenario.schedule) {
       // D2: each ship's actual arrival, ETA moved by the noise (its own stream, so the rest of the run is untouched).
       const rng = Rng.create(`eta|${seed}`), sd = (scenario.etaNoise ?? 0) * 60;
@@ -454,6 +471,7 @@ export class Sim {
     this.pendingCmds = [];
     this.stintTick();
     this.vesselLifecycle();
+    if (this.pendingHands.length) this.handTick();
     this.lateBoxTick();
     this.restowTick();
     this.lashTick();
@@ -508,6 +526,8 @@ export class Sim {
     // command); a dev command runs in that crane's berth.
     const ck = 'crane' in c && typeof c.crane === 'number' ? this.cranes[c.crane] : undefined;
     if (ck && ck.berth !== 0) {
+      // Calling the next berth's end crane over (D3): a hand-over to your berth, decided there.
+      if (c.type === 'CALL_CRANE') { this.commandLog.push({ t: this.t, cmd: c }); const err = this.inBerth(ck.berth, () => this.handCrane(ck.id, 0, 'Controller')); return err ? this.reject(err) : undefined; }
       if (!c.type.startsWith('DEV_')) { this.commandLog.push({ t: this.t, cmd: c }); return this.reject(`${ck.name} works ${this.berths[ck.berth].name.toLowerCase()}: not yours`); }
       return this.inBerth(ck.berth, () => this.applyCommandHere(c));
     }
@@ -560,6 +580,15 @@ export class Sim {
         if (m.failRoll < MAINT_FAIL_ODDS) { this.pendingBreaks.push({ crane: cr.id, at: this.t + m.failAfter, minutes: m.failMin }); m.failed = true; }
       }
       this.joinCrane(cr);
+    }
+    if (c.type === 'DEV_HAND_CRANE') {
+      const err = this.handCrane(c.crane, c.to, 'Dev');
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'RELEASE_CRANE' && c.to !== undefined && c.to !== this.cranes[c.crane]?.berth) {
+      const err = this.handCrane(c.crane, c.to, 'Controller');
+      if (err) return this.reject(err);
+      return;
     }
     if (c.type === 'RELEASE_CRANE') {
       const err = this.releaseCrane(c.crane);
@@ -703,6 +732,12 @@ export class Sim {
     if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
     this.berths[berth].call = id;
+    // The tranship loop (INVENTED, a harness): her discharge is the next ship's load. With two berths (D3) the chain
+    // runs per berth: the boxes wait in the yard for the next ship at this berth (-3 - berth till she arrives).
+    const perBerth = this.berths.length > 1;
+    const loopOut = perBerth ? -3 - berth : id + 1;
+    const firstHere = perBerth ? !this.calls.some((c) => c !== call && c.berth === berth) : id === 0;
+    if (perBerth && sc.transhipLoop) for (const c of this.containers.values()) if (c.outCall === -3 - berth) c.outCall = id;
     const worked = this.workedBays(call);
     // Inbound cargo for Coldharbour in the worked bays.
     const perBay = distribute(nDis, worked.length);
@@ -710,8 +745,8 @@ export class Sim {
       const n = perBay[i];
       const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), call.holdRows.length * call.holdTiers);
       const nDeck = Math.min(n - nHold, call.deckRows.length * call.deckTiers);
-      for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
-      for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? id + 1 : -1);
+      for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
+      for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
     });
     // The restow surprise: boxes for a later port on top of one worked bay's deck stacks, not in the bay list.
     if (sc.restow && id === 0) {
@@ -733,7 +768,7 @@ export class Sim {
     }
     // Outbound boxes: exports pre-stacked in the yard (they arrived by truck over the previous days), or
     // transhipment boxes left by the previous call.
-    if (!sc.transhipLoop || id === 0) {
+    if (!sc.transhipLoop || firstHere) {
       // Outbound 20' boxes in proportion to the 20' bays they'll fill.
       const n20 = big ? Math.round(nLoad * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
       if (!sc.instantLandside) for (let i = 0; i < nLoad; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
@@ -878,6 +913,17 @@ export class Sim {
       groups[who.id].push(p);
     });
     return groups;
+  }
+
+  /** D3: the scenario's hand-overs, each tried once a minute from its time until the rule lets it go. */
+  handTick(): void {
+    for (const h of this.pendingHands) {
+      if (this.t < h.at - 1e-9 || this.tick % Math.round(60 / DT) !== 0) continue;
+      const cr = this.cranes[h.crane];
+      if (!cr || cr.berth === h.to) { h.at = Infinity; continue; }
+      if (this.inBerth(cr.berth, () => this.handCrane(h.crane, h.to, 'Shift manager')) === null) h.at = Infinity;
+    }
+    this.pendingHands = this.pendingHands.filter((h) => h.at < Infinity);
   }
 
   /** Act I · 5: the engineers revise their estimate 30 min before it (or say it's done, if sooner). */

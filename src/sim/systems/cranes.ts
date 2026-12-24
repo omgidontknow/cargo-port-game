@@ -10,6 +10,8 @@ import type { Sim, Crane, WaitCause } from '../sim';
 
 export class CraneSystem {
   stepCrane(this: Sim, cr: Crane): void {
+    if (cr.handTo !== undefined && cr.handTo >= 0 && cr.seqIdx >= cr.seq.length && (!cr.program || cr.yielding)) this.switchBerth(cr);
+    if (cr.transit && cr.wi >= 0) cr.transit = false;
     if (this.maint?.crane === cr.id) this.maintTick(cr);
     const call = this.callOf(cr);
     if (!cr.active && cr.joinAt >= 0 && this.t >= cr.joinAt - 1e-9 && call?.status === 'working') this.joinCrane(cr);

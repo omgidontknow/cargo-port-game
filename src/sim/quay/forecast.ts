@@ -438,6 +438,8 @@ export function splitProblem(sim: Sim, withJoining = false, ignoreDown = false):
     const ps = rest.map((id) => call.bays[sim.wis[id].bay].pos);
     const eastward = ps.every((p, i) => i === 0 || p >= ps[i - 1]);
     const minPos = started && rest.length && eastward ? ps[0] : -Infinity;
+    // Handed over to another berth (D3): it keeps only the bay it has started; nothing new.
+    if (cr.handTo !== undefined && cr.handTo >= 0) return { id: cr.id, x: cr.x, avail: availAt(sim, cr), reachLo: Infinity, reachHi: -Infinity, minPos };
     return { id: cr.id, x: cr.x, avail: availAt(sim, cr), reachLo, reachHi, minPos };
   });
   const work = new Map<number, { secs: number; owner: number }>();
