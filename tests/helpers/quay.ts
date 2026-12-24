@@ -4,7 +4,7 @@ import { makeQuayBot } from '../../src/game/bots';
 import { stintReport } from '../../src/sim/stint';
 
 /** Step C, C6: every quay scenario with the supervisor's calls (the two Acts and the sandboxes). */
-export const QUAY_SCENARIOS = ['quay-feeder', 'quay-night', 'sb-three', 'sb-breakdown', 'sb-uneven'];
+export const QUAY_SCENARIOS = ['quay-feeder', 'quay-night', 'quay-two', 'sb-three', 'sb-breakdown', 'sb-uneven'];
 
 export interface QuayRun {
   id: string; mode: 'pooled' | 'fixed'; bot: 'fuzz' | 'best' | 'leave'; seed: number;

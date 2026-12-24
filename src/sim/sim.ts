@@ -86,6 +86,10 @@ export interface Crane {
   handTo?: number;
   /** D3: on its way from another berth, boom up, till it starts its first job here. */
   transit?: boolean;
+  /** D5: handed over with no bays yet: where it gantries to, out of the old berth's way (its side of the line between berths). */
+  parkTo?: number;
+  /** D5: its program is that drive (its end is no job done). */
+  toPark?: boolean;
   x: number; trolleyY: number; hoistZ: number;
   load: string | null; // container id, 'HATCH' or null
   hatchBay: number;
@@ -296,7 +300,7 @@ export class Sim {
    * Where the ship cranes' time went (C5, debrief causal trace): each stretch a crane stood waiting, by bay position
    * and cause. Reporting only: nothing reads it back into the sim.
    */
-  waitSegs: { crane: number; pos: number; cause: WaitCause; start: number; end: number }[] = [];
+  waitSegs: { crane: number; pos: number; cause: WaitCause; start: number; end: number; call?: number }[] = [];
   /**
    * The lashing hold (scenario lashHold): the position, when it is found, the truth (until) and the lashers' guess
    * (like an engineer's, A-052), and how long a crane stood waiting for it.
@@ -457,7 +461,8 @@ export class Sim {
         const b = v.berth ?? 0;
         if (!this.berths[b]?.cranes.length) throw new Error(`${v.name}: berth ${b + 1} has no cranes`);
         const noise = sd > 0 ? Math.max(-3 * sd, Math.min(3 * sd, rng.normal(0, sd))) : 0;
-        this.expected.push({ i, visit: v, at: Math.max(0, Math.round(v.eta * 60 + noise)) });
+        // A scripted arrival (an Act's early ship, D5) overrides the noise.
+        this.expected.push({ i, visit: v, at: Math.max(0, Math.round(v.arrive !== undefined ? v.arrive * 60 : v.eta * 60 + noise)) });
       });
       this.expected.sort((a, b) => a.at - b.at || a.i - b.i);
     }
@@ -474,6 +479,11 @@ export class Sim {
     this.stintTick();
     this.vesselLifecycle();
     if (this.pendingHands.length) this.handTick();
+    if (this.scenario.craneReturn && this.tick % Math.round(60 / DT) === 0) this.returnTick();
+    for (const t of this.tractors) if (t.follow !== undefined && t.follow >= 0 && t.wi < 0 && t.load === null) {
+      t.berth = t.follow; t.follow = -1; t.fixedTo = -1;
+      this.log('ops', `${t.name} now in ${this.berths[t.berth].name.toLowerCase()}'s fleet`);
+    }
     this.lateBoxTick();
     this.restowTick();
     this.lashTick();
@@ -654,13 +664,15 @@ export class Sim {
 
   // ---------------------------------------------------------------- stints
   /** Stint state: who is in charge of what (the player takes over at stint.start). */
+  /** The ship a quay stint is about: the first at berth 1 (D5: berth 2's ship may have come first). */
+  get stintCall(): VesselCall | undefined { return this.calls.find((c) => c.berth === 0); }
   get stintActive(): boolean { const s = this.scenario.stint; return !!s && this.t >= s.start; }
   get stintEnded(): boolean {
     const s = this.scenario.stint;
     if (!s) return false;
     if (this.t >= s.start + s.length) return true;
     // A quay stint ends with the ship's last box.
-    const c = this.calls[0];
+    const c = this.stintCall;
     return !!s.endsWithShip && !!c && c.tLastMove >= s.start && c.status !== 'working';
   }
   stintTick(): void {
@@ -694,6 +706,8 @@ export class Sim {
       const bay = this.rngGen.int(0, this.yard.g.bays - 1);
       const row = this.rngGen.int(0, this.yard.g.rows - 1);
       const st = this.yard.stacks[bay][row];
+      // Mid-run (a later ship's exports, D5): never a stack a reach stacker is working (it would land on its box).
+      if (this.rs.some((r) => r.current && ((r.current.k !== 'take' && r.current.from.bay === bay && r.current.from.row === row) || (r.current.k !== 'give' && r.current.to.bay === bay && r.current.to.row === row)))) continue;
       if (st.length < this.yard.maxTiers[row]) { st.push(c.id); c.loc = { k: 'yard', bay, row, tier: st.length - 1 }; c.yIn = { t: this.t, by: 'before' }; return; }
     }
     throw new Error('yard full while seeding');
@@ -855,6 +869,7 @@ export class Sim {
   /** Why crane c can't work position pos from the start (the rail ends, or a parked crane in the way), or null. */
   planReach(c: Crane, pos: number): string | null {
     const call = this.calls[this.activeCall];
+    if (c.berth !== this.cur) return `${c.name} is at ${this.berths[c.berth].name.toLowerCase()}, not on this ship`;
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), lo = Math.min(...xs), hi = Math.max(...xs);
     if (!canWork(c.id, this.cranes.length, { lo, hi }, this.railCfg)) return `${c.name} can't reach ${posLabel(call, pos)}: the other cranes can't get out of its way before the rail ends`;
     for (const j of this.quayCranes) {
@@ -928,6 +943,25 @@ export class Sim {
     this.pendingHands = this.pendingHands.filter((h) => h.at < Infinity);
   }
 
+  /**
+   * D5 (scenario craneReturn): a berth with no ship to work (none working, berthing or due in) hands its end crane
+   * back to a neighbour with a ship and fewer cranes than her own. SIMPLIFIED: the shift manager's obvious move, done at
+   * once (REAL: cranes go where the work is; step E makes it the player's or the NPC shift manager's call).
+   */
+  returnTick(): void {
+    const home = this.scenario.berthCranes ?? [];
+    const busy = (b: Berth) => { const c = this.calls[b.call]; return (!!c && c.status !== 'gone' && c.status !== 'departing' && c.status !== 'finishing') || !!b.pending || this.anchorage.some((a) => (a.visit.berth ?? 0) === b.id) || this.expected.some((e) => (e.visit.berth ?? 0) === b.id && e.at <= this.t + 3600); };
+    for (const b of this.berths) {
+      if (b.cranes.length <= (home[b.id] ?? 0) || busy(b)) continue;
+      for (const n of [this.berths[b.id + 1], this.berths[b.id - 1]]) {
+        if (!n || !busy(n) || n.cranes.length >= (home[n.id] ?? 0)) continue;
+        const end = n.id > b.id ? b.cranes[b.cranes.length - 1] : b.cranes[0];
+        if (!end || (end.handTo !== undefined && end.handTo >= 0) || end.seqIdx < end.seq.length) continue;
+        if (this.inBerth(b.id, () => this.handCrane(end.id, n.id, 'Shift manager')) === null) break;
+      }
+    }
+  }
+
   /** Act I · 5: the engineers revise their estimate 30 min before it (or say it's done, if sooner). */
   maintTick(cr: Crane): void {
     const m = this.maint;
@@ -978,6 +1012,7 @@ export class Sim {
       if (this.scenario.lateBox) this.lateAt = base + this.scenario.lateBox.after;
       if (this.scenario.lashHold) this.lashAt = base + this.scenario.lashHold.after;
       if (this.scenario.lastBoxBy) call.deadline = Math.ceil((base + this.scenario.lastBoxBy * 60) / 300) * 300;
+      else if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
       this.lastSplitT = base; this.nextSplitCheck = base + CHECK_EVERY;
       this.planNagAt = base;
       this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Crane split to plan; gangs on at ${hhmm(base)}.`);
@@ -1003,8 +1038,9 @@ export class Sim {
     this.refreshPlanTimes();
     if (active.length > 1 && this.supervisor) this.replan();
     this.lastSplitT = base; this.nextSplitCheck = base + CHECK_EVERY;
-    if (this.scenario.lateBox) this.lateAt = base + this.scenario.lateBox.after;
-    if (this.scenario.lashHold) this.lashAt = base + this.scenario.lashHold.after;
+    // The scripted late box and lashing hold are berth 1's (D5: not the other berth's ships too).
+    if (this.scenario.lateBox && this.cur === 0) this.lateAt = base + this.scenario.lateBox.after;
+    if (this.scenario.lashHold && this.cur === 0) this.lashAt = base + this.scenario.lashHold.after;
     const by = this.scenario.lastBoxBy;
     if (by) call.deadline = Math.ceil((base + by * 60) / 300) * 300;
     // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).

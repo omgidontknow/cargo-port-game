@@ -140,6 +140,8 @@ export interface Tractor {
   name: string;
   /** The berth whose fleet it is in (D3: one fleet per berth, on the shared roads). */
   berth: number;
+  /** D5: going with a crane handed to this berth: it joins that fleet once its trip in hand is done (-1/undefined: no). */
+  follow?: number;
   veh: Vehicle;
   load: string | null;
   wi: number; // current WI or -1

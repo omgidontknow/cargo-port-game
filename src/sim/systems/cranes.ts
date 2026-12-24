@@ -27,6 +27,8 @@ export class CraneSystem {
       const n = cr.seqIdx < cr.seq.length ? this.wis[cr.seq[cr.seqIdx]] : null;
       if (!n || !this.lashHeld(n)) { cr.program = null; cr.toHold = false; }
     }
+    // Parking out of the old berth's way (D5): given work meanwhile, it goes to that instead.
+    if (cr.parkTo !== undefined && cr.parkTo >= 0 && cr.seqIdx < cr.seq.length) { cr.parkTo = -1; if (cr.toPark && cr.program && !cr.railMove) { cr.program = null; cr.toPark = false; } }
     // Pre-positioning: its first bay changed (a new split) before it was given the move: plan afresh.
     if (cr.toPre !== undefined && cr.program && !cr.railMove && cr.toPre !== this.preTarget(cr)) { cr.program = null; cr.toPre = undefined; }
     if (!cr.program) {
@@ -45,6 +47,17 @@ export class CraneSystem {
         this.log('crane', `${cr.name} repaired, back in service`);
         if (this.quayCranes.length > 1) this.splitDue.push({ why: 'repair', crane: cr.id });
       }
+      if (cr.parkTo !== undefined && cr.parkTo >= 0) {
+        if (Math.abs(cr.x - cr.parkTo) > 0.01) {
+          const acts: Action[] = [];
+          this.gantryActs(cr, acts, cr.x, cr.parkTo, `boom up, to ${this.berths[cr.berth].name.toLowerCase()}`);
+          cr.program = new Program(acts); cr.toPark = true;
+          return;
+        }
+        cr.parkTo = -1;
+      }
+      // Arrived with nothing to do yet: it is here (no longer "on its way"), parked till it is given bays.
+      if (cr.transit && cr.seqIdx >= cr.seq.length) cr.transit = false;
       // Before she is in: to its first bay, booms up, while that is safe (preTarget), then it waits there.
       const pre = this.preTarget(cr);
       if (pre !== null && call && call.status !== 'working') {
@@ -95,6 +108,7 @@ export class CraneSystem {
       if (cr.yielding) cr.yielding = false;
       else if (cr.toHold) cr.toHold = false; // at the held bay: the job starts once the lashers are done
       else if (cr.toPre !== undefined) cr.toPre = undefined; // at its first bay, ready: no job done
+      else if (cr.toPark) cr.toPark = false; // out of the old berth's way (D5): no job done
       else {
         if (cr.wi >= 0) {
           const busy = this.quayCranes.filter((c) => c.active && !(c.downUntil >= 0 && this.t < c.downUntil) && c.seqIdx < c.seq.length).length;
@@ -118,9 +132,9 @@ export class CraneSystem {
     const segs = this.waitSegs;
     for (let i = segs.length - 1; i >= 0 && i >= segs.length - 6; i--) {
       const s = segs[i];
-      if (s.crane === cr.id && s.pos === pos && s.cause === cause && s.end >= this.t - 30) { s.end = this.t + dt; return; }
+      if (s.crane === cr.id && s.pos === pos && s.cause === cause && s.end >= this.t - 30 && (s.call ?? call.id) === call.id) { s.end = this.t + dt; return; }
     }
-    segs.push({ crane: cr.id, pos, cause, start: this.t, end: this.t + dt });
+    segs.push({ crane: cr.id, pos, cause, start: this.t, end: this.t + dt, call: call.id });
   }
 
   posExtent(this: Sim, wi: WI): { lo: number; hi: number } {
@@ -160,6 +174,7 @@ export class CraneSystem {
         next = { lo: e.lo, hi: e.hi, x: call.berthX + call.bays[wi.bay].dx };
       }
     }
+    if (!next && cr.parkTo !== undefined && cr.parkTo >= 0) next = { lo: cr.parkTo, hi: cr.parkTo, x: cr.parkTo };
     // Not here yet: a crane due to join this ship (TC8). A crane not working this ship at all is idle, and can be moved aside.
     const stop = cr.downUntil >= 0 ? 'broken' : !cr.active && cr.joinAt >= 0 ? 'absent' : null;
     return { x: cr.x, next, stop, move: cr.railMove, T: cr.railT, started: !!next && cr.railPos === `${next.lo}|${next.hi}` };

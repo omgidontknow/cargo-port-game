@@ -128,7 +128,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
   h += '</div>';
 
   const isLongEnd = full ? last : NaN;
-  for (const cr of sim.cranes) {
+  for (const cr of sim.quayCranes) {
     const g = groups[cr.id], pl = plans[cr.id];
     const n = g.reduce((a, p) => a + moves(p).length, 0);
     const tint = `--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}`;
@@ -175,7 +175,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     h += `<div class="lsel">${ui.drag.to < 0 ? `Drop here: bay ${posLabel(call, ui.drag.pos)} back to the bays to plan` : `Drop here: bay ${posLabel(call, ui.drag.pos)} to ${sim.cranes[ui.drag.to].name}${Number.isFinite(last) ? `: last box ~${hhmm(last)}${d !== null ? ` (${signed(d)} min)` : ''}` : ''}`}</div>`;
   } else if (ui.sel !== null && byPos.has(ui.sel)) {
     const p = ui.sel, mv = moves(p);
-    const btns = sim.cranes.map((cr) => {
+    const btns = sim.quayCranes.map((cr) => {
       const why = sim.planReach(cr, p);
       if (owner.get(p) === cr.id) return `<button class="pgive on" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}" disabled>${cr.name} (now)</button>`;
       const f = lastBox(draftPlans(sim, planGive(groups, p, cr.id)));

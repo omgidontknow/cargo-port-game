@@ -18,9 +18,9 @@ export const CALL_MODES: { id: CallMode; label: string }[] = [
 ];
 
 const KIND: Record<Card['kind'], string> = {
-  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow', lashHold: 'Lashing',
+  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'Ship in early',
 };
-const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip', restow: 'Restow', lashHold: 'Lashing' };
+const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'CraneHandover' };
 
 /** Minutes, signed, from a base time ("−12 min", "+5 min", "same"). */
 function delta(f: number, base: number): string {
@@ -63,7 +63,7 @@ function option(c: Card, o: CardOption, def: CardOption | undefined): string {
   const s = sent.get(c.id);
   return `<button class="copt${o.id === c.def ? ' def' : ''}${s === o.id ? ' sent' : ''}" data-action="quay.answer:${c.id}/${o.id}"${s ? ' disabled' : ''}>
     <span class="ol">${o.label}${o.id === c.def ? ' <span class="dt">default</span>' : ''}${s === o.id ? ' <span class="dt">sent…</span>' : ''}</span>
-    <span class="od">${o.detail}</span>${fin}${labourLine(c, o, def)}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
+    <span class="od">${o.detail}</span>${fin}${labourLine(c, o, def)}${o.theirs ? `<span class="pv th">${o.theirs}</span>` : ''}${o.cost ? `<span class="oc">${o.cost}</span>` : ''}</button>`;
 }
 
 function card(sim: Sim, c: Card): string {
@@ -77,7 +77,7 @@ function card(sim: Sim, c: Card): string {
     <div class="ch"><span class="ck">${t ? term(t, KIND[c.kind]) : KIND[c.kind]}</span><b>${c.title}</b>${where}<span class="cx">${hhmm(c.t)}</span></div>
     <div class="ct">${c.text}</div>
     <div class="opts">${c.options.map((o) => option(c, o, def)).join('')}</div>
-    <div class="cf dim">No answer in ${Math.ceil(left / 60)} min: ${def?.label.toLowerCase() ?? c.def}.</div></div>`;
+    <div class="cf dim">No answer in ${Math.ceil(left / 60)} min: ${def ? def.label[0].toLowerCase() + def.label.slice(1) : c.def}.</div></div>`;
 }
 
 /** The calls box: open calls first, then the last answers (what was decided, by whom). Empty when there's nothing. */

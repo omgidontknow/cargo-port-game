@@ -901,7 +901,7 @@ function stintHud(): string {
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
   if (st.role === 'quay') {
-    const call = sim.calls[0];
+    const call = sim.stintCall;
     const win = call && call.deadline >= 0 ? `window ${hhmm(call.deadline)}` : 'ship not alongside yet';
     return `<b class="role">${st.title}</b><span class="left">${sim.stintEnded ? 'last box: shift over' : win}</span><button data-action="stint.debrief" title="${sim.stintEnded ? 'End-of-shift report' : 'How the night is going so far'}">Debrief</button>`;
   }

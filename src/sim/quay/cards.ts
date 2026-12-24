@@ -12,13 +12,14 @@
 import type { Crane, Sim } from '../sim';
 import { posLabel } from '../vessel';
 import { nextShiftChange } from '../../data/shifts';
-import { bestSplitPlans, cranePlans, cranePlansWithout, lastBox, spreadNow, type CranePlan } from './forecast';
+import { bestSplitPlans, cranePlans, cranePlansHanded, cranePlansWithout, lastBox, spreadNow, type CranePlan } from './forecast';
+import { PRIOR } from './stdtimes';
 import { labourAhead, OVERTIME_RATE, type LabourWhatIf } from './labour';
 
 export { OVERTIME_RATE };
 import { hhmm, MIN_SAVING } from './supervisor';
 
-export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow' | 'lashHold';
+export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow' | 'lashHold' | 'earlyShip';
 
 export interface CardOption {
   id: string;
@@ -33,6 +34,8 @@ export interface CardOption {
   labourHi?: number;
   /** A cost neither the finish nor the gang-hours show (the line's claim for a short-shipped box). */
   cost?: string;
+  /** D5: what it does to the other berth's ships (an estimate, in words). */
+  theirs?: string;
 }
 
 type Opt = Omit<CardOption, 'labour' | 'labourHi'>;
@@ -125,6 +128,7 @@ export function cardsTick(sim: Sim): void {
   raiseGangShift(sim, plans);
   raiseSlowYard(sim, plans);
   raiseNoTractors(sim);
+  raiseEarlyShip(sim);
 }
 
 /** Answer a card (the controller, or its default at expiry). Returns an error, or null. */
@@ -159,6 +163,7 @@ function stale(sim: Sim, c: Card): boolean {
   if (c.kind === 'lateBox') return sim.lateBox?.wi !== c.other;
   if (c.kind === 'lashHold') { const h = sim.lashHold; return !h || h.lifted || sim.wis.some((w) => (w.status === 'ACTIVE' || w.status === 'DONE') && w.call === sim.activeCall && sim.calls[w.call].bays[w.bay].pos === c.pos); }
   if (c.kind === 'restow') return !sim.restow || sim.restow.wis.some((id) => sim.wis[id].status !== 'PLANNED');
+  if (c.kind === 'earlyShip') return cr.berth !== sim.cur || (cr.handTo !== undefined && cr.handTo >= 0) || !sim.berths[sim.cur].cranes.includes(cr) || sim.berths[sim.cur].cranes.length < 2;
   return !cr.active;
 }
 
@@ -226,6 +231,13 @@ function apply(sim: Sim, c: Card, option: string, byYou: boolean): void {
     if (option === 'feed') {
       if (sim.tractorMode === 'pooled') { sim.favour = cr.id; sim.log('ops', `Controller: feed ${cr.name} first`); }
     }
+    return;
+  }
+  if (c.kind === 'earlyShip') {
+    if (option !== 'send') return;
+    // Hand it over, and the supervisor re-splits its bays between the cranes staying (as the preview showed).
+    const err = sim.handCrane(cr.id, c.other, 'Controller');
+    if (err) sim.log('ops', `Supervisor: can't send ${cr.name}: ${err}`);
     return;
   }
   if (c.kind === 'gangShift') {
@@ -508,3 +520,91 @@ export function raiseLateBox(sim: Sim, cr: Crane, pos: number): void {
   });
 }
 
+// ------------------------------------------------------------------ a ship in early for the other berth (D5)
+
+/** A ship this much earlier than her ETA is "in early" (s). */
+export const EARLY_MIN = 15 * 60;
+/** A crane handed over: boom up, gantry along, boom down, the gang across (s; INVENTED, A-060). */
+export const HANDOVER_TRANSIT = 10 * 60;
+/** After a ship's last box till the next ship's first move: lashers, pilot and sailing, then in, all fast, unlashed and the first box under way (measured on this quay, about 55 min). */
+const TURN = 55 * 60;
+
+/** Crane-seconds a move takes, on the planner's prior (discharge and load evenly), before any crane has a pace of its own. */
+const SEC_PER_MOVE = (PRIOR.DSCH_DECK + PRIOR.DSCH_HOLD + PRIOR.LOAD_DECK + PRIOR.LOAD_HOLD) / 4;
+
+/** Crane-seconds per move as worked tonight (first to last move, hatch covers and waits in) by that berth's cranes, else any crane's, else the prior. */
+function paceNow(sim: Sim, b: number): number {
+  const worked = (c: Crane) => c.stats.moves >= 15 && c.stats.tLast > c.stats.tFirst;
+  const here = sim.cranes.filter((c) => worked(c) && c.berth === b);
+  const cs = here.length ? here : sim.cranes.filter(worked);
+  if (!cs.length) return SEC_PER_MOVE;
+  return cs.reduce((a, c) => a + (c.stats.tLast - c.stats.tFirst) / c.stats.moves, 0) / cs.length;
+}
+
+/**
+ * The other berth's outlook with `extra` more cranes (an estimate, in words, plus her new ship's finish): her ship at
+ * work done (its supervisor's forecast, shortened in proportion to the cranes), then the ship waiting started and done
+ * (her moves at the planner's prior rate, shared by the cranes). INVENTED estimator (A-060); shown as an estimate.
+ */
+export function berthOutlook(sim: Sim, b: number, ship: { name: string; arrived: number; sailBy: number; moves: number; approach: number }, extra: number): { text: string; done: number; curDone: number } {
+  const berth = sim.berths[b];
+  const n = berth.cranes.filter((c) => !(c.handTo !== undefined && c.handTo >= 0)).length, k = n + extra;
+  const cur = sim.calls[berth.call];
+  const parts: string[] = [];
+  let curDone = NaN;
+  let start = ship.approach >= 0 ? ship.approach + 25 * 60 : sim.t + 25 * 60;
+  const pace = paceNow(sim, b);
+  if (cur && cur.status === 'working' && cur.name === ship.name) {
+    // She is the one working: her forecast, shortened in proportion to the cranes.
+    const fc = sim.inBerth(b, () => lastBox(sim.forecastNow()));
+    const rem = Number.isFinite(fc) ? Math.max(0, fc - sim.t) : 0;
+    curDone = sim.t + (extra > 0 && n > 0 ? rem * n / k + HANDOVER_TRANSIT : rem);
+    return { text: `${berth.name}, ${k} crane${k === 1 ? '' : 's'}: ${ship.name.replace(/^MV /, '')} done ~${hhmm(curDone)} (estimate)`, done: curDone, curDone };
+  }
+  if (cur && cur.status === 'working' && cur.name !== ship.name) {
+    const fc = sim.inBerth(b, () => lastBox(sim.forecastNow()));
+    const rem = Number.isFinite(fc) ? Math.max(0, fc - sim.t) : 0;
+    const done = sim.t + (extra > 0 && n > 0 ? rem * n / k + HANDOVER_TRANSIT : rem);
+    parts.push(`${cur.name.replace(/^MV /, '')} done ~${hhmm(done)}`);
+    curDone = done;
+    start = Math.max(start, done + TURN);
+  } else if (extra > 0) start = Math.max(start, sim.t + HANDOVER_TRANSIT);
+  const done = start + ship.moves * pace / Math.max(1, k);
+  parts.push(`${ship.name.replace(/^MV /, '')} starts ~${hhmm(start)}, done ~${hhmm(done)}${ship.sailBy >= 0 ? ` (window ${hhmm(ship.sailBy)})` : ''}`);
+  return { text: `${berth.name}, ${k} crane${k === 1 ? '' : 's'}: ${parts.join(' · ')} (estimate)`, done, curDone };
+}
+
+/** A ship for the next berth is in early (at anchor, or straight in): send your end crane facing it back, or keep it. */
+function raiseEarlyShip(sim: Sim): void {
+  const own = sim.berths[sim.cur];
+  for (const b of sim.berths) {
+    if (b.id === sim.cur || Math.abs(b.id - sim.cur) !== 1) continue;
+    const anc = sim.anchorage.find((a) => (a.visit.berth ?? 0) === b.id && a.arrived < a.visit.eta * 60 - EARLY_MIN);
+    const c = sim.calls[b.call];
+    const inEarly = c && (c.status === 'approaching' || c.status === 'alongside') && c.tArrived < c.eta - EARLY_MIN;
+    const sc = sim.scenario;
+    const ship = anc ? { name: anc.visit.name, arrived: anc.arrived, eta: anc.visit.eta * 60, sailBy: anc.visit.sailBy * 60, moves: (anc.visit.discharge ?? sc.discharge) + (anc.visit.load ?? sc.load), approach: -1 }
+      : inEarly ? { name: c.name, arrived: c.tArrived, eta: c.eta, sailBy: c.sailBy, moves: sim.wis.filter((w) => w.call === c.id && (w.kind === 'DSCH' || w.kind === 'LOAD')).length, approach: c.tApproach } : null;
+    if (!ship) continue;
+    const key = `early|${ship.name}`;
+    if (sim.cardKeys.has(key)) continue;
+    const cr = b.id > sim.cur ? own.cranes[own.cranes.length - 1] : own.cranes[0];
+    if (!cr || own.cranes.length < 2 || (cr.handTo !== undefined && cr.handTo >= 0) || cr.downUntil >= 0) continue;
+    const base = cranePlans(sim);
+    // Without it: it finishes the bay in hand, its other bays go to the nearest crane staying (as the answer does).
+    const without = cranePlansHanded(sim, cr);
+    const keep = berthOutlook(sim, b.id, ship, 0), send = berthOutlook(sim, b.id, ship, 1);
+    const early = Math.round((ship.eta - ship.arrived) / 60);
+    const where = anc ? `at anchor: ${b.name.toLowerCase()} is still busy` : `coming in to ${b.name.toLowerCase()}`;
+    raise(sim, {
+      kind: 'earlyShip', crane: cr.id, cranes: [cr.id], pos: -1, other: b.id, key,
+      title: `${ship.name} is in ${early} min early for ${b.name.toLowerCase()}.`,
+      text: `She is ${where}. ${b.name}'s supervisor asks for ${cr.name} back to work her.`,
+      options: [
+        opt(sim, { id: 'send', label: `Send ${cr.name} back to ${b.name.toLowerCase()}`, detail: `It finishes its bay in hand; its other bays go to the crane next to it (drag them after)`, finish: fin(without), theirs: send.text }, without),
+        opt(sim, { id: 'keep', label: `Keep ${cr.name} here`, detail: `${b.name} works her with what it has`, finish: fin(base), theirs: keep.text }, base),
+      ],
+      def: 'keep', weighty: true, expires: sim.t + 10 * 60,
+    }, lastBox(base));
+  }
+}

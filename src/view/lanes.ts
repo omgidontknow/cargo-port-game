@@ -214,7 +214,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   let h = `<h3 class="lnh">${ui.title ?? term('CraneSplit', 'Crane lanes')} ${who}<span class="grow"></span>${tm}${fold}</h3>`;
   const sv0 = shiftView(sim, plans);
   h += `<div class="lsum lv-${lv}"><span>${lastBoxText(sim, last, plans)}</span>%%SHIFT%%<span class="lab" title="Gang-hours paid so far for this ship: every gang ordered (a whole 8 h shift each) plus overtime at ×1.5. Costs so far: £${Math.round(costTotal(sim.ledger)).toLocaleString('en-GB')} (placeholder rates).">${term('GangHour', 'labour')} ${Math.round(labourPaid(sim.kpi))} gang-h</span><span class="rf" title="The planner re-forecasts every 10 minutes, and when a crane breaks down, is repaired or joins. In between, bays only move as work gets done.">re-forecast ${hhmm(sim.planTimesAt)}</span></div>`;
-  if (!ui.open && !ui.watch) return h.replace('%%SHIFT%%', shiftText(sim, sv0));
+  if (!ui.open && !ui.watch) {
+    // Folded (the phone's default): the next berth's end crane still shows, so a call-over is one tap away.
+    const co = ro || call.status !== 'working' ? [] : callable(sim);
+    for (const cr of co) h += `<div class="lsum lco"><span>${cr.name} is at ${sim.berths[cr.berth].name.toLowerCase()}</span><button class="small" data-action="quay.callCrane:${cr.id}" title="Ask for ${cr.name} from ${sim.berths[cr.berth].name.toLowerCase()}: it finishes the bay in hand there, its other bays go to its mates (that ship slows down), then it booms up and comes to you with its gang.">Call ${cr.name} over</button></div>`;
+    return h.replace('%%SHIFT%%', shiftText(sim, sv0));
+  }
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
   const pv = ui.drag ? cranePlans(sim, ui.drag) : null;

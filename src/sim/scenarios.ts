@@ -43,6 +43,8 @@ export interface ShipVisit {
   berth?: number;
   /** Planned arrival off the port, and when she should sail by (the berth window's end). */
   eta: number;
+  /** D5: when she really arrives (min), scripted (an Act's early ship); else ETA plus the scenario's noise. */
+  arrive?: number;
   sailBy: number;
   discharge?: number;
   load?: number;
@@ -59,6 +61,8 @@ export interface Scenario {
   handovers?: { crane: number; to: number; at: number }[];
   /** D3: cranes per berth, west to east (they add up to `cranes`); default: all at berth 1. */
   berthCranes?: number[];
+  /** D5: a berth with no ship to work sends a borrowed end crane back to a neighbour short of its own (`berthCranes`). */
+  craneReturn?: boolean;
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;
@@ -361,6 +365,36 @@ export const SCENARIOS: Scenario[] = [
         'The split stays yours all night: the berth supervisor reports breakdowns and repairs but moves no bays. Drag bays between cranes on the lanes, Feed first, call or release a crane, pooled or fixed tractors.',
         'The supervisor will still call you for some decisions: a late export box, a restow the lashers find, gangs running past the 04:00 shift change, a crane held up by its neighbour, a slow yard. No answer in time: the safe default.',
         'Gangs are paid by the whole shift and overtime at ×1.5, so finishing on time and paying for as few gangs as you need pull against each other. Graded on: on time, labour, service to the line (no boxes left behind) and calls answered.',
+      ],
+    },
+  },
+  {
+    id: 'quay-two', group: 'act', name: 'Act I · 6  Quay controller: two feeders',
+    blurb: 'Two feeders at once on the two-berth quay. Yours, the MV Saltholm Trader, is at berth 1; the MV Halsey Point works berth 2. Who gets STS3, and when? Then a third ship turns up early.',
+    // Step D, D5 (QUAY_LADDER Q3). Four cranes on one rail: STS1-2 at berth 1, STS3-4 at berth 2. STS3 is the crane
+    // facing you: call it over (it leaves after its bay in hand) and her ship slows; the MV Grey Plover, due 04:00,
+    // comes in at 01:50 for berth 2 while she is still busy (scripted, INVENTED, A-060).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [10, 6], reachStackers: 4, discharge: 75, load: 75, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 4, berthCranes: [2, 2], craneReturn: true, tractorMode: 'pooled', holdShare: [0.7, 0.4],
+    schedule: [
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 0, sailBy: 240 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -10, sailBy: 200, discharge: 35, load: 35 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 240, arrive: 110, sailBy: 420, discharge: 40, load: 40 },
+    ],
+    cards: true, playerSplit: true, lateBox: { after: 60 * 60, minutes: 45 },
+    randomBreaks: { perHour: 0.03, min: 15, max: 35 },
+    stint: {
+      role: 'quay', title: 'Quay controller', start: 5 * 60, length: 9 * 3600, speed: 30, endsWithShip: true, labourBudget: 30,
+      brief: [
+        'Tonight Coldharbour has two berths working. Yours is berth 1: the MV Saltholm Trader, a feeder for Tidewater, 75 boxes off and 75 on. Berth 2\'s own supervisor is working the MV Halsey Point for Kestrel Shipping.',
+        'Four cranes share one rail. STS1 and STS2 are yours; STS3 and STS4 are on the Halsey Point. Plan your split first: the clock waits while you plan.',
+        'Two cranes will not get the Saltholm Trader out inside her window. STS3, the crane next to you, can come over (Call STS3 over on its lane): it finishes the bay in hand, booms up and travels. The sooner it comes, the sooner you finish, and the later the Halsey Point does: her line counts that.',
+        'Later, the MV Grey Plover is due for berth 2. Ships don\'t always keep to their ETA. If she comes early, berth 2 will ask for a crane back: send one, or keep it and let her wait at anchor.',
+        'The supervisor still calls you for the usual things: a late export box, a breakdown. No answer in time: the safe default.',
+        'Graded on your ship in her window, labour, service to the line, calls answered, and the other berth: how late your choices made the Halsey Point and the Grey Plover.',
       ],
     },
   },
