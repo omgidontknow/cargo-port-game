@@ -43,7 +43,7 @@ export class TractorSystem {
       if (st.bookedBy === veh) {
         st.bookedBy = -1;
         const since = this.loadBooked[stand];
-        if (since !== undefined) { delete this.loadBooked[stand]; this.stdTimes.observeFeed(this.t - since); }
+        if (since !== undefined) { delete this.loadBooked[stand]; this.observeFeed(this.t - since); }
       }
       return false;
     });

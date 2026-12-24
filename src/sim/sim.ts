@@ -339,16 +339,26 @@ export class Sim {
   /** Re-splits so far (for tests, the debrief and the dev panel). */
   get splits(): { t: number; why: SplitWhy; what: string }[] { return this.berths[this.cur].sup.splits; }
   set splits(v: { t: number; why: SplitWhy; what: string }[]) { this.berths[this.cur].sup.splits = v; }
-  /** The planner's standard times per kind of crane move (learned from finished moves; step B). */
-  stdTimes = new StdTimes();
+  /**
+   * The planner's standard times per kind of crane move (learned from finished moves; step B), one set per berth (D5:
+   * each berth's planner learns from its own cranes, so a berth short of tractors doesn't slow the next berth's forecast).
+   */
+  private stdB: StdTimes[] = [new StdTimes()];
+  private planB: StdTimes[] = [new StdTimes()];
+  get stdTimes(): StdTimes { return this.stdB[this.cur] ??= new StdTimes(); }
   /**
    * The planner's working copy of the standard times: refreshed every REFORECAST_EVERY and on a breakdown, repair or join
    * (as a planner re-forecasts), not after every move, so the forecast doesn't jump with each odd lift.
    */
-  planTimes = new StdTimes();
+  get planTimes(): StdTimes { return this.planB[this.cur] ??= this.stdTimes.clone(); }
   /** When planTimes was last refreshed (sim time). */
   planTimesAt = 0;
-  refreshPlanTimes(): void { this.planTimes = this.stdTimes.clone(); this.planTimesAt = this.t; }
+  refreshPlanTimes(): void {
+    for (let b = 0; b < Math.max(1, this.berths.length); b++) this.planB[b] = (this.stdB[b] ??= new StdTimes()).clone();
+    this.planTimesAt = this.t;
+  }
+  /** A transfer point's feed time: the yard is shared, so every berth's planner learns it. */
+  observeFeed(seconds: number): void { for (let b = 0; b < Math.max(1, this.berths.length); b++) (this.stdB[b] ??= new StdTimes()).observeFeed(seconds); }
   /** Fixed: tractors wanted per crane (null: even among the cranes with work). */
   get fixedPlan(): number[] | null { return this.berths[this.cur].sup.fixedPlan; }
   set fixedPlan(v: number[] | null) { this.berths[this.cur].sup.fixedPlan = v; }
