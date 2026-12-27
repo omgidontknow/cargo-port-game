@@ -538,7 +538,7 @@ function splitLists(sim: Sim, cur: number[][], cranes: Crane[], groups: number[]
  * forecast (rail waits included) finishes first. The result's finish is that forecast, so it compares like for like
  * with the lanes.
  */
-function waitAwareSplit(sim: Sim, cur: number[][], cranes: Crane[], specs: SplitCrane[], positions: SplitPos[]): SplitResult {
+export function waitAwareSplit(sim: Sim, cur: number[][], cranes: Crane[], specs: SplitCrane[], positions: SplitPos[]): SplitResult {
   const base = splitPositions(specs, positions);
   if (!Number.isFinite(base.finish) || cranes.length < 2) return base;
   const byPos = new Map(positions.map((p) => [p.pos, p]));

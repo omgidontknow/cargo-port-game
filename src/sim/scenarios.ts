@@ -105,6 +105,11 @@ export interface Scenario {
   seat?: 'manager';
   /** E2: the berths you start stepped in at (manager seat). */
   steppedIn?: number[];
+  /**
+   * E4: a gang goes home sick at `at` (sim seconds): one gang fewer for the rest of that shift. SIMPLIFIED (A-064):
+   * gangs are interchangeable, so the crane with least work left stops; the next shift is full again.
+   */
+  sickGang?: { at: number };
   /** E2: with a gang pool, the manager NPC moves gangs (default on; off for tests of the pool alone). */
   npcManager?: boolean;
   /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
@@ -431,6 +436,63 @@ export const SCENARIOS: Scenario[] = [
         'Later, the MV Grey Plover is due for berth 2. Ships don\'t always keep to their ETA. If she comes early, berth 2 will ask for a crane back: send one, or keep it and let her wait at anchor.',
         'The supervisor still calls you for the usual things: a late export box, a breakdown. No answer in time: the safe default.',
         'Graded on your ship in her window, labour, service to the line, calls answered, and the other berth: how late your choices made the Halsey Point and the Grey Plover.',
+      ],
+    },
+  },
+  {
+    id: 'mgr-short', group: 'act', name: 'Act I · 7  Shift manager: gangs are short',
+    blurb: 'Your first night as shift manager. Two feeders, four cranes, and only three gangs ordered. Where do the gangs go, and is an overtime gang worth it?',
+    // Step E, E4 (STEP_E_PLAN Q4). Two berths, two cranes each; three gangs: STS4 starts parked. The berth supervisors
+    // run their ships; you move gangs, call one out, hand a crane over or lend tractors (INVENTED set-up, A-064).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 60, load: 60, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 4, berthCranes: [2, 2], tractorMode: 'pooled', holdShare: [0.7, 0.4],
+    seat: 'manager', cards: true, gangs: [3, 0], parked: [3],
+    schedule: [
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: -30, alongside: -30, sailBy: 260 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -30, alongside: -30, sailBy: 250, discharge: 50, load: 50 },
+    ],
+    stint: {
+      role: 'quay', title: 'Shift manager', start: 5 * 60, length: 7 * 3600, speed: 30, endsWithShip: true, labourBudget: 28,
+      brief: [
+        'Tonight you are the shift manager: the whole quay is yours, both berths. Each berth has its own supervisor who runs the ship (the split, the calls). You run what they share: the gangs, the cranes and the tractors.',
+        'Berth 1 has the MV Saltholm Trader for Tidewater, 60 boxes off and 60 on, last box by 04:00. Berth 2 has the MV Halsey Point for Kestrel, 50 off and 50 on, last box by 03:50. Both are alongside and working.',
+        'Four cranes, but only three gangs were ordered for the night: STS1 and STS2 on the Saltholm Trader, STS3 on the Halsey Point, STS4 parked. A crane works only with a gang. None are ordered for the 04:00 shift: a crane still working then is on overtime.',
+        'Your levers, on the gang row at the top: send a gang from one crane to another (it finishes its bay in hand, then walks over, about 15 min); call out an overtime gang from home (about 45 min to get in, paid at least 4 h at ×1.5); hand an end crane to the other berth; lend tractors.',
+        'When a ship is running late with a crane standing idle, the call comes to you with what each answer does to both ships. No answer: nothing changes. Step in at a berth if you want its split and calls yourself.',
+        'Graded on both ships against their windows, labour (gang-hours, overtime counts ×1.5), boxes left behind and calls answered.',
+      ],
+    },
+  },
+  {
+    id: 'mgr-night', group: 'act', name: 'Act I · 8  Shift manager: the whole quay',
+    blurb: 'The whole quay over a night: a window ship on berth 1, a tide-bound feeder on berth 2, a third ship due, four gangs for six cranes. Then a gang goes home sick and a crane breaks down.',
+    // Step E, E4 (STEP_E_PLAN Q6). Six cranes, three a berth; four gangs, five from the 04:00 shift. The MV Halsey
+    // Point must catch her tide (her line sails her short, or she misses it: 12 h); the MV Grey Plover is due at berth
+    // 2 once she has gone. A gang goes home sick at 01:30; STS2 breaks down (INVENTED set-up, A-064).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 60, load: 60, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', holdShare: [0.7, 0.4], etaNoise: 20,
+    seat: 'manager', cards: true, gangs: [4, 5], parked: [2, 5], sickGang: { at: 90 * 60 },
+    craneBreaks: [{ crane: 1, after: 100 * 60, minutes: 45 }],
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: -30, alongside: -30, sailBy: 270, discharge: 70, load: 70 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -30, alongside: -30, sailBy: 210, discharge: 50, load: 50, tide: { sailShort: 10 } },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 240, sailBy: 420, discharge: 35, load: 35 },
+    ],
+    stint: {
+      role: 'quay', title: 'Shift manager', start: 5 * 60, length: 9 * 3600, speed: 30, endsWithShip: true, labourBudget: 78,
+      brief: [
+        'The whole quay tonight, both berths and six cranes. Four gangs are ordered till the 04:00 shift change, five after it.',
+        'Berth 1: the MV Ardent Tern for Northwind, 70 off and 70 on, last box by 04:10. Berth 2: the MV Halsey Point for Kestrel, 50 off and 50 on. She is tide-bound: her last box must be aboard by 03:10 for the 03:30 tide. If she isn\'t done, Kestrel sail her short (up to 10 exports left behind) or she misses the tide and waits 12 h.',
+        'Once the Halsey Point has gone, the MV Grey Plover comes in to berth 2 (due about 04:00), 35 off and 35 on, last box by 06:40.',
+        'STS3 and STS6 start without gangs. Send a gang to a crane, call one out on overtime, hand an end crane across, lend tractors, or step in at a berth to run it yourself. Things will go wrong tonight.',
+        'A call that comes to you shows what each answer does to both ships. No answer: nothing changes.',
+        'Graded on every ship against her window (the tide for the Halsey Point), labour, boxes left behind and calls answered.',
       ],
     },
   },

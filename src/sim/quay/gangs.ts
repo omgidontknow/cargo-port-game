@@ -34,6 +34,8 @@ export interface GangPool {
   size: number;
   /** This shift's call-outs (they go home at the next shift change). */
   callouts: Callout[];
+  /** E4: the scenario's sick gang has gone home (its shift is one short). */
+  sick?: boolean;
 }
 
 export const poolOn = (sim: Sim): boolean => !!sim.pool;
@@ -89,6 +91,15 @@ export function poolTick(sim: Sim, dt: number): void {
     for (const c of p.callouts) if (c.until <= sim.t) closeOvertime(sim, c.crane);
     p.callouts = p.callouts.filter((c) => sim.t < c.until);
     payShift(sim, sh);
+  }
+  // E4: a gang goes home sick: one fewer for the rest of this shift (its shift is already paid).
+  const sick = sim.scenario.sickGang;
+  if (sick && !p.sick && sim.t >= sick.at) {
+    p.sick = true;
+    if (shiftIndex(sick.at) === p.shift && p.size > 0) {
+      p.size--;
+      sim.radio.announce('Labour office', `A docker has gone home sick and the gang can't work short-handed: ${gangsOn(sim)} gangs on the quay till the shift change.`, 'warn', null);
+    }
   }
   // Call-outs on the quay are paid at the overtime rate from when they get in, at least their minimum.
   for (const c of p.callouts) {

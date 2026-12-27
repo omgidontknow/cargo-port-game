@@ -499,3 +499,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - SIMPLIFIED: stepping in gives you a berth's calls and split whole (no partial delegation); a lent tractor joins the other fleet once its trip in hand is done; a working berth keeps one tractor per working crane.
 - INVENTED: the NPC's rules (a free gang whenever it helps; a gang moved only if the ship it leaves still makes her window; a call-out only if a window or tide would be missed and it saves at least 10 min); it looks every 5 min, leaves a berth 20 min after acting for it, and a manager's call defaults after 10 min.
 
+## A-064 The shift manager's Acts (step E, E4)
+- REAL: a docker off sick leaves a gang short, and the shift manager has to cover it; gangs are ordered per shift, so a night planned to finish by the change orders none for the next shift and pays overtime if the work runs on (02_DOMAIN_REFERENCE §8 [33]).
+- SIMPLIFIED: the sick docker takes a whole gang out for the rest of the shift (unverified: whether a gang can work a member short depends on the local agreement); gangs are interchangeable, so the crane with least work left stops.
+- INVENTED: both Acts' set-ups (ships, sizes, windows, three gangs for four cranes in Act I · 7, four then five for six in Act I · 8, the 01:30 sick gang, STS2's 45 min breakdown); the labour budgets (28 and 78 gang-h, measured from the computer manager's runs over seeds 1–4); the manager's scoring (every ship's minutes late ×1.2, cap 40; a missed tide −20; labour over budget ×2, cap 30; boxes left ×4, cap 20; calls left unanswered ×3, cap 15).
+

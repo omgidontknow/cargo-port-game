@@ -590,7 +590,10 @@ function runWhatIf(idx: number): void {
 }
 function whatIfText(w: WhatIfResult, now: WhatIfResult, head: string): string {
   const diff = (a: number, b: number, unit: string, f = (x: number) => String(Math.round(x))) => Math.abs(a - b) < 0.5 ? '<span class="dim">same</span>' : `<b class="${a > b ? 'bad' : 'ok'}">${a > b ? '+' : '−'}${f(Math.abs(a - b))}${unit}</b>`;
-  const last = Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
+  // E4, the shift manager: every ship's minutes late, summed (and the night's last box).
+  const last = w.late !== undefined && now.late !== undefined
+    ? `ships late ${Math.round(w.late / 60)} min in all (${diff(w.late / 60, now.late / 60, ' min')}), last box ${Number.isFinite(w.last) ? hhmm(w.last) : '-'}`
+    : Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
   const short = w.short !== now.short ? `, ${w.short} box${w.short === 1 ? '' : 'es'} short-shipped (you: ${now.short})` : '';
   return `→ ${head}: ${last}, labour ${Math.round(w.labour)} gang-h (${diff(w.labour, now.labour, ' gang-h')}), cost £${Math.round(w.cost).toLocaleString('en-GB')} (${diff(w.cost, now.cost, '', (x) => `£${Math.round(x).toLocaleString('en-GB')}`)})${short}.`;
 }
@@ -959,6 +962,11 @@ function stintHud(): string {
   const sim = game.sim;
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
+  if (st.role === 'quay' && sim.manager) {
+    // E4: the shift manager's bar: how many ships on the schedule are done.
+    const n = sim.scenario.schedule?.length ?? 1, done = sim.calls.filter((c) => c.status !== 'working' && c.tLastMove > 0).length;
+    return `<b class="role">${st.title}</b><span class="left">${sim.stintEnded ? 'last ship done: shift over' : `ships done ${done} of ${n}`}</span><button data-action="stint.debrief" title="${sim.stintEnded ? 'End-of-shift report' : 'How the night is going so far'}">Debrief</button>`;
+  }
   if (st.role === 'quay') {
     const call = sim.stintCall;
     const win = call && call.deadline >= 0 ? `window ${hhmm(call.deadline)}` : 'ship not alongside yet';

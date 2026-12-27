@@ -1064,3 +1064,10 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Owner:** "Default should be player choice rather than computer, e.g. when a call goes unanswered", and "#72".
 - **Choice:** in the manager's seat a gang call's default is "leave it"; the NPC's pick is shown as "the usual call" but only applied when no one is in the seat (controller seat, a week left to run). The berth supervisors' calls follow the same rule (owner: "the supervisor only acts on a berth you haven't taken over"): the breakdown call's default is now "keep the split"; the others already left things as they were (the shift-change call's "order the next shift's gang" is what happens if nobody says otherwise, so it stays).
 - **#72:** on a join the supervisor re-splits only if the new split's simulated finish is no worse than the plan as it stands; the forecast's anticipated re-split and the manager's previews use the same test (a joining crane that wouldn't help stands by).
+
+## 2026-12-27: the shift manager's Acts and debrief (E4)
+- **Seat:** the Acts are quay stints (`role: 'quay'`) in the manager seat, so the lanes, schedule and crane views work as for the controller; the stint ends when every ship on the schedule is done (or at its cap).
+- **Debrief:** every ship scored against her window (forecast while at work; a ship not yet working is an estimate, not scored), a missed tide extra; the whole quay's labour against a budget measured from the computer manager's runs; boxes left; calls left unanswered. The what-if replays drop one of your manager commands and compare the ships' minutes late in all.
+- **Sick gang:** one gang fewer for the rest of the shift, the crane with least left stopping (gangs are interchangeable, A-061), rather than a named crane: keeps one rule for "more gangs held than on the quay".
+- **Fix with it:** `movable` only counts the current ship's jobs. A crane's list keeps a berth's last ship's done jobs; their bay numbers were read against the new ship, which locked her bays to that crane.
+

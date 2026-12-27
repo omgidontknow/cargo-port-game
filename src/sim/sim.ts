@@ -794,9 +794,16 @@ export class Sim {
     const s = this.scenario.stint;
     if (!s) return false;
     if (this.t >= s.start + s.length) return true;
+    // E4: the shift manager's stint ends with the last box of the last ship on the schedule.
+    if (this.manager) return !!s.endsWithShip && this.shipsDone;
     // A quay stint ends with the ship's last box.
     const c = this.stintCall;
     return !!s.endsWithShip && !!c && c.tLastMove >= s.start && c.status !== 'working';
+  }
+  /** E4: every ship on the schedule has come and her last box is done (none working, none at anchor). */
+  get shipsDone(): boolean {
+    const n = this.scenario.schedule?.length ?? 1;
+    return this.calls.length >= n && !this.anchorage.length && this.calls.every((c) => c.status !== 'working' && c.tLastMove > 0);
   }
   stintTick(): void {
     const s = this.scenario.stint;

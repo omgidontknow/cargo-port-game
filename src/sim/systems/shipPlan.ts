@@ -145,7 +145,8 @@ export class ShipPlanSystem {
   /** Whole positions a crane hasn't touched (no tractor sent, not in hand): these can change crane. */
   movable(this: Sim, cr: Crane, pos: number): boolean {
     const call = this.calls[this.activeCall];
-    const ids = cr.seq.filter((id) => call.bays[this.wis[id].bay].pos === pos);
+    // This ship's work only: a crane that worked the berth's last ship still has her (done) jobs on its list (E4 fix).
+    const ids = cr.seq.filter((id) => this.wis[id].call === call.id && call.bays[this.wis[id].bay].pos === pos);
     // Next to the bay a crane is working is fine (owner, 2026-12-16): the cranes wait for each other on the rail.
     return ids.length > 0 && !ids.some((id) => !this.untouched(this.wis[id]) || cr.seq.indexOf(id) < cr.seqIdx || id === cr.wi);
   }
@@ -266,8 +267,12 @@ export class ShipPlanSystem {
    */
   planMove(this: Sim, src: Crane, dst: Crane, pos: number, at?: number): { s: number[]; d: number[] } {
     const posOf = (id: number) => { const w = this.wis[id]; return this.calls[w.call].bays[w.bay].pos; };
-    const ids = src.seq.filter((id) => posOf(id) === pos);
-    const s = src.seq.filter((id) => posOf(id) !== pos);
+    // This ship's jobs at that bay only: a crane's list keeps the berth's last ship's (done) jobs, some at the same
+    // position number, and they stay where they are (E4 fix; moving them shrank the list behind its place).
+    const call = this.calls[this.activeCall];
+    const here = (id: number) => this.wis[id].call === call.id && posOf(id) === pos;
+    const ids = src.seq.filter(here);
+    const s = src.seq.filter((id) => !here(id));
     const base = dst === src ? s : dst.seq;
     let cut = base.length;
     while (cut > dst.seqIdx && this.untouched(this.wis[base[cut - 1]]) && base[cut - 1] !== dst.wi) cut--;
