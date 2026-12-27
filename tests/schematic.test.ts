@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildLayout } from '../src/sim/layout';
 import { Diagram } from '../src/view/diagram';
 import { polyDist } from '../src/sim/geometry';
+import { Sim } from '../src/sim/sim';
+import { scenarioById } from '../src/sim/scenarios';
 
 describe('schematic diagram', () => {
   for (const landside of [false, true]) for (const tractors of [5, 6]) {
@@ -76,6 +78,29 @@ describe('schematic diagram, flow turned for tall screens', () => {
         const w = D.inv(mid), truth = l.line.at(l.line.length / 2).p;
         expect(Math.hypot(w.x - truth.x, w.y - truth.y), l.name).toBeLessThan(3);
       }
+    });
+  }
+});
+
+// The two-berth Coldharbour (D1): a 640 m quay, so the gate column sits 200 m further east. The hand-placed bends
+// move with it (Diagram.dx); before that, its gate was drawn apart from its roads (owner's playtest, 2026-12-27).
+describe('schematic diagram, two-berth terminal', () => {
+  const L = new Sim(scenarioById('sb-two'), 1).layout;
+  for (const turned of [false, true]) {
+    const D = new Diagram(L, turned), tag = turned ? 'turned' : 'flow';
+    it(`keeps roads joined at their nodes (${tag})`, () => {
+      for (const n of L.net.nodes) {
+        const ends = [...n.in.map((id) => D.lines[id].pts.at(-1)!), ...n.out.map((id) => D.lines[id].pts[0])];
+        for (const e of ends) expect(Math.hypot(e.x - ends[0].x, e.y - ends[0].y), `node ${n.id}`).toBeLessThan(0.5);
+      }
+    });
+    it(`draws every road at its true length (${tag})`, () => {
+      for (const l of L.net.links) expect(Math.abs(D.lines[l.id].length - l.line.length), l.name).toBeLessThanOrEqual(Math.max(0.6, l.line.length * 0.02));
+    });
+    it(`puts the gate under the east end of the yard, inside the drawing (${tag})`, () => {
+      const gate = L.net.links.filter((l) => /^ingate\./.test(l.name)).flatMap((l) => D.lines[l.id].pts);
+      const [x0, , x1, y1] = [-1e9, 0, D.quayEnd + 60, 1e9];
+      for (const p of gate) { expect(p.x).toBeGreaterThan(D.quayEnd - 80); expect(p.x).toBeLessThan(x1); expect(p.x).toBeGreaterThan(x0); expect(p.y).toBeLessThan(y1); }
     });
   }
 });

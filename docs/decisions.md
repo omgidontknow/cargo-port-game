@@ -1018,3 +1018,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Choice:** the schedule is a time strip at the top of the panel, one row per berth (§7 Q3: not a table), rather than drawn along the quay on the map. A strip along the quay would fight the cranes, ships and labels for space, and it can't show time on the phone. The anchorage is an HTML chip on the map, so its text is selectable and it works in both map views. Ships at anchor are off the map to the east, where they come in from.
 - **Honesty:** the chip and the strip give an expected ship's published ETA, never the hidden real arrival (the noisy one the sim draws).
 - **Lanes:** you see only your berth's cranes. The next berth's end crane appears as a one-line "Call STSn over", and the other berth's lanes follow read-only. A test run stays read-only all through, and the hand-over is played in the new sandbox.
+
+## 2026-12-27: the schematic's hand-placed bends move with the terminal (owner's playtest)
+- **Problem:** the schematic's gate column, public-road bends and labels were placed by hand for Coldharbour (quay end 440 m). On the two-berth Coldharbour (640 m) the gate was drawn 200 m from its roads.
+- **Choice:** keep the hand-placed shape and shift those pieces by how far east this terminal's quay ends (`Diagram.dx`), rather than lay the schematic out automatically. Coldharbour's drawing is unchanged; the schematic test now also runs on the two-berth terminal.
+- **Found with it:** the two-berth yard road ended 3 m short of its first transfer point (a 3 m hop for tractors). The road now ends at that transfer point's entry when it lies further east than the usual 33 m from the rail's end.

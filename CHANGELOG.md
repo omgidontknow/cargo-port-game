@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: on the two-berth Coldharbour the schematic drew the gate, trouble window and truck holding apart from their roads (the in-road stopped short), and the yard road's east end was 3 m off the first transfer point, so tractors hopped 3 m there. Both now line up; the standard Coldharbour is unchanged.
 - Two berths on screen (D4): both ships are drawn on the map, each with her window; a berth schedule strip shows every ship at each berth (at work, expected, waiting at anchor, forecast last box); an anchorage chip on the map lists ships waiting off the port. Your crane lanes now show only your berth's cranes, with "Call STS4 over" from berth 2 and "To berth 2" for an idle end crane; berth 2's lanes follow, read only. New: 'Sandbox: Two berths, two ships'. Fixed: "Waiting at TPs" showed NaN on the two-berth layout.
 - Two ships at once (D3, sim only): each berth now has its own supervisor, three cranes and tractor fleet, and a crane can be handed over to the next berth (only the end crane facing it; it finishes its bay, booms up and travels). Views come in D4.
 - Playtest fixes: restows now show while they happen (the crane's tag, an amber stripe on the bay in the crane lanes, a radio line when the boxes are on the quay and when they're back). In Act I · 5, STS3 is now in planned maintenance that's running over: the engineers' estimate can slip either way, and calling it off early risks it breaking down later in the night.
