@@ -275,7 +275,8 @@ function raiseBreakdown(sim: Sim, cr: Crane): void {
   if (j) { const p = withCrane(sim, j); options.push(opt(sim, { id: 'call', label: `Call ${j.name}`, detail: `its gang comes on now and takes bays`, finish: fin(p) }, p, { called: j.id })); }
   raise(sim, {
     kind: 'breakdown', crane: cr.id, cranes: [cr.id], pos: -1, other: j ? j.id : -1, key: `down:${cr.id}:${Math.round(cr.downUntil)}`,
-    title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'resplit', weighty: true,
+    // Owner (2026-12-27): on a berth you run, an unanswered call changes nothing: the split stays as it is (and is yours).
+    title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'keep', weighty: true,
     expires: sim.t + BREAKDOWN_EXPIRES,
   });
 }
