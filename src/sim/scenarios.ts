@@ -50,6 +50,8 @@ export interface ShipVisit {
    * Her moves are what she has left. Two ships don't arrive together: one is part-way through when the other comes.
    */
   alongside?: number;
+  /** E1: tide-bound (sailBy is her tide's close), and her line's sail-short rule: at most this many exports left, every import off (A-062). */
+  tide?: { sailShort: number };
   sailBy: number;
   discharge?: number;
   load?: number;
@@ -68,6 +70,10 @@ export interface Scenario {
   berthCranes?: number[];
   /** D5: a berth with no ship to work sends a borrowed end crane back to a neighbour short of its own (`berthCranes`). */
   craneReturn?: boolean;
+  /** E0: gangs ordered per shift for the whole quay, from the first shift on (the last number repeats). Unset: one gang per crane, as before. */
+  gangs?: number[];
+  /** E0: cranes that start the game without a gang (parked). */
+  parked?: number[];
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;

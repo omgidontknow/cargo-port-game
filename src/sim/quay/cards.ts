@@ -125,7 +125,7 @@ export function cardsTick(sim: Sim): void {
   sim.nextCardCheck = sim.t + CARD_CHECK;
   const plans = sim.forecastNow();
   raiseRailHeld(sim, plans);
-  raiseGangShift(sim, plans);
+  if (!sim.pool) raiseGangShift(sim, plans);
   raiseSlowYard(sim, plans);
   raiseNoTractors(sim);
   raiseEarlyShip(sim);

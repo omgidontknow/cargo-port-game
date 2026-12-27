@@ -23,6 +23,8 @@ import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
 import { TransferSystem } from './systems/transfer';
 import { ReachStackerSystem } from './systems/reachStackers';
+import { tideDeadline } from './quay/tide';
+import { taken, callOut, freeGangs, GANG_WALK, GangPool, moveGang, poolTick, startPool } from './quay/gangs';
 export { RELEASED, queueRoomNeeded, TRACTOR_LENGTH, RAIL_CFG, YARD_WAIT, YARD_QUEUE_CAP, CRANE_GAP, REFORECAST_EVERY, RAIL_MIN, RAIL_MAX, PORTAL_HALF } from './systems/constants';
 
 export type Spot = { bay: number; row: number };
@@ -73,7 +75,11 @@ export type Command =
   /** Player (step C, C2): answer a supervisor's call (a card) with one of its options. */
   | { type: 'ANSWER_CARD'; id: number; option: string }
   /** Dev/testing: supervisor's calls (cards) on or off. */
-  | { type: 'DEV_CARDS'; on: boolean };
+  | { type: 'DEV_CARDS'; on: boolean }
+  /** E0, the shift manager: send one crane's gang to another (any berth); it finishes its bay in hand first. */
+  | { type: 'GANG_MOVE'; from: number; to: number }
+  /** E0, the shift manager: call out an overtime gang for this crane. */
+  | { type: 'GANG_CALLOUT'; target: number };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -88,6 +94,8 @@ export interface Crane {
   transit?: boolean;
   /** D5: handed over with no bays yet: where it gantries to, out of the old berth's way (its side of the line between berths). */
   parkTo?: number;
+  /** E0: its gang leaves once its bay in hand is done: for this crane (-2: stood down; -1 or unset: staying). */
+  gangTo?: number;
   /** D5: its program is that drive (its end is no job done). */
   toPark?: boolean;
   x: number; trolleyY: number; hoistZ: number;
@@ -368,6 +376,8 @@ export class Sim {
   get fleet(): Tractor[] { return this.tractors.every((t) => t.berth === this.cur) ? this.tractors : this.tractors.filter((t) => t.berth === this.cur); }
   events: LogEvent[] = [];
   eventsHash = '0';
+  /** E0: the quay's gang pool (scenario.gangs), or null: one gang per crane, as before. */
+  pool: GangPool | null = null;
   kpi: Kpi = { craneMovesTotal: 0, hatchMoves: 0, craneWaitTractor: 0, craneWaitYard: 0, craneWaitRail: 0, craneWaitLash: 0, craneDown: 0, rehandles: 0, rsProductive: 0, rsBusy: 0, callsCompleted: 0, lastCallGcr: 0, departedBoxes: 0, createdBoxes: 0, tpWait: [0, 0, 0, 0], gang: 0, gangIdle: 0, gangShifts: 0, overtime: 0, shortShipped: 0, restows: 0 };
   /** Every command as applied (rejected ones flagged: C5's debrief lists only what took effect). */
   commandLog: { t: number; cmd: Command; rejected?: boolean }[] = [];
@@ -478,6 +488,7 @@ export class Sim {
     }
     if (scenario.landside) this.landside = new Landside(this, scenario.landside);
     this.radio = new Radio(this);
+    this.pool = startPool(this);
   }
 
   // ---------------------------------------------------------------- public API
@@ -500,6 +511,7 @@ export class Sim {
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.inBerth(cr.berth, () => this.stepCrane(cr));
     this.gangTick();
+    if (this.pool) poolTick(this, DT);
     for (const r of this.rs) this.stepRS(r);
     for (const b of this.berths) if (b.cranes.length) this.inBerth(b.id, () => this.updateForecast()); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
     if (!this.scenario.instantLandside) this.dispatchTractors();
@@ -593,6 +605,14 @@ export class Sim {
       const call = cr && this.callOf(cr);
       if (!cr || cr.active) return this.reject(cr ? `${cr.name} is already working` : 'no such crane');
       if (!call || call.status !== 'working') return this.reject('no ship being worked');
+      if (this.pool && c.type === 'CALL_CRANE') {
+        // E0: a gang from the pool walks to it (none free: move one or call one out).
+        if (taken(this, cr)) return this.reject(`${cr.name}'s gang is on its way`);
+        if (freeGangs(this) <= 0) return this.reject('no gang free: move one from another crane, or call one out');
+        cr.joinAt = this.t + GANG_WALK;
+        this.log('ops', `Controller: a free gang to ${cr.name}, in ~${hhmm(cr.joinAt)}`);
+        return;
+      }
       if (c.type === 'CALL_CRANE') this.log('ops', `Controller: ${cr.name} called to ${call.name}; its gang is on from ${hhmm(this.t)}`);
       const m = this.maint;
       if (m && m.crane === cr.id && m.pulled < 0 && this.t < m.truth) {
@@ -614,6 +634,14 @@ export class Sim {
     }
     if (c.type === 'RELEASE_CRANE') {
       const err = this.releaseCrane(c.crane);
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'GANG_MOVE') {
+      const err = moveGang(this, c.from, c.to, 'Shift manager');
+      if (err) return this.reject(err);
+    }
+    if (c.type === 'GANG_CALLOUT') {
+      const err = callOut(this, c.target, 'Shift manager');
       if (err) return this.reject(err);
     }
     if (c.type === 'ANSWER_CARD') {
@@ -755,6 +783,7 @@ export class Sim {
       tAllFast: -1, tFirstMove: -1, tLastMove: -1, tDeparted: -1, moves: 0, statusSince: arriveAt, deadline: -1,
       berth, eta: visit ? visit.v.eta * 60 : arriveAt, tArrived: visit ? visit.arrived : arriveAt, tApproach: arriveAt, tLetGo: -1, sailBy: visit ? visit.v.sailBy * 60 : -1,
     };
+    if (visit?.v.tide) call.tide = { rule: visit.v.tide.sailShort, misses: 0, short: 0, decided: -1 };
     if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
     this.berths[berth].call = id;
@@ -1007,6 +1036,8 @@ export class Sim {
     // Which cranes work her from the start; the rest join later (parked until then).
     for (const cr of this.quayCranes) {
       const join = this.scenario.craneJoins?.find((j) => j.crane === cr.id);
+      // E0: with a gang pool a crane keeps its gang (or its lack of one, or the gang on its way) from ship to ship.
+      if (this.pool && !join) continue;
       cr.active = !join;
       cr.joinAt = join ? base + join.after : -1;
       if (join?.maint) {
@@ -1027,14 +1058,17 @@ export class Sim {
       if (this.scenario.lateBox) this.lateAt = base + this.scenario.lateBox.after;
       if (this.scenario.lashHold) this.lashAt = base + this.scenario.lashHold.after;
       if (this.scenario.lastBoxBy) call.deadline = Math.ceil((base + this.scenario.lastBoxBy * 60) / 300) * 300;
-      else if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
+      else if (call.sailBy >= 0) call.deadline = call.tide ? tideDeadline(call.sailBy) : Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
       this.lastSplitT = base; this.nextSplitCheck = base + CHECK_EVERY;
       this.planNagAt = base;
       this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Crane split to plan; gangs on at ${hhmm(base)}.`);
       return;
     }
     // Even split (by moves) into contiguous runs of positions, west to east (REAL practice: no crane crosses another).
-    const active = this.quayCranes.filter((c) => c.active);
+    let active = this.quayCranes.filter((c) => c.active);
+    // E0: no crane here has a gang: the bays go to the cranes with one on its way, else to all of them to wait for one.
+    if (!active.length) active = this.quayCranes.filter((c) => c.joinAt >= 0);
+    if (!active.length) active = [...this.quayCranes];
     const moves = byPos.map((l) => l.filter((w) => w.kind === 'DSCH' || w.kind === 'LOAD').length);
     const total = moves.reduce((a, b) => a + b, 0) || 1;
     let before = 0;
@@ -1059,7 +1093,7 @@ export class Sim {
     const by = this.scenario.lastBoxBy;
     if (by) call.deadline = Math.ceil((base + by * 60) / 300) * 300;
     // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).
-    if (call.sailBy >= 0) call.deadline = Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
+    if (call.sailBy >= 0) call.deadline = call.tide ? tideDeadline(call.sailBy) : Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);
     if (this.quayCranes.length > 1) {
       const plan = this.quayCranes.map((cr) => {

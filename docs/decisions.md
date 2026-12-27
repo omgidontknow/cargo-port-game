@@ -1043,3 +1043,14 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Measured:** two ships at once, 20 seeds: median 4.3 min, 99% within 15, mean +3.8 (inside the step B band). After STS3 goes to berth 2 mid-ship, berth 2's forecast an hour out leans +6 to +8 min pessimistic (96–100% within 15).
 - **Choice:** gate two ships at once on the step B band; after a hand-over, gate ≥ 85% within 15 and a mean of −4 to +10, and log the lean (BACKLOG #71) instead of tuning it now: the owner wants step E next, and the player sees the ± and the hand-over preview, which the C6 gate already checks.
 - **Also found:** ships worked back to back (the soaks) forecast about +10 min pessimistic on one berth as well as two, so it is not a step D effect; logged with it.
+
+## 2026-12-27: step E approved; gangs as a pool on top of "active means it has a gang"
+- **Owner's answers:** the shift manager's first night is "Gangs are short"; the tide and sail-short rule now; step in yes; lend tractors yes; title "shift manager".
+- **Choice (E0):** keep the existing meaning (a crane is active while it has a gang; `joinAt` is a gang on its way, which the forecast already understands) and add a pool on top: a scenario's ordered gangs per shift cap how many cranes hold one. A moved gang uses the hand-over pattern (finish the bay in hand, bays to the mates, then go). The pool is off unless a scenario orders gangs, so every existing scenario and its golden run is unchanged.
+- **Pay:** with a pool the shift's gangs are paid as a whole at the shift's start, worked or not (REAL), and the next shift's relieve them at the crane; a gang kept on because the new shift is short, or a call-out, is paid as overtime.
+
+## 2026-12-27: how a tide-bound ship's line decides (E1)
+- **Choice:** her sailBy is the tide's close and her deadline the usual 20 min before it. Her line decides 10 min before the deadline, so the boxes already on a tractor or under the crane land in time; the loads not yet on their way are left. A tide-bound ship lets go by the close even if her last box lands late (the lashing check overlaps the last moves), and waits alongside for her window if she finishes early.
+- **Why:** without the 10 min lead and the overlap she let go 3–16 min after the tide closed in the probes, which a real tide-bound ship can't.
+- **The forecast's call** (makes / sails short ~N / misses) counts the moves forecast after the line's decision time: loads first (a position loads after it discharges), then discharges. It is an estimate; E5 gates its honesty with the previews.
+
