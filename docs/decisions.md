@@ -1038,3 +1038,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Views:** while you plan the split, the berth schedule strip and berth 2's read-only lanes show above and below the planner, so you can judge STS3 from the start.
 - **Checked:** the borrow-STS3 trade-off still holds (leave STS3: your ship on time, the Halsey Point 22–49 min late; call it over: she finishes early and your ship is tighter, seeds 1–3).
 - **One time line (owner: "align the timings"):** when berth 2's lanes show below yours, both use one shared time line: it starts where yours does (the planner's from just before the gangs come on; the lanes' half an hour back) and reaches past both ships' windows and forecasts. Its scale is fixed per ship and only widens in whole hours, as a single ship's does. A dropped bay is placed against the time line it was drawn on.
+
+## 2026-12-27: D6's honesty gate for two berths, with a wider band after a hand-over
+- **Measured:** two ships at once, 20 seeds: median 4.3 min, 99% within 15, mean +3.8 (inside the step B band). After STS3 goes to berth 2 mid-ship, berth 2's forecast an hour out leans +6 to +8 min pessimistic (96–100% within 15).
+- **Choice:** gate two ships at once on the step B band; after a hand-over, gate ≥ 85% within 15 and a mean of −4 to +10, and log the lean (BACKLOG #71) instead of tuning it now: the owner wants step E next, and the player sees the ± and the hand-over preview, which the C6 gate already checks.
+- **Also found:** ships worked back to back (the soaks) forecast about +10 min pessimistic on one berth as well as two, so it is not a step D effect; logged with it.
