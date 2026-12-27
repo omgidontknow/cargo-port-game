@@ -79,8 +79,15 @@ export function inspectHtml(sim: Sim, p: Pick, tstate: Record<string, string>): 
         idle: 'idle', toPool: 'going to the holding area', inPool: 'waiting for work', toPickup: 'going to collect a box', toYard: 'going to the yard to collect a box (transfer point not yet taken)', atPickup: 'collecting a box',
         toCrane: 'driving to the ship crane', atCrane: 'under the ship crane', toDrop: 'taking a box to the yard', atDrop: 'dropping at the yard', toQueue: 'going to the yard queue (no transfer point free yet)', inQueue: 'parked in the yard queue, waiting for a free transfer point',
       };
+      // Owner (2026-12-27): name the crane it is going to or waiting under (its job's crane), and the bay.
+      const w = t.wi >= 0 ? sim.wis[t.wi] : null;
+      const cr = w && w.crane >= 0 ? sim.cranes[w.crane] : null;
+      const call = w ? sim.calls[w.call] : null;
+      const bay = call && w ? call.bays[w.bay] : null;
+      const at = cr ? `${cr.name}${bay ? `, bay ${String(bay.bayNo).padStart(2, '0')}` : ''}` : '';
+      const leg = at && t.leg === 'toCrane' ? `driving to ${at}` : at && t.leg === 'atCrane' ? `under ${at}` : LEG[t.leg] ?? t.leg;
       return `<b>Terminal tractor ${t.name}</b><div class="dim">Moves boxes between the ship and the yard</div>
-        <div>Now: ${LEG[t.leg] ?? t.leg} · ${mins(sim.t - t.legSince)}</div>
+        <div>Now: ${leg} · ${mins(sim.t - t.legSince)}</div>${cr && w && t.leg !== 'toCrane' && t.leg !== 'atCrane' ? `<div class="dim">${w.kind === 'DSCH' ? 'From' : 'For'} ${at}${call ? ` (${call.name})` : ''}</div>` : ''}
         <div>${t.load ? `Carrying ${box(t.load)}` : 'Empty'}</div>${t.waitReason ? `<div class="dim">${t.waitReason}</div>` : ''}
         ${blockedLine(sim, t.veh)}`;
     }

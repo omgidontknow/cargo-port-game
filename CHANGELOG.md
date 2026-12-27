@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A tractor's info card names its crane and bay (owner): "driving to STS2, bay 18", "under STS2, bay 18"; on other legs, "For STS2, bay 18 (MV …)" (a load) or "From STS2…" (a box off the ship).
 - Step E started (the shift manager). E0: gangs can be a quay-wide pool, ordered per shift and paid as a whole; a gang can be sent from one crane to another (it finishes its bay, then walks over) or called out on overtime (45 min to get in, at least 4 h paid). No change to today's scenarios.
 - E1: a ship can be tide-bound. Just before her last-box time her line decides: sail short (every import off and few exports left: the rest wait for her next call) or keep her for the next tide, about 12½ h later, holding the berth. The forecast says which it will be.
 - E2: a shift manager's seat. Step in at a berth (its calls and split come to you) and hand it back; hand a crane between berths, lend tractors, move gangs or call one out. A berth short of a gang asks the manager, with each answer's effect on both ships; left alone, a manager NPC decides by simple rules.
