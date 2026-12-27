@@ -18,9 +18,9 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { dropAt, lanesHtml, lanesWanted, LaneUi } from './lanes';
+import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, sharedFrame } from './lanes';
 import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
-import { planDropAt, planGive, planHtml, planInit, PlanUi, planWanted } from './plan';
+import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { hhmm } from './fmt';
@@ -759,18 +759,25 @@ function renderLanes(force = false): void {
   const planning = planWanted(sim);
   const parts: string[] = [];
   if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
+  if (planning && planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
+  // The other berths' lanes shown below yours (read only), and one time line for all of them (owner: "align the timings").
+  const others = laneUi.open || planning ? sim.berths.slice(1).filter((b) => sim.calls[b.call]?.status === 'working' && b.cranes.length) : [];
+  let frame: Frame | undefined;
+  const mineCall = sim.calls[sim.activeCall];
+  if (others.length && mineCall && (planning || laneUi.open)) {
+    const own = planning ? planNeeds(sim, planUi) : laneNeeds(sim);
+    if (own) frame = sharedFrame(mineCall, own.T0, Math.max(own.far, ...others.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))?.far ?? -Infinity)));
+  }
   if (planning) {
-    if (planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
-    parts.push(planHtml(sim, planUi));
+    parts.push(planHtml(sim, planUi, frame));
   } else if (lanesWanted(sim)) {
     // A selected bay that has gone (done, or moved by the supervisor to a crane it can't leave) drops out.
     if (laneUi.sel !== null && !sim.quayCranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))) { laneUi.sel = null; renderer.hl.ship = undefined; }
-    parts.push(lanesHtml(sim, laneUi));
+    parts.push(lanesHtml(sim, { ...laneUi, frame }));
   } else if (laneUi.sel !== null) { laneUi.sel = null; renderer.hl.ship = undefined; }
-  if (laneUi.open || planning) for (const b of sim.berths.slice(1)) {
+  for (const b of others) {
     const c = sim.calls[b.call];
-    if (!c || c.status !== 'working' || !b.cranes.length) continue;
-    parts.push(`<div class="lothers">${sim.inBerth(b.id, () => lanesHtml(sim, { watch: true, open: true, sel: null, drag: null, title: `${b.name} · ${c.name} <span class="dim">(their supervisor's; read only)</span>` }))}</div>`);
+    parts.push(`<div class="lothers">${sim.inBerth(b.id, () => lanesHtml(sim, { watch: true, open: true, sel: null, drag: null, frame, title: `${b.name} · ${c.name} <span class="dim">(their supervisor's; read only)</span>` }))}</div>`);
   }
   if (!parts.length) {
     if (lanesCache) { el.innerHTML = ''; lanesCache = ''; el.hidden = true; }

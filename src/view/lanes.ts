@@ -23,6 +23,37 @@ export interface LaneUi {
   sel: number | null;
   /** While dragging over a lane that takes the bay: the what-if (`at`: where in that crane's bays left). */
   drag: { pos: number; to: number; at?: number } | null;
+  /** A time line shared with the lanes shown beside these (the other berth's, owner: "align the timings"). */
+  frame?: Frame;
+}
+
+/** A time line: from T0 to T1 (game seconds). */
+export interface Frame { T0: number; T1: number }
+
+/** How far the lanes' time line must reach for this berth's ship: past the window and the latest forecast. */
+function laneFar(sim: Sim, call: { deadline: number }, shown: { end: number; avail: number }[]): number {
+  const ends = shown.map((p) => p.end).filter(Number.isFinite);
+  return Math.max(sim.t + 2 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60), ...shown.map((p) => p.avail + 10 * 60));
+}
+
+/** The current berth's lanes' own time line needs (start, and how far it must reach). */
+export function laneNeeds(sim: Sim): { T0: number; far: number } | null {
+  const call = sim.calls[sim.activeCall];
+  return call ? { T0: sim.t - 1800, far: laneFar(sim, call, plansNow(sim)) } : null;
+}
+
+const shared = new WeakMap<object, number>();
+/** The time line each berth's editable lanes were last drawn on (for placing a dropped bay). */
+const drawn = new Map<number, Frame>();
+/**
+ * One time line for several berths' lanes shown together: it starts where yours does and reaches past every ship's
+ * window and forecast. Like a single ship's, its scale is fixed per ship of yours and only widens, in whole hours.
+ */
+export function sharedFrame(key: object, T0: number, far: number): Frame {
+  let span = shared.get(key) ?? Math.ceil((far - T0) / 3600) * 3600;
+  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
+  shared.set(key, span);
+  return { T0, T1: T0 + span };
 }
 
 /** The forecast for this tick (the lanes and the Ship tile share it). */
@@ -56,10 +87,9 @@ export function draggable(sim: Sim, pos: number): boolean {
  * whose middle (on the current forecast, without the drag) is right of the pointer.
  */
 export function dropAt(sim: Sim, crane: number, pos: number, frac: number): number {
-  const call = sim.calls[sim.activeCall];
-  const span = call ? spans.get(call) : undefined;
-  if (!span) return Number.MAX_SAFE_INTEGER;
-  const t = sim.t - 1800 + frac * span;
+  const f = drawn.get(sim.cur);
+  if (!f) return Number.MAX_SAFE_INTEGER;
+  const t = f.T0 + frac * (f.T1 - f.T0);
   return plansNow(sim)[crane].chips.filter((c) => c.pos !== pos && (c.start + c.end) / 2 < t).length;
 }
 
@@ -228,15 +258,19 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const sv = pv ? shiftView(sim, pv) : sv0;
   h = h.replace('%%SHIFT%%', shiftText(sim, sv, pv ? sv0 : null));
   // The axis: a little history, then to past the window and the latest forecast.
-  const ends = shown.map((p) => p.end).filter(Number.isFinite);
-  const far = Math.max(sim.t + 2 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60), ...shown.map((p) => p.avail + 10 * 60));
+  const far = laneFar(sim, call, shown);
   // A fixed scale per ship (owner): set when the lanes first show it, wide enough for the window and the forecast,
   // then the time line slides left as time passes. It only widens (in whole hours) if the work runs past its end.
-  const T0 = sim.t - 1800;
-  let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
-  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
-  if (!pv) spans.set(call, span);
-  const T1 = T0 + span;
+  // Shown beside another berth's lanes, both use one shared time line (ui.frame).
+  let T0 = sim.t - 1800, T1: number;
+  if (ui.frame) ({ T0, T1 } = ui.frame);
+  else {
+    let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
+    if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
+    if (!pv) spans.set(call, span);
+    T1 = T0 + span;
+  }
+  if (!ro) drawn.set(sim.cur, { T0, T1 });
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
