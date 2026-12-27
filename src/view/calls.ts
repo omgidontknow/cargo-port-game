@@ -18,9 +18,9 @@ export const CALL_MODES: { id: CallMode; label: string }[] = [
 ];
 
 const KIND: Record<Card['kind'], string> = {
-  breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'Ship in early',
+  gangShort: 'Gang short', breakdown: 'Breakdown', railHeld: 'Crane held', gangShift: 'Shift change', slowYard: 'Slow yard', noTractors: 'No tractors', lateBox: 'Late box', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'Ship in early',
 };
-const TERMS: Partial<Record<Card['kind'], string>> = { gangShift: 'Gang', lateBox: 'ShortShip', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'CraneHandover' };
+const TERMS: Partial<Record<Card['kind'], string>> = { gangShort: 'Gang', gangShift: 'Gang', lateBox: 'ShortShip', restow: 'Restow', lashHold: 'Lashing', earlyShip: 'CraneHandover' };
 
 /** Minutes, signed, from a base time ("−12 min", "+5 min", "same"). */
 function delta(f: number, base: number): string {
@@ -67,14 +67,14 @@ function option(c: Card, o: CardOption, def: CardOption | undefined): string {
 }
 
 function card(sim: Sim, c: Card): string {
-  const call = sim.calls[sim.activeCall];
+  const call = sim.calls[sim.berths[c.berth]?.call ?? sim.activeCall];
   const def = c.options.find((o) => o.id === c.def);
   const left = Math.max(0, c.expires - sim.t);
   const tint = CRANE_TINT[c.crane % CRANE_TINT.length];
   const where = c.pos >= 0 && call ? `<button class="small pin" data-action="quay.selectBay:${c.pos}" title="Show the bay on the lanes and the map">${posLabel(call, c.pos)}</button>` : '';
   const t = TERMS[c.kind];
   return `<div class="call${c.weighty ? ' big' : ''}" style="--c:${tint}" data-card="${c.id}">
-    <div class="ch"><span class="ck">${t ? term(t, KIND[c.kind]) : KIND[c.kind]}</span><b>${c.title}</b>${where}<span class="cx">${hhmm(c.t)}</span></div>
+    <div class="ch"><span class="ck">${t ? term(t, KIND[c.kind]) : KIND[c.kind]}</span>${sim.manager && c.kind !== 'gangShort' ? `<span class="cb">${sim.berths[c.berth].name}</span>` : ''}<b>${c.title}</b>${where}<span class="cx">${hhmm(c.t)}</span></div>
     <div class="ct">${c.text}</div>
     <div class="opts">${c.options.map((o) => option(c, o, def)).join('')}</div>
     <div class="cf dim">No answer in ${Math.ceil(left / 60)} min: ${def ? def.label[0].toLowerCase() + def.label.slice(1) : c.def}.</div></div>`;
@@ -82,7 +82,8 @@ function card(sim: Sim, c: Card): string {
 
 /** The calls box: open calls first, then the last answers (what was decided, by whom). Empty when there's nothing. */
 export function callsHtml(sim: Sim, mode: CallMode): string {
-  if (!sim.cardsOn) return '';
+  // E3: the manager sees the gang calls and the calls of the berth stepped in at.
+  if (!sim.cardsAll || (!sim.manager && !sim.cardsOn)) return '';
   const open = sim.cards.filter((c) => c.status === 'open');
   for (const id of [...sent.keys()]) if (sim.cards[id]?.status !== 'open') sent.delete(id);
   const done = sim.cards.filter((c) => c.status === 'answered' || c.status === 'expired').slice(-2).reverse();

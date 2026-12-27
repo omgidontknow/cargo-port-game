@@ -1,6 +1,6 @@
 # Step E plan: the shift manager
 
-> Status: **approved 2026-12-27** (owner: "go with your picks"). Building: E0 and E1 built.
+> Status: **approved 2026-12-27** (owner: "go with your picks"). Building: E0, E1 and E2 built; E3 mostly built.
 > Context: `DEMOS_INTO_GAME.md` §5.2 (step E), `QUAY_LADDER.md` (Q4 "Gangs are short", Q6 "Shift manager"), `STEP_D_PLAN.md` (two berths, built), the shift manager demo (`demos/berths`, played 2026-12-17), `DEMO_FEEDBACK_MAP.md` (sail-short rule).
 > Sources: pillars (00) §2, §7, §8; domain (02) §3 (roles), §6.1 (ship call), §8 (labour: gangs ordered per shift, paid for the full shift [33]), §4 (tide as an external constraint).
 
@@ -39,11 +39,15 @@ You move up a seat: from one ship to the whole quay for a night. The berth super
 - Forecast and previews say which it will be ("on this plan: sails short, 12 exports left").
 
 ### E2. The manager's commands and NPC (sim)
+- **Built (2026-12-27):** `scenario.seat: 'manager'` (and `steppedIn`); commands STEP_IN / HAND_BACK (handing back, the supervisor answers that berth's open calls with their defaults and takes the split), HAND_CRANE, LEND_TRACTORS, and GANG_MOVE / GANG_CALLOUT / CALL_CRANE at any berth. A berth's own commands (split, tractors, its calls) need you stepped in there. Calls now carry their berth. `src/sim/quay/manager.ts`: the NPC (controller seat, or `npcManager`) and the manager's call "Berth N needs a gang" (send the free gang / move a gang from a crane at the other berth / call one out / leave it), each previewed on her ship and, for a move, the ship it leaves; unanswered, the NPC's pick. Tests `tests/e2-manager.test.ts`. A-063.
+- **Not yet (E4, as the Acts need them):** the early-ship and crane-request calls for the manager's seat (today they are the controller's, D5); a hand-over option on the gang call.
 - Named actions and sim commands: hand a crane to the other berth, move a gang, call out overtime, lend tractors, step in, hand back.
 - A manager NPC with simple rules (helps the berth with the later forecast against its window, calls overtime only when a window or tide would be missed), so a berth left alone behaves sensibly, and the week runner (R1) has a default.
 - Calls raised to the manager (C's engine): crane request, gang short, early ship, tide closing, sail-short warning; each with previews on both ships.
 
 ### E3. Views
+- **Built (2026-12-27):** `src/view/gangs.ts` and `renderManager` (main.ts): in the manager's seat the console shows the schedule, a gang row (working / on its way with its time / leaving / parked; tap a crane for its choices: its gang to another crane, a free gang, a call-out with its cost, hand it to the other berth), and each berth's header (ship, forecast against due time and tide, Lend 2 tractors, Step in / Hand back), then each berth's lanes on one time line: editable where you've stepped in (one berth at a time on screen), read only elsewhere. Calls show their berth. Schedule: tide window band; ship tag: "tide hh:mm". Map: a crane with no gang is drawn faded. Sandbox scenario "Shift manager".
+- **Not yet:** gang markers walking between cranes on the map; the folded one-line-per-berth phone layout.
 - The manager's console: both berths' lanes stacked on one time line (as now in Act I · 6), a gang strip (who has a gang, who's walking, overtime coming), the berth schedule with tide windows drawn on it.
 - On the map: gang markers walking between cranes, a parked crane greyed, the tide window on the ship tag.
 - Step in / hand back buttons on each berth's lanes. Phone: tap-then-tap, folded lanes by default, as today.

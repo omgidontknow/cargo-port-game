@@ -24,6 +24,8 @@ import { TractorSystem } from './systems/tractors';
 import { TransferSystem } from './systems/transfer';
 import { ReachStackerSystem } from './systems/reachStackers';
 import { tideDeadline } from './quay/tide';
+import { handBackCards } from './quay/cards';
+import { managerTick, newMgr, type MgrState } from './quay/manager';
 import { taken, callOut, freeGangs, GANG_WALK, GangPool, moveGang, poolTick, startPool } from './quay/gangs';
 export { RELEASED, queueRoomNeeded, TRACTOR_LENGTH, RAIL_CFG, YARD_WAIT, YARD_QUEUE_CAP, CRANE_GAP, REFORECAST_EVERY, RAIL_MIN, RAIL_MAX, PORTAL_HALF } from './systems/constants';
 
@@ -54,7 +56,7 @@ export type Command =
    */
   | { type: 'MOVE_POS'; pos: number; crane: number; at?: number }
   /** Player: hand the split back to the berth supervisor. */
-  | { type: 'SPLIT_AUTO' }
+  | { type: 'SPLIT_AUTO'; berth?: number }
   /**
    * Player (Act I · 4): the crane split before work starts. `groups[c]` = the bay positions crane c works, in order.
    * Every worked position exactly once. Can be re-sent until work starts; after that the lanes change it.
@@ -63,9 +65,9 @@ export type Command =
   /** Dev/testing: berth supervisor on (step B) or off (step A's even split, no re-splits). */
   | { type: 'DEV_SUPERVISOR'; on: boolean }
   /** Tractor dispatch: pooled (favour one crane, or -1 for the long crane) or fixed (numbers per crane, or even). */
-  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[] }
+  | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[]; berth?: number }
   /** Player (step C, C1): feed this crane first (pooled tractors: TR3 (b)'s favoured crane); -1: the long crane, as by default. */
-  | { type: 'FEED_FIRST'; crane: number }
+  | { type: 'FEED_FIRST'; crane: number; berth?: number }
   /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
   | { type: 'CALL_CRANE'; crane: number }
   /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
@@ -79,7 +81,14 @@ export type Command =
   /** E0, the shift manager: send one crane's gang to another (any berth); it finishes its bay in hand first. */
   | { type: 'GANG_MOVE'; from: number; to: number }
   /** E0, the shift manager: call out an overtime gang for this crane. */
-  | { type: 'GANG_CALLOUT'; target: number };
+  | { type: 'GANG_CALLOUT'; target: number }
+  /** E2, the shift manager: hand a crane to the next berth (the end crane facing it; it finishes its bay in hand). */
+  | { type: 'HAND_CRANE'; crane: number; to: number }
+  /** E2, the shift manager: lend n tractors from one berth's fleet to the other's (each goes once its trip is done). */
+  | { type: 'LEND_TRACTORS'; from: number; to: number; n: number }
+  /** E2, the shift manager: take over a berth from its supervisor (its calls and split come to you), or hand it back. */
+  | { type: 'STEP_IN'; berth: number }
+  | { type: 'HAND_BACK'; berth: number };
 
 export type Client = { kind: 'tractor'; t: Tractor; stand: number } | { kind: 'truck'; k: Truck; stand: number };
 export { TRUCK_ID0 };
@@ -222,10 +231,10 @@ export interface PendingCall { id: number; arriveAt: number }
 export interface BerthSup {
   favour: number; splitDue: { why: SplitWhy; crane: number; viaCard?: boolean }[]; lateAt: number; lashAt: number; lastSplitT: number;
   nextSplitCheck: number; splitOverride: boolean; splitSent: boolean; workFrom: number; planNagAt: number; tractorMode: 'pooled' | 'fixed';
-  splits: { t: number; why: SplitWhy; what: string }[]; fixedPlan: number[] | null;
+  splits: { t: number; why: SplitWhy; what: string }[]; fixedPlan: number[] | null; nextCardCheck: number;
 }
 export const newBerthSup = (): BerthSup => ({ favour: -1, splitDue: [], lateAt: -1, lashAt: -1, lastSplitT: -Infinity, nextSplitCheck: 0, splitOverride: false,
-  splitSent: false, workFrom: -1, planNagAt: -1, tractorMode: 'pooled', splits: [], fixedPlan: null });
+  splitSent: false, workFrom: -1, planNagAt: -1, tractorMode: 'pooled', splits: [], fixedPlan: null, nextCardCheck: 0 });
 export interface Berth { id: number; name: string; call: number; cranes: Crane[]; pending: PendingCall | null; berthX: number; sup: BerthSup }
 
 /** Sim's systems (src/sim/systems): their methods are Sim's own, written in separate files. */
@@ -287,11 +296,20 @@ export class Sim {
   /** The supervisor's calls (step C, C2): on, the cards raised so far, keys already raised, next look. */
   /** Calls come to the player only, at berth 1; berth 2's supervisor takes its defaults without asking (D3). */
   private cardsOnAll = false;
-  get cardsOn(): boolean { return this.cur === 0 && this.cardsOnAll; }
+  get cardsOn(): boolean { return this.yours(this.cur) && this.cardsOnAll; }
+  get cardsAll(): boolean { return this.cardsOnAll; }
   set cardsOn(v: boolean) { this.cardsOnAll = v; }
   cards: Card[] = [];
   cardKeys = new Set<string>();
-  nextCardCheck = 0;
+  get nextCardCheck(): number { return this.berths[this.cur].sup.nextCardCheck; }
+  set nextCardCheck(v: number) { this.berths[this.cur].sup.nextCardCheck = v; }
+  /** E2: the shift manager's seat (scenario.seat), and the berths you have stepped in at. */
+  manager = false;
+  /** E2: the shift manager's (NPC or your calls') own state. */
+  mgr: MgrState = newMgr();
+  steppedIn = new Set<number>();
+  /** Berth b is run by you (its calls, split and cranes): the controller's berth 1, or one the manager stepped in at. */
+  yours(b: number): boolean { return this.manager ? this.steppedIn.has(b) : b === 0; }
   /** Since when each crane has had no tractors while they all queue for stopped cranes (-1: not now). */
   starvedSince: number[] = [];
   /** The late box (scenario lateBox): when it is due to be held, and the load held back until when. */
@@ -432,6 +450,8 @@ export class Sim {
     if (this.yard.g.zones.length > this.kpi.tpWait.length) this.kpi.tpWait = this.yard.g.zones.map(() => 0);
     for (const b of this.berths) b.sup.tractorMode = scenario.tractorMode ?? 'pooled';
     this.cardsOn = !!scenario.cards;
+    this.manager = scenario.seat === 'manager';
+    for (const b of scenario.steppedIn ?? []) this.steppedIn.add(b);
     // STS1 starts over the ship's bow (as with one crane); the others are parked east, a crane's width apart.
     // D3: with cranes for several berths, each berth's cranes start over it, a park spacing apart (west to east).
     const per = scenario.berthCranes;
@@ -511,7 +531,7 @@ export class Sim {
     if (this.cranes.length > 1) this.railTick();
     for (const cr of this.cranes) this.inBerth(cr.berth, () => this.stepCrane(cr));
     this.gangTick();
-    if (this.pool) poolTick(this, DT);
+    if (this.pool) { poolTick(this, DT); managerTick(this); }
     for (const r of this.rs) this.stepRS(r);
     for (const b of this.berths) if (b.cranes.length) this.inBerth(b.id, () => this.updateForecast()); // one crane too (FORECAST_SPEC R1: the same stored forecast and re-forecast)
     if (!this.scenario.instantLandside) this.dispatchTractors();
@@ -536,7 +556,7 @@ export class Sim {
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
     if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
-    if (this.cardsOn) cardsTick(this);
+    if (this.cardsOnAll) for (const b of this.berths) if (b.cranes.length && this.yours(b.id)) this.inBerth(b.id, () => cardsTick(this));
     for (const b of this.berths) if (b.cranes.length > 1) this.inBerth(b.id, () => { if (this.supervisor) supervise(this); });
     this.radio.step();
     this.tick++;
@@ -559,6 +579,7 @@ export class Sim {
     // D3: the player sits at berth 1. A command for another berth's crane is refused (handing a crane over is its own
     // command); a dev command runs in that crane's berth.
     const ck = 'crane' in c && typeof c.crane === 'number' ? this.cranes[c.crane] : undefined;
+    if (this.manager) return this.applyManager(c, ck);
     if (ck && ck.berth !== 0) {
       // Calling the next berth's end crane over (D3): a hand-over to your berth, decided there.
       if (c.type === 'CALL_CRANE') { this.commandLog.push({ t: this.t, cmd: c }); const err = this.inBerth(ck.berth, () => this.handCrane(ck.id, 0, 'Controller')); return err ? this.reject(err) : undefined; }
@@ -566,6 +587,70 @@ export class Sim {
       return this.inBerth(ck.berth, () => this.applyCommandHere(c));
     }
     this.applyCommandHere(c);
+  }
+
+  /**
+   * E2, the shift manager's seat: the quay-wide commands run in the berth they're about; a berth's own commands (its
+   * split, tractors, calls) only where you have stepped in.
+   */
+  private applyManager(c: Command, ck: Crane | undefined): void {
+    const log = () => this.commandLog.push({ t: this.t, cmd: c });
+    if (c.type === 'STEP_IN' || c.type === 'HAND_BACK') { log(); const err = c.type === 'STEP_IN' ? this.stepIn(c.berth) : this.handBerthBack(c.berth); return err ? this.reject(err) : undefined; }
+    if (c.type === 'HAND_CRANE') { log(); const err = ck ? this.inBerth(ck.berth, () => this.handCrane(ck.id, c.to, 'Shift manager')) : 'no such crane'; return err ? this.reject(err) : undefined; }
+    if (c.type === 'LEND_TRACTORS') { log(); const err = this.lendTractors(c.from, c.to, c.n, 'Shift manager'); return err ? this.reject(err) : undefined; }
+    if (c.type === 'GANG_MOVE' || c.type === 'GANG_CALLOUT' || c.type.startsWith('DEV_') && !ck) return this.applyCommandHere(c);
+    // A gang to a parked crane: the manager's, at any berth.
+    if (c.type === 'CALL_CRANE' && ck && this.pool) return this.inBerth(ck.berth, () => this.applyCommandHere(c));
+    if (c.type === 'ANSWER_CARD') { const k = this.cards[c.id]; return this.inBerth(k ? k.berth : 0, () => this.applyCommandHere(c)); }
+    const b = ck ? ck.berth : 'berth' in c && typeof c.berth === 'number' ? c.berth : -1;
+    if (c.type.startsWith('DEV_') && ck) return this.inBerth(ck.berth, () => this.applyCommandHere(c));
+    if (b < 0 || !this.berths[b]) { log(); return this.reject('which berth? step in at one first'); }
+    if (!this.steppedIn.has(b)) { log(); return this.reject(`step in at ${this.berths[b].name.toLowerCase()} first: its supervisor has it`); }
+    this.inBerth(b, () => this.applyCommandHere(c));
+  }
+
+  /** E2: take a berth over from its supervisor. Its calls come to you; its split stays as it is till you change it. */
+  stepIn(b: number): string | null {
+    const berth = this.berths[b];
+    if (!berth || !berth.cranes.length) return 'no such berth';
+    if (this.steppedIn.has(b)) return `you're already at ${berth.name.toLowerCase()}`;
+    this.steppedIn.add(b);
+    this.log('ops', `Shift manager: stepping in at ${berth.name.toLowerCase()}; its calls come to you`);
+    this.radio.announce(`${berth.name} supervisor`, `You have ${berth.name.toLowerCase()}. I'll bring you its calls.`, 'info', null);
+    return null;
+  }
+
+  /** E2: hand a berth back. Its supervisor answers its open calls as it would have, and takes the split again. */
+  handBerthBack(b: number): string | null {
+    const berth = this.berths[b];
+    if (!berth || !this.steppedIn.has(b)) return `you're not at ${berth ? berth.name.toLowerCase() : 'that berth'}`;
+    this.inBerth(b, () => {
+      handBackCards(this);
+      if (this.splitOverride) { this.splitOverride = false; this.splitDue.push({ why: 'hand', crane: -1 }); }
+    });
+    this.steppedIn.delete(b);
+    this.log('ops', `Shift manager: ${berth.name.toLowerCase()} handed back to its supervisor`);
+    this.radio.announce(`${berth.name} supervisor`, `I have ${berth.name.toLowerCase()} again.`, 'info', null);
+    return null;
+  }
+
+  /**
+   * E2: lend n of one berth's tractors to the other's fleet. Free ones first, then those whose trip ends soonest; each
+   * goes once its trip is done (as with a crane handed over). A berth working a ship keeps one for each working crane.
+   */
+  lendTractors(from: number, to: number, n: number, who: string): string | null {
+    const a = this.berths[from], b = this.berths[to];
+    if (!a || !b || from === to) return 'no such berth';
+    const fleet = this.tractors.filter((t) => t.berth === from && !(t.follow !== undefined && t.follow >= 0));
+    const call = this.calls[a.call];
+    const keep = call && call.status === 'working' ? a.cranes.filter((c) => c.active).length : 0;
+    const k = Math.min(Math.max(0, Math.floor(n)), fleet.length - keep);
+    if (k <= 0) return `${a.name.toLowerCase()} has no tractors to spare (${fleet.length} for ${keep} working crane${keep === 1 ? '' : 's'})`;
+    const rank = (t: Tractor) => (t.wi < 0 ? 0 : t.load === null ? 1 : 2);
+    const goes = [...fleet].sort((x, y) => rank(x) - rank(y) || y.id - x.id).slice(0, k);
+    for (const t of goes) t.follow = to;
+    this.log('ops', `${who}: ${goes.map((t) => t.name).join(', ')} lent to ${b.name.toLowerCase()} (each once its trip is done)`);
+    return null;
   }
 
   private applyCommandHere(c: Command): void {
@@ -645,7 +730,7 @@ export class Sim {
       if (err) return this.reject(err);
     }
     if (c.type === 'ANSWER_CARD') {
-      if (!this.cardsOn) return this.reject('calls are off');
+      if (!this.cardsOnAll || (!this.cardsOn && this.cards[c.id]?.kind !== 'gangShort')) return this.reject('calls are off');
       const err = answerCard(this, c.id, c.option);
       if (err) return this.reject(err);
     }

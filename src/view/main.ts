@@ -19,6 +19,7 @@ import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, sharedFrame } from './lanes';
+import { berthHead, mgrHtml, type MgrUi } from './gangs';
 import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
@@ -108,6 +109,29 @@ function syncWatch(): void {
   document.getElementById('lanes')?.classList.toggle('watch', !!laneUi.watch);
 }
 actions.on('quay.lanes', () => { laneUi.open = !laneUi.open; renderLanes(true); });
+/** E3: the berth your lanes and their buttons act on: berth 1 (controller), or the one the manager has stepped in at. */
+const foc = (): number => { const s = game?.sim; if (!s?.manager) return 0; return [...s.steppedIn].sort((a, b) => a - b)[0] ?? -1; };
+/** Run fn in your lanes' berth (the manager not stepped in anywhere: berth 1, read only). */
+const atFoc = <T>(fn: () => T): T => game.sim.inBerth(Math.max(0, foc()), fn);
+// ---- E3: the shift manager's strip: gangs, cranes between berths, tractors, step in / hand back.
+const mgrUi: MgrUi = { sel: null };
+actions.on('mgr.crane', (a) => { mgrUi.sel = a.n === undefined || mgrUi.sel === a.n ? null : a.n; renderLanes(true); });
+actions.on('mgr.gangTo', (a) => { if (mgrUi.sel !== null && a.n !== undefined) { const from = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'GANG_MOVE', from, to: a.n }); } });
+actions.on('mgr.free', () => { if (mgrUi.sel !== null) { const crane = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'CALL_CRANE', crane }); } });
+actions.on('mgr.callout', () => { if (mgrUi.sel !== null) { const target = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'GANG_CALLOUT', target }); } });
+actions.on('mgr.hand', (a) => { if (mgrUi.sel !== null && a.n !== undefined) { const crane = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'HAND_CRANE', crane, to: a.n }); } });
+actions.on('mgr.lend', (a) => {
+  const from = a.n ?? -1, to = game.sim.berths.find((b) => Math.abs(b.id - from) === 1)?.id;
+  if (from >= 0 && to !== undefined) sendChecked({ type: 'LEND_TRACTORS', from, to, n: 2 });
+});
+actions.on('mgr.stepIn', (a) => {
+  if (a.n === undefined) return;
+  // One berth at a time on this screen: stepping in at one hands the other back.
+  for (const b of [...game.sim.steppedIn]) if (b !== a.n) game.command({ type: 'HAND_BACK', berth: b });
+  laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined;
+  sendChecked({ type: 'STEP_IN', berth: a.n });
+});
+actions.on('mgr.handBack', (a) => { if (a.n !== undefined) { laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined; sendChecked({ type: 'HAND_BACK', berth: a.n }); } });
 actions.on('quay.selectBay', (a) => {
   laneUi.sel = a.n === undefined || laneUi.sel === a.n ? null : a.n;
   renderer.hl.ship = laneUi.sel ?? undefined;
@@ -125,7 +149,7 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
   if (r && r !== before) toast(`Not possible: ${r.msg}`);
   renderLanes(true);
 }
-actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO' }); renderLanes(true); });
+actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO', berth: foc() }); renderLanes(true); });
 // ---- Act I · 4: planning the crane split before work starts (a draft in the view; sending it is a command).
 const planUi: PlanUi = { groups: null, sel: null, drag: null };
 actions.on('plan.bay', (a) => {
@@ -196,12 +220,12 @@ function onNewCalls(): boolean {
   return false;
 }
 let callAlert: string | null = null;
-actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1 }));
+actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1, berth: foc() }));
 actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
 actions.on('quay.sendCrane', (a) => { const [k, b] = (a.s ?? '').split('>').map(Number); if (Number.isInteger(k) && Number.isInteger(b)) sendChecked({ type: 'RELEASE_CRANE', crane: k, to: b }); });
-actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled' }));
-actions.on('quay.tractors', (a) => {
+actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled', berth: foc() }));
+actions.on('quay.tractors', (a) => atFoc(() => {
   const sim = game.sim, i = a.n;
   const want = sim.fixedWant();
   if (i === undefined || !want) return;
@@ -217,8 +241,8 @@ actions.on('quay.tractors', (a) => {
     if (!to) return;
     sizes[i]--; sizes[to.id]++;
   }
-  sendChecked({ type: 'TRACTOR_MODE', mode: 'fixed', sizes });
-});
+  sendChecked({ type: 'TRACTOR_MODE', mode: 'fixed', sizes, berth: foc() });
+}));
 actions.on('ui.pulse', () => { pulseOpen = !pulseOpen; renderPanel(); requestAnimationFrame(() => renderer.clamp()); });
 actions.on('ui.bigMap', () => {
   const on = document.body.classList.toggle('bigMap');
@@ -758,6 +782,7 @@ function renderLanes(force = false): void {
   // While you plan the split (D5, owner): the planner takes your lanes' place, with the schedule and berth 2 shown too.
   const planning = planWanted(sim);
   const parts: string[] = [];
+  if (sim.manager) return renderManager(el);
   if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
   if (planning && planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
   // The other berths' lanes shown below yours (read only), and one time line for all of them (owner: "align the timings").
@@ -785,6 +810,34 @@ function renderLanes(force = false): void {
   }
   const h = parts.join('');
   if (h !== lanesCache && (force || laneDrag?.on || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
+}
+
+/**
+ * E3, the shift manager's seat: the berth schedule, the gang strip, then each berth's header and lanes on one time
+ * line: yours to change where you have stepped in, read only (its supervisor's) elsewhere.
+ */
+function renderManager(el: HTMLElement): void {
+  const sim = game.sim;
+  const parts: string[] = [];
+  if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
+  if (mgrUi.sel !== null && !sim.cranes[mgrUi.sel]) mgrUi.sel = null;
+  parts.push(mgrHtml(sim, mgrUi));
+  const f = foc();
+  const live = sim.berths.filter((b) => b.cranes.length);
+  const working = live.filter((b) => sim.calls[b.call]?.status === 'working');
+  let frame: Frame | undefined;
+  const needs = working.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))).filter((x): x is NonNullable<typeof x> => !!x);
+  if (needs.length) frame = sharedFrame(sim, Math.min(...needs.map((n) => n.T0)), Math.max(...needs.map((n) => n.far)));
+  if (laneUi.sel !== null && (f < 0 || !sim.inBerth(f, () => sim.quayCranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))))) { laneUi.sel = null; renderer.hl.ship = undefined; }
+  for (const b of live) {
+    parts.push(berthHead(sim, b.id));
+    if (!working.includes(b)) continue;
+    const c = sim.calls[b.call];
+    if (b.id === f) parts.push(sim.inBerth(b.id, () => lanesHtml(sim, { ...laneUi, open: true, frame })));
+    else parts.push(`<div class="lothers">${sim.inBerth(b.id, () => lanesHtml(sim, { watch: true, open: laneUi.open, sel: null, drag: null, frame, title: `${b.name} · ${c.name} <span class="dim">(its supervisor's; step in to change it)</span>` }))}</div>`);
+  }
+  const h = parts.join('');
+  if (h !== lanesCache && (laneDrag?.on || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
 }
 
 /** Dragging a bay chip to the neighbouring crane's lane (mouse and touch; a short press is a tap, handled as an action). */
@@ -842,8 +895,8 @@ function wireLaneDrag(): void {
     let next: { pos: number; to: number; at: number } | null = null;
     if (k >= 0) {
       const rc = tr!.getBoundingClientRect();
-      const at = dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width)));
-      if (game.sim.canMovePos(d.pos, k, at) === null) next = { pos: d.pos, to: k, at };
+      const at = atFoc(() => dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))));
+      if (atFoc(() => game.sim.canMovePos(d.pos, k, at)) === null) next = { pos: d.pos, to: k, at };
     }
     if (next?.to !== laneUi.drag?.to || next?.at !== laneUi.drag?.at) { laneUi.drag = next; renderLanes(true); }
   }, { passive: false });

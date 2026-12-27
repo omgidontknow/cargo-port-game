@@ -416,6 +416,25 @@ function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): 
   return { lists, groups: new Map(cranes.map((c, i) => [c.id, groups[i]])) };
 }
 
+/**
+ * E2: the plan now as the planner expects it (a joining crane takes bays when it arrives), worked out fresh, without
+ * the forecast's memory, so a what-if (a gang arriving, a crane leaving) compares like for like with the plan as it stands.
+ */
+export function plansFresh(sim: Sim): CranePlan[] {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return cranePlans(sim);
+  const lists = sim.cranes.map((cr) => remaining(sim, cr));
+  if (!sim.quayCranes.some((c) => !c.active && c.joinAt >= 0)) return simulate(sim, lists);
+  const a = anticipated(sim, lists);
+  return simulate(sim, a ? a.lists : lists);
+}
+
+/** E2: plansFresh if crane cr's gang arrived at `at` (it joins and takes bays then). */
+export function plansWithGang(sim: Sim, cr: Crane, at: number): CranePlan[] {
+  const active = cr.active, joinAt = cr.joinAt;
+  try { cr.active = false; cr.joinAt = at; return plansFresh(sim); } finally { cr.active = active; cr.joinAt = joinAt; }
+}
+
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */
 export function lastBox(plans: CranePlan[]): number {
   return Math.max(-Infinity, ...plans.map((p) => p.end));

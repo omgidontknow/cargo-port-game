@@ -6,7 +6,7 @@ import { CALLOUT_MIN, CALLOUT_TRAVEL, freeGangs, GANG_WALK, holds } from '../src
 import { labourPaid } from '../src/sim/quay/labour';
 
 // E0: gangs as a quay-wide pool. Two ships, six cranes, five gangs: STS6 starts parked.
-const pooled = (over: Partial<Scenario> = {}): Scenario => ({ ...scenarioById('two-ships'), gangs: [5], parked: [2], ...over });
+const pooled = (over: Partial<Scenario> = {}): Scenario => ({ ...scenarioById('two-ships'), gangs: [5], parked: [2], npcManager: false, ...over });
 const runTo = (sim: Sim, t: number, ok = true) => { while (sim.t < t) { sim.step(); if (ok && sim.tick % 600 === 0) expect(checkInvariants(sim)).toEqual([]); } };
 const send = (sim: Sim, cmd: Parameters<Sim['dispatch']>[0]): string => {
   const n = sim.events.length; sim.dispatch(cmd); sim.step();

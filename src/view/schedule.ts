@@ -7,10 +7,11 @@ import { hhmm } from '../sim/quay/supervisor';
 import { lastBox } from '../sim/quay/forecast';
 import { term } from './fmt';
 import { plansNow } from './lanes';
+import { TIDE_OPEN } from '../sim/quay/tide';
 
 /** A ship's name on the map: name, voyage, and her window's end when she has one (D4). */
 export function shipTitle(c: Sim['calls'][number]): string {
-  return `${c.name}  ${c.voyage}${c.sailBy >= 0 ? `  · window till ${hhmm(c.sailBy)}` : ''}`;
+  return `${c.name}  ${c.voyage}${c.sailBy >= 0 ? `  · ${c.tide ? 'tide' : 'window till'} ${hhmm(c.sailBy)}` : ''}`;
 }
 
 /** Shown on a terminal with more than one berth, or with ships on a schedule. */
@@ -51,6 +52,7 @@ export function scheduleHtml(sim: Sim): string {
         + `${fc >= 0 && Number.isFinite(fc) ? `; forecast last box ${hhmm(fc)}` : ''}${c.tApproach > c.tArrived + 60 ? `; waited ${mins(c.tApproach - c.tArrived)} at anchor` : ''}`;
       if (c.tApproach > c.tArrived + 60) h += `<i class="sch-bar anc" style="${span(c.tArrived, c.tApproach)}" title="${esc(`${c.name} at anchor ${hhmm(c.tArrived)}–${hhmm(c.tApproach)}`)}"></i>`;
       h += `<i class="sch-bar ${st}${late ? ' late' : ''}" style="${span(c.tApproach, end)}" title="${esc(tip)}"><span>${esc(c.name.replace(/^MV /, ''))}</span></i>`;
+      if (!gone && c.tide && c.sailBy >= T0 && c.sailBy - TIDE_OPEN <= T1) h += `<i class="sch-tide" style="${span(c.sailBy - TIDE_OPEN, c.sailBy)}" title="${esc(`${c.name}: tide-bound, she can sail ${hhmm(c.sailBy - TIDE_OPEN)}–${hhmm(c.sailBy)}${c.tide.misses ? ` (missed ${c.tide.misses} tide${c.tide.misses > 1 ? 's' : ''})` : ''}`)}"></i>`;
       if (!gone && c.sailBy >= 0 && c.sailBy >= T0 && c.sailBy <= T1) h += `<i class="sch-win" style="left:${pct(c.sailBy)}%" title="${esc(`${c.name}: window till ${hhmm(c.sailBy)}`)}"></i>`;
       if (fc >= 0 && Number.isFinite(fc) && fc <= T1) h += `<i class="sch-fc${late ? ' late' : ''}" style="left:${pct(fc)}%" title="${esc(`${c.name}: forecast last box ${hhmm(fc)}${c.deadline > 0 ? `, due by ${hhmm(c.deadline)}` : ''}`)}"></i>`;
     }

@@ -1054,3 +1054,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Why:** without the 10 min lead and the overlap she let go 3–16 min after the tide closed in the probes, which a real tide-bound ship can't.
 - **The forecast's call** (makes / sails short ~N / misses) counts the moves forecast after the line's decision time: loads first (a position loads after it discharges), then discharges. It is an estimate; E5 gates its honesty with the previews.
 
+## 2026-12-27: the manager's seat generalises "berth 1 is yours" (E2)
+- **Choice:** `Sim.yours(b)` replaces the berth-1 checks for calls and commands: the controller's berth 1, or the berths the manager has stepped in at. Calls carry their berth and run per berth. Existing scenarios are unchanged (golden runs identical).
+- **The manager NPC** and the manager's call share one list of choices and one pick, so the call's default is exactly what the NPC would have done, and a week left to run behaves like a manager who never answers.
+- **Previews:** worked out fresh (`plansFresh`, without the forecast's memory) so a gang arriving, or leaving the other ship, compares like for like with the plan as it stands. A move's effect on the ship it leaves uses the hand-over preview (its bays go to its mates; the supervisor's re-split after is not counted, so it errs late).
+- **Fix found on the way:** a tractor due to join another fleet could be given a new job at its old berth in the same step its trip ended, so it never left. Such a tractor is no longer free for new jobs.
+

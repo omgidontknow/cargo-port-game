@@ -658,3 +658,28 @@ table.trk td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lothers .lnh { font-size: 12.5px; }
 .lane.parked.other .st { color: var(--dim); }
 .lsum.lco { --lv: #6f8fa3; justify-content: space-between; align-items: center; }
+
+/* ---- E3: the shift manager's strip: gangs row, berth headers, tide on the schedule */
+.mgr { margin-bottom: 10px; padding: 6px 8px; background: #121a20; border: 1px solid var(--line); border-radius: 6px; }
+.g-head { font-size: 12.5px; margin-bottom: 5px; }
+.g-head .title { font-weight: 600; margin-right: 4px; }
+.g-head .g-free { color: #8fd18f; }
+.g-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.g-chip { font-size: 12px; padding: 3px 8px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.g-chip.g-on { background: #1d3b2c; border-color: #3f8f63; color: #d8f3e3; }
+.g-chip.g-on::before { content: '●'; color: #5cc98a; margin-right: 4px; }
+.g-chip.g-down { border-color: #ef5b52; }
+.g-chip.g-come { background: #2b2a1a; border-color: #8a7a3a; color: #f2d27a; }
+.g-chip.g-leave { background: #2a2220; border-color: #8a5a3a; color: #f0c09a; }
+.g-chip.g-off { background: transparent; border-style: dashed; color: var(--dim); }
+.g-chip.g-off::before { content: '○'; margin-right: 4px; }
+.g-chip.sel { border: 2px solid #fff; box-shadow: 0 0 0 2px var(--accent); }
+.g-acts { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; }
+.b-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; padding: 5px 8px; border-left: 3px solid #3a4a56; background: rgba(255,255,255,.025); border-radius: 3px; font-size: 12.5px; }
+.b-head.mine { border-left-color: var(--accent); background: rgba(86,180,233,.08); }
+.b-head .grow { flex: 1; }
+.b-head .ok { color: #8fd18f; } .b-head .bad { color: #ef5b52; }
+button.primary { background: #24445a; border-color: var(--accent); }
+.call .cb { font-size: 11px; color: var(--dim); margin-right: 6px; }
+.sch-tide { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, rgba(86,180,233,.22) 0 3px, rgba(86,180,233,.08) 3px 6px); border-left: 1px solid #56b4e9; border-right: 2px solid #56b4e9; pointer-events: auto; }
+@media (max-width: 900px) { .g-chip { font-size: 11.5px; padding: 3px 7px; } .b-head { font-size: 12px; } }

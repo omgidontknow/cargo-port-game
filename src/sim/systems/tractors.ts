@@ -106,7 +106,8 @@ export class TractorSystem {
     }
   }
 
-  isFree(this: Sim, t: Tractor): boolean { return t.wi === -1 && (t.leg === 'inPool' || t.leg === 'idle'); }
+  /** Free for a new job (not one on its way to another berth's fleet: it joins that once this step is over, D5/E2). */
+  isFree(this: Sim, t: Tractor): boolean { return t.wi === -1 && (t.leg === 'inPool' || t.leg === 'idle') && !(t.follow !== undefined && t.follow >= 0); }
 
   routeDistance(this: Sim, t: Tractor, link: number): number {
     const net = this.layout.net;

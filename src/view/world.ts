@@ -660,12 +660,19 @@ export class WorldRenderer {
   }
 
   private drawCrane(g: CanvasRenderingContext2D, sim: Sim, c: Crane, prevC: { x: number; y: number; z: number } | undefined, alpha: number): void {
-    const L = sim.layout;
     const x = prevC ? prevC.x + (c.x - prevC.x) * alpha : c.x;
     const ty = prevC ? prevC.y + (c.trolleyY - prevC.y) * alpha : c.trolleyY;
     const hz = prevC ? prevC.z + (c.hoistZ - prevC.z) * alpha : c.hoistZ;
-    const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF;
     const multi = sim.cranes.length > 1;
+    // E3: with a gang pool, a crane with no gang (none on its way either) is drawn faded: parked for want of a gang.
+    const noGang = !!sim.pool && !c.active && c.joinAt < 0;
+    if (noGang) { g.save(); g.globalAlpha = 0.45; }
+    try { this.drawCraneBody(g, sim, c, x, ty, hz, multi); } finally { if (noGang) g.restore(); }
+  }
+
+  private drawCraneBody(g: CanvasRenderingContext2D, sim: Sim, c: Crane, x: number, ty: number, hz: number, multi: boolean): void {
+    const L = sim.layout;
+    const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF;
     // Long shadow (the crane is ~50 m tall): boom and portal thrown to the south-east.
     g.fillStyle = 'rgba(0,0,0,0.22)';
     // Boom up (no ship secured): seen from above it ends just past the waterside rail, and throws a longer shadow.

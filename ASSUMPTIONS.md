@@ -494,3 +494,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - SIMPLIFIED: the tide is a window ending at her sailBy, with no draught or under-keel calculation; when the line sails short, a tide-bound ship's lashing check and pilot overlap the last moves, so she always lets go by the close.
 - INVENTED: each line's rule (every import off and at most N exports left; 20 in the tests); the window opening 2 h before the close; the line deciding 10 min before her last-box time.
 
+## A-063 The shift manager's seat and NPC (step E, E2)
+- REAL: the shift (operations) manager allocates gangs and cranes between berths, lends equipment and orders overtime; berth supervisors run their ships and bring decisions up (02_DOMAIN_REFERENCE §3, §8).
+- SIMPLIFIED: stepping in gives you a berth's calls and split whole (no partial delegation); a lent tractor joins the other fleet once its trip in hand is done; a working berth keeps one tractor per working crane.
+- INVENTED: the NPC's rules (a free gang whenever it helps; a gang moved only if the ship it leaves still makes her window; a call-out only if a window or tide would be missed and it saves at least 10 min); it looks every 5 min, leaves a berth 20 min after acting for it, and a manager's call defaults after 10 min.
+
