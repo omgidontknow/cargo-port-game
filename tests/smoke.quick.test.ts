@@ -11,7 +11,7 @@ for (const [scenario, seed] of [['soak', 21], ['soak-cranes', 21], ['soak-fixed'
 
 // C6: the quay controller bot (random split and answers) on both Acts, one fresh seed each.
 import { runQuay } from './helpers/quay';
-for (const id of ['quay-feeder', 'quay-night']) {
+for (const id of ['quay-feeder', 'quay-night', 'quay-two']) {
   test(`${id} seed 21: fuzz bot plays the night`, () => {
     const r = runQuay(id, 'pooled', 'fuzz', 21, true);
     expect(r.violations).toEqual([]);

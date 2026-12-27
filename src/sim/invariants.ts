@@ -43,6 +43,15 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
   }
   for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+  // D6: a ship not yet alongside has had no work; each ship's times run in order (all fast, first move, last move,
+  // let go, sailed), and her move count agrees with them.
+  for (const c of sim.calls) {
+    if (c.status === 'approaching' && (c.moves > 0 || c.tFirstMove >= 0)) errs.push(`${c.name}: worked before she berthed`);
+    if ((c.moves > 0) !== (c.tFirstMove >= 0)) errs.push(`${c.name}: ${c.moves} moves but first move at ${c.tFirstMove}`);
+    if (c.tFirstMove >= 0 && (c.tLastMove < c.tFirstMove || (c.tAllFast >= 0 && c.tFirstMove < c.tAllFast))) errs.push(`${c.name}: times out of order (all fast ${c.tAllFast}, first ${c.tFirstMove}, last ${c.tLastMove})`);
+    if (c.tLetGo >= 0 && c.tLetGo < c.tLastMove) errs.push(`${c.name}: let go before her last box`);
+    if (c.status === 'gone' && c.tDeparted < c.tLetGo) errs.push(`${c.name}: sailed before she let go`);
+  }
   // Every KPI is a number (D4: a counter array sized for four yard zones read NaN on the eight-zone yard).
   for (const [k, v] of Object.entries(sim.kpi)) if (Array.isArray(v) ? v.some((x) => !Number.isFinite(x)) : typeof v === 'number' && Number.isNaN(v)) errs.push(`kpi ${k} is not a number`);
   // D3: a crane works only its berth's ship (its work in hand, and the jobs still in its queue); a tractor only for

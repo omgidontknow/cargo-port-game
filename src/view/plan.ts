@@ -6,6 +6,7 @@
  */
 import type { Sim } from '../sim/sim';
 import { draftPlans, lastBox, spreadNow } from '../sim/quay/forecast';
+import type { Frame } from './lanes';
 import { labourAhead, labourPaid } from '../sim/quay/labour';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT } from './cranes';
@@ -63,7 +64,16 @@ const spans = new WeakMap<object, number>();
  * compare different plans"): each crane's bays on the time line at the planner's forecast for the draft, with the
  * waits, the joining crane, the window and the shift change. Bays with no crane yet wait in a strip above.
  */
-export function planHtml(sim: Sim, ui: PlanUi): string {
+/** The planner's own time line needs: from just before the gangs come on to past the window and the latest finish. */
+export function planNeeds(sim: Sim, ui: PlanUi): { T0: number; far: number } {
+  const call = sim.calls[sim.activeCall];
+  const ends = draftPlans(sim, ui.groups ?? planInit(sim)).map((p) => p.end).filter(Number.isFinite);
+  const T0 = Math.min(sim.t, sim.workFrom - 15 * 60);
+  return { T0, far: Math.max(T0 + 4 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60)) };
+}
+
+/** `frame`: a time line shared with the other berth's lanes shown with the planner (owner: "align the timings"). */
+export function planHtml(sim: Sim, ui: PlanUi, frame?: Frame): string {
   const call = sim.calls[sim.activeCall];
   const base = ui.groups ?? planInit(sim);
   // Dragging: the lanes show the draft with the bay dropped there (the what-if), against the draft as it is.
@@ -112,12 +122,16 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
 
   // The time line: from just before the gangs come on to past the window and the latest finish.
   const ends = plans.map((p) => p.end).filter(Number.isFinite);
-  const T0 = Math.min(sim.t, sim.workFrom - 15 * 60);
-  const far = Math.max(T0 + 4 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60));
-  let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
-  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
-  spans.set(call, span);
-  const T1 = T0 + span;
+  let T0 = Math.min(sim.t, sim.workFrom - 15 * 60), T1: number;
+  if (frame) ({ T0, T1 } = frame);
+  else {
+    const far = Math.max(T0 + 4 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60));
+    let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
+    if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
+    spans.set(call, span);
+    T1 = T0 + span;
+  }
+  const span = T1 - T0;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const shs = shiftChanges(T0, T1);
   const near = (t: number, u: number, f: number) => Math.abs(t - u) <= f * (T1 - T0);
@@ -128,7 +142,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
   h += '</div>';
 
   const isLongEnd = full ? last : NaN;
-  for (const cr of sim.cranes) {
+  for (const cr of sim.quayCranes) {
     const g = groups[cr.id], pl = plans[cr.id];
     const n = g.reduce((a, p) => a + moves(p).length, 0);
     const tint = `--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}`;
@@ -175,7 +189,7 @@ export function planHtml(sim: Sim, ui: PlanUi): string {
     h += `<div class="lsel">${ui.drag.to < 0 ? `Drop here: bay ${posLabel(call, ui.drag.pos)} back to the bays to plan` : `Drop here: bay ${posLabel(call, ui.drag.pos)} to ${sim.cranes[ui.drag.to].name}${Number.isFinite(last) ? `: last box ~${hhmm(last)}${d !== null ? ` (${signed(d)} min)` : ''}` : ''}`}</div>`;
   } else if (ui.sel !== null && byPos.has(ui.sel)) {
     const p = ui.sel, mv = moves(p);
-    const btns = sim.cranes.map((cr) => {
+    const btns = sim.quayCranes.map((cr) => {
       const why = sim.planReach(cr, p);
       if (owner.get(p) === cr.id) return `<button class="pgive on" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}" disabled>${cr.name} (now)</button>`;
       const f = lastBox(draftPlans(sim, planGive(groups, p, cr.id)));

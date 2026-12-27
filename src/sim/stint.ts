@@ -4,6 +4,7 @@ import type { Container, GateDecision, YardTrace } from './types';
 import { labourPaid, SHIFT_HOURS, OVERTIME_RATE } from './quay/labour';
 import { COST_KINDS } from './ledger';
 import { lastBox } from './quay/forecast';
+import { berthOutlook } from './quay/cards';
 
 /**
  * Stint debrief (docs/01 §3 Act I): real KPI names, an INVENTED score (A-022) and the mistakes that cost points.
@@ -41,7 +42,7 @@ export interface QuayDecision { idx: number; t: number; kind: string; text: stri
 
 /** The quay stint's outcome, for the debrief and for its "what if" replays (game/whatif.ts). */
 export function quayOutcome(sim: Sim): { last: number; labour: number; short: number; cost: number } {
-  const call = sim.calls[0];
+  const call = sim.stintCall!;
   const snap = sim.stintSnap;
   const done = call.status !== 'working' && call.tLastMove > 0;
   const last = done ? call.tLastMove : call.status === 'working' ? lastBox(sim.forecastNow()) : NaN;
@@ -54,19 +55,57 @@ export function quayOutcome(sim: Sim): { last: number; labour: number; short: nu
   };
 }
 
+/** D5: a ship at another berth, as your night left her: her last box (done, or forecast), her window, her wait at anchor. */
+export interface OtherShip { name: string; berth: string; last: number; forecast: boolean; estimate: boolean; deadline: number; late: number; wait: number; early: number }
+
+/** D5: the other berths' ships in the stint: those that were working, alongside or waiting while you ran berth 1. */
+export function otherShips(sim: Sim, t0: number, t1: number): OtherShip[] {
+  const out: OtherShip[] = [];
+  // Your ship done, a crane you borrowed goes back to its own berth (scenario craneReturn): her outlook counts it.
+  const own = sim.stintCall;
+  const back = sim.scenario.craneReturn && own && own.status !== 'working' ? Math.max(0, sim.berths[0].cranes.length - (sim.scenario.berthCranes?.[0] ?? 0)) : 0;
+  const dl = (sailBy: number) => (sailBy >= 0 ? Math.ceil((sailBy - 20 * 60) / 300) * 300 : -1);
+  for (const c of sim.calls) {
+    if (c.berth === 0 || (c.status === 'gone' && c.tLastMove < t0)) continue;
+    let last = NaN, forecast = false, estimate = false;
+    if (c.tLastMove > 0 && c.status !== 'working') last = c.tLastMove;
+    else {
+      const extra = c.berth === 1 ? back : 0;
+      const moves = sim.wis.filter((w) => w.call === c.id && (w.kind === 'DSCH' || w.kind === 'LOAD') && w.status !== 'DONE').length;
+      const ol = berthOutlook(sim, c.berth, { name: c.name, arrived: c.tArrived, sailBy: c.sailBy, moves, approach: c.tApproach }, extra);
+      last = c.status === 'working' ? (extra ? ol.curDone : sim.inBerth(c.berth, () => lastBox(sim.forecastNow()))) : ol.done;
+      forecast = true; estimate = c.status !== 'working';
+    }
+    const deadline = c.deadline >= 0 ? c.deadline : dl(c.sailBy);
+    out.push({ name: c.name, berth: sim.berths[c.berth].name, last, forecast, estimate, deadline, late: Number.isFinite(last) && deadline >= 0 ? last - deadline : 0, wait: Math.max(0, c.tApproach - c.tArrived), early: c.eta - c.tArrived });
+  }
+  const sc = sim.scenario;
+  for (const a of sim.anchorage) {
+    const b = a.visit.berth ?? 0;
+    if (b === 0) continue;
+    const moves = (a.visit.discharge ?? sc.discharge) + (a.visit.load ?? sc.load);
+    const last = berthOutlook(sim, b, { name: a.visit.name, arrived: a.arrived, sailBy: a.visit.sailBy * 60, moves, approach: -1 }, b === 1 ? back : 0).done;
+    const deadline = dl(a.visit.sailBy * 60);
+    out.push({ name: a.visit.name, berth: sim.berths[b].name, last, forecast: true, estimate: true, deadline, late: deadline >= 0 ? last - deadline : 0, wait: Math.max(0, t1 - a.arrived), early: a.visit.eta * 60 - a.arrived });
+  }
+  return out;
+}
+
 /** The call raised for each kind of wait. */
 const CAUSE_CALL: Record<string, string> = { tractor: 'noTractors', yard: 'slowYard', rail: 'railHeld', down: 'breakdown', lashing: 'lashHold' };
 const CAUSE: Record<string, string> = { tractor: 'waiting for tractors', yard: 'waiting on the yard', rail: 'waiting on the rail for its neighbour', down: 'broken down', lashing: 'held by the lashers' };
 
 /** C5: your decisions in the stint, and the supervisor's defaults where you left a call. */
 export function quayDecisions(sim: Sim, t0: number): QuayDecision[] {
-  const call = sim.calls[0];
+  const call = sim.stintCall!;
   const name = (k: number) => sim.cranes[k]?.name ?? `crane ${k}`;
   const out: QuayDecision[] = [];
   sim.commandLog.forEach((e, idx) => {
     if (e.t < t0 - 1 || e.rejected) return;
     const c = e.cmd;
-    if (c.type === 'PLAN_SPLIT') out.push({ idx, t: e.t, kind: c.type, text: `Your split: ${c.groups.map((g, k) => `${name(k)} ${g.length ? g.map((p) => posLabel(call, p)).join(', ') : 'none'}`).join(' · ')}`, cranes: 'all', pos: 'all', whatIf: 'split' });
+    // Another berth's cranes (D5) are left out of the split's line unless you gave them bays (you can't).
+    const yours = (k: number) => k < (sim.scenario.berthCranes?.[0] ?? Infinity);
+    if (c.type === 'PLAN_SPLIT') out.push({ idx, t: e.t, kind: c.type, text: `Your split: ${c.groups.map((g, k) => (g.length || yours(k) ? `${name(k)} ${g.length ? g.map((p) => posLabel(call, p)).join(', ') : 'none'}` : '')).filter(Boolean).join(' · ')}`, cranes: 'all', pos: 'all', whatIf: 'split' });
     else if (c.type === 'MOVE_POS') out.push({ idx, t: e.t, kind: c.type, text: `Moved bay ${posLabel(call, c.pos)} to ${name(c.crane)}${c.at !== undefined ? ` (its bay no. ${c.at + 1})` : ''}`, cranes: [c.crane], pos: [c.pos], whatIf: 'drop' });
     else if (c.type === 'FEED_FIRST') out.push({ idx, t: e.t, kind: c.type, text: `Feed first: ${c.crane >= 0 ? name(c.crane) : 'off'}`, cranes: c.crane >= 0 ? [c.crane] : 'all', pos: [], whatIf: 'drop' });
     else if (c.type === 'CALL_CRANE') out.push({ idx, t: e.t, kind: c.type, text: `Called ${name(c.crane)} to the ship`, cranes: 'all', pos: 'all', whatIf: 'drop' });
@@ -88,10 +127,10 @@ export function quayDecisions(sim: Sim, t0: number): QuayDecision[] {
 
 /** C5: the biggest stretches of crane time lost, by crane, bay and cause, each with the last decision that touched them. */
 export function quayTimeWent(sim: Sim, t0: number, decisions: QuayDecision[]): string[] {
-  const call = sim.calls[0];
+  const call = sim.stintCall!;
   const groups = new Map<string, { crane: number; pos: number; cause: string; sec: number; first: number }>();
   for (const s of sim.waitSegs) {
-    if (s.end < t0) continue;
+    if (s.end < t0 || (s.call !== undefined && s.call !== call.id)) continue; // D5: your ship's waits only
     const key = `${s.crane}|${s.pos}|${s.cause}`;
     const g = groups.get(key) ?? { crane: s.crane, pos: s.pos, cause: s.cause, sec: 0, first: s.start };
     g.sec += s.end - Math.max(s.start, t0); g.first = Math.min(g.first, Math.max(s.start, t0));
@@ -228,7 +267,7 @@ const signedMin = (sec: number) => { const m = Math.round(sec / 60); return m ==
  */
 function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
   const st = sim.scenario.stint!;
-  const call = sim.calls[0];
+  const call = sim.stintCall!;
   const snap = sim.stintSnap!;
   const working = call.status === 'working';
   const done = !working && call.tLastMove >= t0;
@@ -245,6 +284,9 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   const missed = cards.filter((c) => c.status === 'expired').length;
   const brk = sim.cranes.reduce((a, c) => a + c.stats.down, 0) / 60;
   const L = sim.ledger;
+  const others = sim.berths.length > 1 ? otherShips(sim, t0, t1) : [];
+  // Scored on what is known: a box done, or the planner's forecast for a ship at work; an estimate is shown, not scored.
+  const scored = others.filter((o) => !o.estimate);
   const costs = COST_KINDS.filter((k) => L.total[k.kind] > 0).map((k) => `${k.label.toLowerCase()} ${gbp(L.total[k.kind])}`).join(', ');
   const lines: ReportLine[] = [
     { label: 'Last box', value: Number.isFinite(last) ? `${fmtT(last)}${done ? '' : ' (forecast)'}, window ${fmtT(call.deadline)}: ${signedMin(late)}` : '-', term: 'BerthWindow' },
@@ -257,18 +299,21 @@ function quayReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     ...(sim.maint ? [{ label: `${sim.cranes[sim.maint.crane].name} maintenance`, value: sim.maint.pulled >= 0 ? `called off at ${fmtT(sim.maint.pulled)}, unfinished${sim.maint.failed ? `: it broke down again later` : ': it held'}` : `finished ${fmtT(sim.maint.truth)} (engineers' estimate ${fmtT(sim.maint.guess)})` }] : []),
     { label: 'Calls', value: cards.length ? `${cards.length - missed} answered by you, ${missed} left to the supervisor` : 'none yet', term: 'Call' },
     { label: 'Crane breakdowns', value: brk > 0 ? `${Math.round(brk)} crane-min under repair` : 'none' },
+    ...others.map((o) => ({ label: `${o.berth}: ${o.name}`, value: `last box ${Number.isFinite(o.last) ? `${fmtT(o.last)}${o.estimate ? ' (estimate, not scored)' : o.forecast ? ' (forecast)' : ''}` : '-'}${o.deadline >= 0 ? `, window ${fmtT(o.deadline)}: ${signedMin(o.late)}` : ''}`, term: 'BerthWindow', note: o.wait > 60 ? `waited ${Math.round(o.wait / 60)} min at anchor${o.early > 60 ? ` (in ${Math.round(o.early / 60)} min early)` : ''}` : undefined })),
   ];
   const penalties: Penalty[] = [
     { what: `Last box ${signedMin(late)} after the berth window`, points: late > 0 ? Math.min(40, (late / 60) * 1.5) : 0, dim: 'time' },
     { what: `Labour over budget (${Math.round(labour)} of ${budget} gang-h)`, points: Math.min(30, Math.max(0, labour - budget) * 2), dim: 'labour' },
     { what: `Export boxes left behind (${short})`, points: Math.min(20, short * 10), dim: 'service' },
     { what: `Calls left to the supervisor's default (${missed})`, points: Math.min(15, missed * 5), dim: 'calls' },
+    ...(others.length ? [{ what: `The other berth's ships late on their windows (${scored.filter((o) => o.late > 0).map((o) => `${o.name.replace(/^MV /, '')} ${signedMin(o.late)}`).join(', ') || 'none'})`, points: Math.min(20, scored.reduce((a, o) => a + Math.max(0, o.late) / 60, 0) * 0.4), dim: 'theirs' }] : []),
   ];
   const defs: DimDef[] = [
     { key: 'time', label: 'On time (berth window)', max: 40 },
     { key: 'labour', label: 'Labour (gang-hours)', max: 30 },
     { key: 'service', label: 'Service to the line', max: 20 },
     { key: 'calls', label: 'Calls answered', max: 15 },
+    ...(others.length ? [{ key: 'theirs', label: 'The other berth (her ships on time)', max: 20 }] : []),
   ];
   const callLines = cards.map((c) => {
     const o = c.options.find((x) => x.id === c.answer);

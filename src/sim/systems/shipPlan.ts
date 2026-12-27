@@ -2,7 +2,7 @@
 import EQ from '../../data/equipment.json';
 import { bestSplit, cranePlans, type CranePlan } from '../quay/forecast';
 import { bayPos, baysAt, posLabel, OUTER_TRACK } from '../vessel';
-import type { VesselCall, WI } from '../types';
+import type { Tractor, VesselCall, WI } from '../types';
 import { canWork } from '../quay/rail';
 import { V, DT, LASH_MIN_AHEAD } from './constants';
 
@@ -206,6 +206,7 @@ export class ShipPlanSystem {
     if (!src) return `bay position ${pos} is not in any crane's queue`;
     if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
     if (!dst.active) return `${dst.name} is not working this ship`;
+    if (dst !== src && dst.handTo !== undefined && dst.handTo >= 0) return `${dst.name} is going to ${this.berths[dst.handTo].name.toLowerCase()} after its bay in hand`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
     // RR5a (REAL): the cranes beyond it must still fit on the rail between it and the rail end.
     const xs = baysAt(call, pos).map((b) => call.berthX + call.bays[b].dx), n = this.cranes.length;
@@ -236,6 +237,25 @@ export class ShipPlanSystem {
     if (!src || !dst || this.canMovePos(pos, to, at)) return null;
     const m = this.planMove(src, dst, pos, at);
     return this.cranes.map((cr) => (cr === dst ? m.d : cr === src ? m.s : cr.seq).slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE'));
+  }
+
+  /**
+   * D5: every crane's queue if `cr` were handed over now (handCrane's moves: its untouched bays to the nearest crane
+   * staying), or null if some bay could not go. Pure: the queues are swapped in and put back.
+   */
+  previewHand(this: Sim, cr: Crane): number[][] | null {
+    const saved = this.cranes.map((c) => c.seq);
+    try {
+      const mates = this.quayCranes.filter((c) => c !== cr && c.active && !(c.downUntil >= 0 && this.t < c.downUntil)).sort((a, b) => Math.abs(a.id - cr.id) - Math.abs(b.id - cr.id));
+      for (const pos of this.cranePositions(cr, cr.seqIdx)) {
+        if (!this.movable(cr, pos)) continue;
+        const m = mates.find((c) => this.canMovePos(pos, c.id) === null);
+        if (!m) return null;
+        const mv = this.planMove(cr, m, pos);
+        cr.seq = mv.s; m.seq = mv.d;
+      }
+      return this.cranes.map((c) => c.seq.slice(c.seqIdx).filter((id) => this.wis[id].status !== 'DONE'));
+    } finally { this.cranes.forEach((c, k) => { c.seq = saved[k]; }); }
   }
 
   /**
@@ -368,8 +388,19 @@ export class ShipPlanSystem {
   /** D3: the crane leaves its berth for handTo: boom up, it gantries there under the rail rules and joins her ship. */
   switchBerth(this: Sim, cr: Crane): void {
     const from = this.berths[cr.berth], to = this.berths[cr.handTo!];
+    // D5: its share of the berth's tractors go with it (the crane's gang brings its drivers), each once its trip is done.
+    const fleet = this.tractors.filter((t) => t.berth === from.id && !(t.follow !== undefined && t.follow >= 0));
+    const share = Math.min(fleet.length - 1, Math.round(fleet.length / Math.max(1, from.cranes.length)));
+    // Free tractors first, then those on a trip for this crane, then the rest.
+    const rank = (t: Tractor) => (t.wi < 0 ? 0 : this.wis[t.wi].crane === cr.id ? 1 : 2);
+    const goes = [...fleet].sort((a, b) => rank(a) - rank(b) || b.id - a.id).slice(0, Math.max(0, share));
+    for (const t of goes) t.follow = to.id;
+    if (goes.length) this.log('ops', `${goes.map((t) => t.name).join(', ')} go with ${cr.name} to ${to.name.toLowerCase()}`);
     from.cranes = from.cranes.filter((c) => c !== cr);
     to.cranes = [...to.cranes, cr].sort((a, b) => a.id - b.id);
+    // Out of the old berth's way, once it can: to the line between the two berths (D5: it used to stay put with no bays).
+    const line = (from.berthX + to.berthX) / 2;
+    cr.parkTo = (to.id < from.id ? cr.x > line : cr.x < line) ? line : -1;
     cr.berth = to.id; cr.handTo = -1; cr.transit = true;
     cr.seq = []; cr.seqIdx = 0; cr.orderBase = cr.nextOrder;
     cr.active = false; cr.joinAt = -1;

@@ -156,6 +156,14 @@ export function cranePlans(sim: Sim, preview?: { pos: number; to: number; at?: n
 }
 
 /** The lanes as they stand without one job (a short-shipped load: the card's preview). */
+/** D5: each crane's plan if `cr` were handed to the next berth now (Sim.previewHand), or null if it can't be. */
+export function cranePlansHanded(sim: Sim, cr: Crane): CranePlan[] | null {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return null;
+  const lists = sim.previewHand(cr);
+  return lists ? simulate(sim, lists.map((l, k) => (sim.cranes[k].berth === sim.cur ? l : []))) : null;
+}
+
 export function cranePlansWithout(sim: Sim, wi: number): CranePlan[] {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') return cranePlans(sim);
@@ -281,8 +289,9 @@ function simulate(sim: Sim, lists: number[][]): CranePlan[] {
       const it = items[k][idx[k]];
       const r = it ? posRange(call, it.pos) : null;
       const out = plans[k].avail > t + 1e-9;
-      // Another berth's crane (D3): a fixed obstacle on the rail, as this berth's planner can't move it.
-      const stop = cr.berth !== sim.cur ? 'broken' : neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
+      // Another berth's crane (D3): a fixed obstacle on the rail, as this berth's planner can't move it; one on its way
+      // to its new berth (D5) is leaving, so it gets out of the way.
+      const stop = cr.berth !== sim.cur ? (cr.transit ? null : 'broken') : neverHere[k] ? null : out ? (cr.active ? 'broken' : 'absent') : null; // idle (not this ship): can be moved aside
       return { x: x[k], next: r && it ? { lo: r.lo, hi: r.hi, x: it.x } : null, stop, move: move[k], T: T[k], started: !!r && same(worked[k], r.lo, r.hi) };
     });
     const orders = railDecide(view, t, sim.railCfg);

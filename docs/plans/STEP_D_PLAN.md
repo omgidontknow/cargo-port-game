@@ -77,8 +77,10 @@ Step D is the first piece of the "run the whole terminal" game, and the base the
 - Decisions: the split; when to take STS3 from berth 2 (sooner helps you, slows her, and her line counts it); then a third ship arrives early for berth 2: hold her at anchor, or release a crane back to start her.
 - Calls as in step C, plus "ship arrived early" (new card) with previews for both ships.
 - Debrief: both ships' KPIs, where the time went, what-if replays.
+- **Built (2026-12-24, on the branch):** `quay-two`. Four cranes (two a berth, see decisions), the MV Saltholm Trader yours, the MV Halsey Point at berth 2, the MV Grey Plover in 130 min early. New call "ship in early" with your forecast and the other berth's outlook for each answer; a borrowed crane takes its tractors and goes back when your ship is done; the debrief adds the other berth's ships and a score for them. Tests `tests/d5-act.test.ts`; in the quick soak and the CI quay soak and gate.
 
 ### D6. Checks and tuning
+- **Built (2026-12-27):** new invariants (a ship not yet alongside has had no work; each ship's times in order: all fast, first move, last move, let go, sailed) with must-fail tests (`tests/d6-invariants.test.ts`); a per-ship honesty gate in the CI soak (`tests/d6-honesty.soak.test.ts`): two ships at once meet the step B band, and after a crane changes berth mid-ship ≥ 85% within 15 min, mean ≤ +10 (measured +6 to +8, BACKLOG #71). Already in place from D3–D5: a crane works only its berth's ship, tractors only their berth's cranes, box conservation, the two-berth soak (`soak-berths`) in the quick and CI soaks, the quay bots on every quay scenario including `quay-two` and `sb-two`, pooled and fixed.
 - `npm run check`; soak with two berths and six cranes, pooled and fixed, the quay bots on both berths; regression seeds as always.
 - Invariants as today plus: a crane works only its berth's ship; a ship at anchor has no work started; per-ship box counts conserved; berth windows and KPIs consistent.
 - Forecast honesty per ship (the step B band), with a crane leaving or joining mid-ship.

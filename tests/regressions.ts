@@ -32,4 +32,5 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'sb-three', seed: 6, hours: 16, fuzz: true, quayBot: 'fuzz', found: '2026-12-23', what: 'C6 bot soak: gang-shift call still open after bay 3 is finished' },
   { scenario: 'soak-berths', seed: 21, hours: 48, fuzz: true, fuzzRate: 4, found: '2026-12-24', what: 'D3 quick soak: exception at 1d 04:06, a ship at a berth with no cranes left after hand-overs' },
   { scenario: 'soak-berths', seed: 27, hours: 48, fuzz: true, fuzzRate: 4, found: '2026-12-24', what: 'D3 fuzz: stall, nothing moved for 901 s at 1d 16:40 (checker gap: berth 2 waiting for her ship to be unlashed)' },
+  { scenario: 'quay-two', seed: 2, hours: 12, fuzz: false, quayBot: 'fuzz', found: '2026-12-24', what: 'D5 bot run: exception at 03:14, RS pick: box not on top (the Grey Plover\'s exports placed mid-run onto a stack being picked); before that, the split gave berth 1 bays to STS3 at berth 2 (114 jobs never done), and a bay was given to a crane leaving for berth 2' },
 ];

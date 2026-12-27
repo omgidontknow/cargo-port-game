@@ -80,8 +80,10 @@ export function makeQuayBot(kind: 'fuzz' | 'best' | 'leave', seed: number): Quay
         let groups = sim.evenGroups();
         if (kind === 'fuzz' && splitTries < 3) {
           const pos = [...sim.workByPos().keys()].sort((a, b) => a - b);
-          const cuts = sim.cranes.slice(1).map(() => rng.int(0, pos.length)).sort((a, b) => a - b);
-          groups = sim.cranes.map((_, k) => pos.slice(k === 0 ? 0 : cuts[k - 1], k === cuts.length ? pos.length : cuts[k]));
+          const own = sim.quayCranes;
+          const cuts = own.slice(1).map(() => rng.int(0, pos.length)).sort((a, b) => a - b);
+          groups = sim.cranes.map(() => [] as number[]);
+          own.forEach((cr, k) => { groups[cr.id] = pos.slice(k === 0 ? 0 : cuts[k - 1], k === cuts.length ? pos.length : cuts[k]); });
         }
         splitTries++;
         send({ type: 'PLAN_SPLIT', groups });

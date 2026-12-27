@@ -4,7 +4,7 @@ import { makeQuayBot } from '../../src/game/bots';
 import { stintReport } from '../../src/sim/stint';
 
 /** Step C, C6: every quay scenario with the supervisor's calls (the two Acts and the sandboxes). */
-export const QUAY_SCENARIOS = ['quay-feeder', 'quay-night', 'sb-three', 'sb-breakdown', 'sb-uneven'];
+export const QUAY_SCENARIOS = ['quay-feeder', 'quay-night', 'quay-two', 'sb-three', 'sb-breakdown', 'sb-uneven'];
 
 export interface QuayRun {
   id: string; mode: 'pooled' | 'fixed'; bot: 'fuzz' | 'best' | 'leave'; seed: number;
@@ -19,7 +19,7 @@ export function runQuay(id: string, mode: 'pooled' | 'fixed', bot: 'fuzz' | 'bes
   const sc = { ...scenarioById(id), tractorMode: mode };
   const act = !!sc.stint;
   const { sim, violations } = runChecked(sc, seed, { hours: 16, fuzz, quayBot: makeQuayBot(bot, seed), untilStintEnd: act, untilGone: !act });
-  const call = sim.calls[0];
+  const call = act ? sim.stintCall! : sim.calls[0]; // an Act: your ship (on two berths calls[0] can be the other berth's); else the run's first ship
   const previews: QuayRun['previews'] = [];
   for (const c of sim.cards) {
     if (c.status !== 'answered' && c.status !== 'expired') continue;

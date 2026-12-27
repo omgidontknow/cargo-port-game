@@ -25,7 +25,7 @@ const mins = (s: number) => `${Math.round(s / 60)} min`;
 
 /** The strip: about an hour back and nine ahead, sliding with time. */
 export function scheduleHtml(sim: Sim): string {
-  const T0 = Math.floor((sim.t - 3600) / 900) * 900, T1 = T0 + 10 * 3600;
+  const T0 = Math.max(0, Math.floor((sim.t - 3600) / 900) * 900), T1 = T0 + 10 * 3600;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   const span = (a: number, b: number) => `left:${pct(a).toFixed(2)}%;width:${Math.max(0.6, pct(b) - pct(a)).toFixed(2)}%`;
   let h = `<h3 class="sch-h">${term('BerthSchedule', 'Berth schedule')}<span class="grow"></span><span class="dim">${hhmm(T0)}–${hhmm(T1)}</span></h3><div class="sch">`;
@@ -57,6 +57,10 @@ export function scheduleHtml(sim: Sim): string {
     // Ships waiting at anchor for this berth, and ships expected (planned arrival to window end).
     for (const a of sim.anchorage) if ((a.visit.berth ?? 0) === b.id) {
       h += `<i class="sch-bar anc now" style="${span(a.arrived, sim.t)}" title="${esc(`${a.visit.name} at anchor since ${hhmm(a.arrived)} (${mins(sim.t - a.arrived)}), waiting for ${b.name.toLowerCase()}; window till ${hhmm(a.visit.sailBy * 60)}`)}"><span>⚓ ${esc(a.visit.name.replace(/^MV /, ''))}</span></i>`;
+      // Then her stay, once the berth should be free (as for an expected ship).
+      const from = Math.max(busyTill, sim.t), sail = a.visit.sailBy * 60;
+      h += `<i class="sch-bar exp" style="${span(from, Math.max(sail, from + 1800))}" title="${esc(`${a.visit.name}: in once ${b.name.toLowerCase()} is free, about ${hhmm(from)}; window till ${hhmm(sail)}`)}"><span>${esc(a.visit.name.replace(/^MV /, ''))}</span></i>`;
+      busyTill = Math.max(sail, from + 1800);
     }
     // Expected ships, one after another: each from her ETA, or from when the berth should be free (the stretch
     // before that, hatched: she'd wait at anchor).
