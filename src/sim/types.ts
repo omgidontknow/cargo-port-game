@@ -128,6 +128,12 @@ export interface VesselCall {
   tApproach: number;
   tLetGo: number;
   sailBy: number;
+  /**
+   * E1: tide-bound (sailBy is her tide's close; she can sail only inside its window). Her line's rule: sail short if
+   * every import is off and no more than `rule` exports are left. Tides missed, exports left behind, and the deadline
+   * the line last decided at.
+   */
+  tide?: { rule: number; misses: number; short: number; decided: number };
 }
 
 export type TractorLeg =

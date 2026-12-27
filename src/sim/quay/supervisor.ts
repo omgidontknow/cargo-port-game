@@ -6,7 +6,7 @@
  */
 import type { Crane, Sim } from '../sim';
 import { posLabel } from '../vessel';
-import { bestSplit, cranePlans, lastBox } from './forecast';
+import { bestSplit, bestSplitPlans, cranePlans, lastBox } from './forecast';
 
 /** A re-split must bring the ship's last box forward by at least this much (s). */
 export const MIN_SAVING = 5 * 60;
@@ -65,7 +65,9 @@ function consider(sim: Sim, why: SplitWhy, cr: Crane | null): void {
     : why === 'hand' ? 'Split back with me.'
     : (() => { const pl = cranePlans(sim).filter((p) => Number.isFinite(p.end)).sort((a, b) => b.end - a.end); return `${sim.cranes[pl[0].crane].name} running long (~${hhmm(pl[0].end)}).`; })();
   // Handed back: any saving at all is taken (the player asked for the supervisor's split).
-  const worth = Number.isFinite(result.finish) && (why === 'join' || saving >= (why === 'hand' ? 1 : MIN_SAVING));
+  // BACKLOG #72 (owner, 2026-12-27): a crane joining takes bays only if the new split is no worse than leaving it
+  // (under your split it still takes its share, #36: your split, your call).
+  const worth = Number.isFinite(result.finish) && (why === 'join' ? sim.splitOverride || lastBox(bestSplitPlans(sim)) <= before : saving >= (why === 'hand' ? 1 : MIN_SAVING));
   if (!worth) {
     if (why === 'down' || why === 'join' || why === 'hand') sim.radio.announce('Supervisor', `${head} Split stays: ship ~${hhmm(before)}.`, why === 'down' ? 'warn' : 'info', cr);
     return;

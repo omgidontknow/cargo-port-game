@@ -483,3 +483,19 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - INVENTED: the ship sizes, windows and arrival time; the "ship in early" call's threshold (15 min ahead of ETA) and its 10-min expiry; the estimate of the other berth's outlook (her ship at work: the planner's forecast shortened in proportion to the cranes, plus ~10 min for a crane to come across; a ship not started: her moves at tonight's measured pace per crane, starting ~55 min after the ship before her); the other-berth score (0.4 points a minute late, at most 20).
 - UNVERIFIED (STEP_D_PLAN §7): the clear distance between two berthed ships, the boom-up rule for passing a berthed ship, the size of feeders' ETA noise.
 - The MV Halsey Point starts the Act already alongside (berthed 21:30, INVENTED), so the two ships don't arrive together (owner's playtest, 2026-12-27).
+
+## A-061 Gangs as a quay-wide pool (step E, E0)
+- REAL: dock gangs are ordered per shift and paid for the whole shift, worked or not (02_DOMAIN_REFERENCE §8 [33]); a crane works only with a gang; gangs can be moved between cranes and an extra gang called out on overtime.
+- SIMPLIFIED: gangs are interchangeable; a move between cranes is a fixed walk whatever the distance; the next shift's gang relieves this shift's at the crane (no gap at the change); with fewer gangs in the new shift, the cranes with least work left stop after their bay in hand (or work on, on overtime, if no other crane can take their bays).
+- INVENTED: the walk (15 min), a call-out's travel time (45 min) and its 4 h minimum paid at the overtime rate; a call-out goes home at the next shift change; the gang numbers per shift in each scenario.
+
+## A-062 Tide-bound ships and the line's sail-short rule (step E, E1)
+- REAL: deep-draught ships can be tide-bound (they must sail inside the tide's window); semi-diurnal high waters come about 12 h 25 min apart; the line, not the terminal, decides to sail short; imports are normally all discharged first (sources as in the shift manager demo, `demos/berths/sim.ts` REALISM).
+- SIMPLIFIED: the tide is a window ending at her sailBy, with no draught or under-keel calculation; when the line sails short, a tide-bound ship's lashing check and pilot overlap the last moves, so she always lets go by the close.
+- INVENTED: each line's rule (every import off and at most N exports left; 20 in the tests); the window opening 2 h before the close; the line deciding 10 min before her last-box time.
+
+## A-063 The shift manager's seat and NPC (step E, E2)
+- REAL: the shift (operations) manager allocates gangs and cranes between berths, lends equipment and orders overtime; berth supervisors run their ships and bring decisions up (02_DOMAIN_REFERENCE §3, §8).
+- SIMPLIFIED: stepping in gives you a berth's calls and split whole (no partial delegation); a lent tractor joins the other fleet once its trip in hand is done; a working berth keeps one tractor per working crane.
+- INVENTED: the NPC's rules (a free gang whenever it helps; a gang moved only if the ship it leaves still makes her window; a call-out only if a window or tide would be missed and it saves at least 10 min); it looks every 5 min, leaves a berth 20 min after acting for it, and a manager's call defaults after 10 min.
+

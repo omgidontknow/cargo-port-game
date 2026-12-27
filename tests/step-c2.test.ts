@@ -63,8 +63,9 @@ describe('C2 breakdown call', () => {
     const card = open(d, 'breakdown')!;
     d.run(card.expires - d.t + 2);
     expect(card.status).toBe('expired');
-    expect(card.answer).toBe('resplit');
-    expect(d.radio.calls.some((x) => x.who === 'Supervisor' && /down, engineer says/.test(x.msg))).toBe(true);
+    // Owner (2026-12-27): unanswered on your berth, nothing changes: the split stays (and is yours).
+    expect(card.answer).toBe('keep');
+    expect(d.splitOverride).toBe(true);
   });
 
   it("each answer's preview is the forecast of that answer (keep: the current lanes)", () => {

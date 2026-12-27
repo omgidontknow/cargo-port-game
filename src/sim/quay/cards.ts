@@ -18,8 +18,9 @@ import { labourAhead, OVERTIME_RATE, type LabourWhatIf } from './labour';
 
 export { OVERTIME_RATE };
 import { hhmm, MIN_SAVING } from './supervisor';
+import { applyGangCard } from './manager';
 
-export type CardKind = 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow' | 'lashHold' | 'earlyShip';
+export type CardKind = 'gangShort' | 'breakdown' | 'railHeld' | 'gangShift' | 'slowYard' | 'noTractors' | 'lateBox' | 'restow' | 'lashHold' | 'earlyShip';
 
 export interface CardOption {
   id: string;
@@ -65,6 +66,8 @@ export interface Card {
   title: string;
   text: string;
   options: CardOption[];
+  /** The berth it is about (E2: the manager may be at either). */
+  berth: number;
   /** Applied if unanswered at `expires`. */
   def: string;
   /** Pauses the game when it comes up (C3; breakdowns). */
@@ -103,7 +106,7 @@ export const NO_TRACTORS_MIN = 5 * 60;
 export function cardsTick(sim: Sim): void {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') {
-    for (const c of sim.cards) if (c.status === 'open') c.status = 'lapsed';
+    for (const c of sim.cards) if (c.status === 'open' && c.berth === sim.cur && c.kind !== 'gangShort') c.status = 'lapsed';
     return;
   }
   // A breakdown: the supervisor waits for your answer (its 'down' event becomes a card).
@@ -116,7 +119,7 @@ export function cardsTick(sim: Sim): void {
     }
   }
   for (const c of sim.cards) {
-    if (c.status !== 'open') continue;
+    if (c.status !== 'open' || c.berth !== sim.cur || c.kind === 'gangShort') continue;
     withdrawMove(sim, c);
     if (stale(sim, c)) { c.status = 'lapsed'; sim.log('ops', `Supervisor: ${c.title} (no longer needed)`); continue; }
     if (sim.t >= c.expires) { apply(sim, c, c.def, false); }
@@ -125,10 +128,15 @@ export function cardsTick(sim: Sim): void {
   sim.nextCardCheck = sim.t + CARD_CHECK;
   const plans = sim.forecastNow();
   raiseRailHeld(sim, plans);
-  raiseGangShift(sim, plans);
+  if (!sim.pool) raiseGangShift(sim, plans);
   raiseSlowYard(sim, plans);
   raiseNoTractors(sim);
   raiseEarlyShip(sim);
+}
+
+/** E2: the manager hands this berth back: its supervisor answers its open calls with their defaults now. */
+export function handBackCards(sim: Sim): void {
+  for (const c of sim.cards) if (c.status === 'open' && c.berth === sim.cur && c.kind !== 'gangShort') apply(sim, c, c.def, false);
 }
 
 /** Answer a card (the controller, or its default at expiry). Returns an error, or null. */
@@ -137,6 +145,7 @@ export function answerCard(sim: Sim, id: number, option: string): string | null 
   if (!c) return 'no such call';
   if (c.status !== 'open') return 'that call is already dealt with';
   if (!c.options.some((o) => o.id === option)) return 'no such answer';
+  if (c.kind === 'gangShort') { applyGangCard(sim, c, option, true); return null; }
   apply(sim, c, option, true);
   return null;
 }
@@ -172,7 +181,7 @@ function stale(sim: Sim, c: Card): boolean {
  * (which expects the supervisor's next re-split, e.g. a crane joining) plus each answer's difference from the plain
  * forecast of the lanes as they stand (`base`), so every answer compares like for like with what the lanes show.
  */
-function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer' | 'spread'>, base = lastBox(cranePlans(sim))): void {
+function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnswer' | 'spread' | 'berth'>, base = lastBox(cranePlans(sim))): void {
   if (sim.cardKeys.has(c.key)) return;
   sim.cardKeys.add(c.key);
   const now = lastBox(sim.forecastNow());
@@ -180,7 +189,7 @@ function raise(sim: Sim, c: Omit<Card, 'id' | 't' | 'status' | 'answer' | 'tAnsw
     if (o.finish === null || !Number.isFinite(o.finish)) { o.finish = null; continue; }
     if (Number.isFinite(base) && Number.isFinite(now)) o.finish = now + (o.finish - base);
   }
-  const card: Card = { ...c, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1, spread: Number.isFinite(now) ? spreadNow(sim, now) : 0 };
+  const card: Card = { ...c, berth: sim.cur, id: sim.cards.length, t: sim.t, status: 'open', answer: null, tAnswer: -1, spread: Number.isFinite(now) ? spreadNow(sim, now) : 0 };
   sim.cards.push(card);
   sim.log('ops', `Supervisor asks: ${card.title}`);
   sim.radio.announce('Supervisor', `${card.title} ${card.text}`, card.weighty ? 'warn' : 'info', sim.cranes[card.crane] ?? null);
@@ -266,7 +275,8 @@ function raiseBreakdown(sim: Sim, cr: Crane): void {
   if (j) { const p = withCrane(sim, j); options.push(opt(sim, { id: 'call', label: `Call ${j.name}`, detail: `its gang comes on now and takes bays`, finish: fin(p) }, p, { called: j.id })); }
   raise(sim, {
     kind: 'breakdown', crane: cr.id, cranes: [cr.id], pos: -1, other: j ? j.id : -1, key: `down:${cr.id}:${Math.round(cr.downUntil)}`,
-    title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'resplit', weighty: true,
+    // Owner (2026-12-27): on a berth you run, an unanswered call changes nothing: the split stays as it is (and is yours).
+    title: `${cr.name} down.`, text: `Engineer says ~${guess} min.`, options, def: 'keep', weighty: true,
     expires: sim.t + BREAKDOWN_EXPIRES,
   });
 }

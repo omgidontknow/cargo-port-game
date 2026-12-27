@@ -1043,3 +1043,24 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Measured:** two ships at once, 20 seeds: median 4.3 min, 99% within 15, mean +3.8 (inside the step B band). After STS3 goes to berth 2 mid-ship, berth 2's forecast an hour out leans +6 to +8 min pessimistic (96–100% within 15).
 - **Choice:** gate two ships at once on the step B band; after a hand-over, gate ≥ 85% within 15 and a mean of −4 to +10, and log the lean (BACKLOG #71) instead of tuning it now: the owner wants step E next, and the player sees the ± and the hand-over preview, which the C6 gate already checks.
 - **Also found:** ships worked back to back (the soaks) forecast about +10 min pessimistic on one berth as well as two, so it is not a step D effect; logged with it.
+
+## 2026-12-27: step E approved; gangs as a pool on top of "active means it has a gang"
+- **Owner's answers:** the shift manager's first night is "Gangs are short"; the tide and sail-short rule now; step in yes; lend tractors yes; title "shift manager".
+- **Choice (E0):** keep the existing meaning (a crane is active while it has a gang; `joinAt` is a gang on its way, which the forecast already understands) and add a pool on top: a scenario's ordered gangs per shift cap how many cranes hold one. A moved gang uses the hand-over pattern (finish the bay in hand, bays to the mates, then go). The pool is off unless a scenario orders gangs, so every existing scenario and its golden run is unchanged.
+- **Pay:** with a pool the shift's gangs are paid as a whole at the shift's start, worked or not (REAL), and the next shift's relieve them at the crane; a gang kept on because the new shift is short, or a call-out, is paid as overtime.
+
+## 2026-12-27: how a tide-bound ship's line decides (E1)
+- **Choice:** her sailBy is the tide's close and her deadline the usual 20 min before it. Her line decides 10 min before the deadline, so the boxes already on a tractor or under the crane land in time; the loads not yet on their way are left. A tide-bound ship lets go by the close even if her last box lands late (the lashing check overlaps the last moves), and waits alongside for her window if she finishes early.
+- **Why:** without the 10 min lead and the overlap she let go 3–16 min after the tide closed in the probes, which a real tide-bound ship can't.
+- **The forecast's call** (makes / sails short ~N / misses) counts the moves forecast after the line's decision time: loads first (a position loads after it discharges), then discharges. It is an estimate; E5 gates its honesty with the previews.
+
+## 2026-12-27: the manager's seat generalises "berth 1 is yours" (E2)
+- **Choice:** `Sim.yours(b)` replaces the berth-1 checks for calls and commands: the controller's berth 1, or the berths the manager has stepped in at. Calls carry their berth and run per berth. Existing scenarios are unchanged (golden runs identical).
+- **The manager NPC** and the manager's call share one list of choices and one pick, so the call's default is exactly what the NPC would have done, and a week left to run behaves like a manager who never answers.
+- **Previews:** worked out fresh (`plansFresh`, without the forecast's memory) so a gang arriving, or leaving the other ship, compares like for like with the plan as it stands. A move's effect on the ship it leaves uses the hand-over preview (its bays go to its mates; the supervisor's re-split after is not counted, so it errs late).
+- **Fix found on the way:** a tractor due to join another fleet could be given a new job at its old berth in the same step its trip ended, so it never left. Such a tractor is no longer free for new jobs.
+
+## 2026-12-27: unanswered manager calls change nothing; #72 a join never makes her later (owner)
+- **Owner:** "Default should be player choice rather than computer, e.g. when a call goes unanswered", and "#72".
+- **Choice:** in the manager's seat a gang call's default is "leave it"; the NPC's pick is shown as "the usual call" but only applied when no one is in the seat (controller seat, a week left to run). The berth supervisors' calls follow the same rule (owner: "the supervisor only acts on a berth you haven't taken over"): the breakdown call's default is now "keep the split"; the others already left things as they were (the shift-change call's "order the next shift's gang" is what happens if nobody says otherwise, so it stays).
+- **#72:** on a join the supervisor re-splits only if the new split's simulated finish is no worse than the plan as it stands; the forecast's anticipated re-split and the manager's previews use the same test (a joining crane that wouldn't help stands by).

@@ -159,7 +159,8 @@ describe('forecast rules (FORECAST_SPEC)', () => {
     expect(JSON.stringify(cranePlans(s, null, true))).toBe(JSON.stringify(plain));
     s.splitOverride = false;
     // (b), (c): the decision itself.
-    expect(useResplit(true, -600, false)).toBe(true);
+    expect(useResplit(true, -600, false)).toBe(false); // BACKLOG #72: not when it makes her later
+    expect(useResplit(true, 0, false)).toBe(true);
     expect(useResplit(false, MIN_SAVING, false)).toBe(true);
     expect(useResplit(false, MIN_SAVING - 1, false)).toBe(false);
     expect(useResplit(false, 0, true)).toBe(true);

@@ -175,7 +175,8 @@ export function cranePlansWithout(sim: Sim, wi: number): CranePlan[] {
  * brings the last box forward by MIN_SAVING. (c) Sticky: once used, it stays used while it is no worse.
  */
 export function useResplit(joining: boolean, gain: number, usedBefore: boolean): boolean {
-  return joining || gain >= (usedBefore ? 0 : MIN_SAVING);
+  // BACKLOG #72: a joining crane's re-split only if it is no worse than leaving the split (the supervisor's rule).
+  return gain >= (joining || usedBefore ? 0 : MIN_SAVING);
 }
 
 /** The split the forecast last expected the supervisor to make, per sim (see cranePlans; only Sim.updateForecast asks with anticipate, so it moves with the sim, not the screen). */
@@ -414,6 +415,32 @@ function anticipated(sim: Sim, cur: number[][], given?: Map<number, number[]>): 
     lists[cr.id] = kept.concat(...extra.map((p) => byPos.get(p) ?? []));
   });
   return { lists, groups: new Map(cranes.map((c, i) => [c.id, groups[i]])) };
+}
+
+/**
+ * E2: the plan now as the planner expects it (a joining crane takes bays when it arrives), worked out fresh, without
+ * the forecast's memory, so a what-if (a gang arriving, a crane leaving) compares like for like with the plan as it stands.
+ */
+export function plansFresh(sim: Sim): CranePlan[] {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return cranePlans(sim);
+  const lists = sim.cranes.map((cr) => remaining(sim, cr));
+  const plain = simulate(sim, lists);
+  if (!sim.quayCranes.some((c) => !c.active && c.joinAt >= 0)) return plain;
+  const a = anticipated(sim, lists);
+  if (!a) return plain;
+  const alt = simulate(sim, a.lists);
+  return lastBox(alt) <= lastBox(plain) ? alt : plain; // #72: a worse re-split isn't made
+}
+
+/** E2: plansFresh if crane cr's gang arrived at `at` (it joins and takes bays then). */
+export function plansWithGang(sim: Sim, cr: Crane, at: number): CranePlan[] {
+  const active = cr.active, joinAt = cr.joinAt;
+  const without = plansFresh(sim);
+  let withIt: CranePlan[];
+  try { cr.active = false; cr.joinAt = at; withIt = plansFresh(sim); } finally { cr.active = active; cr.joinAt = joinAt; }
+  // #72: if no split with it is better, the supervisor keeps the split and it stands by (out of the way): no worse.
+  return lastBox(withIt) <= lastBox(without) ? withIt : without;
 }
 
 /** The ship's last box as the planner sees it (-Infinity: nothing left; Infinity: work no crane can do). */

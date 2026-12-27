@@ -79,6 +79,8 @@ It stays inside its ± throughout, so the honesty gate passes, but it overstates
 
 ## Closed (most recent first)
 
+- **#72 (done 2026-12-27, owner "#72"):** a crane joining takes bays only if the new split is no worse than leaving it (supervisor and forecast alike); the manager's previews compare against no gang at all, so a gang never shows as making her later. The split search's jumps themselves (the finish moving 20+ min for 5 min of arrival) remain.
+
 | # | Area | Item |
 |---|---|---|
 | 41 | Quay | Step C: on a long breakdown the supervisor re-splits the broken crane's remaining bays to its neighbours, who then serve its loaded tractors (owner, 2026-12-17: the realistic answer to a long stop; tractors meanwhile follow A-041). **Into step C (owner, 2026-12-20).** **Built 2026-12-21 (C2b).** Found: the split engine had no answer when the middle crane broke down (a bay just past a neighbour's reach): it now keeps such bays with their crane for after the repair, so the rest can be re-split. In the test ships a re-split rarely helps (the other cranes are as loaded and the broken crane blocks the rail next to its bays); calling a parked crane does, and the breakdown call offers it. |

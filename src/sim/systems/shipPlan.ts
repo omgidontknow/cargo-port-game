@@ -14,6 +14,7 @@ import { raiseLashHold, raiseLateBox, raiseRestow } from '../quay/cards';
 import { shiftIndex } from '../../data/shifts';
 import type { Sim, Crane, Berth } from '../sim';
 import { charge, chargeOvertime, closeOvertime } from '../ledger';
+import { TIDE_OPEN, tideTick } from '../quay/tide';
 import { GANG_SHIFT_GBP, OVERTIME_HOUR_GBP, SHORT_SHIP_CLAIM_GBP } from '../../data/costs';
 
 /**
@@ -589,7 +590,9 @@ export class ShipPlanSystem {
       cr.stats.gang += DT; this.kpi.gang += DT;
       const sh = shiftIndex(this.t);
       // Overtime (C2): past the shift change its gang works on (paid as overtime) till then; then a new gang is booked.
-      if (cr.gangShift !== sh && this.t < cr.overtimeUntil) {
+      // E0: with a gang pool the shift's gangs are paid as a whole (poolTick), and the next shift's relieve them.
+      if (this.pool) { cr.gangShift = sh; }
+      else if (cr.gangShift !== sh && this.t < cr.overtimeUntil) {
         cr.stats.overtime += DT; this.kpi.overtime += DT;
         chargeOvertime(this, cr.id, (OVERTIME_HOUR_GBP * DT) / 3600, `${cr.name} gang, overtime from ${hhmm(this.t)}`);
       } else if (cr.gangShift !== sh) {
@@ -661,6 +664,7 @@ export class ShipPlanSystem {
         if (since >= 10 * 60) { set('working'); this.lastProgressT = this.t; this.log('vessel', `${call.name}: operations started`); }
         break;
       case 'working':
+        tideTick(this, call);
         if (b.cranes.every((c) => c.seqIdx >= c.seq.length && !(c.program && !c.yielding))) {
           for (const c of b.cranes) c.joinAt = -1;
           const hrs = (call.tLastMove - call.tFirstMove) / 3600;
@@ -670,7 +674,10 @@ export class ShipPlanSystem {
         }
         break;
       case 'finishing':
-        if (since >= 20 * 60) { set('departing'); call.tLetGo = this.t; this.log('vessel', `${call.name}: let go, departing`); }
+        // E1: a tide-bound ship sails only inside her tide's window: finished early, she waits alongside for it.
+        if (call.tide && this.t < call.sailBy - TIDE_OPEN) break;
+        // ...and never after it closes: her lashing check and pilot overlap the last moves (SIMPLIFIED, A-062).
+        if (since >= 20 * 60 || (call.tide && this.t >= call.sailBy - 60)) { set('departing'); call.tLetGo = this.t; this.log('vessel', `${call.name}: let go, departing`); }
         break;
       case 'departing': {
         // Tugs pull her off the berth onto the outer track, then she leaves west along it.

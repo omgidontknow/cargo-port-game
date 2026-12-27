@@ -50,6 +50,8 @@ export interface ShipVisit {
    * Her moves are what she has left. Two ships don't arrive together: one is part-way through when the other comes.
    */
   alongside?: number;
+  /** E1: tide-bound (sailBy is her tide's close), and her line's sail-short rule: at most this many exports left, every import off (A-062). */
+  tide?: { sailShort: number };
   sailBy: number;
   discharge?: number;
   load?: number;
@@ -68,6 +70,10 @@ export interface Scenario {
   berthCranes?: number[];
   /** D5: a berth with no ship to work sends a borrowed end crane back to a neighbour short of its own (`berthCranes`). */
   craneReturn?: boolean;
+  /** E0: gangs ordered per shift for the whole quay, from the first shift on (the last number repeats). Unset: one gang per crane, as before. */
+  gangs?: number[];
+  /** E0: cranes that start the game without a gang (parked). */
+  parked?: number[];
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;
@@ -91,6 +97,16 @@ export interface Scenario {
   backgroundImports: number;
   landside?: LandsideConfig;
   stint?: StintConfig;
+  /**
+   * E2: your seat. Default: the quay controller at berth 1 (its calls, split and cranes are yours). 'manager': the
+   * shift manager over the whole quay: gangs, cranes between berths and tractors; each berth's supervisor runs it
+   * until you step in there (its calls and split are then yours till you hand it back).
+   */
+  seat?: 'manager';
+  /** E2: the berths you start stepped in at (manager seat). */
+  steppedIn?: number[];
+  /** E2: with a gang pool, the manager NPC moves gangs (default on; off for tests of the pool alone). */
+  npcManager?: boolean;
   /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
   vessel?: 'feeder500' | 'feeder700';
   /** The first ship's name, when the brief names her (default: from the name list). */
@@ -206,6 +222,21 @@ export const SCENARIOS: Scenario[] = [
     schedule: [
       { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: 0, sailBy: 200 },
       { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: 20, sailBy: 220 },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 180, sailBy: 400 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 230, sailBy: 450 },
+    ],
+  },
+  {
+    id: 'shift-manager', group: 'sandbox', name: 'Sandbox: Shift manager (four gangs, six cranes, a tide)',
+    blurb: 'Step E work in progress: you are the shift manager over both berths. Four gangs for six cranes: STS3 and STS6 start parked. The MV Halsey Point at berth 2 is tide-bound. Move gangs, call one out, hand a crane over, lend tractors; step in at a berth to take its calls and split.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', etaNoise: 20,
+    seat: 'manager', cards: true, gangs: [4], parked: [2, 5],
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: 0, sailBy: 200 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: 20, sailBy: 210, tide: { sailShort: 15 } },
       { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 180, sailBy: 400 },
       { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 230, sailBy: 450 },
     ],

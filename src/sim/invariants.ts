@@ -1,4 +1,5 @@
 import { boxFeet } from './vessel';
+import { TIDE_OPEN } from './quay/tide';
 import { polyDist } from './geometry';
 import type { Sim } from './sim';
 import { CRANE_GAP, TRACTOR_LENGTH, queueRoomNeeded } from './sim';
@@ -43,6 +44,16 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
     for (const cr of b.cranes) if (cr.berth !== b.id) errs.push(`${cr.name}: listed at ${b.name} but works berth ${cr.berth}`);
   }
   for (const cr of sim.cranes) if (sim.berths[cr.berth]?.cranes.filter((c) => c === cr).length !== 1) errs.push(`${cr.name}: not listed once at its berth`);
+  // E0: no more gangs held than on the quay (a crane whose gang is leaving after its bay in hand still counts).
+  if (sim.pool && sim.tick > 1) {
+    const held = sim.cranes.filter((c) => c.active || c.joinAt >= 0).length;
+    const leaving = sim.cranes.filter((c) => c.gangTo !== undefined && c.gangTo !== -1).length;
+    const on = sim.pool.size + sim.pool.callouts.length;
+    if (held - leaving > on) errs.push(`gangs: ${held - leaving} held, only ${on} on the quay`);
+    for (const c of sim.cranes) if (c.gangTo !== undefined && c.gangTo >= 0 && (sim.cranes[c.gangTo].active || sim.cranes[c.gangTo].joinAt >= 0)) errs.push(`gangs: ${c.name}'s gang heading for ${sim.cranes[c.gangTo].name}, which has one`);
+  }
+  // E1: a tide-bound ship lets go only inside her tide's window.
+  for (const c of sim.calls) if (c.tide && c.tLetGo >= 0 && (c.tLetGo > c.sailBy + 60 || c.tLetGo < c.sailBy - TIDE_OPEN - 60)) errs.push(`${c.name}: let go at ${c.tLetGo}, outside her tide (${c.sailBy - TIDE_OPEN}-${c.sailBy})`);
   // D6: a ship not yet alongside has had no work; each ship's times run in order (all fast, first move, last move,
   // let go, sailed), and her move count agrees with them.
   for (const c of sim.calls) {
