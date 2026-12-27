@@ -1031,3 +1031,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Problem:** the schematic's gate column, public-road bends and labels were placed by hand for Coldharbour (quay end 440 m). On the two-berth Coldharbour (640 m) the gate was drawn 200 m from its roads.
 - **Choice:** keep the hand-placed shape and shift those pieces by how far east this terminal's quay ends (`Diagram.dx`), rather than lay the schematic out automatically. Coldharbour's drawing is unchanged; the schematic test now also runs on the two-berth terminal.
 - **Found with it:** the two-berth yard road ended 3 m short of its first transfer point (a 3 m hop for tractors). The road now ends at that transfer point's entry when it lies further east than the usual 33 m from the rail's end.
+
+## 2026-12-27: in Act I · 6 the other ship is already working when yours comes in (owner's playtest)
+- **Problem:** both ships arrived at 00:00, which the owner found unrealistic: berth windows are staggered, so two ships rarely berth at the same minute.
+- **Choice:** a schedule entry can start the game already alongside (`alongside`, minutes before the start). The MV Halsey Point berthed at 21:30 and has her remaining 70 moves left; she works from the first tick, and the "clock waits while you plan" rule stays berth 1's only. Her all-fast, arrival and approach times are set to 21:30, so no anchor wait is counted.
+- **Views:** while you plan the split, the berth schedule strip and berth 2's read-only lanes show above and below the planner, so you can judge STS3 from the start.
+- **Checked:** the borrow-STS3 trade-off still holds (leave STS3: your ship on time, the Halsey Point 22–49 min late; call it over: she finishes early and your ship is tighter, seeds 1–3).

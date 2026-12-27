@@ -801,11 +801,16 @@ export class Sim {
     }
     this.berths[berth].pending = null;
     call.statusSince = arriveAt;
-    this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
+    const already = visit?.v.alongside !== undefined;
+    if (already) {
+      // Already berthed before the game starts (D5): all fast, and work starts on the first tick.
+      call.status = 'alongside'; call.x = bx; call.dy = 0; call.tAllFast = call.tArrived = call.tApproach = visit!.v.alongside! * 60; call.statusSince = arriveAt - 10 * 60;
+      this.log('vessel', `${call.name} ${call.voyage} (${call.line}) alongside ${this.berths[berth].name.toLowerCase()} since ${hhmm(24 * 3600 + visit!.v.alongside! * 60)}, working`);
+    } else this.log('vessel', `${call.name} ${call.voyage} (${call.line}) approaching Coldharbour, pilot on board`);
     // The bay list (MOVINS) arrives with her, so the split is planned before she is all fast (by the controller in an
     // Act, else by the planner), and the cranes can be waiting at their first bays when she berths.
     // Approach 15 min + lashers 10 min (the lifecycle's times): work can start about 25 min after arrival.
-    this.startWork(call, arriveAt + 25 * 60);
+    this.startWork(call, arriveAt + (already ? 0 : 25 * 60));
   }
 
   /** Share of a bay's boxes stowed in the hold: the scenario's west-to-east ramp, else the usual share. */

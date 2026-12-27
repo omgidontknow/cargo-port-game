@@ -135,3 +135,17 @@ test('one-berth Acts have no other-berth score', () => {
   for (let i = 0; i < 600; i++) { bot.step(sim, (c) => sim.dispatch(c)); sim.step(); }
   expect(stintReport(sim)!.dims.map((d) => d.key)).not.toContain('theirs');
 });
+
+test('the ships don\'t arrive together: the Halsey Point is already alongside and working while you plan (owner)', () => {
+  const sim = new Sim(act(), 1);
+  sim.step();
+  const [mine, halsey] = sim.calls;
+  expect(mine.status).toBe('approaching');
+  expect(halsey.status).toBe('working');
+  expect(halsey.tAllFast).toBeLessThan(0);
+  // She keeps working while your split is unsent (the clock-waits-while-you-plan rule is berth 1's only).
+  sim.run(20 * 60);
+  expect(sim.splitSent).toBe(false);
+  expect(halsey.moves).toBeGreaterThan(0);
+  expect(checkInvariants(sim)).toEqual([]);
+});

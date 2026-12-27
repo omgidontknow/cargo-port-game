@@ -45,6 +45,11 @@ export interface ShipVisit {
   eta: number;
   /** D5: when she really arrives (min), scripted (an Act's early ship); else ETA plus the scenario's noise. */
   arrive?: number;
+  /**
+   * D5 (owner): already alongside and working when the game starts, berthed this many minutes before (negative).
+   * Her moves are what she has left. Two ships don't arrive together: one is part-way through when the other comes.
+   */
+  alongside?: number;
   sailBy: number;
   discharge?: number;
   load?: number;
@@ -370,7 +375,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'quay-two', group: 'act', name: 'Act I · 6  Quay controller: two feeders',
-    blurb: 'Two feeders at once on the two-berth quay. Yours, the MV Saltholm Trader, is at berth 1; the MV Halsey Point works berth 2. Who gets STS3, and when? Then a third ship turns up early.',
+    blurb: 'Two feeders at once on the two-berth quay. Yours, the MV Saltholm Trader, is at berth 1; the MV Halsey Point, alongside since the evening, works berth 2. Who gets STS3, and when? Then a third ship turns up early.',
     // Step D, D5 (QUAY_LADDER Q3). Four cranes on one rail: STS1-2 at berth 1, STS3-4 at berth 2. STS3 is the crane
     // facing you: call it over (it leaves after its bay in hand) and her ship slows; the MV Grey Plover, due 04:00,
     // comes in at 01:50 for berth 2 while she is still busy (scripted, INVENTED, A-060).
@@ -381,7 +386,7 @@ export const SCENARIOS: Scenario[] = [
     cranes: 4, berthCranes: [2, 2], craneReturn: true, tractorMode: 'pooled', holdShare: [0.7, 0.4],
     schedule: [
       { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 0, sailBy: 240 },
-      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -10, sailBy: 200, discharge: 35, load: 35 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -150, alongside: -150, sailBy: 200, discharge: 35, load: 35 },
       { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 240, arrive: 110, sailBy: 420, discharge: 40, load: 40 },
     ],
     cards: true, playerSplit: true, lateBox: { after: 60 * 60, minutes: 45 },
@@ -389,7 +394,7 @@ export const SCENARIOS: Scenario[] = [
     stint: {
       role: 'quay', title: 'Quay controller', start: 5 * 60, length: 9 * 3600, speed: 30, endsWithShip: true, labourBudget: 30,
       brief: [
-        'Tonight Coldharbour has two berths working. Yours is berth 1: the MV Saltholm Trader, a feeder for Tidewater, 75 boxes off and 75 on. Berth 2\'s own supervisor is working the MV Halsey Point for Kestrel Shipping.',
+        'Tonight Coldharbour has two berths working. Yours is berth 1: the MV Saltholm Trader, a feeder for Tidewater, 75 boxes off and 75 on. Berth 2\'s own supervisor is working the MV Halsey Point for Kestrel Shipping: she berthed at 21:30 and has 70 moves left, due to sail by 03:20.',
         'Four cranes share one rail. STS1 and STS2 are yours; STS3 and STS4 are on the Halsey Point. Plan your split first: the clock waits while you plan.',
         'Two cranes will not get the Saltholm Trader out inside her window. STS3, the crane next to you, can come over (Call STS3 over on its lane): it finishes the bay in hand, booms up and travels. The sooner it comes, the sooner you finish, and the later the Halsey Point does: her line counts that.',
         'Later, the MV Grey Plover is due for berth 2. Ships don\'t always keep to their ETA. If she comes early, berth 2 will ask for a crane back: send one, or keep it and let her wait at anchor.',

@@ -754,21 +754,20 @@ function renderLanes(force = false): void {
   const el = document.getElementById('lanes');
   if (!el || !game) return;
   const sim = game.sim;
-  if (planWanted(sim)) {
-    if (planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
-    const h = planHtml(sim, planUi);
-    if (h !== lanesCache && (force || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
-    return;
-  }
   // D4: the berth schedule strip, your berth's lanes, and the other berths' lanes (read only, their supervisor's).
+  // While you plan the split (D5, owner): the planner takes your lanes' place, with the schedule and berth 2 shown too.
+  const planning = planWanted(sim);
   const parts: string[] = [];
   if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
-  if (lanesWanted(sim)) {
+  if (planning) {
+    if (planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
+    parts.push(planHtml(sim, planUi));
+  } else if (lanesWanted(sim)) {
     // A selected bay that has gone (done, or moved by the supervisor to a crane it can't leave) drops out.
     if (laneUi.sel !== null && !sim.quayCranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))) { laneUi.sel = null; renderer.hl.ship = undefined; }
     parts.push(lanesHtml(sim, laneUi));
   } else if (laneUi.sel !== null) { laneUi.sel = null; renderer.hl.ship = undefined; }
-  if (laneUi.open) for (const b of sim.berths.slice(1)) {
+  if (laneUi.open || planning) for (const b of sim.berths.slice(1)) {
     const c = sim.calls[b.call];
     if (!c || c.status !== 'working' || !b.cranes.length) continue;
     parts.push(`<div class="lothers">${sim.inBerth(b.id, () => lanesHtml(sim, { watch: true, open: true, sel: null, drag: null, title: `${b.name} · ${c.name} <span class="dim">(their supervisor's; read only)</span>` }))}</div>`);
