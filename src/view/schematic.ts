@@ -63,7 +63,7 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
     // Outside the terminal fence: the public roads come in from below.
     g.fillStyle = SCHEM.outside; g.fillRect(vx0, FLOW_FENCE, vx1 - vx0, Math.max(0, vy1 - FLOW_FENCE));
     g.strokeStyle = '#7d8a94'; g.lineWidth = 0.35; g.setLineDash([1.2, 0.8]);
-    line(g, -20, FLOW_FENCE, 4, FLOW_FENCE); line(g, 16, FLOW_FENCE, 321, FLOW_FENCE); line(g, 333, FLOW_FENCE, 430, FLOW_FENCE);
+    const dx = D.dx; line(g, -20, FLOW_FENCE, 4, FLOW_FENCE); line(g, 16, FLOW_FENCE, 321 + dx, FLOW_FENCE); line(g, 333 + dx, FLOW_FENCE, 430 + dx, FLOW_FENCE);
     g.setLineDash([]);
   }
   if (c.hl.zone !== null) { const z = sim.yard.g.zones[c.hl.zone]; g.fillStyle = 'rgba(86,180,233,0.07)'; g.fillRect(...rectVia(Bk, z.x0, 100, z.x1, 126)); }
@@ -269,17 +269,17 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   sim.yard.g.parts.forEach((p, i) => lab(`Block ${p.name}`, i ? p.x0 + 25 : p.x0 - 28, i ? 124 : 114, 3.4, 'right'));
   if (F) {
     g.fillStyle = '#b7c2ca';
-    const pg = D.onLink(F.outGateLink, F.outGateStopS).p;
+    const pg = D.onLink(F.outGateLink, F.outGateStopS).p, gx = D.dx; // gate-column labels move with it
     if (T) {
       // Turned: the in-gate runs down the left edge, the trouble window across the bottom. Anchors are flow units
       // (x is screen down, -y is screen right), text upright.
-      lab('In-gate', 349, 236, 3.4); lab('Trouble window', 440, 215, 3.4, 'center'); lab('Truck holding', 371, 150, 3.4, 'center');
+      lab('In-gate', 349 + gx, 236, 3.4); lab('Trouble window', 440 + gx, 215, 3.4, 'center'); lab('Truck holding', 371 + gx, 150, 3.4, 'center');
       lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-      lab('← to the motorway', 14, 276, 3); lab('→ from the motorway', 336, 288, 3);
+      lab('← to the motorway', 14, 276, 3); lab('→ from the motorway', 336 + gx, 288, 3);
     } else {
-      lab('In-gate', 362, 240, 3.4, 'right'); lab('Trouble window', 366, 222, 3.4, 'right'); lab('Truck holding', 385, 165, 3.4, 'right');
+      lab('In-gate', 362 + gx, 240, 3.4, 'right'); lab('Trouble window', 366 + gx, 222, 3.4, 'right'); lab('Truck holding', 385 + gx, 165, 3.4, 'right');
       lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-      lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331, 286, 3);
+      lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331 + gx, 286, 3);
     }
   }
   if (T) g.restore();

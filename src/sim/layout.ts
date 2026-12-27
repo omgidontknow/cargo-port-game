@@ -117,7 +117,10 @@ export function buildLayout(opts: LayoutOptions, T: TerminalDesc = COLDHARBOUR):
   const S = { x: 0, y: 1 }, E = { x: 1, y: 0 };
   const buf = axisStation(net, nEastTop, { x: XE, y: 45 }, S, E, [-6.5, 6.5, -13, 13], BUF_BOX, 'buffer', 'buffer', ['Q1', 'Q2', 'Q3', 'Q4']);
   const yBuf = buf.exitPt.y;
-  const RX = XE - 33; // the yard road's east end
+  // The yard road's east end: 33 m short of the rail's end, or the first transfer point's entry if that lies further
+  // east (the two-berth Coldharbour's TP1 does, by 3 m: the road and the station were drawn 3 m apart).
+  const tpIn = Math.max(-Infinity, ...T.blocks.flatMap((b) => b.tps)) + 13 + STAND_LEN / 2;
+  const RX = Math.max(XE - 33, tpIn);
   const nRoadE = net.node({ x: RX, y: ROAD_Y });
   let nTruckIn = -1;
   if (!opts.landside) {

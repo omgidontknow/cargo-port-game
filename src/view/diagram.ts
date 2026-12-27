@@ -26,7 +26,12 @@ const QUAY: Map2 = (p) => v(p.x - 24, p.y);
 const QUAY_INV: Map2 = (p) => v(p.x + 24, p.y);
 /** Everything moves with the quay, except the in-gate, turned to run east along the bottom. */
 const FY = 249.1; // in-gate row
-const INGATE: Map2 = (p) => v(652.9 - p.y, p.x - 430 + FY);
+/**
+ * The bends below were placed by hand for Coldharbour, whose quay ends at 440 m. A terminal with a longer quay
+ * (D1: the two-berth Coldharbour, 640 m) has the same gate column further east: dx moves those pieces with it.
+ */
+const BASE_EAST = 440;
+const ingate = (dx: number): Map2 => (p) => v(652.9 + dx - p.y, p.x - 430 - dx + FY);
 /** Points along a circle (centre, radius, start and end angle). */
 const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n = 8): Vec[] =>
   Array.from({ length: n + 1 }, (_, k) => v(cx + r * Math.cos(a0 + ((a1 - a0) * k) / n), cy + r * Math.sin(a0 + ((a1 - a0) * k) / n)));
@@ -42,12 +47,18 @@ export class Diagram {
   get bounds(): [number, number, number, number] { return this.turnRect(this.fb); }
   /** Quay drawn up to here (rails, apron). */
   readonly quayEnd: number;
+  /** How far east of Coldharbour's this terminal's gate column is (0 for Coldharbour). */
+  readonly dx: number;
+  private INGATE: Map2;
   constructor(private L: Layout, readonly turned = false) {
-    this.quayEnd = 400;
+    const dx = this.dx = L.terminal.quay.east - BASE_EAST;
+    this.INGATE = ingate(dx);
+    this.quayEnd = 400 + dx;
+    const INGATE = this.INGATE;
     const custom: Record<string, () => Vec[]> = {
       // Quarter turn from the in-gate row (heading east) up into the trouble window (heading north).
-      gateApron: () => arc(400.9, 244, 5.1, Math.PI / 2, 0),
-      pubIn: () => [v(327, FY + 11 + 19.8), v(327, FY + 11), ...arc(338, FY + 11, 11, Math.PI, 1.5 * Math.PI).slice(1), v(352.9, FY)],
+      gateApron: () => arc(400.9 + dx, 244, 5.1, Math.PI / 2, 0),
+      pubIn: () => [v(327 + dx, FY + 11 + 19.8), v(327 + dx, FY + 11), ...arc(338 + dx, FY + 11, 11, Math.PI, 1.5 * Math.PI).slice(1), v(352.9 + dx, FY)],
       pubOut: () => [v(36, 186), v(20, 186), ...arc(20, 196, 10, -Math.PI / 2, -Math.PI).slice(1), v(10, 269.3)],
     };
     for (const l of L.net.links) {
@@ -97,7 +108,7 @@ export class Diagram {
   /** Areas moved as one piece (quay, block, pool, gate column); null elsewhere. */
   private area(w: Vec): Vec | null {
     const xE = this.L.terminal.quay.east;
-    if (w.x >= xE - 45 && w.y > 248 && w.y <= 300) return INGATE(w);
+    if (w.x >= xE - 45 && w.y > 248 && w.y <= 300) return this.INGATE(w);
     if (w.y <= 248 && w.x >= -10 && w.x <= xE + 20) return QUAY(w);
     return null;
   }
@@ -115,14 +126,14 @@ export class Diagram {
   }
   quay(w: Vec): Vec { return QUAY(w); }
   block(w: Vec): Vec { return QUAY(w); }
-  land(w: Vec): Vec { return w.y > 248 ? INGATE(w) : QUAY(w); }
+  land(w: Vec): Vec { return w.y > 248 ? this.INGATE(w) : QUAY(w); }
 
   /** World point under a diagram point (for tap-for-info), or far away when nothing is near. */
   inv(d: Vec): Vec {
     d = this.back(d);
     // The quay, the yard and the pool are the site plan, shifted: map straight back.
-    if (d.y < 36 && d.x > -12 && d.x < 392) return QUAY_INV(d);
-    if (d.x >= 160 && d.x <= 372 && d.y >= 95 && d.y <= 124) return QUAY_INV(d);
+    if (d.y < 36 && d.x > -12 && d.x < 392 + this.dx) return QUAY_INV(d);
+    if (d.x >= 160 && d.x <= 372 + this.dx && d.y >= 95 && d.y <= 124) return QUAY_INV(d);
     const n = nearest(this.lines, d);
     if (!n || n.d > 15) return v(1e6, 1e6);
     const line = this.L.net.links[n.i].line;
