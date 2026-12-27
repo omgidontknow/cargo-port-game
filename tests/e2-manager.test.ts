@@ -72,21 +72,23 @@ test('the manager NPC (controller seat): free gangs go to work, and a ship late 
   runTo(sim, 9 * 3600);
 });
 
-test("manager's seat: a gang call comes to you with previews on both ships; unanswered, the NPC's pick", { timeout: 120_000 }, () => {
+test("manager's seat: a gang call comes to you with previews on both ships; unanswered, nothing changes", { timeout: 120_000 }, () => {
   const sim = new Sim(seat({ gangs: [5] }), 1);
   working(sim);
   while (!sim.cards.some((k) => k.kind === 'gangShort') && sim.t < 4 * 3600) sim.step();
   const k = sim.cards.find((c) => c.kind === 'gangShort')!;
   if (!k) throw new Error("no gang call with a move came up");
   expect(k.options.map((o) => o.id)).toContain('leave');
-  expect(k.def).toBe('free');
+  expect(k.def).toBe('leave');
+  expect(k.options.find((o) => o.id === 'free')?.detail).toMatch(/^the usual call/);
   expect(k.options.every((o) => o.finish === null || Number.isFinite(o.finish))).toBe(true);
   const moves = k.options.filter((o) => o.id.startsWith('move:'));
   for (const o of moves) expect(o.theirs ?? '').toMatch(/berth|no ship/);
-  // Unanswered: the default (the free gang) when it expires.
+  // Unanswered (owner: your call, not the computer's): nothing changes when it lapses.
+  const held = sim.cranes.filter(holds).length;
   runTo(sim, k.t + MGR_EXPIRES + 60);
   expect(k.status).toBe('expired');
-  expect(sim.cranes.filter(holds).length).toBe(5);
+  expect(sim.cranes.filter(holds).length).toBe(held);
 });
 
 test("manager's seat: answering a call with a gang move moves that gang", { timeout: 120_000 }, () => {

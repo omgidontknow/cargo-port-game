@@ -4,7 +4,8 @@
  * the other berth, or call one out on overtime. Each answer is previewed on both ships.
  *
  * In the controller's seat (or a week left to run) the manager NPC decides by simple rules; in the manager's seat
- * the calls come to you as cards and the NPC's pick is their default. REAL: the shift (operations) manager allocates
+ * the calls come to you as cards, the NPC's pick marked "the usual call"; unanswered, nothing changes (owner: your call,
+ * not the computer's). REAL: the shift (operations) manager allocates
  * gangs and cranes between berths and orders overtime (02_DOMAIN_REFERENCE §3, §8). INVENTED (A-063): the rules and
  * thresholds below.
  */
@@ -26,7 +27,7 @@ export const MGR_MARGIN = 5 * 60;
 export const MGR_GAIN = 10 * 60;
 /** After acting for a berth, the manager leaves it this long before acting for it again (s). */
 export const MGR_COOLDOWN = 20 * 60;
-/** A manager's call is answered by its default after this long (s). */
+/** A manager's call left unanswered this long lapses to "leave it" (s). */
 export const MGR_EXPIRES = 10 * 60;
 
 export interface MgrState { next: number; quietUntil: number[] }
@@ -136,7 +137,7 @@ function act(sim: Sim, c: GangChoice, who: string): string | null {
   return null;
 }
 
-/** Once a tick (pool on): the NPC acts, or (manager seat) raises the call; open calls expire to their default. */
+/** Once a tick (pool on): the NPC acts, or (manager seat) raises the call; an unanswered call is left as it is. */
 export function managerTick(sim: Sim): void {
   if (!sim.pool || (sim.scenario.npcManager === false && !sim.manager)) return;
   const m = sim.mgr;
@@ -190,8 +191,9 @@ function raiseGangCard(sim: Sim, v: View, cs: GangChoice[], pick: GangChoice | n
     : c.kind === 'move' ? `it finishes its bay in hand, walks over: on at ~${hhmm(c.at)}`
     : c.kind === 'callout' ? `in at ~${hhmm(c.at)}, paid at least ${CALLOUT_MIN / 3600} h at overtime rate`
     : `${berth.name.toLowerCase()} works on with the gangs it has`;
+  // Owner (2026-12-27): your call, not the computer's. Unanswered, nothing changes ("leave it"); the usual pick is marked.
   const options: CardOption[] = cs.slice(0, 4).concat(cs.length > 4 ? [cs[cs.length - 1]] : []).map((c) => ({
-    id: c.id, label: label(c), detail: detail(c), finish: Number.isFinite(c.finish) ? c.finish : null, labour: null,
+    id: c.id, label: label(c), detail: `${pick && c.id === pick.id ? 'the usual call: ' : ''}${detail(c)}`, finish: Number.isFinite(c.finish) ? c.finish : null, labour: null,
     ...(c.cost ? { cost: `£${c.cost.toLocaleString('en-GB')} overtime` } : {}),
     ...(theirsText(sim, c) ? { theirs: theirsText(sim, c) } : {}),
   }));
@@ -203,7 +205,7 @@ function raiseGangCard(sim: Sim, v: View, cs: GangChoice[], pick: GangChoice | n
     cranes: [...new Set(cs.flatMap((c) => [c.target, c.from]).filter((k) => k >= 0))], pos: -1, other: -1,
     title: `${berth.name} needs a gang.`,
     text: `${v.call.name}: forecast ~${hhmm(v.finish)}, ${due}${tide ? `: ${tide}` : ''}. ${sim.berths[v.b].cranes.filter((c) => usable(sim, c)).map((c) => c.name).join(', ')} stand${sim.berths[v.b].cranes.filter((c) => usable(sim, c)).length === 1 ? 's' : ''} with no gang.`,
-    options, def: pick ? pick.id : 'leave', weighty: v.slack < -MGR_MARGIN, spread: Number.isFinite(v.finish) ? sim.inBerth(v.b, () => spreadNow(sim, v.finish)) : 0,
+    options, def: 'leave', weighty: v.slack < -MGR_MARGIN, spread: Number.isFinite(v.finish) ? sim.inBerth(v.b, () => spreadNow(sim, v.finish)) : 0,
     expires: sim.t + MGR_EXPIRES, status: 'open', answer: null, tAnswer: -1, key,
   };
   sim.cards.push(card);
@@ -216,7 +218,7 @@ export function applyGangCard(sim: Sim, k: Card, option: string, byYou: boolean)
   k.status = byYou ? 'answered' : 'expired';
   k.answer = option; k.tAnswer = sim.t;
   const o = k.options.find((x) => x.id === option);
-  sim.log('ops', `${byYou ? 'Shift manager' : 'Shift manager (no answer: the usual call)'}: ${k.title} ${o?.label ?? option}`);
+  sim.log('ops', `${byYou ? 'Shift manager' : 'No answer from the shift manager'}: ${k.title} ${o?.label ?? option}`);
   sim.mgr.quietUntil[k.berth] = sim.t + MGR_COOLDOWN;
   if (option === 'leave') return;
   const v = view(sim, k.berth);

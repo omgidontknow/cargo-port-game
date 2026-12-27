@@ -1060,3 +1060,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Previews:** worked out fresh (`plansFresh`, without the forecast's memory) so a gang arriving, or leaving the other ship, compares like for like with the plan as it stands. A move's effect on the ship it leaves uses the hand-over preview (its bays go to its mates; the supervisor's re-split after is not counted, so it errs late).
 - **Fix found on the way:** a tractor due to join another fleet could be given a new job at its old berth in the same step its trip ended, so it never left. Such a tractor is no longer free for new jobs.
 
+## 2026-12-27: unanswered manager calls change nothing; #72 a join never makes her later (owner)
+- **Owner:** "Default should be player choice rather than computer, e.g. when a call goes unanswered", and "#72".
+- **Choice:** in the manager's seat a gang call's default is "leave it"; the NPC's pick is shown as "the usual call" but only applied when no one is in the seat (controller seat, a week left to run). The berth supervisors' own calls (breakdown, shift change and so on) still default to the supervisor's answer: asked the owner whether to change those too (they shape Acts I·4–6 on main).
+- **#72:** on a join the supervisor re-splits only if the new split's simulated finish is no worse than the plan as it stands; the forecast's anticipated re-split and the manager's previews use the same test (a joining crane that wouldn't help stands by).
+
