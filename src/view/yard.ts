@@ -10,7 +10,7 @@ import { term, mins, hhmm, plainLine } from './fmt';
 // Yard operator console (reach stacker)
 // =====================================================================================================
 /** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
-export interface YardUi { /** #88: the machine being given orders, in a shared zone (Act I · 3b) */ rs?: number; job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean }
+export interface YardUi { /** #88: the machine being given orders, in a shared zone (Act I · 3b) */ rs?: number; job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean; /** #87: an order being dragged: from machine `rs`'s queue place `i`, to `at` in `to`'s (before the drop; `err` = why not) */ drag?: { rs: number; i: number; to: number; at: number; err: string | null } | null }
 
 /** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
 export function traceText(tr: YardTrace, shiftStart = 0): string {
@@ -297,10 +297,43 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
   const waitingN = jobs.filter((j) => j.ready).length;
   const doing = (!r.program && r.hold ? `idle <span class="warn">· next order ${r.hold}</span>` : r.program && !r.current ? `<span class="warn">backing off to make room</span>` : r.program ? `${r.current ? `<span class="q qnow ${ui.qsel === r.current ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:-1" title="Show this move on the block plan">${orderText(sim, r.current)}</span></span> ` : ''}${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle');
-  const nq = r.orders.length;
-  const queue = r.orders.map((o, i) => `<span class="q ${ui.qsel === o ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:${i}" title="Show this move on the block plan">${i + 1}. ${orderText(sim, o)}</span>`
-    + (nq > 1 ? `<button class="qm" data-action="yard.up:${i}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${i}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === nq - 1 ? 'disabled' : ''}>▼</button>` : '')
-    + `<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>`).join(' ');
+  // #87: who an order serves: the vehicle at its TP (a tractor feeds the crane; a truck is landside).
+  const who = (o: RsOrder) => {
+    const st = sim.rsFor(o);
+    const c = st >= 0 ? sim.clientAt(st) : null;
+    return c ? ` <span class="qwho" title="${c.kind === 'tractor' ? 'Terminal tractor working the ship' : 'Road truck from outside'}">${c.kind === 'tractor' ? '🚜' : '🚚'}${sim.clientName(c)}</span>` : '';
+  };
+  // #87: a machine's queue, one order a row (owner #92: no wrapping), draggable to a new place or to the other
+  // machine you drive. The machine being given orders has the buttons (the keyboard and phone way to do the same).
+  const dragging = watch === undefined ? ui.drag ?? null : null;
+  const multiRs = watch === undefined && sim.rs.length > 1 && !!sim.scenario.stint?.rsAll;
+  const queueList = (m: RS, controls: boolean) => {
+    const n = m.orders.length, mv = watch === undefined && m.manual;
+    const rows = m.orders.map((o, i) => `<li class="q ${mv ? 'mv' : ''} ${controls && ui.qsel === o ? 'on' : ''} ${dragging && dragging.rs === m.id && dragging.i === i ? 'dragsrc' : ''}" data-rs="${m.id}" data-i="${i}">`
+      + (mv ? '<span class="qh" aria-hidden="true" title="Drag to reorder, or to the other machine">⠿</span>' : '')
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${i}" title="Show this move on the block plan"` : ''}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
+      + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${i}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${i}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
+        + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${i}-${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
+        + `<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
+      + '</li>');
+    if (dragging && dragging.to === m.id && !dragging.err) rows.splice(dragging.at, 0, '<li class="qdrop" aria-hidden="true"></li>');
+    const no = dragging && dragging.to === m.id && dragging.err;
+    return `<ol class="qlist ${no ? 'qno' : ''}" data-rsq="${m.id}">${rows.join('') || '<li class="qempty dim">No orders queued.</li>'}</ol>${no ? `<div class="warn small">${dragging!.err}</div>` : ''}`;
+  };
+  const queue = queueList(r, true);
+  // #87: before you let go, who would wait longer: the vehicles whose orders move back.
+  const dragFx = (() => {
+    if (!dragging || dragging.err) return '';
+    const from = sim.rs[dragging.rs], o = from?.orders[dragging.i], tgt = sim.rs[dragging.to];
+    if (!o || !tgt) return '';
+    const later: RsOrder[] = [];
+    if (tgt === from) {
+      if (dragging.at < dragging.i) later.push(...from.orders.slice(dragging.at, dragging.i));
+      else if (dragging.at > dragging.i + 1) later.push(o);
+    } else later.push(...tgt.orders.slice(dragging.at));
+    if (!later.length) return `<div class="dragfx dim">${tgt === from ? 'Same place' : `Goes to ${tgt.name}; nothing waits longer there`}.</div>`;
+    return `<div class="dragfx">Later than now: ${later.map((q) => `${orderText(sim, q)}${who(q)}`).join(', ')}</div>`;
+  })();
   const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
   const traceRows = traces.length
@@ -310,24 +343,23 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // machine to give it orders (its list gets the controls). Below the jobs, in the same order as the machines stand
   // on the map, left to right (owner): in a shared zone they can pass each other, so the order follows them.
   const nowCard = `<div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
-      <div class="orow"><b>Queued:</b><span>${queue || '<span class="dim">No orders queued.</span>'}</span></div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>`;
+      <div class="orow"><b>Queued:</b>${queue}</div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>`;
   // The other machine's orders, read only: tap its name to work on them.
   const otherCard = (m: RS) => {
     const lbl = m.program?.current?.label ?? '';
     const now = !m.program ? (m.hold ? `idle <span class="warn">· next order ${m.hold}</span>` : 'idle')
       : !m.current ? '<span class="warn">backing off to make room</span>'
       : `<span class="q"><span class="qt">${orderText(sim, m.current)}</span></span> ${lbl}${m.program.current?.waitReason ? ` <span class="warn">(${m.program.current.waitReason})</span>` : ''}`;
-    const q = m.orders.map((o, i) => `<span class="q"><span class="qt">${i + 1}. ${orderText(sim, o)}</span></span>`).join(' ');
-    return `<div class="card nowcard ro"><div class="orow"><b>Now:</b><span>${now}</span></div><div class="orow"><b>Queued:</b><span>${q || '<span class="dim">No orders queued.</span>'}</span></div></div>`;
+    return `<div class="card nowcard ro"><div class="orow"><b>Now:</b><span>${now}</span></div><div class="orow"><b>Queued:</b>${queueList(m, false)}</div></div>`;
   };
-  const multi = watch === undefined && sim.rs.length > 1 && !!sim.scenario.stint?.rsAll;
+  const multi = multiRs;
   const ordersHtml = multi
     ? `<h3>${term('Orders', 'Orders')} <span class="dim">· now and queued, both machines</span></h3>
     ${plainLine(ui.plain, mates.length ? 'Two reach stackers share these bays. Tap a machine to give it orders; the other keeps working its own. They never work the same bay or the bays next to it at once, and neither can drive past one that is lifting: the one that comes second waits.' : 'You drive both reach stackers, each in its own half of the block with its own transfer points. Tap a machine to give it orders: the jobs and the bays are that machine\'s. The other keeps working its own.')}
-    <div class="rscols" role="group" aria-label="Give orders to">${[...sim.rs].sort((a, b) => a.x - b.x || a.id - b.id).map((m) => `<div class="rscol ${m === r ? 'on' : ''}"><button class="rsp ${m === r ? 'on' : ''}" data-action="yard.rs:${m.id}" aria-pressed="${m === r}" title="${m === r ? `Your orders go to ${m.name}` : `Give your orders to ${m.name}`}"><b>${m.name}</b>${m === r ? ' <span class="dim">· your orders go here</span>' : ' <span class="dim">· tap to give orders</span>'}</button>${m === r ? nowCard : otherCard(m)}</div>`).join('')}</div>`
+    <div class="rscols" role="group" aria-label="Give orders to">${[...sim.rs].sort((a, b) => a.x - b.x || a.id - b.id).map((m) => `<div class="rscol ${m === r ? 'on' : ''}"><button class="rsp ${m === r ? 'on' : ''}" data-action="yard.rs:${m.id}" aria-pressed="${m === r}" title="${m === r ? `Your orders go to ${m.name}` : `Give your orders to ${m.name}`}"><b>${m.name}</b>${m === r ? ' <span class="dim">· your orders go here</span>' : ' <span class="dim">· tap to give orders</span>'}</button>${m === r ? nowCard : otherCard(m)}</div>`).join('')}</div>${dragFx}`
     : `<h3>${r.name} ${term('Orders', 'orders')} <span class="dim">· now and queued</span></h3>
-    ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. Tap one to see it on the block plan.')}
-    ${nowCard}`;
+    ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. Tap one to see it on the block plan; drag one by its handle to change the order.')}
+    ${nowCard}${dragFx}`;
   const out = `
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}

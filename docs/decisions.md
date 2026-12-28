@@ -1111,3 +1111,10 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 ## 2026-12-28 · Remove the per-job "Why this box?" note from the yard console (owner)
 - **Why**: it opened under the jobs when a crane collect was picked, so the console jumped in height. The rule it explained (any box of the class; the yard system picks box and TP together) stays as backlog #38: stated once, near the next-loads strip.
 - **Alternatives**: a fixed-height slot for it (empty space most of the time); a tooltip on the job (hidden on phones).
+
+## 2026-12-28 · Drag a reach stacker's orders (#87; owner "let's do 87 next")
+- **What**: each queued order has a handle; drag it to a new place in its queue, or onto the other machine's list when you drive two (sim command `RS_PLACE`, checked by the same `validateRsOrder` as a new order). The drop place shows as a gap; a line says which orders would be done later. ▲▼ and "→RS2" are the keyboard and phone way. Orders are one a row (no wrapping, #92).
+- **Why**: reordering by arrows one step at a time was slow under a truck wave; with two machines, moving work between them is the decision 3b and 3c are about (YM4: orders move only when you move them).
+- **No queue-jump limits** on the player's own orders: the yard rules' priorities (Y2.2) steer the automatic driver; a manual driver may do things in any order, and an order that no longer fits when its turn comes is cancelled with a message (as before, RS_MOVE).
+- **§7 checklist**: pillars agency and readable consequences; the decision is which vehicle waits (crane's tractor vs a truck, several good answers); the interaction is in the console, not on the map (map drag would hide the stacks: kept as is); the drop preview shows the cost before you commit, and the debrief's waits trace it after; no automation added; realistic? operators re-sequencing their job list on the machine terminal is unverified: tagged SIMPLIFIED; polish: one order a row, no overlap.
+- **Alternatives**: tap-to-pick, tap-to-place (two taps, but the drop place is easy to miss on a phone: the buttons cover it); a full forecast of each vehicle's wait (later, with #91's crane marks).

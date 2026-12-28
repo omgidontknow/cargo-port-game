@@ -54,3 +54,30 @@ describe('Act I · 3c, both machines yours, half a block each', () => {
     expect(rep.lines.some((l) => l.label === 'RS1') && rep.lines.some((l) => l.label === 'RS2')).toBe(true);
   }, 120000);
 });
+
+describe('#87 RS_PLACE: drag an order to a new place, or to the other machine', () => {
+  const shift = (b1: number, b2: number) => ({ k: 'shift' as const, from: { bay: b1, row: 0 }, to: { bay: b2, row: 1 } });
+  it('reorders within a queue, and hands an order to the other machine in a shared zone (3b)', () => {
+    const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    const [a, b] = s.rs;
+    for (const o of [shift(1, 2), shift(3, 4), shift(5, 6)]) a.orders.push(o);
+    const [o0, o1, o2] = a.orders;
+    g.command({ type: 'RS_PLACE', rs: 0, index: 2, to: 0, at: 0 }); s.step();
+    expect(a.orders).toEqual([o2, o0, o1]);
+    g.command({ type: 'RS_PLACE', rs: 0, index: 1, to: 1, at: 0 }); s.step();
+    expect(a.orders).toEqual([o2, o1]);
+    expect(b.orders[0]).toBe(o0);
+  });
+  it('refuses an order the other machine cannot do: its own half of the block (3c)', () => {
+    const g = new GameLoop('yard-halves-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    const [a, b] = s.rs;
+    a.orders.push(shift(1, 2));
+    const nb = b.orders.length;
+    g.command({ type: 'RS_PLACE', rs: 0, index: 0, to: 1, at: 0 }); s.step();
+    expect(a.orders.length).toBe(1);
+    expect(b.orders.length).toBe(nb);
+    expect(s.lastReject?.msg).toMatch(/outside RS2's bays/);
+  });
+});

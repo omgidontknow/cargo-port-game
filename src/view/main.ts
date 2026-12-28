@@ -497,6 +497,9 @@ actions.on('yard.qsel', (a) => {
 actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
 actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
 actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
+// #87: give a queued order to the other machine (the button: end of its queue), or drop it at a place (a drag).
+actions.on('yard.give', (a) => { const [i, t] = (a.s ?? '').split('-').map(Number); if (Number.isFinite(i) && Number.isFinite(t)) sendChecked({ type: 'RS_PLACE', rs: myRs(), index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
+actions.on('yard.place', (a) => { const [rs, i, t, at] = (a.s ?? '').split('-').map(Number); if ([rs, i, t, at].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs, index: i, to: t, at }); });
 actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {
@@ -951,6 +954,63 @@ function wireLaneDrag(): void {
   addEventListener('pointercancel', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(false); });
 }
 wireLaneDrag();
+
+/** #87: dragging a reach stacker's queued order to a new place in its queue, or to the other machine you drive
+ *  (mouse and touch). A short press stays a tap (the order's own actions). The drop place shows as a gap. */
+let qDrag: { rs: number; i: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; id: number } | null = null;
+function qDragEnd(drop: boolean): void {
+  const d = qDrag, to = yardUi.drag;
+  qDrag = null; yardUi.drag = null;
+  d?.ghost?.remove();
+  // The click that follows a drag is not a tap on the order.
+  if (d?.on) addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+  if (d?.on && drop && to && !to.err) {
+    // `at` counts places in the list as it is; in its own list, the order's own place comes out first.
+    const at = to.to === d.rs && to.at > d.i ? to.at - 1 : to.at;
+    if (to.to !== d.rs || at !== d.i) { actions.trigger('yard.place', { s: `${d.rs}-${d.i}-${to.to}-${at}` }, 'drag'); return; }
+  }
+  renderPanel(true);
+}
+function wireQueueDrag(): void {
+  $('panel').addEventListener('pointerdown', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLElement>('#pc .qlist .q.mv');
+    if (!li || e.button > 0 || (e.target as HTMLElement).closest('button')) return;
+    qDrag = { rs: Number(li.dataset.rs), i: Number(li.dataset.i), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
+  });
+  addEventListener('pointermove', (e) => {
+    const d = qDrag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
+      d.on = true;
+      const src = document.querySelector<HTMLElement>(`#pc .qlist .q[data-rs="${d.rs}"][data-i="${d.i}"]`);
+      const g = document.createElement('div');
+      g.className = 'q qghost'; g.textContent = src?.querySelector('.qt')?.textContent ?? '';
+      document.body.appendChild(g); d.ghost = g;
+      getSelection()?.removeAllRanges();
+    }
+    e.preventDefault();
+    d.ghost!.style.left = `${e.clientX + 10}px`; d.ghost!.style.top = `${e.clientY - 14}px`;
+    // Which list, and which place in it: before the row under the pointer (after it past its middle); else the end.
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const list = el?.closest<HTMLElement>('#pc .rscol, #pc .nowcard')?.querySelector<HTMLElement>('.qlist');
+    let next: YardUi['drag'] = null;
+    if (list) {
+      const to = Number(list.dataset.rsq);
+      const rows = [...list.querySelectorAll<HTMLElement>('.q[data-i]')];
+      let at = rows.length;
+      for (const row of rows) { const rc = row.getBoundingClientRect(); if (e.clientY < rc.top + rc.height / 2) { at = Number(row.dataset.i); break; } }
+      const sim = game.sim, from = sim.rs[d.rs], tgt = sim.rs[to];
+      const err = !tgt ? 'no such machine' : !tgt.manual ? `${tgt.name} is not yours to drive` : sim.rsPlaceError(from, d.i, tgt);
+      next = { rs: d.rs, i: d.i, to, at, err };
+    }
+    const cur = yardUi.drag;
+    if (next?.to !== cur?.to || next?.at !== cur?.at || next?.err !== cur?.err) { yardUi.drag = next; renderPanel(true); }
+  }, { passive: false });
+  addEventListener('pointerup', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(true); });
+  addEventListener('pointercancel', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(false); });
+}
+wireQueueDrag();
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */
 function renderPanel(force = false): void {

@@ -133,9 +133,9 @@ export class ReachStackerSystem {
   /** The TP whose vehicle an order serves (a dig: the one it digs for), or -1. */
   rsFor(this: Sim, o: RsOrder): number { return o.k === 'shift' ? o.for ?? -1 : o.stand; }
   /** YM4: does another machine have this TP's job (in hand or queued)? Its name, or null. */
-  rsTakenBy(this: Sim, r: RS, stand: number): string | null {
+  rsTakenBy(this: Sim, r: RS, stand: number, ignore?: RS): string | null {
     if (stand < 0) return null;
-    for (const o of this.rsMates(r)) if ((o.current && this.rsFor(o.current) === stand) || o.orders.some((q) => this.rsFor(q) === stand)) return o.name;
+    for (const o of this.rsMates(r)) if (o !== ignore && ((o.current && this.rsFor(o.current) === stand) || o.orders.some((q) => this.rsFor(q) === stand))) return o.name;
     return null;
   }
   /** #88: why an order must wait for another machine (it is on the same stack, or has that vehicle's job), or null. */
@@ -243,8 +243,15 @@ export class ReachStackerSystem {
     return s.bay >= 0 && s.bay < this.yard.g.bays && s.row >= 0 && s.row < this.yard.g.rows && this.yard.zoneOfBay(s.bay) === r.zone;
   }
 
+  /** #87: why queued order `index` of `from` can't go to machine `to`'s queue, or null (YM4: you move it). */
+  rsPlaceError(this: Sim, from: RS, index: number, to: RS): string | null {
+    const o = from.orders[index];
+    if (!o) return 'no such order';
+    return from === to ? null : this.validateRsOrder(to, o, true, from);
+  }
+
   /** Why an order cannot be carried out (null = fine). `queued` = checking when the player queues it. */
-  validateRsOrder(this: Sim, r: RS, o: RsOrder, queued: boolean): string | null {
+  validateRsOrder(this: Sim, r: RS, o: RsOrder, queued: boolean, ignore?: RS): string | null {
     const stackOf = (s: { bay: number; row: number }) => this.yard.stacks[s.bay][s.row];
     const pos = (s: { bay: number; row: number }) => `A-${String(s.bay + 1).padStart(2, '0')}-${s.row + 1}`;
     if (o.k === 'take' || o.k === 'give') {
@@ -252,7 +259,7 @@ export class ReachStackerSystem {
       if (!st || st.kind !== 'yard' || st.zone !== r.zone) return `${st?.name ?? 'stand'} is not one of ${r.name}'s transfer points`;
       const c = this.clientAt(o.stand);
       if (!c) return `nobody at ${st.name}`;
-      const other = queued ? this.rsTakenBy(r, o.stand) : null;
+      const other = queued ? this.rsTakenBy(r, o.stand, ignore) : null;
       if (other) return `${other} already has ${st.name}'s job`;
       if (o.k === 'take') {
         if (!this.clientDrop(c)) return `${this.clientName(c)} at ${st.name} has nothing to drop`;

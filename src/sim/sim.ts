@@ -40,6 +40,7 @@ export type Command =
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
   | { type: 'RS_CANCEL'; rs: number; index?: number } // drop a queued order (by position; without: the last one)
   | { type: 'RS_MOVE'; rs: number; index: number; by: number } // move a queued order up (-1) or down (+1) the queue
+  | { type: 'RS_PLACE'; rs: number; index: number; to: number; at: number } // #87: queued order to place `at` in machine `to`'s queue (itself: a reorder)
   /** FIX with `value`: the clerk types the number from the image (C3). Without: corrected for you (bots, old saves). */
   | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason; value?: string }
   /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
@@ -719,6 +720,16 @@ export class Sim {
       const r = this.rs[c.rs];
       const j = c.index + Math.sign(c.by);
       if (r && c.index >= 0 && c.index < r.orders.length && j >= 0 && j < r.orders.length) [r.orders[c.index], r.orders[j]] = [r.orders[j], r.orders[c.index]];
+    }
+    if (c.type === 'RS_PLACE') {
+      // #87: drag an order to a new place, or to the other machine you drive (YM4: orders move only when you move them).
+      const r = this.rs[c.rs], t = this.rs[c.to];
+      if (!r || !t) return this.reject('no such reach stacker');
+      const err = this.rsPlaceError(r, c.index, t);
+      if (err) return this.reject(err);
+      if (t !== r && !t.manual) return this.reject(`${t.name} is not yours to drive`);
+      const [o] = r.orders.splice(c.index, 1);
+      t.orders.splice(Math.max(0, Math.min(t.orders.length, Math.floor(c.at))), 0, o);
     }
     if (c.type === 'GATE') {
       const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player', c.value) : 'no gate';
