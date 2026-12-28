@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- One time line for every strip (owner #80): the berth schedule, your lanes (or the split planner) and the other berths' lanes share one start and scale, so the window and shift lines slide together; the schedule's tracks now line up with the lanes'.
+- A berth the computer runs shows its next ship on its lanes (owner #73): her announced arrival (or "next", at anchor) and her window's end; the "Call STSn over" line says what's next at that berth.
+- The split planner shades the time the ship has the berth but no bay can be worked yet (owner #74): coming alongside, lines, lashers, until the gangs come on.
+- A new call scrolls the right-hand panel to show it (owner #78), never while you press, drag or select there.
+- The Vessel tile now shows in the multi-ship Acts (owner #81). Times before midnight read 23:30, not "-1:-30".
 - A tractor's info card names its crane and bay (owner): "driving to STS2, bay 18", "under STS2, bay 18"; on other legs, "For STS2, bay 18 (MV …)" (a load) or "From STS2…" (a box off the ship).
 - Step E started (the shift manager). E0: gangs can be a quay-wide pool, ordered per shift and paid as a whole; a gang can be sent from one crane to another (it finishes its bay, then walks over) or called out on overtime (45 min to get in, at least 4 h paid). No change to today's scenarios.
 - E1: a ship can be tide-bound. Just before her last-box time her line decides: sail short (every import off and few exports left: the rest wait for her next call) or keep her for the next tide, about 12½ h later, holding the berth. The forecast says which it will be.

@@ -80,7 +80,8 @@ function tiles(sim: Sim): Tile[] {
   const out: Tile[] = [];
   const k = sim.kpi;
   const call = sim.calls[sim.activeCall];
-  if (sim.scenario.calls > 0 && call) {
+  // Ships that keep coming (calls) or ships on a schedule (the multi-ship Acts, BACKLOG #81).
+  if ((sim.scenario.calls > 0 || !!sim.scenario.schedule?.length) && call) {
     const total = sim.quayCranes.reduce((n, c) => n + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
     const off = all.length - hs.length;
     const rates = hs.map((_, i) => rateAt(all, off + i));

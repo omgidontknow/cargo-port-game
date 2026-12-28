@@ -141,6 +141,14 @@ export function planHtml(sim: Sim, ui: PlanUi, frame?: Frame): string {
   if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 
+  // The berth is taken but no bay can be worked yet (BACKLOG #74).
+  const along = call.status === 'alongside';
+  const deadFrom = Math.max(T0, along ? (call.tAllFast >= 0 ? call.tAllFast : sim.t) : Math.max(sim.t, call.tApproach));
+  const dead = sim.workFrom > deadFrom ? {
+    from: deadFrom,
+    lab: along ? `alongside · no work till ${start}` : `berthing · no work till ${start}`,
+    tip: `${call.name} ${along ? 'is alongside' : 'is coming alongside'} but no bay can be worked until ${start}: lines made fast, gangway down, lashers unlashing, then the gangs come on.`,
+  } : null;
   const isLongEnd = full ? last : NaN;
   for (const cr of sim.quayCranes) {
     const g = groups[cr.id], pl = plans[cr.id];
@@ -153,6 +161,13 @@ export function planHtml(sim: Sim, ui: PlanUi, frame?: Frame): string {
     h += `<div class="lane${give || ui.drag?.to === cr.id ? ' drop' : ''}" style="${tint}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${from}</span><span class="fc${isLong ? ' long' : ''}">${fc}</span></div>`;
     h += `<div class="track" data-crane="${cr.id}"${give ? ` data-action="plan.give:${cr.id}" title="Give bay ${posLabel(call, ui.sel!)} to ${cr.name}"` : ''}>`;
     let right = 0;
+    // BACKLOG #74 (owner): the stretch where the ship has the berth (or is coming alongside) but no bay can be
+    // worked yet: lines made fast, gangway, lashers unlashing, until the gangs come on. REAL: cargo work starts after
+    // all fast and the lashers' release (02_DOMAIN_REFERENCE); the length is the scenario's (SIMPLIFIED).
+    if (dead && sim.workFrom > dead.from) {
+      const l = pct(dead.from), r = pct(sim.workFrom);
+      if (r - l >= 0.5) h += `<div class="band dead" style="left:${l}%;width:${r - l}%" title="${dead.tip}"><span>${r - l >= 22 ? dead.lab : r - l >= 9 ? 'no work yet' : ''}</span></div>`;
+    }
     if (cr.joinAt >= 0) {
       const l = pct(sim.workFrom), r = Math.max(l + 4, pct(cr.joinAt));
       h += `<div class="band" style="left:${l}%;width:${r - l}%" title="${cr.name}: ${sim.maint?.crane === cr.id ? 'in planned maintenance (overrunning); the engineers expect it back at' : 'its gang comes on at'} ${hhmm(cr.joinAt)}"><span>${r - l >= 9 ? `${sim.maint?.crane === cr.id ? 'maint. till' : 'joins'} ${hhmm(cr.joinAt)}` : hhmm(cr.joinAt)}</span></div>`;

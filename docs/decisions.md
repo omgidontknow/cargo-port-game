@@ -1071,3 +1071,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Sick gang:** one gang fewer for the rest of the shift, the crane with least left stopping (gangs are interchangeable, A-061), rather than a named crane: keeps one rule for "more gangs held than on the quay".
 - **Fix with it:** `movable` only counts the current ship's jobs. A crane's list keeps a berth's last ship's done jobs; their bay numbers were read against the new ship, which locked her bays to that crane.
 
+## 2026-12-28: one time line for every strip; the next ship on a computer-run berth (owner #80, #73, #74, #78)
+- **Owner:** markers should move together on all strips (#80); show the next ship on a berth the computer runs (#73); shade when the berth is taken but no bay can be worked (#74); new calls land out of view (#78).
+- **#80:** the berth schedule takes the lanes' time line (start and scale) instead of its own 10 h, 15-minute-stepped one; the shared span is widened to cover the schedule's need, capped at 8 h ahead so the lanes keep their room. Its tracks got the lanes' left edge and border so one time sits at one x. Rejected: keeping the schedule on its own wider scale (lines would still slide at different speeds).
+- **#73:** the next ship's arrival is the announced ETA, never the true one the sim holds (no peeking); a ship at anchor shows as "next" after the forecast last box. Her label hangs to one side of her line and clears the axis labels there.
+- **#74:** the shaded stretch runs from all fast (or now, while she comes alongside) to the gangs' start; its length is set by when the scenario starts the gangs (SIMPLIFIED).
+- **#78:** the panel scrolls itself, never the page, and never while you press, drag or select in it (owner rule on selection).
