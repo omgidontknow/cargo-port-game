@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Gate and yard consoles: no more empty strip above the first heading (owner).
+- Yard console: picking a crane's collect job no longer opens the "Why this box?" note, so the console keeps its height (owner).
 - Yard console: an import's booked hour (01) and an export's class (H) now sit centred in the box, also when it has the pink or red due edge (owner, phone).
 - The "Waiting at TPs" tile is now **Crane waits** (#66): minutes the cranes stood ready with nothing to work this stint, by cause (no tractor, no box), with a codex entry. The TP count stays as a line.
 - Every strip shows a fixed window of time (owner): half an hour back and 5½ hours ahead, sliding with the clock and never rescaling. A crane whose bays run past the right edge shows "→ 05:10" there; the window line shows only when it falls on the strip.

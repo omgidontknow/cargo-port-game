@@ -1082,3 +1082,7 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Why:** terminals log crane lost time by cause in minutes (delay codes such as "waiting for discharge" and "waiting for load"; they come off net crane hours). No published standard for counting vehicles at transfer points was found (unverified).
 - **Choice:** the tile shows minutes this stint, split no tractor / no box, from the sim's existing `craneWaitTractor` / `craneWaitYard` (the yard rules Q7 split); the count stays as a line. Without a ship the tile stays a count.
 - **Later:** net vs gross crane rate in the debrief.
+
+## 2026-12-28 · Remove the per-job "Why this box?" note from the yard console (owner)
+- **Why**: it opened under the jobs when a crane collect was picked, so the console jumped in height. The rule it explained (any box of the class; the yard system picks box and TP together) stays as backlog #38: stated once, near the next-loads strip.
+- **Alternatives**: a fixed-height slot for it (empty space most of the time); a tooltip on the job (hidden on phones).
