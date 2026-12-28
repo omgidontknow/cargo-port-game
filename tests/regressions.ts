@@ -37,4 +37,5 @@ export const REGRESSIONS: Regression[] = [
   { scenario: 'yard-two', seed: 1, hours: 7 * 24, fuzz: false, found: '2026-12-28', what: '#88 CI soak: stall, nothing moved for 901 s: the test scenario filled the yard (imports only, no transhipment loop; also without sharing). Scenario fixed' },
   { scenario: 'yard-two', seed: 2, hours: 7 * 24, fuzz: true, found: '2026-12-28', what: '#88 CI soak: same, with dev fuzz' },
   { scenario: 'yard-two', seed: 3, hours: 7 * 24, fuzz: false, found: '2026-12-28', what: '#88 CI soak: same' },
+  { scenario: 'yard-two', seed: 11, hours: 24, fuzz: true, found: '2026-12-28', what: '#88 quick soak: stall, nothing moved for 901 s: a loop plus a gate ran out of H boxes (the test scenario again, not the YM rules). Scenario now as the soak' },
 ];
