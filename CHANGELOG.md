@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Gate and yard consoles: no more empty strip above the first heading (owner).
+- Yard console: picking a crane's collect job no longer opens the "Why this box?" note, so the console keeps its height (owner).
 - New Act I · 3c, **Yard operator: two reach stackers, half a block each** (owner): the 3b feeder and truck wave, but RS1 keeps to bays 01-08 (TP3, TP4) and RS2 to bays 09-16 (TP1, TP2). You drive both; pick one at the top of the console or tap it on the map.
 - Yard console: an import's booked hour (01) and an export's class (H) now sit centred in the box, also when it has the pink or red due edge (owner, phone).
 - New Act I · 3b, **Yard operator: two reach stackers** (#88): you drive RS1 and RS2, which share all of Block A. Below the jobs, RS1 and RS2 sit side by side, each with its orders underneath so both lists are in view (tap one to give it orders), in the machines' order on the map, left to right (they can pass each other). Pick the machine at the top of the yard console (or tap it on the map) and give it jobs; the other shows what it is doing. They never work the same or the next bay at once and can't drive past one that is lifting, so plan who goes where; the debrief shows each machine's share and the minutes lost to the other. Reach stackers now turn to the stacks to work and drive lengthwise along the aisle.

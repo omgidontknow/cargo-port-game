@@ -43,7 +43,7 @@ Menu → Watch view (or `?watch=1`): lanes and a reach stacker's yard panel live
 Open **Three-crane feeder** at ×30.
 - [ ] "box?" on a crane's lane and "~hh:mm+" on its finish (and on the last box when it is the long crane): the yard has no box left for that load yet. Hover them: is the reason clear?
 - [ ] Vessel box: each crane's line beside the forecast ("▶ bay 07" = working bay 07); the bar no longer jumps in height.
-- [ ] Yard (Watch view, RS tabs): load tractors arrive with no box and get one at the TP ("get a box"). Does the yard read right? Does "Why this box?" match what you see?
+- [ ] Yard (Watch view, RS tabs): load tractors arrive with no box and get one at the TP ("get a box"). Does the yard read right?
 - [ ] Timers over tractors and trucks at TPs show only on waits longer than a normal hand-over. Too few now, or about right?
 - [ ] Shift line: "shift 04:00: STS1 runs over · +1 gang". Does it match the lanes?
 

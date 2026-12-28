@@ -1107,3 +1107,7 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 ## 2026-12-28 · Both machines' orders side by side, below the jobs (owner)
 - **Why**: driving two reach stackers, the player needs to see what each is doing and has queued without switching. Each machine gets a column: its button, then its Now and Queued orders. The picked one's list has the controls (reorder, cancel, Tip); the other is read only until tapped.
 - **Alternatives**: one list for the picked machine with a picker above (the first build: the other machine's plan was hidden); one merged list (who does what gets lost).
+
+## 2026-12-28 · Remove the per-job "Why this box?" note from the yard console (owner)
+- **Why**: it opened under the jobs when a crane collect was picked, so the console jumped in height. The rule it explained (any box of the class; the yard system picks box and TP together) stays as backlog #38: stated once, near the next-loads strip.
+- **Alternatives**: a fixed-height slot for it (empty space most of the time); a tooltip on the job (hidden on phones).

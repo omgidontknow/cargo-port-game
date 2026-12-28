@@ -240,16 +240,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow k-${j.kind === 'drop' ? 'drop' : 'collect'} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
       <b>${j.name}</b> <span class="jk">${j.kind === 'drop' ? '↓ drop' : '↑ collect'}</span> <span title="${j.truck ? 'Road truck from outside' : 'Terminal tractor working the ship'}">${j.truck ? '🚚' : '🚜'}</span>${j.vehicle} · <i class="b ${flowOf(j)} fl" title="${flowOf(j) === 'imp' ? 'import' : 'export'}"></i>${boxText(sim, j.box)}
       <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : cov.startsWith('⚠') ? 'warn2' : ''}">${cov}</span>` : ''}</span></div>`;
-  // A load slot takes any box of its class; this says why the tractor at the picked TP wants this one (BACKLOG #22).
-  const whyBox = (() => {
-    const c = job?.kind === 'collect' ? sim.containers.get(job.box) : undefined;
-    const w = c && c.flow !== 'IMP' && c.boundWi >= 0 ? sim.wis[c.boundWi] : undefined;
-    if (!c || !w || w.kind !== 'LOAD') return '';
-    const call = sim.calls[w.call], cr = sim.cranes[w.crane];
-    const bay = String(call.bays[w.bay].bayNo).padStart(2, '0');
-    const above = c.loc.k === 'yard' ? sim.yard.stacks[c.loc.bay][c.loc.row].length - 1 - c.loc.tier : 0;
-    return `<div class="whybox"><b>Why this box?</b> ${cr ? `${cr.name}'s` : 'The'} next ${c.wclass} load (bay ${bay}) takes any ${c.wclass} box for this ship. The tractor came with no box; when it reached the yard, the yard system picked this box and its TP together (fewest boxes on top, then the shortest carry for the reach stacker, then the zone with fewest vehicles waiting)${above > 0 ? `; ${above} on top of it now: dig it out` : ''}. From then on only this box will do.</div>`;
-  })();
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);
@@ -343,7 +333,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
     <h3 class="jobsh"><span>Jobs at your ${term('TP', 'transfer points')}</span><span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span></h3>
     ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; 🚜 = a terminal tractor working the ship. The small square is the box: blue import, orange export. Every minute they wait counts against you.')}
-    <div class="jobs">${jobRows}</div>${whyBox}
+    <div class="jobs">${jobRows}</div>
     ${ordersHtml}
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
