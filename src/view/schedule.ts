@@ -6,7 +6,7 @@ import type { Sim } from '../sim/sim';
 import { hhmm } from '../sim/quay/supervisor';
 import { lastBox } from '../sim/quay/forecast';
 import { term } from './fmt';
-import { plansNow } from './lanes';
+import { plansNow, stripFrame } from './lanes';
 import { TIDE_OPEN } from '../sim/quay/tide';
 
 /** A ship's name on the map: name, voyage, and her window's end when she has one (D4). */
@@ -25,24 +25,11 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const mins = (s: number) => `${Math.round(s / 60)} min`;
 
 /**
- * How far the schedule strip wants to reach (BACKLOG #80): the windows of the ships alongside or at anchor and the
- * next expected ship's arrival, but no more than 8 h ahead, so the lanes drawn on the same time line keep their room.
- */
-export function scheduleNeed(sim: Sim): number {
-  const ends: number[] = [sim.t + 3 * 3600];
-  for (const c of sim.calls) if (c.status !== 'gone' && c.sailBy >= 0) ends.push(c.sailBy + 15 * 60);
-  for (const a of sim.anchorage) ends.push(a.visit.sailBy * 60 + 15 * 60);
-  const next = sim.expected[0];
-  if (next) ends.push(next.visit.eta * 60 + 3600);
-  return Math.min(sim.t + 8 * 3600, Math.max(...ends));
-}
-
-/**
  * The strip. `frame`: the time line shared with the crane lanes below it (BACKLOG #80, owner: every strip's window
  * and shift lines move together, at one scale). On its own: half an hour back, sliding with time, to its need.
  */
 export function scheduleHtml(sim: Sim, frame?: { T0: number; T1: number }): string {
-  const T0 = frame ? frame.T0 : sim.t - 1800, T1 = frame ? frame.T1 : T0 + Math.ceil((scheduleNeed(sim) - T0) / 3600) * 3600;
+  const { T0, T1 } = frame ?? stripFrame(sim.t - 1800);
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
   // A bar that starts at the strip's left edge keeps its name clear of the berth label there (BACKLOG #80).

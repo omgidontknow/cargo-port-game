@@ -18,9 +18,9 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, sharedFrame } from './lanes';
+import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, stripFrame } from './lanes';
 import { berthHead, mgrHtml, type MgrUi } from './gangs';
-import { anchorageHtml, scheduleHtml, scheduleNeed, scheduleWanted } from './schedule';
+import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
@@ -815,8 +815,7 @@ function renderLanes(force = false): void {
   let frame: Frame | undefined;
   if (own || sched) {
     const T0 = own ? own.T0 : sim.t - 1800;
-    const far = Math.max(own?.far ?? -Infinity, ...others.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))?.far ?? -Infinity), sched ? scheduleNeed(sim) : -Infinity, T0 + 3600);
-    frame = sharedFrame(mineCall ?? sim, T0, far);
+    frame = stripFrame(T0);
   }
   if (sched) parts.push(`<div class="schbox">${scheduleHtml(sim, frame)}</div>`);
   if (planning) {
@@ -852,7 +851,7 @@ function renderManager(el: HTMLElement): void {
   const sched = scheduleWanted(sim);
   const needs = working.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))).filter((x): x is NonNullable<typeof x> => !!x);
   const T0 = needs.length ? Math.min(...needs.map((n) => n.T0)) : sim.t - 1800;
-  const frame: Frame = sharedFrame(sim, T0, Math.max(T0 + 3600, ...needs.map((n) => n.far), sched ? scheduleNeed(sim) : -Infinity));
+  const frame: Frame = stripFrame(T0);
   if (sched) parts.push(`<div class="schbox">${scheduleHtml(sim, frame)}</div>`);
   if (mgrUi.sel !== null && !sim.cranes[mgrUi.sel]) mgrUi.sel = null;
   parts.push(mgrHtml(sim, mgrUi));

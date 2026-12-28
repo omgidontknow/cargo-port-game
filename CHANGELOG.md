@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Every strip shows a fixed window of time (owner): half an hour back and 5½ hours ahead, sliding with the clock and never rescaling. A crane whose bays run past the right edge shows "→ 05:10" there; the window line shows only when it falls on the strip.
+- A shift change next to the window line keeps its label (owner): "by 03:40" and "shift 04:00" now hang off either side of their lines instead of the shift label being hidden.
 - One time line for every strip (owner #80): the berth schedule, your lanes (or the split planner) and the other berths' lanes share one start and scale, so the window and shift lines slide together; the schedule's tracks now line up with the lanes'.
 - A berth the computer runs shows its next ship on its lanes (owner #73): her announced arrival (or "next", at anchor) and her window's end; the "Call STSn over" line says what's next at that berth.
 - The split planner shades the time the ship has the berth but no bay can be worked yet (owner #74): coming alongside, lines, lashers, until the gangs come on.

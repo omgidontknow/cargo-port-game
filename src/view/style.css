@@ -465,7 +465,7 @@ body.isPaused #pausePill { display: block; }
 .lsum .slk, .lbx .slk { color: var(--lv); font-weight: 600; }
 .lbx { color: var(--text); }
 .laxis { position: relative; height: 16px; margin-left: 0; font-size: 11px; color: var(--dim); }
-.laxis span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.laxis > span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .laxis span.dl { color: #ffb79f; font-weight: 600; }
 .lane { margin-bottom: 6px; }
 .lane .lhd { display: flex; gap: 8px; align-items: baseline; font-size: 12px; margin-bottom: 2px; white-space: nowrap; }
@@ -517,7 +517,9 @@ body.isPaused #pausePill { display: block; }
 .track .vl.arr { border-left: 2px solid #4fd1c5; opacity: .9; }
 .track .vl.arrw { border-left: 2px dashed #4fd1c5; opacity: .75; }
 .laxis span.arr { color: #7fe3d8; font-weight: 600; }
-.laxis span.arr.ar { transform: translateX(3px); } .laxis span.arr.al { transform: translateX(calc(-100% - 3px)); }
+/* A label hung off one side of its line (next ship; a shift change next to the window). */
+.laxis > span.ar { transform: translateX(3px); } .laxis > span.al { transform: translateX(calc(-100% - 3px)); }
+.track .ovf { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); z-index: 4; font-size: 11px; font-weight: 600; color: #ffd27a; background: rgba(16,23,28,.9); padding: 1px 5px; border-radius: 3px; border: 1px solid rgba(255,210,122,.45); white-space: nowrap; }
 .track .vl.sh { border-left: 2px dotted #8fa1ff; opacity: .9; }
 .lhint i.k.sh { border-top: 2px dotted #8fa1ff; }
 .lhint i.k.arr { border-top: 2px solid #4fd1c5; }
