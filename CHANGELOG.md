@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard console: an import's booked hour (01) and an export's class (H) now sit centred in the box, also when it has the pink or red due edge (owner, phone).
 - New Act I · 3b, **Yard operator: two reach stackers** (#88): you drive RS1 and RS2, which share all of Block A. Pick the machine at the top of the yard console (or tap it on the map) and give it jobs; the other shows what it is doing. They never work the same or the next bay at once and can't drive past one that is lifting, so plan who goes where; the debrief shows each machine's share and the minutes lost to the other. Reach stackers now turn to the stacks to work and drive lengthwise along the aisle.
 - Plan with a crane before you call it over (#79): the next berth's end crane has its own lane (free there ~, with you ~); drag bays onto it to see the what-if, then **Call now** (shows what it costs that berth) or **Call when free** (it comes once its bays there are done; Cancel takes it back). Planned bays become its plan when it joins. Bays can also go to a crane whose gang is on its way (#85); in the manager seat the call goes to the berth you stepped into (#83).
 - The "Waiting at TPs" tile is now **Crane waits** (#66): minutes the cranes stood ready with nothing to work this stint, by cause (no tractor, no box), with a codex entry. The TP count stays as a line.
