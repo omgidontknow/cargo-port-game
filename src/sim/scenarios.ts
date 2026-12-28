@@ -191,9 +191,11 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'yard-two', group: 'test', name: 'Test: Two reach stackers sharing Block A (#88)',
     blurb: 'The default ship and a gate, but both reach stackers work all of Block A together, keeping out of each other\'s way (YARD_RULES YM1-YM4).',
-    tractors: 5, reachStackers: 2, rsShare: true, discharge: 48, load: 48, calls: Infinity, callGapMinutes: 60,
-    transhipLoop: false, instantLandside: false, backgroundImports: 30,
-    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal' },
+    // Transhipment loop (as the soak): each ship's discharge is the next one's load, so the yard doesn't fill up
+    // over the days (with imports and a gate only, it did, with or without sharing). Trucks still come and go.
+    tractors: 5, reachStackers: 2, rsShare: true, discharge: 40, load: 40, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 20,
+    landside: { trucksPerHour: 10, exportShare: 0.5, problemMix: 'normal' },
   },
   {
     id: 'soak', group: 'test', name: 'Test: Soak, back-to-back transhipment calls',

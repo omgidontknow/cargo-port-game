@@ -35,7 +35,6 @@ describe('#88 Act I · 3b, both machines yours', () => {
     for (const r of s.rs) expect(r.stats.takes + r.stats.gives).toBeGreaterThan(3);
     const rep = stintReport(s)!;
     expect(rep.score).toBeGreaterThan(40);
-    require('fs').writeFileSync('/tmp/claude-0/s/800305578207/scratchpad/rep.txt', JSON.stringify(rep.lines) + ' score ' + rep.score);
     expect(rep.lines.some((l) => l.label === 'RS2')).toBe(true);
   }, 120000);
 });
