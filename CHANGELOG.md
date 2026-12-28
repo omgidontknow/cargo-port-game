@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Calls: once you've answered every open call, the game goes back to the speed it ran at before the call slowed it (#93). Choose a speed yourself and it stays.
+- Yard console: the Tip and Cancel buttons are gone (owner). Esc, or a tap on empty space, still drops a job or stack you picked.
 - Gate and yard consoles: no more empty strip above the first heading (owner).
 - Yard console: picking a crane's collect job no longer opens the "Why this box?" note, so the console keeps its height (owner).
 - Yard console: an import's booked hour (01) and an export's class (H) now sit centred in the box, also when it has the pink or red due edge (owner, phone).

@@ -10,7 +10,7 @@ import { term, mins, hhmm, plainLine } from './fmt';
 // Yard operator console (reach stacker)
 // =====================================================================================================
 /** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
-export interface YardUi { job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean }
+export interface YardUi { job: number | null; src: Spot | null; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean }
 
 /** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
 export function traceText(tr: YardTrace, shiftStart = 0): string {
@@ -279,7 +279,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const queue = r.orders.map((o, i) => `<span class="q ${ui.qsel === o ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:${i}" title="Show this move on the block plan">${i + 1}. ${orderText(sim, o)}</span>`
     + (nq > 1 ? `<button class="qm" data-action="yard.up:${i}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${i}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === nq - 1 ? 'disabled' : ''}>▼</button>` : '')
     + `<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>`).join(' ');
-  const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
   const traceRows = traces.length
     ? traces.map(({ tr, i }) => `<div role="button" tabindex="0" class="trace selrow ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</div>`).join('')
@@ -292,8 +291,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     <div class="jobs">${jobRows}</div>
     <h3>${r.name} ${term('Orders', 'orders')} <span class="dim">· now and queued</span></h3>
     ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. Tap one to see it on the block plan.')}
-    <div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
-      <div class="orow"><b>Queued:</b><span>${queue || '<span class="dim">No orders queued.</span>'}</span></div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>
+    <div class="card nowcard"><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
+      <div class="orow"><b>Queued:</b><span>${queue || '<span class="dim">No orders queued.</span>'}</span></div></div>
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
     <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i> planned (a queued move lands it here) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>

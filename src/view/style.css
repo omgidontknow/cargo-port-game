@@ -398,9 +398,6 @@ i.b.dn { box-shadow: inset -5px 0 0 #ff3348; }
 body.isPaused #pausePill { display: block; }
 #pausePill { white-space: nowrap; }
 @media (max-width: 900px) { #pausePill { position: fixed; top: auto; bottom: 18px; transform: translateX(-50%); font-size: 15px; padding: 10px 18px; } }
-.nowcard .rsbtns { float: right; display: flex; gap: 4px; margin: 0 0 4px 8px; }
-.nowcard .rsbtns button { margin-left: 0; }
-.nowcard .rsbtns button[disabled] { opacity: .45; cursor: default; }
 
 /* ---- terminal bar over the map (BACKLOG #23): ship, KPIs and health in one row */
 #pulse { position: relative; flex: none; background: #10171c; border-bottom: 1px solid var(--line); padding: 5px 38px 5px 6px; z-index: 6; }
@@ -538,7 +535,7 @@ body.isPaused #pausePill { display: block; }
 /* Watch view (#33): read only. */
 .wtabs { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
 .wtabs button.on { border-color: var(--accent); color: var(--accent); }
-.watch .rsbtns, .watch .qm, .watch .qx, .watch h3 button, .watch .orow button { display: none; }
+.watch .qm, .watch .qx, .watch h3 button, .watch .orow button { display: none; }
 .watch [data-action] { cursor: default; }
 .watch .stk { pointer-events: none; }
 /* Step C, C1: crane controls on the lanes (call, release, feed first, fixed − / +). */

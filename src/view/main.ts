@@ -54,7 +54,7 @@ const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, fixing: nul
 const YARD_SHIFTS_KEY = 'so.yardShifts';
 const yardShiftsDone = () => { try { return Number(localStorage.getItem(YARD_SHIFTS_KEY) ?? '0') || 0; } catch { return 0; } };
 // Slot hints: on for the first yard shift, then off (owner decision 2026-12-14); the button switches them either way.
-const yardUi: YardUi = { qsel: null, job: null, src: null, hint: false, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
+const yardUi: YardUi = { qsel: null, job: null, src: null, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
@@ -77,8 +77,13 @@ const actions = new Actions();
 const SPEEDS = [1, 5, 30, 300];
 const toast = (msg: string) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as unknown as { h: number }).h); (toast as unknown as { h: number }).h = window.setTimeout(() => { t.hidden = true; }, 2500); };
 
-actions.on('time.togglePause', () => { game.paused = !game.paused; syncButtons(); });
-actions.on('time.speed', (a) => { game.speed = a.n ?? 5; game.paused = false; syncButtons(); });
+actions.on('time.togglePause', () => {
+  game.paused = !game.paused;
+  // #93: playing on after a call paused the game goes back to the speed it ran at before the call.
+  if (!game.paused && callRestore) { game.speed = callRestore; callRestore = null; }
+  syncButtons();
+});
+actions.on('time.speed', (a) => { game.speed = a.n ?? 5; game.paused = false; callRestore = null; syncButtons(); });
 actions.on('time.step', () => { game.paused = true; syncButtons(); stepSim(1); renderPanel(); });
 actions.on('time.minute', () => { game.paused = true; syncButtons(); stepSim(Math.round(60 / game.sim.dt)); renderPanel(); });
 actions.on('view.zoom', (a) => renderer.zoomAt(a.n ?? 1, a.x, a.y));
@@ -97,7 +102,7 @@ let pulseCache = '';
 const laneUi: LaneUi = { open: matchMedia('(min-width: 901px)').matches, sel: null, drag: null };
 // ---- watch view (#33): crane lanes and a reach stacker's yard panel, live and read only (not in a stint).
 const watch = { on: params.get('watch') === '1', rs: 0 };
-const watchUi: YardUi = { job: null, src: null, hint: false, plain: false, slots: false, focus: null };
+const watchUi: YardUi = { job: null, src: null, plain: false, slots: false, focus: null };
 actions.on('view.watch', () => { watch.on = !watch.on; syncWatch(); renderPanel(true); });
 actions.on('view.watchRs', (a) => { watch.rs = a.n ?? 0; renderPanel(true); });
 function syncWatch(): void {
@@ -215,12 +220,24 @@ function onNewCalls(): boolean {
   if (fresh.length) callsToView = true;
   const r = callReaction(callMode, fresh);
   if (!r) return true;
+  // #93: remember the speed it ran at, once per run of calls (a second call doesn't overwrite ×1 as "before").
+  if (callRestore === null && game.speed !== 1) callRestore = game.speed;
   if (r === 'pause') game.paused = true;
   else game.speed = 1;
   callAlert = fresh[fresh.length - 1].title;
   return false;
 }
 let callAlert: string | null = null;
+/**
+ * BACKLOG #93 (owner): the speed before a call slowed or paused the game. Once no call is open (answered, or its
+ * time ran out), the game goes back to it; if the player picks a speed meanwhile, theirs stands.
+ */
+let callRestore: number | null = null;
+function restoreAfterCalls(): void {
+  if (callRestore === null || game.paused) return;
+  if (game.sim.cards.some((c) => c.status === 'open')) return;
+  game.speed = callRestore; callRestore = null; syncButtons();
+}
 /**
  * BACKLOG #78 (owner): a new call sits at the top of the panel, often above where you have scrolled to. Scroll the
  * panel (never the page) just enough to show it; not while you press, drag or select in the panel (owner rule: a
@@ -477,7 +494,6 @@ actions.on('yard.qsel', (a) => {
 actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
 actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
 actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
-actions.on('yard.hint', () => { yardUi.hint = !yardUi.hint; renderPanel(true); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {
   const tr = game.sim.traces[a.n ?? -1];
@@ -688,7 +704,7 @@ function attach(g: GameLoop): void {
   else { gateUi.plain = yardUi.plain = plainPref(); syncPlainBtn(); }
   renderer.hl = { vehicles: new Set(), stacks: [], zone: null };
   laneUi.sel = null; laneUi.drag = null;
-  seenCards = g.sim.cards.length; callAlert = null;
+  seenCards = g.sim.cards.length; callAlert = null; callRestore = null;
   const L = g.sim.layout, land = L.land;
   renderer.bounds = L.bounds;
   renderer.setLayout(L);
@@ -709,6 +725,7 @@ function attach(g: GameLoop): void {
 function afterTick(): boolean {
   if (CHECK_INVARIANTS && !checkNow()) return false;
   if (!onNewCalls()) return false;
+  restoreAfterCalls();
   if (autoplay) autoplay.step(game.sim, (c) => game.command(c));
   if (game.sim.scenario.stint && !debriefShown && game.sim.stintEnded) return false;
   return true;

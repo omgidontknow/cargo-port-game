@@ -79,6 +79,8 @@ It stays inside its ± throughout, so the honesty gate passes, but it overstates
 
 ## Closed (most recent first)
 
+- **#93 (done 2026-12-28, owner "do #93"):** after a call slows the game to ×1 (or pauses it), it goes back to the speed it ran at before once no call is open (answered or timed out). Pick a speed yourself meanwhile and yours stands; playing on after a pause also brings the old speed back.
+
 - **#66 (done 2026-12-28, owner "do 66"):** the "Waiting at TPs" tile became **Crane waits**: minutes this stint the cranes stood ready with nothing to work, split by cause (no tractor · no box), with the share of crane time as the sparkline. The vehicle count stays as its last line ("at TPs now"); in scenarios without a ship the tile is "Tractors queued at TPs". Research: terminals log crane delays by cause in minutes (e.g. APM Terminals' "Waiting for Discharge" / "Waiting for Load"), not vehicle counts. Net vs gross crane rate in the debrief stays for later.
 
 - **#73, #74, #78, #80, #81 (done 2026-12-28, owner "fix 81, 78, 80, 74, 73"):** #73 a berth the computer runs marks its next ship on its lanes (arrival as announced, or "next" if she is at anchor, and her window), and the Call STSn over line says what is next at that berth; #74 the planner shades the stretch where the ship has the berth but no bay can be worked; #78 a new call scrolls the panel to show it (not while you press, drag or select); #80 the berth schedule, your lanes or planner and the other berths' lanes share one time line and scale, so their lines move together; #81 the Vessel tile shows in scheduled Acts. Also: times before midnight read 23:30, not "-1:-30".
