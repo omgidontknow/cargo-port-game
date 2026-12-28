@@ -224,6 +224,22 @@ function callable(sim: Sim): Crane[] {
   return out.filter((c) => !(c.handTo !== undefined && c.handTo >= 0));
 }
 
+/**
+ * BACKLOG #73 (owner): the next ship due at this berth (sim.cur), for the lanes of a berth the computer runs: her
+ * arrival as announced (ETA; never the true time, which the player can't know), or, at anchor, "after the last box";
+ * and her window's end. Null when none is due.
+ */
+export function nextShip(sim: Sim): { name: string; at: number; anchored: boolean; sail: number } | null {
+  const a = sim.anchorage.find((x) => (x.visit.berth ?? 0) === sim.cur);
+  if (a) {
+    const last = lastBox(plansNow(sim));
+    return { name: a.visit.name, at: Number.isFinite(last) ? Math.max(sim.t, last) : sim.t, anchored: true, sail: a.visit.sailBy * 60 };
+  }
+  const e = sim.expected.find((x) => (x.visit.berth ?? 0) === sim.cur);
+  return e ? { name: e.visit.name, at: e.visit.eta * 60, anchored: false, sail: e.visit.sailBy * 60 } : null;
+}
+const shipNm = (n: string) => n.replace(/^MV /, '');
+
 /** Each ship's time-line span, s (see lanesHtml). */
 const spans = new WeakMap<object, number>();
 
@@ -276,9 +292,18 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   h += '<div class="laxis">';
   const shs = shiftChanges(T0, T1);
   const near = (t: number, u: number, f: number) => Math.abs(t - u) <= f * (T1 - T0);
-  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09))) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
-  for (const u of shs) if (call.deadline < 0 || !near(u, call.deadline, 0.12)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
-  if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
+  const nx = ui.watch ? nextShip(sim) : null;
+  const nxIn = !!nx && nx.at >= T0 && nx.at <= T1, nxWin = !!nx && nx.sail > T0 && nx.sail <= T1;
+  // Her label hangs off one side of her line (the right, or the left near the end), and clears the labels there.
+  const nxLeft = !!nx && pct(nx.at) > 62;
+  const byNx = (t: number) => !!nx && nxIn && (nxLeft ? t <= nx.at + 0.03 * (T1 - T0) && t >= nx.at - 0.34 * (T1 - T0) : t >= nx.at - 0.03 * (T1 - T0) && t <= nx.at + 0.34 * (T1 - T0));
+  for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09)) && !byNx(t)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
+  // A berth the computer runs: her next ship's arrival and window, when they fall on this time line (#73). Her
+  // arrival label wins over a shift or window label at the same place (their lines still show).
+  for (const u of shs) if ((call.deadline < 0 || !near(u, call.deadline, 0.12)) && !byNx(u)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
+  if (call.deadline > 0 && !byNx(call.deadline)) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
+  if (nx && nxIn) h += `<span class="arr${nxLeft ? ' al' : ' ar'}" style="left:${pct(nx.at)}%" title="${nx.anchored ? `${nx.name} is at anchor, waiting for this berth: she comes in once the last box is off` : `${nx.name} is due at this berth: ETA ${hhmm(nx.at)} (as announced; ships can be early or late)`}">${nx.anchored ? '⚓ ' : ''}${shipNm(nx.name)} ${nx.anchored ? 'next' : `due ${hhmm(nx.at)}`}</span>`;
+  if (nx && nxWin && !(nxIn && byNx(nx.sail)) && !(call.deadline > 0 && near(nx.sail, call.deadline, 0.12))) h += `<span class="arr" style="left:${pct(nx.sail)}%" title="${nx.name}'s window ends ${hhmm(nx.sail)}">her window ${hhmm(nx.sail)}</span>`;
   h += '</div>';
 
   const selT = ui.sel !== null ? targets(sim, ui.sel) : [];
@@ -367,13 +392,17 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
     if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
+    if (nx && nxIn) h += `<i class="vl arr" style="left:${pct(nx.at)}%"></i>`;
+    if (nx && nxWin) h += `<i class="vl arrw" style="left:${pct(nx.sail)}%"></i>`;
     if (Number.isFinite(pvLast)) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
     h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
   }
   // A neighbouring berth's end crane, to call over (D3 hand-over): it finishes its bay there first.
   if (!ro && call.status === 'working') for (const cr of callable(sim)) {
     const theirs = sim.calls[sim.berths[cr.berth].call];
-    h += `<div class="lane parked other" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">at ${sim.berths[cr.berth].name.toLowerCase()}${theirs && theirs.status === 'working' ? `, on the ${theirs.name}` : ''}</span><span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Ask for ${cr.name} from ${sim.berths[cr.berth].name.toLowerCase()}: it finishes the bay in hand there, its other bays go to its mates (that ship slows down), then it booms up and comes to you with its gang.">Call ${cr.name} over</button></span></div></div>`;
+    const nb = sim.inBerth(cr.berth, () => nextShip(sim));
+    const nbTxt = nb ? ` · next: ${shipNm(nb.name)} ${nb.anchored ? 'at anchor' : `due ${hhmm(nb.at)}`}, window ${hhmm(nb.sail)}` : '';
+    h += `<div class="lane parked other" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">at ${sim.berths[cr.berth].name.toLowerCase()}${theirs && theirs.status === 'working' ? `, on the ${theirs.name}` : ''}${nbTxt}</span><span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Ask for ${cr.name} from ${sim.berths[cr.berth].name.toLowerCase()}: it finishes the bay in hand there, its other bays go to its mates (that ship slows down), then it booms up and comes to you with its gang.">Call ${cr.name} over</button></span></div></div>`;
   }
 
   // Selected bay: where it can go, with the what-if for each (tap-then-tap; also works with a keyboard).
@@ -403,7 +432,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
   } else {
     const any = !ro && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
-    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays; solid bays are locked in.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}</div>`;
+    h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays; solid bays are locked in.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}${nx && (nxIn || nxWin) ? ' <i class="k arr"></i>next ship' : ''}</div>`;
   }
   return h;
 }

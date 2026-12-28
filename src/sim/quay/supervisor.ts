@@ -21,7 +21,9 @@ export type SplitWhy = 'down' | 'repair' | 'join' | 'drift' | 'hand';
 
 /** Time of day "03:25". */
 export function hhmm(t: number): string {
-  return `${String(Math.floor(t / 3600) % 24).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}`;
+  // A time before midnight of day one (a ship due at -30 min) reads 23:30, not "-1:-30" (owner, 2026-12-28).
+  const d = ((Math.floor(t) % 86400) + 86400) % 86400;
+  return `${String(Math.floor(d / 3600)).padStart(2, '0')}:${String(Math.floor((d % 3600) / 60)).padStart(2, '0')}`;
 }
 
 /** Called every tick (several cranes only). */

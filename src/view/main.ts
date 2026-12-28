@@ -20,7 +20,7 @@ import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
 import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, sharedFrame } from './lanes';
 import { berthHead, mgrHtml, type MgrUi } from './gangs';
-import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
+import { anchorageHtml, scheduleHtml, scheduleNeed, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
 import { buriedDue } from '../sim/due';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
@@ -212,6 +212,7 @@ function onNewCalls(): boolean {
   if (sim.cards.length <= seenCards) return true;
   const fresh = newCalls(sim, seenCards);
   seenCards = sim.cards.length;
+  if (fresh.length) callsToView = true;
   const r = callReaction(callMode, fresh);
   if (!r) return true;
   if (r === 'pause') game.paused = true;
@@ -220,6 +221,22 @@ function onNewCalls(): boolean {
   return false;
 }
 let callAlert: string | null = null;
+/**
+ * BACKLOG #78 (owner): a new call sits at the top of the panel, often above where you have scrolled to. Scroll the
+ * panel (never the page) just enough to show it; not while you press, drag or select in the panel (owner rule: a
+ * selection is never broken), then as soon as you let go. The map's call pill stays as the other way to it.
+ */
+let callsToView = false;
+function bringCallsIntoView(): void {
+  const panel = document.getElementById('panel'), el = document.getElementById('calls');
+  if (!callsToView || !panel || !el) return;
+  if (el.hidden || !el.querySelector('.card, button')) { callsToView = false; return; }
+  if (laneDrag || held(panel)) return;
+  callsToView = false;
+  const p = panel.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.top < p.top) panel.scrollBy({ top: r.top - p.top - 8, behavior: 'smooth' });
+  else if (r.top > p.bottom - 60) panel.scrollBy({ top: r.top - p.top - 8, behavior: 'smooth' });
+}
 actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1, berth: foc() }));
 actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
@@ -767,6 +784,7 @@ function renderCalls(force = false): void {
   const ro = !!laneUi.watch || game.sim.scenario.group === 'test';
   const h = ro ? '' : callsHtml(game.sim, callMode);
   if (h !== callsCache && (force || !held(el))) { el.innerHTML = h; callsCache = h; el.hidden = !h; }
+  bringCallsIntoView();
   const n = ro ? 0 : game.sim.cards.filter((c) => c.status === 'open').length;
   const pill = $('callPill');
   pill.hidden = !n;
@@ -783,16 +801,21 @@ function renderLanes(force = false): void {
   const planning = planWanted(sim);
   const parts: string[] = [];
   if (sim.manager) return renderManager(el);
-  if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
   if (planning && planUi.groups && planUi.groups.length !== sim.cranes.length) planUi.groups = null;
   // The other berths' lanes shown below yours (read only), and one time line for all of them (owner: "align the timings").
   const others = laneUi.open || planning ? sim.berths.slice(1).filter((b) => sim.calls[b.call]?.status === 'working' && b.cranes.length) : [];
-  let frame: Frame | undefined;
+  // BACKLOG #80 (owner): every strip (the berth schedule, your lanes or planner, the other berths' lanes) on one
+  // time line at one scale, so the window and shift lines slide together.
+  const sched = scheduleWanted(sim);
   const mineCall = sim.calls[sim.activeCall];
-  if (others.length && mineCall && (planning || laneUi.open)) {
-    const own = planning ? planNeeds(sim, planUi) : laneNeeds(sim);
-    if (own) frame = sharedFrame(mineCall, own.T0, Math.max(own.far, ...others.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))?.far ?? -Infinity)));
+  const own = mineCall && (planning || lanesWanted(sim) || others.length) ? (planning ? planNeeds(sim, planUi) : laneNeeds(sim)) : null;
+  let frame: Frame | undefined;
+  if (own || sched) {
+    const T0 = own ? own.T0 : sim.t - 1800;
+    const far = Math.max(own?.far ?? -Infinity, ...others.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))?.far ?? -Infinity), sched ? scheduleNeed(sim) : -Infinity, T0 + 3600);
+    frame = sharedFrame(mineCall ?? sim, T0, far);
   }
+  if (sched) parts.push(`<div class="schbox">${scheduleHtml(sim, frame)}</div>`);
   if (planning) {
     parts.push(planHtml(sim, planUi, frame));
   } else if (lanesWanted(sim)) {
@@ -819,15 +842,17 @@ function renderLanes(force = false): void {
 function renderManager(el: HTMLElement): void {
   const sim = game.sim;
   const parts: string[] = [];
-  if (scheduleWanted(sim)) parts.push(`<div class="schbox">${scheduleHtml(sim)}</div>`);
-  if (mgrUi.sel !== null && !sim.cranes[mgrUi.sel]) mgrUi.sel = null;
-  parts.push(mgrHtml(sim, mgrUi));
   const f = foc();
   const live = sim.berths.filter((b) => b.cranes.length);
   const working = live.filter((b) => sim.calls[b.call]?.status === 'working');
-  let frame: Frame | undefined;
+  // One time line for the schedule and every berth's lanes (BACKLOG #80).
+  const sched = scheduleWanted(sim);
   const needs = working.map((b) => sim.inBerth(b.id, () => laneNeeds(sim))).filter((x): x is NonNullable<typeof x> => !!x);
-  if (needs.length) frame = sharedFrame(sim, Math.min(...needs.map((n) => n.T0)), Math.max(...needs.map((n) => n.far)));
+  const T0 = needs.length ? Math.min(...needs.map((n) => n.T0)) : sim.t - 1800;
+  const frame: Frame = sharedFrame(sim, T0, Math.max(T0 + 3600, ...needs.map((n) => n.far), sched ? scheduleNeed(sim) : -Infinity));
+  if (sched) parts.push(`<div class="schbox">${scheduleHtml(sim, frame)}</div>`);
+  if (mgrUi.sel !== null && !sim.cranes[mgrUi.sel]) mgrUi.sel = null;
+  parts.push(mgrHtml(sim, mgrUi));
   if (laneUi.sel !== null && (f < 0 || !sim.inBerth(f, () => sim.quayCranes.some((c) => sim.cranePositions(c, c.seqIdx).includes(laneUi.sel!))))) { laneUi.sel = null; renderer.hl.ship = undefined; }
   for (const b of live) {
     parts.push(berthHead(sim, b.id));

@@ -514,8 +514,13 @@ body.isPaused #pausePill { display: block; }
 .lsum .lab { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 /* Shift changes on the crane lanes (A-037): a crane working past one needs a gang from the next shift. */
 .laxis span.sh { color: #a9b8ff; }
+.track .vl.arr { border-left: 2px solid #4fd1c5; opacity: .9; }
+.track .vl.arrw { border-left: 2px dashed #4fd1c5; opacity: .75; }
+.laxis span.arr { color: #7fe3d8; font-weight: 600; }
+.laxis span.arr.ar { transform: translateX(3px); } .laxis span.arr.al { transform: translateX(calc(-100% - 3px)); }
 .track .vl.sh { border-left: 2px dotted #8fa1ff; opacity: .9; }
 .lhint i.k.sh { border-top: 2px dotted #8fa1ff; }
+.lhint i.k.arr { border-top: 2px solid #4fd1c5; }
 .lane .fc b.og { font-weight: 600; color: var(--warn); }
 .lane .fc b.og.maybe { color: #a9b8ff; font-weight: 500; }
 .sht.lv-warn { color: var(--warn); } .sht.lv-good { color: #5cc98a; } .sht.lv-info { color: #a9b8ff; }
@@ -525,6 +530,7 @@ body.isPaused #pausePill { display: block; }
 .track .band.nb { background: repeating-linear-gradient(135deg, rgba(240,180,60,.35) 0 4px, rgba(20,24,30,.85) 4px 8px); border: 1px dashed rgba(240,180,60,.8); color: #ffd890; z-index: 3; font-weight: 600; padding: 0 4px; }
 .ltr { color: #ffd890; font-weight: 700; margin-left: 1px; cursor: help; }
 .track .band.lash { background: repeating-linear-gradient(135deg, rgba(240,177,52,.3) 0 4px, rgba(20,24,30,.85) 4px 8px); border: 1px dashed rgba(240,177,52,.85); color: #ffd890; z-index: 3; font-weight: 600; }
+.track .band.dead { background: repeating-linear-gradient(135deg, rgba(120,140,160,.22) 0 5px, rgba(14,18,23,.9) 5px 10px); border: 1px solid rgba(120,140,160,.35); color: #b9c6d2; z-index: 0; }
 .track .band.wt { background: repeating-linear-gradient(135deg, rgba(160,170,185,.28) 0 4px, transparent 4px 8px); border: 1px dashed rgba(160,170,185,.5); color: var(--dim); z-index: 0; }
 /* Watch view (#33): read only. */
 .wtabs { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
@@ -631,14 +637,15 @@ table.trk td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .schbox { margin-bottom: 10px; }
 .sch-h { display: flex; align-items: baseline; gap: 8px; font-size: 13px; margin: 2px 0 4px; }
 .sch-h .grow { flex: 1; } .sch-h .dim { font-weight: 400; font-size: 11px; }
-.sch { position: relative; padding-left: 26px; }
+.sch { position: relative; }
+/* BACKLOG #80: the schedule's tracks line up with the crane lanes' tracks (same left edge, same 3 px left border), so one time sits at one x on every strip. */
 .sch-axis { position: relative; height: 14px; font-size: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .sch-axis span { position: absolute; transform: translateX(-50%); }
 .sch-row { position: relative; display: flex; align-items: center; height: 22px; margin-bottom: 3px; }
-.sch-b { position: absolute; left: -26px; width: 22px; font-size: 11px; color: var(--dim); }
-.sch-track { position: relative; flex: 1; height: 100%; background: #10171c; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.sch-b { position: absolute; left: 4px; z-index: 3; font-size: 10px; line-height: 14px; padding: 0 3px; border-radius: 3px; background: rgba(16,23,28,.85); color: var(--dim); pointer-events: none; }
+.sch-track { position: relative; flex: 1; height: 100%; background: #10171c; border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 3px; overflow: hidden; }
 .sch-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; font-style: normal; font-size: 10.5px; line-height: 14px; overflow: hidden; white-space: nowrap; box-sizing: border-box; }
-.sch-bar span { padding: 0 4px; display: block; overflow: hidden; text-overflow: ellipsis; }
+.sch-bar span { padding: 0 4px 0 var(--padl, 4px); display: block; overflow: hidden; text-overflow: ellipsis; }
 .sch-bar.work { background: #2b6f99; color: #eaf5fc; box-shadow: inset 0 -2px 0 #56b4e9; }
 .sch-bar.work.late { box-shadow: inset 0 -2px 0 #ef5b52; }
 .sch-bar.in { background: #24485f; color: #cfe3ef; }
