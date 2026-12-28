@@ -504,3 +504,6 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - SIMPLIFIED: the sick docker takes a whole gang out for the rest of the shift (unverified: whether a gang can work a member short depends on the local agreement); gangs are interchangeable, so the crane with least work left stops.
 - INVENTED: both Acts' set-ups (ships, sizes, windows, three gangs for four cranes in Act I · 7, four then five for six in Act I · 8, the 01:30 sick gang, STS2's 45 min breakdown); the labour budgets (28 and 78 gang-h, measured from the computer manager's runs over seeds 1–4); the manager's scoring (every ship's minutes late ×1.2, cap 40; a missed tide −20; labour over budget ×2, cap 30; boxes left ×4, cap 20; calls left unanswered ×3, cap 15).
 
+## A-065 Crane waits by cause (#66)
+- REAL: terminals log crane delays in minutes by cause; waits for the terminal's own tractors or boxes count against it.
+- SIMPLIFIED: only two causes (no tractor; box not at the quay yet, per yard rules Q7); real delay-code lists are much longer and ship-side delays are logged apart.
