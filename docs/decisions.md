@@ -1088,3 +1088,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Why:** terminals log crane lost time by cause in minutes (delay codes such as "waiting for discharge" and "waiting for load"; they come off net crane hours). No published standard for counting vehicles at transfer points was found (unverified).
 - **Choice:** the tile shows minutes this stint, split no tractor / no box, from the sim's existing `craneWaitTractor` / `craneWaitYard` (the yard rules Q7 split); the count stays as a line. Without a ship the tile stays a count.
 - **Later:** net vs gross crane rate in the debrief.
+
+## 2026-12-28: plan an incoming crane, call it now or when free (#79, #85, #83; owner "do 79")
+- **Choice:** the plan for a crane of the next berth is sim state (`Crane.planned`, command PLAN_INCOMING), not view state, so it survives redraws, is in the command log and applies itself when the crane joins (only bays still untouched, in your order; your split then stands). "Call when free" is a pending hand-over that goes once the crane has no bays (or lift in hand) left on a ship being worked there; CANCEL_CALL takes it back. The forecast what-if (`plansIncoming`) runs the planner with the crane swapped in as one of this berth's, joining after it is free plus a berth-change allowance.
+- **#85:** a crane whose gang is on its way (joinAt set) may take bays; at join, bays you gave it stand and no re-split is made.
+- **#83:** the call commands carry the target berth (`to`, the berth on screen); in the manager seat they need you stepped in there.
+- **Rejected:** a view-only trial lane (lost on reload, can't apply itself at join); letting the supervisor re-split after a planned join (undoes the player's plan).

@@ -199,7 +199,8 @@ export class ShipPlanSystem {
   }
 
   /** Why bay position `pos` can't go to crane `to` (at `at` in its bays left) now; null: it can. Pure (the lanes use it). */
-  canMovePos(this: Sim, pos: number, to: number, at?: number): string | null {
+  /** `joining`: the player may also give bays to a crane whose gang is on its way (BACKLOG #85); the sim's own rules don't. */
+  canMovePos(this: Sim, pos: number, to: number, at?: number, joining = false): string | null {
     const call = this.calls[this.activeCall];
     const dst = this.cranes[to];
     if (!call || call.status !== 'working') return 'no ship being worked';
@@ -207,7 +208,8 @@ export class ShipPlanSystem {
     const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos));
     if (!src) return `bay position ${pos} is not in any crane's queue`;
     if (src === dst && at === undefined) return `${posLabel(call, pos)} is already ${dst.name}'s`;
-    if (!dst.active) return `${dst.name} is not working this ship`;
+    // BACKLOG #85: a crane whose gang is on its way (joining later) can be given bays: it starts them when it joins.
+    if (!dst.active && !(joining && dst.joinAt >= 0)) return `${dst.name} is not working this ship`;
     if (dst !== src && dst.handTo !== undefined && dst.handTo >= 0) return `${dst.name} is going to ${this.berths[dst.handTo].name.toLowerCase()} after its bay in hand`;
     if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
     // RR5a (REAL): the cranes beyond it must still fit on the rail between it and the rail end.
@@ -223,7 +225,7 @@ export class ShipPlanSystem {
   }
 
   movePosition(this: Sim, pos: number, to: number, player = false, at?: number): string | null {
-    const err = this.canMovePos(pos, to, at);
+    const err = this.canMovePos(pos, to, at, player);
     if (err) return err;
     const call = this.calls[this.activeCall];
     const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos))!, dst = this.cranes[to];
@@ -236,7 +238,7 @@ export class ShipPlanSystem {
   /** What a move would do to each crane's bays left (instruction ids, in order), for the forecast's preview. Pure. */
   previewMove(this: Sim, pos: number, to: number, at?: number): number[][] | null {
     const src = this.quayCranes.find((c) => this.cranePositions(c, c.seqIdx).includes(pos)), dst = this.cranes[to];
-    if (!src || !dst || this.canMovePos(pos, to, at)) return null;
+    if (!src || !dst || this.canMovePos(pos, to, at, true)) return null;
     const m = this.planMove(src, dst, pos, at);
     return this.cranes.map((cr) => (cr === dst ? m.d : cr === src ? m.s : cr.seq).slice(cr.seqIdx).filter((id) => this.wis[id].status !== 'DONE'));
   }
@@ -323,6 +325,27 @@ export class ShipPlanSystem {
   joinCrane(this: Sim, j: Crane): void {
     const call = this.callOf(j)!, mates = this.berths[j.berth].cranes;
     j.active = true; j.joinAt = -1;
+    // BACKLOG #79: bays the controller planned for it before it came over, those still untouched, in that order.
+    if (j.planned && j.planTo === j.berth) {
+      const want = j.planned, got: number[] = [];
+      j.planned = undefined; j.planTo = undefined;
+      for (const pos of want) {
+        const src = this.quayCranes.find((c) => c !== j && this.cranePositions(c, c.seqIdx).includes(pos));
+        if (!src || !this.movable(src, pos) || this.canMovePos(pos, j.id, got.length) !== null) continue;
+        this.shiftPosition(src, j, pos, got.length); got.push(pos);
+      }
+      if (got.length) {
+        this.splitOverride = true;
+        const miss = want.filter((p) => !got.includes(p));
+        this.log('ops', `${j.name} joins ${call.name}: takes your planned bays ${got.map((p) => posLabel(call, p)).join(' ')}${miss.length ? ` (${miss.map((p) => posLabel(call, p)).join(' ')} already started or done)` : ''}`);
+        return;
+      }
+    }
+    // BACKLOG #85: bays you gave it while its gang was on the way: your split stands, nothing re-split.
+    if (this.splitOverride && this.cranePositions(j, j.seqIdx).length) {
+      this.log('ops', `${j.name} joins ${call.name}: works the bays you gave it, ${this.cranePositions(j, j.seqIdx).map((p) => posLabel(call, p)).join(' ')}`);
+      return;
+    }
     if (this.supervisor) { this.splitDue.push({ why: 'join', crane: j.id }); return; }
     for (let guard = 0; guard < 40; guard++) {
       // Step A's rule (supervisor off): take end positions from the busier neighbour until about even by moves.

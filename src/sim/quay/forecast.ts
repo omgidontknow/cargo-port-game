@@ -164,6 +164,55 @@ export function cranePlansHanded(sim: Sim, cr: Crane): CranePlan[] | null {
   return lists ? simulate(sim, lists.map((l, k) => (sim.cranes[k].berth === sim.cur ? l : []))) : null;
 }
 
+/** BACKLOG #79: allowance for a crane changing berth: boom up, then down and its gang aboard at the new ship (INVENTED). */
+export const BERTH_CHANGE_SECS = 5 * 60;
+
+/**
+ * BACKLOG #79: when crane `cr` of the next berth would leave it for this one (sim.cur): at once if it has no bays
+ * there, after the bay in hand if called now, after all its bays there if called when free.
+ */
+export function incomingFree(sim: Sim, cr: Crane, now: boolean): number {
+  if (cr.berth === sim.cur) return sim.t;
+  const theirs = sim.inBerth(cr.berth, () => {
+    const c = sim.calls[sim.activeCall];
+    if (!c || c.status !== 'working' || !cr.active) return null;
+    const p = sim.forecastNow()[cr.id];
+    if (!p || !p.chips.length) return null;
+    const first = p.chips[0];
+    return now ? (sim.movable(cr, first.pos) ? sim.t : first.end) : p.end;
+  });
+  return Math.max(sim.t, theirs ?? sim.t);
+}
+
+/** BACKLOG #79: when it could start here (free there, the berth change, then the gantry to `pos` or this ship's near end). */
+export function incomingAt(sim: Sim, cr: Crane, now: boolean, pos?: number): number {
+  const call = sim.calls[sim.activeCall];
+  if (!call) return Infinity;
+  const xs = pos !== undefined ? [posRange(call, pos).lo, posRange(call, pos).hi] : call.bays.map((b) => call.berthX + b.dx);
+  const d = Math.min(...xs.map((x) => Math.abs(x - cr.x)));
+  return incomingFree(sim, cr, now) + BERTH_CHANGE_SECS + gantrySeconds(d);
+}
+
+/**
+ * BACKLOG #79: each crane's plan here if crane `cr` came over (free at `free`, then the berth change) and took
+ * `planned` (positions, in order) from the cranes that hold them now. Pure: `cr`'s state is swapped in and put back.
+ */
+export function plansIncoming(sim: Sim, cr: Crane, planned: number[], free: number, preview?: { pos: number; to: number; at?: number } | null): CranePlan[] {
+  const call = sim.calls[sim.activeCall];
+  if (!call || call.status !== 'working') return cranePlans(sim);
+  const byPos = sim.workByPos();
+  // A bay being dragged to one of this berth's cranes: moved there first (as the sim would), and out of the plan.
+  if (preview && preview.to !== cr.id) planned = planned.filter((p) => p !== preview.pos);
+  const want = new Set(planned);
+  const base = sim.cranes.map((k) => (k === cr ? [] : remaining(sim, k)));
+  if (preview && preview.to !== cr.id) movePreview(sim, base, preview.pos, preview.to, preview.at);
+  const lists = base.map((l) => l.filter((id) => sim.wis[id].call !== call.id || !want.has(call.bays[sim.wis[id].bay].pos)));
+  lists[cr.id] = planned.flatMap((p) => (byPos.get(p) ?? []).filter((id) => sim.wis[id].status !== 'DONE'));
+  // As one of this berth's cranes, joining then (simulate takes another berth's crane for a fixed obstacle).
+  const active = cr.active, joinAt = cr.joinAt, berth = cr.berth;
+  try { cr.active = false; cr.joinAt = free + BERTH_CHANGE_SECS; cr.berth = sim.cur; return simulate(sim, lists); } finally { cr.active = active; cr.joinAt = joinAt; cr.berth = berth; }
+}
+
 export function cranePlansWithout(sim: Sim, wi: number): CranePlan[] {
   const call = sim.calls[sim.activeCall];
   if (!call || call.status !== 'working') return cranePlans(sim);

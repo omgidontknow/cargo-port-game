@@ -18,7 +18,7 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, stripFrame } from './lanes';
+import { canPlanFor, dropAt, Frame, incoming, laneNeeds, lanesHtml, lanesWanted, LaneUi, planWith, stripFrame } from './lanes';
 import { berthHead, mgrHtml, type MgrUi } from './gangs';
 import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
@@ -144,7 +144,18 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
   if (pos === null || crane === undefined) return;
   laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined;
   const before = game.sim.lastReject;
-  send(at === undefined ? { type: 'MOVE_POS', pos, crane } : { type: 'MOVE_POS', pos, crane, at });
+  const sim = game.sim;
+  // BACKLOG #79: to a crane of the next berth: into the bays planned for it. Out of such a plan to a crane here: off
+  // the plan, then (if it changes anything) moved as usual.
+  const inc = atFoc(() => incoming(sim));
+  const tgt = inc.find((i) => i.cr.id === crane);
+  if (tgt) send({ type: 'PLAN_INCOMING', crane, pos: atFoc(() => planWith(sim, crane, pos, at)), to: callTo(crane) });
+  else {
+    const from = inc.find((i) => i.planned.includes(pos));
+    if (from) send({ type: 'PLAN_INCOMING', crane: from.cr.id, pos: from.planned.filter((p) => p !== pos), to: callTo(from.cr.id) });
+    const own = atFoc(() => sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos)));
+    if (!from || own?.id !== crane || at !== undefined) send(at === undefined ? { type: 'MOVE_POS', pos, crane } : { type: 'MOVE_POS', pos, crane, at });
+  }
   const r = game.sim.lastReject;
   if (r && r !== before) toast(`Not possible: ${r.msg}`);
   renderLanes(true);
@@ -238,7 +249,13 @@ function bringCallsIntoView(): void {
   else if (r.top > p.bottom - 60) panel.scrollBy({ top: r.top - p.top - 8, behavior: 'smooth' });
 }
 actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1, berth: foc() }));
-actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
+// The berth on screen (#83: a crane of the next berth is called to the berth you're looking at, not always berth 1).
+const callTo = (crane: number): number | undefined => { const f = Math.max(0, foc()); return game.sim.cranes[crane]?.berth !== f ? f : undefined; };
+actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n, to: callTo(a.n) }); });
+// BACKLOG #79: a crane of the next berth, once it has no bays left there; or take that call back.
+actions.on('quay.callFree', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n, when: 'free', to: callTo(a.n) }); });
+actions.on('quay.clearPlan', (a) => { if (a.n !== undefined) sendChecked({ type: 'PLAN_INCOMING', crane: a.n, pos: [], to: callTo(a.n) }); });
+actions.on('quay.cancelCall', (a) => { if (a.n !== undefined) sendChecked({ type: 'CANCEL_CALL', crane: a.n, to: callTo(a.n) }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
 actions.on('quay.sendCrane', (a) => { const [k, b] = (a.s ?? '').split('>').map(Number); if (Number.isInteger(k) && Number.isInteger(b)) sendChecked({ type: 'RELEASE_CRANE', crane: k, to: b }); });
 actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled', berth: foc() }));
@@ -923,7 +940,7 @@ function wireLaneDrag(): void {
     if (k >= 0) {
       const rc = tr!.getBoundingClientRect();
       const at = atFoc(() => dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))));
-      if (atFoc(() => game.sim.canMovePos(d.pos, k, at)) === null) next = { pos: d.pos, to: k, at };
+      if (atFoc(() => game.sim.canMovePos(d.pos, k, at, true)) === null || atFoc(() => canPlanFor(game.sim, k, d.pos))) next = { pos: d.pos, to: k, at };
     }
     if (next?.to !== laneUi.drag?.to || next?.at !== laneUi.drag?.at) { laneUi.drag = next; renderLanes(true); }
   }, { passive: false });

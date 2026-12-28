@@ -507,3 +507,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 ## A-065 Crane waits by cause (#66)
 - REAL: terminals log crane delays in minutes by cause; waits for the terminal's own tractors or boxes count against it.
 - SIMPLIFIED: only two causes (no tractor; box not at the quay yet, per yard rules Q7); real delay-code lists are much longer and ship-side delays are logged apart.
+
+## A-066 Calling a crane over: now or when free (#79)
+- REAL: cranes on one rail are moved between neighbouring berths, usually when they finish a ship or as planned by the shift (02_DOMAIN_REFERENCE §2); planners plan a crane's bays before it arrives (unverified: no source cited for the planning practice).
+- SIMPLIFIED: "when free" means the crane has no bays left on its ship there; the planned bays it can't take at join (started or done) are dropped, not re-planned.
+- INVENTED: 5 min for the berth change (boom up, gang aboard at the new ship), on top of the gantry time.

@@ -68,8 +68,15 @@ export type Command =
   | { type: 'TRACTOR_MODE'; mode: 'pooled' | 'fixed'; favour?: number; sizes?: number[]; berth?: number }
   /** Player (step C, C1): feed this crane first (pooled tractors: TR3 (b)'s favoured crane); -1: the long crane, as by default. */
   | { type: 'FEED_FIRST'; crane: number; berth?: number }
-  /** Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. */
-  | { type: 'CALL_CRANE'; crane: number }
+  /**
+   * Player (step C, C1): call a parked crane (its gang) to the ship now; it takes bays from its neighbours. A crane of
+   * the next berth (D3): handed over now, or with `when: 'free'` once it has no bays left there (BACKLOG #79).
+   */
+  | { type: 'CALL_CRANE'; crane: number; when?: 'free'; to?: number }
+  /** Player (BACKLOG #79): the bays, in work order, for a crane of the next berth once it comes over ([]: none). */
+  | { type: 'PLAN_INCOMING'; crane: number; pos: number[]; to?: number }
+  /** Player (BACKLOG #79): take back a "when free" call that hasn't gone yet. */
+  | { type: 'CANCEL_CALL'; crane: number; to?: number }
   /** Player (step C, C1): stand a crane's gang down. Only once the crane has no bays left; it parks. */
   | { type: 'RELEASE_CRANE'; crane: number; to?: number }
   /** Dev/testing (D3): hand a crane over to another berth (the scenarios' hand-overs use the same rule). */
@@ -101,6 +108,12 @@ export interface Crane {
   handTo?: number;
   /** D3: on its way from another berth, boom up, till it starts its first job here. */
   transit?: boolean;
+  /**
+   * BACKLOG #79: bays (positions, in work order) the controller of berth `planTo` has planned for this crane before it
+   * comes over; they become its plan when it joins that berth's ship (those still untouched).
+   */
+  planned?: number[];
+  planTo?: number;
   /** D5: handed over with no bays yet: where it gantries to, out of the old berth's way (its side of the line between berths). */
   parkTo?: number;
   /** E0: its gang leaves once its bay in hand is done: for this crane (-2: stood down; -1 or unset: staying). */
@@ -415,7 +428,7 @@ export class Sim {
   /** Scenario breakdowns still to come (sim time). */
   pendingBreaks: { crane: number; at: number; minutes: number }[] = [];
   /** D3: the scenario's hand-overs still to do (tried each minute from their time till they can happen). */
-  pendingHands: { crane: number; to: number; at: number }[] = [];
+  pendingHands: { crane: number; to: number; at: number; free?: boolean }[] = [];
   leaving: { stand: number; veh: number }[] = [];
   /** Yard queue (A-033): laden tractors that left the crane before a transfer point was free, in order. */
   yardQueue: number[] = [];
@@ -582,7 +595,7 @@ export class Sim {
     if (this.manager) return this.applyManager(c, ck);
     if (ck && ck.berth !== 0) {
       // Calling the next berth's end crane over (D3): a hand-over to your berth, decided there.
-      if (c.type === 'CALL_CRANE') { this.commandLog.push({ t: this.t, cmd: c }); const err = this.inBerth(ck.berth, () => this.handCrane(ck.id, 0, 'Controller')); return err ? this.reject(err) : undefined; }
+      if (c.type === 'CALL_CRANE' || c.type === 'PLAN_INCOMING' || c.type === 'CANCEL_CALL') { this.commandLog.push({ t: this.t, cmd: c }); const err = this.incomingCommand(c, ck, c.to ?? 0); return err ? this.reject(err) : undefined; }
       if (!c.type.startsWith('DEV_')) { this.commandLog.push({ t: this.t, cmd: c }); return this.reject(`${ck.name} works ${this.berths[ck.berth].name.toLowerCase()}: not yours`); }
       return this.inBerth(ck.berth, () => this.applyCommandHere(c));
     }
@@ -597,6 +610,15 @@ export class Sim {
     const log = () => this.commandLog.push({ t: this.t, cmd: c });
     if (c.type === 'STEP_IN' || c.type === 'HAND_BACK') { log(); const err = c.type === 'STEP_IN' ? this.stepIn(c.berth) : this.handBerthBack(c.berth); return err ? this.reject(err) : undefined; }
     if (c.type === 'HAND_CRANE') { log(); const err = ck ? this.inBerth(ck.berth, () => this.handCrane(ck.id, c.to, 'Shift manager')) : 'no such crane'; return err ? this.reject(err) : undefined; }
+    // BACKLOG #79 / #83: a neighbouring berth's end crane, for the berth you've stepped into (`to`, the one on screen).
+    if ((c.type === 'PLAN_INCOMING' || c.type === 'CANCEL_CALL' || (c.type === 'CALL_CRANE' && c.to !== undefined && ck && ck.berth !== c.to)) && ck) {
+      log();
+      const to = c.to ?? -1;
+      if (!this.berths[to]) return this.reject('which berth? step in at one first');
+      if (!this.steppedIn.has(to)) return this.reject(`step in at ${this.berths[to].name.toLowerCase()} first: its supervisor has it`);
+      const err = this.incomingCommand(c, ck, to);
+      return err ? this.reject(err) : undefined;
+    }
     if (c.type === 'LEND_TRACTORS') { log(); const err = this.lendTractors(c.from, c.to, c.n, 'Shift manager'); return err ? this.reject(err) : undefined; }
     if (c.type === 'GANG_MOVE' || c.type === 'GANG_CALLOUT' || c.type.startsWith('DEV_') && !ck) return this.applyCommandHere(c);
     // A gang to a parked crane: the manager's, at any berth.
@@ -1068,13 +1090,62 @@ export class Sim {
     return groups;
   }
 
+  /**
+   * BACKLOG #79: the controller of berth `to` and the next berth's end crane: call it over now (D3's hand-over), once
+   * it has no bays left there ("when free"), take a "when free" call back, or plan its bays here before it comes.
+   */
+  private incomingCommand(c: Command, cr: Crane, to: number): string | null {
+    const from = this.berths[cr.berth], dst = this.berths[to];
+    if (!from || !dst || Math.abs(cr.berth - to) !== 1) return `${cr.name} can't come to ${dst ? dst.name.toLowerCase() : 'that berth'}`;
+    const pend = this.pendingHands.find((h) => h.crane === cr.id && h.to === to && h.free);
+    const coming = !!pend || cr.handTo === to;
+    if (c.type === 'CANCEL_CALL') {
+      if (!pend) return cr.handTo === to ? `${cr.name} is already on its way` : `${cr.name} wasn't called`;
+      this.pendingHands = this.pendingHands.filter((h) => h !== pend);
+      this.log('ops', `Controller: call for ${cr.name} taken back`);
+      return null;
+    }
+    if (c.type === 'PLAN_INCOMING') {
+      const end = to > cr.berth ? from.cranes[from.cranes.length - 1] : from.cranes[0];
+      if (!coming && (end !== cr || from.cranes.length < 2)) return `${cr.name} can't come to ${dst.name.toLowerCase()}`;
+      const err = this.inBerth(to, () => {
+        const call = this.calls[this.activeCall];
+        if (!call || call.status !== 'working') return 'no ship being worked';
+        for (const pos of c.pos) {
+          const src = this.quayCranes.find((k) => this.cranePositions(k, k.seqIdx).includes(pos));
+          if (!src) return `bay position ${pos} is not in any crane's queue`;
+          if (!this.movable(src, pos)) return `${posLabel(call, pos)} is already started (tractors are on their way for its boxes)`;
+        }
+        return null;
+      });
+      if (err) return err;
+      cr.planned = [...new Set(c.pos)]; cr.planTo = to;
+      this.inBerth(to, () => { const call = this.calls[this.activeCall]; this.log('ops', `Controller: planned for ${cr.name} once it comes: ${cr.planned!.length ? cr.planned!.map((p) => posLabel(call, p)).join(' ') : 'no bays'}`); });
+      return null;
+    }
+    if (c.type !== 'CALL_CRANE') return 'not a call';
+    if (coming) return `${cr.name} is already called`;
+    if (c.when !== 'free') { const err = this.inBerth(cr.berth, () => this.handCrane(cr.id, to, 'Controller')); if (!err && pend) this.pendingHands = this.pendingHands.filter((h) => h !== pend); return err; }
+    // When free: the same rules as a hand-over, checked now (end crane, not its berth's last), then it waits for its bays.
+    const end = to > cr.berth ? from.cranes[from.cranes.length - 1] : from.cranes[0];
+    if (end !== cr) return `only ${end.name} can come: the cranes can't pass each other`;
+    if (from.cranes.length < 2) return `${cr.name} is ${from.name.toLowerCase()}'s last crane`;
+    if (cr.downUntil >= 0 || cr.breakPending > 0) return `${cr.name} is broken down`;
+    this.pendingHands.push({ crane: cr.id, to, at: this.t, free: true });
+    this.log('ops', `Controller: ${cr.name} to come to ${dst.name.toLowerCase()} once its bays at ${from.name.toLowerCase()} are done`);
+    this.radio.announce(`${from.name} supervisor`, `${cr.name} comes to you when it's done here.`, 'info', cr);
+    return null;
+  }
+
   /** D3: the scenario's hand-overs, each tried once a minute from its time until the rule lets it go. */
   handTick(): void {
     for (const h of this.pendingHands) {
       if (this.t < h.at - 1e-9 || this.tick % Math.round(60 / DT) !== 0) continue;
       const cr = this.cranes[h.crane];
       if (!cr || cr.berth === h.to) { h.at = Infinity; continue; }
-      if (this.inBerth(cr.berth, () => this.handCrane(h.crane, h.to, 'Shift manager')) === null) h.at = Infinity;
+      // BACKLOG #79, "when free": not while it still has bays (or a lift in hand) on a ship being worked there.
+      if (h.free) { const call = this.calls[this.berths[cr.berth].call]; if (call && call.status === 'working' && cr.active && (cr.seqIdx < cr.seq.length || (cr.program && !cr.yielding))) continue; }
+      if (this.inBerth(cr.berth, () => this.handCrane(h.crane, h.to, h.free ? 'Controller' : 'Shift manager')) === null) h.at = Infinity;
     }
     this.pendingHands = this.pendingHands.filter((h) => h.at < Infinity);
   }

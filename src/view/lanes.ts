@@ -4,7 +4,7 @@
  * `quay.handBack`, `quay.lanes`); the drag itself is wired in main.ts and ends in the same `quay.moveBay` action.
  */
 import { CRANE_GAP, MAINT_FAIL_ODDS, type Crane, type Sim } from '../sim/sim';
-import { cranePlans, forecastPlans, lastBox, spreadNow, type CranePlan } from '../sim/quay/forecast';
+import { cranePlans, cranePlansHanded, forecastPlans, incomingAt, incomingFree, lastBox, plansIncoming, spreadNow, type CranePlan } from '../sim/quay/forecast';
 import { hhmm } from '../sim/quay/supervisor';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT, craneStatus } from './cranes';
@@ -69,7 +69,7 @@ export function lanesWanted(sim: Sim): boolean {
 
 /** Other cranes a bay position may go to now (in place, west to east). */
 export function targets(sim: Sim, pos: number): number[] {
-  return sim.quayCranes.filter((c) => sim.canMovePos(pos, c.id) === null).map((c) => c.id);
+  return sim.quayCranes.filter((c) => sim.canMovePos(pos, c.id, undefined, true) === null).map((c) => c.id);
 }
 
 /** Can this bay be dragged at all: to another crane, or along its own crane's lane (reorder)? */
@@ -86,7 +86,10 @@ export function dropAt(sim: Sim, crane: number, pos: number, frac: number): numb
   const f = drawn.get(sim.cur);
   if (!f) return Number.MAX_SAFE_INTEGER;
   const t = f.T0 + frac * (f.T1 - f.T0);
-  return plansNow(sim)[crane].chips.filter((c) => c.pos !== pos && (c.start + c.end) / 2 < t).length;
+  // BACKLOG #79: a crane of the next berth: its place among the bays planned for it (on their what-if times).
+  const inc = sim.cranes[crane]?.berth !== sim.cur ? incoming(sim).find((i) => i.cr.id === crane) : undefined;
+  const chips = inc ? (inc.planned.length ? plansIncoming(sim, inc.cr, inc.planned, inc.free)[crane].chips : []) : plansNow(sim)[crane].chips;
+  return chips.filter((c) => c.pos !== pos && (c.start + c.end) / 2 < t).length;
 }
 
 const mins = (s: number) => Math.round(s / 60);
@@ -220,6 +223,35 @@ function callable(sim: Sim): Crane[] {
   return out.filter((c) => !(c.handTo !== undefined && c.handTo >= 0));
 }
 
+/** BACKLOG #79: a neighbouring berth's end crane, as it stands with this berth. */
+export interface Incoming { cr: Crane; state: 'idle' | 'free' | 'coming'; planned: number[]; free: number }
+export function incoming(sim: Sim): Incoming[] {
+  const b = sim.cur, out: Incoming[] = [];
+  for (const n of [sim.berths[b - 1], sim.berths[b + 1]]) {
+    if (!n) continue;
+    const cr = n.id < b ? n.cranes[n.cranes.length - 1] : n.cranes[0];
+    if (!cr) continue;
+    const coming = cr.handTo === b, pend = sim.pendingHands.some((h) => h.crane === cr.id && h.to === b && h.free);
+    if (!coming && !pend && (n.cranes.length < 2 || (cr.handTo !== undefined && cr.handTo >= 0))) continue;
+    const state = coming ? 'coming' : pend ? 'free' : 'idle';
+    out.push({ cr, state, planned: cr.planTo === b ? cr.planned ?? [] : [], free: incomingFree(sim, cr, state === 'coming') });
+  }
+  return out;
+}
+/** BACKLOG #79: can bay `pos` be planned for incoming crane `crane` (it's still untouched here)? */
+export function canPlanFor(sim: Sim, crane: number, pos: number): boolean {
+  if (!incoming(sim).some((i) => i.cr.id === crane)) return false;
+  const own = sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos));
+  return !!own && sim.movable(own, pos);
+}
+/** BACKLOG #79: the plan for incoming crane `crane` with `pos` put at `at` (moved there if already in it). */
+export function planWith(sim: Sim, crane: number, pos: number, at?: number): number[] {
+  const i = incoming(sim).find((x) => x.cr.id === crane);
+  const pl = (i?.planned ?? []).filter((p) => p !== pos);
+  pl.splice(Math.max(0, Math.min(at ?? pl.length, pl.length)), 0, pos);
+  return pl;
+}
+
 /**
  * BACKLOG #73 (owner): the next ship due at this berth (sim.cur), for the lanes of a berth the computer runs: her
  * arrival as announced (ETA; never the true time, which the player can't know), or, at anchor, "after the last box";
@@ -262,7 +294,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   }
 
   // What-if (dragging over a lane that takes the bay, or a bay selected with one place to go).
-  const pv = ui.drag ? cranePlans(sim, ui.drag) : null;
+  // BACKLOG #79: with bays planned for a crane of the next berth (or one being dragged to it), the lanes show the
+  // what-if of it coming over and taking them.
+  const incs = ro || call.status !== 'working' ? [] : incoming(sim);
+  const inc = incs.find((i) => ui.drag?.to === i.cr.id) ?? incs.find((i) => i.planned.length);
+  const incPlan = inc ? (ui.drag?.to === inc.cr.id ? planWith(sim, inc.cr.id, ui.drag.pos, ui.drag.at) : inc.planned) : [];
+  const pv = inc && (incPlan.length || ui.drag) ? plansIncoming(sim, inc.cr, incPlan, inc.free, ui.drag && ui.drag.to !== inc.cr.id ? ui.drag : null) : ui.drag ? cranePlans(sim, ui.drag) : null;
   const shown = pv ?? plans;
   const pvLast = pv ? lastBox(pv) : last;
   const sv = pv ? shiftView(sim, pv) : sv0;
@@ -366,7 +403,8 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       right = r;
       const tiny = r - l < 7 ? ' tiny' : '';
       // A crane not here yet: the bays the supervisor will give it when it joins (still its neighbours' until then).
-      const planned = !cr.active;
+      // (BACKLOG #85: bays you gave it while its gang is on the way are its own, and can be dragged.)
+      const planned = !cr.active && !sim.cranePositions(cr, cr.seqIdx).includes(c.pos);
       const tg = planned || ro ? [] : targets(sim, c.pos);
       const dr = !planned && !ro && (tg.length > 0 || draggable(sim, c.pos));
       const moved = ui.drag?.pos === c.pos;
@@ -388,12 +426,44 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     if (Number.isFinite(p.end) && p.end > T1 && p.chips.length) h += `<span class="ovf" title="${cr.name}'s bays run past this strip: done ~${hhmm(p.end)}">→ ${hhmm(p.end)}</span>`;
     h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
   }
-  // A neighbouring berth's end crane, to call over (D3 hand-over): it finishes its bay there first.
-  if (!ro && call.status === 'working') for (const cr of callable(sim)) {
-    const theirs = sim.calls[sim.berths[cr.berth].call];
-    const nb = sim.inBerth(cr.berth, () => nextShip(sim));
-    const nbTxt = nb ? ` · next: ${shipNm(nb.name)} ${nb.anchored ? 'at anchor' : `due ${hhmm(nb.at)}`}, window ${hhmm(nb.sail)}` : '';
-    h += `<div class="lane parked other" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">at ${sim.berths[cr.berth].name.toLowerCase()}${theirs && theirs.status === 'working' ? `, on the ${theirs.name}` : ''}${nbTxt}</span><span class="lct"><button class="small" data-action="quay.callCrane:${cr.id}" title="Ask for ${cr.name} from ${sim.berths[cr.berth].name.toLowerCase()}: it finishes the bay in hand there, its other bays go to its mates (that ship slows down), then it booms up and comes to you with its gang.">Call ${cr.name} over</button></span></div></div>`;
+  // A neighbouring berth's end crane, to call over (D3 hand-over; BACKLOG #79: plan its bays first, call it now or
+  // when it's free there). Its lane: hatched till it could be here, then the bays planned for it.
+  for (const i of incs) {
+    const cr = i.cr, nb = sim.berths[cr.berth], nbn = nb.name.toLowerCase();
+    const theirs = sim.calls[nb.call];
+    const nx2 = sim.inBerth(cr.berth, () => nextShip(sim));
+    const nbTxt = nx2 ? ` · next: ${shipNm(nx2.name)} ${nx2.anchored ? 'at anchor' : `due ${hhmm(nx2.at)}`}, window ${hhmm(nx2.sail)}` : '';
+    const planNow = inc === i ? incPlan : i.planned;
+    const here = incomingAt(sim, cr, i.state === 'coming', planNow[0]);
+    // What calling it now costs its berth, and what it gains you (with your plan, or the bays as they stand).
+    const theirCost = i.state === 'coming' || !theirs || theirs.status !== 'working' ? 0 : sim.inBerth(cr.berth, () => {
+      const a = lastBox(sim.forecastNow()), b = cranePlansHanded(sim, cr);
+      return b && Number.isFinite(a) && Number.isFinite(lastBox(b)) ? Math.max(0, lastBox(b) - a) : 0;
+    });
+    const gain = (now: boolean) => (planNow.length ? last - lastBox(plansIncoming(sim, cr, planNow, incomingFree(sim, cr, now))) : 0);
+    const gTxt = (g: number) => (planNow.length ? (g >= 60 ? `your last box ${mins(g)} min sooner` : g <= -60 ? `your last box ${mins(-g)} min later` : 'your last box about the same') : 'plan its bays first to see what it gains you');
+    const st = i.state === 'coming' ? `on its way: finishing its bay in hand at ${nbn}, with you ~${hhmm(here)}`
+      : i.state === 'free' ? `comes when free at ${nbn} (~${hhmm(i.free)}), with you ~${hhmm(here)}`
+      : `at ${nbn}${theirs && theirs.status === 'working' ? `, on the ${theirs.name}` : ''} · free ~${hhmm(i.free)}, with you ~${hhmm(here)}${nbTxt}`;
+    const bNow = `<button class="small" data-action="quay.callCrane:${cr.id}" title="${cr.name} finishes the bay in hand at ${nbn}, its other bays there go to its mates, then it comes over (~${hhmm(incomingAt(sim, cr, true, planNow[0]))}). ${nb.name}: ${theirCost >= 60 ? `last box ~${mins(theirCost)} min later` : 'no later'}. You: ${gTxt(gain(true))}.">Call now${theirCost >= 60 ? ` <small>${nb.name.replace('Berth ', 'B')} +${mins(theirCost)}m</small>` : ''}</button>`;
+    const bFree = `<button class="small" data-action="quay.callFree:${cr.id}" title="${cr.name} finishes all its bays at ${nbn} first (~${hhmm(i.free)}), so that ship loses nothing, then comes over (~${hhmm(incomingAt(sim, cr, false, planNow[0]))}). You: ${gTxt(gain(false))}.">Call when free</button>`;
+    const bCancel = `<button class="small" data-action="quay.cancelCall:${cr.id}" title="Take the call back: ${cr.name} stays at ${nbn}">Cancel</button>`;
+    const btns = i.state === 'idle' ? bFree + bNow : i.state === 'free' ? bNow + bCancel : '';
+    h += `<div class="lane other inc${i.state === 'idle' ? '' : ' called'}" style="--c:${CRANE_TINT[cr.id % CRANE_TINT.length]}"><div class="lhd"><b class="nm">${cr.name}</b><span class="st">${st}</span><span class="lct">${btns}</span></div>`;
+    h += `<div class="track" data-crane="${cr.id}">`;
+    const p = (pv ?? plans)[cr.id];
+    const startAt = pv && planNow.length ? p.avail : i.free + 5 * 60;
+    const bl = pct(sim.t), br = Math.max(bl + 4, pct(startAt));
+    h += `<div class="band away" style="left:${bl}%;width:${br - bl}%" title="${cr.name} is at ${nbn} until ~${hhmm(i.free)}${i.state === 'idle' ? ' (if called when free)' : ''}, then booms up and comes over"><span>${br - bl >= 16 ? `at ${nbn}` : br - bl >= 8 ? nb.name.replace('Berth ', 'B') : ''}</span></div>`;
+    if (pv && planNow.length) for (const c of p.chips) {
+      const l = Math.max(pct(c.start), br), r = Math.max(pct(c.end), l + 0.8);
+      const tiny = r - l < 7 ? ' tiny' : '';
+      h += `<div class="chip inc mv${tiny}${ui.drag?.pos === c.pos ? ' pv' : ''}" data-pos="${c.pos}" style="left:${l}%;width:${r - l}%" title="Bay ${c.label} · ${c.moves} moves · planned for ${cr.name} once it comes (~${hhmm(c.start)}–${hhmm(c.end)}) · drag along to reorder, or back to a crane here"><i class="grip" aria-hidden="true"></i><b>${c.label}</b><small>${c.moves}</small></div>`;
+    }
+    else h += `<span class="inchint" style="left:${Math.min(br + 1, 60)}%">drag bays here to plan ${cr.name}'s work</span>`;
+    for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
+    if (dlIn) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
+    h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
   }
 
   // Selected bay: where it can go, with the what-if for each (tap-then-tap; also works with a keyboard).
@@ -401,7 +471,7 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
     const owner = sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(ui.sel!));
     const lab = posLabel(call, ui.sel);
     if (!owner) h += `<div class="lsel">Bay ${lab} is done.</div>`;
-    else if (!selT.length && sim.canMovePos(ui.sel, owner.id, 0) !== null) {
+    else if (!selT.length && sim.canMovePos(ui.sel, owner.id, 0) !== null && !(incs.length && sim.movable(owner, ui.sel))) {
       const why = sim.quayCranes.filter((k) => k !== owner).map((k) => sim.canMovePos(ui.sel!, k.id)).filter(Boolean)[0] ?? sim.canMovePos(ui.sel, owner.id, 0) ?? 'no other crane';
       h += `<div class="lsel">Bay ${lab} (${owner.name}) stays: ${why}.</div>`;
     } else {
@@ -415,12 +485,21 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
         const f = lastBox(cranePlans(sim, { pos: ui.sel!, to: k }));
         const d = Number.isFinite(f) && Number.isFinite(last) ? mins(f - last) : 0;
         return `<button data-action="quay.moveBay:${k}" class="${d < 0 ? 'gain' : d > 0 ? 'loss' : ''}">To ${sim.cranes[k].name}: last box ~${Number.isFinite(f) ? hhmm(f) : '–'} (${signed(d)} min)</button>`;
+      }).join('') + incs.filter((i) => !i.planned.includes(ui.sel!) && sim.movable(owner, ui.sel!)).map((i) => {
+        // BACKLOG #79 (tap-then-tap): plan it for a crane of the next berth.
+        const f = lastBox(plansIncoming(sim, i.cr, [...i.planned, ui.sel!], i.free));
+        const d = Number.isFinite(f) && Number.isFinite(last) ? mins(f - last) : 0;
+        return `<button data-action="quay.moveBay:${i.cr.id}" class="${d < 0 ? 'gain' : d > 0 ? 'loss' : ''}">Plan for ${i.cr.name} (comes ~${hhmm(incomingAt(sim, i.cr, i.state === 'coming', ui.sel!))}): last box ~${Number.isFinite(f) ? hhmm(f) : '–'} (${signed(d)} min)</button>`;
       }).join('');
       h += `<div class="lsel">Bay ${lab} (${owner.name}) ${btns}<button data-action="quay.selectBay:${ui.sel}" class="small">Cancel</button></div>`;
     }
-  } else if (pv) {
+  } else if (pv && ui.drag) {
     const d = Number.isFinite(pvLast) && Number.isFinite(last) ? mins(pvLast - last) : 0;
     h += `<div class="lsel">Drop here: last box ~${hhmm(pvLast)} (${signed(d)} min)</div>`;
+  } else if (pv && inc) {
+    // BACKLOG #79: the lanes show the bays planned for the incoming crane; the line above stays the plan as it stands.
+    const d = Number.isFinite(pvLast) && Number.isFinite(last) ? mins(pvLast - last) : 0;
+    h += `<div class="lsel">With ${inc.cr.name}${inc.state === 'idle' ? ' called when free' : ''} and the bays planned for it: last box ~${Number.isFinite(pvLast) ? hhmm(pvLast) : '–'} (${signed(d)} min)${inc.state === 'idle' ? ', not called yet' : ''}. <button class="small" data-action="quay.clearPlan:${inc.cr.id}" title="Take the bays back off ${inc.cr.name}'s plan">Clear plan</button></div>`;
   } else {
     const any = !ro && shown.some((p) => p.chips.some((c) => draggable(sim, c.pos)));
     h += `<div class="lhint"><span>${any ? '<b class="grip">⠿</b> drag a bay along its lane or to another crane (or tap it). Tap any bay to see why it stays; solid bays are locked in.' : ro ? (ui.watch ? '' : 'Test run: read-only. Play this ship in a Sandbox scenario.') : 'Tap a bay to see why it stays.'}</span>Lines: <i class="k now"></i>now <i class="k lb"></i>last box${call.deadline > 0 ? ' <i class="k dl"></i>window' : ''}${shs.length ? ' <i class="k sh"></i>shift change' : ''}${nx && (nxIn || nxWin) ? ' <i class="k arr"></i>next ship' : ''}</div>`;
