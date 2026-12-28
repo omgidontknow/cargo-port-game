@@ -10,7 +10,7 @@ import { term, mins, hhmm, plainLine } from './fmt';
 // Yard operator console (reach stacker)
 // =====================================================================================================
 /** slots: show good/risky stacks for the box in hand (INVENTED aid). focus: a stack picked from a causal trace. */
-export interface YardUi { /** #88: the machine being given orders, in a shared zone (Act I · 3b) */ rs?: number; job: number | null; src: Spot | null; hint: boolean; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean; /** #87: an order being dragged: from machine `rs`'s queue place `i`, to `at` in `to`'s (before the drop; `err` = why not) */ drag?: { rs: number; i: number; to: number; at: number; err: string | null } | null }
+export interface YardUi { /** #88: the machine being given orders, in a shared zone (Act I · 3b) */ rs?: number; job: number | null; src: Spot | null; plain: boolean; slots: boolean; focus: Spot | null; /** queued order picked to show on the plan (followed while it moves up the queue and runs) */ qsel?: RsOrder | null; /** game paused (said in the Now card) */ paused?: boolean; /** #87: an order being dragged: from machine `rs`'s queue place `i`, to `at` in `to`'s (before the drop; `err` = why not) */ drag?: { rs: number; i: number; to: number; at: number; err: string | null } | null }
 
 /** One causal trace in words (pillars §6): the wait, the buried box, and who buried it. */
 export function traceText(tr: YardTrace, shiftStart = 0): string {
@@ -334,7 +334,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     if (!later.length) return `<div class="dragfx dim">${tgt === from ? 'Same place' : `Goes to ${tgt.name}; nothing waits longer there`}.</div>`;
     return `<div class="dragfx">Later than now: ${later.map((q) => `${orderText(sim, q)}${who(q)}`).join(', ')}</div>`;
   })();
-  const sug = ui.hint ? sim.autoRsOrder(r) : null;
   const traces = sim.traces.map((tr, i) => ({ tr, i })).filter((x) => x.tr.rs === rsId && x.tr.t >= t0).slice(-3).reverse();
   const traceRows = traces.length
     ? traces.map(({ tr, i }) => `<div role="button" tabindex="0" class="trace selrow ${ui.focus && ui.focus.bay === tr.bay && ui.focus.row === tr.row ? 'on' : ''}" data-action="yard.trace:${i}"><span class="dim">${hhmm(tr.t)}</span> ${traceText(tr, t0)}</div>`).join('')
@@ -342,8 +341,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // #88: the machines you drive, side by side, each with its orders underneath (owner): both lists in view. Tap a
   // machine to give it orders (its list gets the controls). Below the jobs, in the same order as the machines stand
   // on the map, left to right (owner): in a shared zone they can pass each other, so the order follows them.
-  const nowCard = `<div class="card nowcard"><span class="rsbtns"><button class="small" data-action="yard.clear" title="Drop the job or stack you picked (Esc)" ${ui.job !== null || ui.src ? '' : 'disabled'}>Cancel</button><button class="small ${ui.hint ? 'on' : ''}" data-action="yard.hint" title="Show what the automatic driver would do">Tip</button></span><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
-      <div class="orow"><b>Queued:</b>${queue}</div>${ui.hint ? `<div class="dim">Tip: ${sug ? `the automatic driver would do <b>${orderText(sim, sug)}</b>.` : 'the automatic driver would wait.'}</div>` : ''}</div>`;
+  const nowCard = `<div class="card nowcard"><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
+      <div class="orow"><b>Queued:</b>${queue}</div></div>`;
   // The other machine's orders, read only: tap its name to work on them.
   const otherCard = (m: RS) => {
     const lbl = m.program?.current?.label ?? '';

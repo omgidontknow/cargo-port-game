@@ -22,7 +22,7 @@ Add `?plain=1` to the URL (or Dev menu → Plain-English helper). Every line get
 ## Yard operator: what to try
 1. Pick a job (truck or tractor at a TP). Drop-off: tap the stack to put the box on. Pick-up: if the box is buried, tap stacks to move the boxes on top (rehandles), then it goes to the truck.
 2. Keep imports off exports, and keep heavy exports on top (heavy boxes are loaded onto the ship first): good slots reduce rehandles later.
-3. **Undo** removes the last queued order; **Tip** shows what an expert would do.
+3. **Undo** removes the last queued order. (Tip removed 2026-12-28, owner.)
 4. With a box in hand, **slot hints** outline stacks green (good) or amber (would bury a box). On for your first yard shift, then off; the button by the block plan switches them.
 5. **What cost you time** (under the block plan): each time a vehicle waits for a buried box, the cause is traced back to who put the box on top, and when. Tap a line to mark the stack. Try burying an export for this ship under an import and watch for it when the crane loads.
 6. The debrief gives an overall score plus a grade per area, your personal bests, and the three biggest time losses.

@@ -1118,3 +1118,11 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **No queue-jump limits** on the player's own orders: the yard rules' priorities (Y2.2) steer the automatic driver; a manual driver may do things in any order, and an order that no longer fits when its turn comes is cancelled with a message (as before, RS_MOVE).
 - **§7 checklist**: pillars agency and readable consequences; the decision is which vehicle waits (crane's tractor vs a truck, several good answers); the interaction is in the console, not on the map (map drag would hide the stacks: kept as is); the drop preview shows the cost before you commit, and the debrief's waits trace it after; no automation added; realistic? operators re-sequencing their job list on the machine terminal is unverified: tagged SIMPLIFIED; polish: one order a row, no overlap.
 - **Alternatives**: tap-to-pick, tap-to-place (two taps, but the drop place is easy to miss on a phone: the buttons cover it); a full forecast of each vehicle's wait (later, with #91's crane marks).
+## 2026-12-28 · Yard console: Tip and Cancel buttons removed (owner)
+- **What**: the Now card's Tip (what the automatic driver would do) and Cancel (drop the picked job or stack) buttons are removed. Esc and a tap on empty space still clear a pick; each queued order keeps its ✕.
+- **Why**: owner request; they took space in the Now card and Tip told the player the answer instead of letting them decide (pillar: agency).
+
+## 2026-12-28 · Speed comes back after calls (#93, owner)
+- **What**: the speed before a call slowed or paused the game is remembered (once per run of calls); when no call is open, the game returns to it. Choosing a speed in the meantime cancels the return; pressing play after a pause-on-call uses the remembered speed.
+- **Why**: the slow-down is to give the player time to decide, not to change how fast they play; staying at ×1 after answering meant a tap back up every call.
+- **Alternatives**: restore after each answered call even if others are open (rejected: the next open call still needs time).

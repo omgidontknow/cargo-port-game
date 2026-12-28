@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Yard console: drag an order by its handle (⠿) to change when the reach stacker does it, or, driving two machines, onto the other machine's list (#87). A line says which orders would be done later before you let go; ▲▼ and "→RS2" do the same by tap. Orders are one a row, so they no longer wrap.
+- Calls: once you've answered every open call, the game goes back to the speed it ran at before the call slowed it (#93). Choose a speed yourself and it stays.
+- Yard console: the Tip and Cancel buttons are gone (owner). Esc, or a tap on empty space, still drops a job or stack you picked.
 - Gate and yard consoles: no more empty strip above the first heading (owner).
 - Yard console: picking a crane's collect job no longer opens the "Why this box?" note, so the console keeps its height (owner).
 - New Act I · 3c, **Yard operator: two reach stackers, half a block each** (owner): the 3b feeder and truck wave, but RS1 keeps to bays 01-08 (TP3, TP4) and RS2 to bays 09-16 (TP1, TP2). You drive both; pick one at the top of the console or tap it on the map.
