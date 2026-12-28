@@ -13,7 +13,7 @@ export type ActionId =
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief' | 'debrief.whatif'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.fixApply' | 'gate.fixCancel' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
-  | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.hint' | 'yard.slots' | 'yard.trace' | 'yard.dig' | 'yard.cancel' | 'yard.up' | 'yard.down' | 'yard.qsel';
+  | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.hint' | 'yard.slots' | 'yard.trace' | 'yard.dig' | 'yard.cancel' | 'yard.up' | 'yard.down' | 'yard.qsel' | 'yard.rs';
 
 export interface ActionArgs {
   /** Numeric argument: speed, zoom factor, etc. */

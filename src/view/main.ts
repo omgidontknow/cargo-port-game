@@ -7,7 +7,7 @@ import { whatIf, type WhatIfResult } from '../game/whatif';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, yardRs, YardUi } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { GameLoop } from '../game/loop';
@@ -314,6 +314,7 @@ let info: Pick | null = null;
 actions.on('view.tap', (a) => {
   const w = renderer.screenToWorld(a.x ?? 0, a.y ?? 0);
   info = pickAt(game.sim, w.x, w.y, renderer.tapTol());
+  if (info?.kind === 'rs' && game.sim.scenario.stint?.rsAll && game.sim.stintActive && game.sim.rs[info.id]?.manual && yardUi.rs !== info.id) { yardUi.rs = info.id; yardUi.qsel = null; renderPanel(true); }
   renderInfo();
 });
 actions.on('view.infoClose', () => { info = null; renderInfo(); });
@@ -455,7 +456,9 @@ actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { ga
 actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
 
 // ---- yard operator
-const myRs = () => game.sim.scenario.stint?.rs ?? 0;
+const myRs = () => yardRs(game.sim, yardUi);
+// #88: pick the reach stacker your orders go to (a shared zone), from the console or by tapping it on the map.
+actions.on('yard.rs', (a) => { if (a.n === undefined) return; yardUi.rs = a.n; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.job', (a) => { yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.stack', (a) => {
   if (game.sim.scenario.stint?.role !== 'yard') return;

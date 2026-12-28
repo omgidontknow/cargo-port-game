@@ -6,7 +6,7 @@ import { runChecked } from './helpers/run';
  * invariants every tick: no overlaps, no deadlocks, containers conserved. (The 7-day soak is `npm run soak`.)
  */
 describe('headless sim check: 8 h x seeds x scenarios', () => {
-  for (const scenario of ['default', 'starved', 'soak']) {
+  for (const scenario of ['default', 'starved', 'soak', 'yard-two']) {
     for (const seed of [1, 2, 3]) {
       test(`${scenario} seed ${seed}`, () => {
         const { sim, violations } = runChecked(scenario, seed, { hours: 8, fuzz: seed === 3 });
@@ -32,13 +32,13 @@ describe('headless multi-crane check: 8 h x seeds', () => {
 
 /** Phase 1 stints: the player's seat is played by a bot (good on seeds 1-2, careless on seed 3). */
 describe('headless stint check: 8 h x seeds, bot in the seat', () => {
-  for (const scenario of ['gate-stint', 'yard-stint']) {
+  for (const scenario of ['gate-stint', 'yard-stint', 'yard-two-stint']) {
     for (const seed of [1, 2, 3]) {
       test(`${scenario} seed ${seed}`, () => {
         const { sim, violations } = runChecked(scenario, seed, { hours: 8, bot: seed === 3 ? 'fuzz' : 'good' });
         expect(violations).toEqual([]);
         expect(sim.landside!.stats.arrived).toBeGreaterThan(40);
-        if (scenario === 'yard-stint') expect(sim.kpi.craneMovesTotal).toBeGreaterThan(50);
+        if (scenario !== 'gate-stint') expect(sim.kpi.craneMovesTotal).toBeGreaterThan(50);
       });
     }
   }

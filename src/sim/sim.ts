@@ -34,7 +34,7 @@ export type Spot = { bay: number; row: number };
 export type RsOrder =
   | { k: 'take'; stand: number; to: Spot } // lift the box off the vehicle at a transfer point, land it on a stack
   | { k: 'give'; from: Spot; stand: number } // top box of a stack onto the vehicle at a transfer point
-  | { k: 'shift'; from: Spot; to: Spot }; // move a top box to another stack (rehandle / housekeeping)
+  | { k: 'shift'; from: Spot; to: Spot; for?: number }; // move a top box to another stack (rehandle / housekeeping); `for`: the TP whose box it digs out (#88)
 
 export type Command =
   | { type: 'RS_ORDER'; rs: number; order: RsOrder }
@@ -194,9 +194,28 @@ export interface RS {
   current: RsOrder | null;
   lastError: string | null;
   idle: number;
-  stats: { takes: number; gives: number; shifts: number };
+  stats: { takes: number; gives: number; shifts: number; inWay?: number };
   /** Progress of the current order: 0 nothing changed yet, 1 box lifted, 2 box landed. */
   phase: number;
+  /** #88 shared zone (YARD_RULES YM2): the aisle spot (x) this machine holds: where it is, or where it is driving to. */
+  claim?: number;
+  /** #88: the spot it is waiting to drive to (null: not waiting for room). */
+  want?: number | null;
+  /** #88: turned towards a stack or vehicle (lifting): nothing may drive past it. */
+  work?: boolean;
+  /** 0 lengthwise in the aisle (driving) .. 1 turned to the stacks (working); eased (for drawing and spacing). */
+  turn?: number;
+  /** Which way it turns to work: to the stacks (true) or to a vehicle at a TP (drawing only). */
+  faceStack?: boolean;
+  /** #88: sideways offset in the aisle (m) while passing the other machine. */
+  lat?: number;
+  /** #88: the stretch of aisle it is driving along now. */
+  path?: [number, number] | null;
+  /** #88: when it started waiting for room (who steps aside), and the spot it is stepping aside to. */
+  wantSince?: number;
+  side?: number | null;
+  /** #88: why its next order is held (the other machine is on that stack or job). */
+  hold?: string | null;
 }
 
 /** Why a ship crane stood still (C5). */
@@ -454,7 +473,7 @@ export class Sim {
     const nCranes = Math.max(1, scenario.cranes ?? 1);
     const terminal = TERMINALS[scenario.terminal ?? COLDHARBOUR.id];
     if (!terminal) throw new Error(`no terminal ${scenario.terminal}`);
-    this.layout = buildLayout({ zones: scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes }, terminal);
+    this.layout = buildLayout({ zones: scenario.rsShare ? Math.max(1, scenario.reachStackers / 2) : scenario.reachStackers, tractors: Math.max(1, scenario.tractors), landside: !!scenario.landside, cranes: nCranes }, terminal);
     this.railCfg = { ...RAIL_CFG, min: this.layout.rail.min, max: this.layout.rail.max };
     this.berths = this.layout.berths.map((b, id) => ({ id, name: b.name, call: -1, cranes: [], pending: null, berthX: b.x, sup: newBerthSup() }));
     this.traffic = new Traffic(this.layout.net, { accel: V(EQ.tractor.accel), decel: V(EQ.tractor.decel), gap: V(EQ.tractor.gap), dt: DT });
@@ -487,10 +506,15 @@ export class Sim {
     for (const b of this.berths) b.cranes = this.cranes.filter((c) => c.berth === b.id);
     this.pendingHands = (scenario.handovers ?? []).map((h) => ({ ...h }));
 
-    // Reach stackers, one per zone; bodies cannot overlap because zones don't overlap.
+    // Reach stackers, one per zone (bodies cannot overlap because zones don't overlap), or two per zone (#88, YM1:
+    // they keep apart by the YM2 spacing rule, reachStackers.ts).
     const half = 2.5;
-    this.layout.block.zones.forEach((z, i) => {
-      this.rs.push({ id: i, name: `RS${i + 1}`, zone: i, x: (z.x0 + z.x1) / 2, z: RS_CARRY_Z, xmin: z.x0 + half + 0.5, xmax: z.x1 - half - 0.5, load: null, program: null, job: null, reachRow: 0, manual: false, orders: [], current: null, lastError: null, idle: 0, stats: { takes: 0, gives: 0, shifts: 0 }, phase: 0 });
+    const perZone = scenario.rsShare ? 2 : 1;
+    this.layout.block.zones.forEach((z, zi) => {
+      for (let k = 0; k < perZone; k++) {
+        const i = this.rs.length, x = perZone === 1 ? (z.x0 + z.x1) / 2 : z.x0 + ((k + 1) * (z.x1 - z.x0)) / 3;
+        this.rs.push({ id: i, name: `RS${i + 1}`, zone: zi, x, z: RS_CARRY_Z, xmin: z.x0 + half + 0.5, xmax: z.x1 - half - 0.5, load: null, program: null, job: null, reachRow: 0, manual: false, orders: [], current: null, lastError: null, idle: 0, stats: { takes: 0, gives: 0, shifts: 0, inWay: 0 }, phase: 0, claim: x, want: null, work: false, turn: 0, lat: 0, path: null, hold: null });
+      }
     });
 
     // Tractors start parked in the pool.
@@ -831,7 +855,7 @@ export class Sim {
     const s = this.scenario.stint;
     if (!s) return;
     if (!this.stintSnap && this.t >= s.start - 1e-9) {
-      if (s.role === 'yard' && s.rs !== undefined) { this.rs[s.rs].manual = true; }
+      if (s.role === 'yard' && s.rs !== undefined) { const z = this.rs[s.rs].zone; for (const r of this.rs) if (r.id === s.rs || (s.rsAll && r.zone === z)) r.manual = true; }
       if (s.role === 'gate' && this.landside) this.landside.manualGate = true;
       this.stintSnap = { t: this.t, kpi: { ...this.kpi, tpWait: [...this.kpi.tpWait] }, rsStats: this.rs.map((r) => ({ ...r.stats })), rsIdle: this.rs.map((r) => r.idle), blocked: this.rs.map((r) => blockedBoxes(this, r.zone)) };
       this.log('stint', `${s.title} stint started: you are in charge`);

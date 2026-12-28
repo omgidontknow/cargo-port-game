@@ -1094,3 +1094,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **#85:** a crane whose gang is on its way (joinAt set) may take bays; at join, bays you gave it stand and no re-split is made.
 - **#83:** the call commands carry the target berth (`to`, the berth on screen); in the manager seat they need you stepped in there.
 - **Rejected:** a view-only trial lane (lost on reload, can't apply itself at join); letting the supervisor re-split after a planned join (undoes the player's plan).
+
+## 2026-12-28: two reach stackers share a zone by holding aisle spots (#88; owner "Approve YM1 to YM4, build #88")
+- **Choice:** each machine holds a spot in the aisle; spots stay 24.5 m apart; a machine can't drive past one that is lifting, and driving machines pass side by side. Deadlocks are broken in the rule itself: an idle machine backs off, two waiting machines swap, else the later one steps aside. Neither works a stack the other is working (orders on it wait at the head of the queue). Machines always turn to the stacks to work and lengthwise to drive, now drawn that way in every scenario.
+- **Rejected:** no passing (as on the crane rail): bays at each end would be out of one machine's reach, breaking YM1. Free passing at any time: a machine turned to the stacks fills the aisle in our layout.
+- **Not yet:** the earned auto-assign switch (plan §1) and dragging orders (#87).

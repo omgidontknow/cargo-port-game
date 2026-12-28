@@ -27,6 +27,8 @@ export interface StintConfig {
   speed: number;
   /** Yard stint: the reach stacker the player drives (by index). */
   rs?: number;
+  /** #88: the player drives every reach stacker in `rs`'s zone (a shared zone, YM1), not only `rs`. */
+  rsAll?: boolean;
   /** First shift: plain-English helper on, problems introduced one at a time (D6). */
   guided?: boolean;
   /** Quay stint: it ends when the ship's last box is done (`length` is only a cap). */
@@ -77,6 +79,8 @@ export interface Scenario {
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;
+  /** #88 (YARD_RULES YM1): two reach stackers share each zone (half as many zones), both working all its bays and TPs. */
+  rsShare?: boolean;
   discharge: number;
   load: number;
   /** Number of vessel calls; Infinity = keep calling (soak). 0 with a schedule: the schedule's ships instead. */
@@ -183,6 +187,13 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Same ship, but only one reach stacker. Watch the crane wait for tractors that are waiting for the yard.',
     tractors: 5, reachStackers: 1, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'yard-two', group: 'test', name: 'Test: Two reach stackers sharing Block A (#88)',
+    blurb: 'The default ship and a gate, but both reach stackers work all of Block A together, keeping out of each other\'s way (YARD_RULES YM1-YM4).',
+    tractors: 5, reachStackers: 2, rsShare: true, discharge: 48, load: 48, calls: Infinity, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    landside: { trucksPerHour: 14, exportShare: 0.5, problemMix: 'normal' },
   },
   {
     id: 'soak', group: 'test', name: 'Test: Soak, back-to-back transhipment calls',
@@ -358,6 +369,24 @@ export const SCENARIOS: Scenario[] = [
         'Stack with the future in mind: exports for the next ship should not sit under imports, and heavy exports are loaded first.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
         'Listen to the radio. The planner will warn you before the trucks come in a wave: use the quiet before it to tidy up.',
+      ],
+    },
+  },
+  {
+    id: 'yard-two-stint', group: 'act', name: 'Act I · 3b  Yard operator: two reach stackers',
+    blurb: 'Same feeder, same truck wave, but you drive both RS1 and RS2, and they share all of Block A. Who takes which job?',
+    tractors: 5, reachStackers: 2, rsShare: true, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    // The same wave as Act I · 3, a bit bigger: two machines can take more (INVENTED size and timing, A-031, A-067).
+    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      brief: [
+        'You drive both reach stackers, RS1 and RS2. They share all of Block A, bays 01-16, and its four transfer points.',
+        'Every vehicle at a TP is a job either machine can do: pick RS1 or RS2 at the top of the console, then give it the job.',
+        'They get in each other\'s way: two machines never work the same bay or the bays next to it at once, and neither can drive past one that is lifting. The one that comes second waits ("waits for RS2").',
+        'Keep them apart: one on the crane\'s side, one on the trucks? Or both on whatever is oldest? There is more than one good answer.',
+        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
       ],
     },
   },

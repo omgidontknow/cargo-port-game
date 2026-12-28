@@ -240,10 +240,80 @@ describe('yard rules (YARD_RULES.md)', () => {
         clientSince: (c: { since: number }) => c.since,
         containers: new Map([['BOX', {}]]),
         chooseStack: () => ({ bay: 0, row: 0 }),
+        rsMates: () => [],
       };
       return (ref.autoRsOrder.call(fake, { zone: 0 }) as { stand: number }).stand;
     };
     expect(pick(100, 50)).toBe(1); // the second stand's tractor has waited longer
     expect(pick(50, 100)).toBe(0);
   });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// #88: two reach stackers in one zone (YARD_RULES YM1-YM4, owner 2026-12-28). Watched tick by tick on the
+// 'yard-two' scenario; each "must fail" breaks the rule on one sim and expects the watcher to catch it.
+import { RS_GAP, RS_BODY } from '../src/sim/systems/reachStackers';
+import type { RsOrder } from '../src/sim/sim';
+
+const forTp = (o: RsOrder | null): number => (!o ? -1 : o.k === 'shift' ? o.for ?? -1 : o.stand);
+function ymRun(seed: number, hours: number, setup?: (s: Sim) => void, drive?: (s: Sim) => void) {
+  const s = createSim(scenarioById('yard-two'), seed);
+  setup?.(s);
+  const out: string[] = [];
+  const tps = s.rs.map(() => new Set<number>());
+  const last = s.rs.map(() => null as RsOrder | null);
+  while (s.t < hours * 3600 && out.length < 5) {
+    drive?.(s);
+    s.step();
+    const [a, b] = s.rs;
+    // YM2: never both turned to the stacks within the gap; never one working where the other is driving past.
+    if (a.work && b.work && Math.abs(a.x - b.x) < RS_GAP) out.push(`YM2 both working ${Math.abs(a.x - b.x).toFixed(1)} m apart at ${s.t}`);
+    for (const [p, q] of [[a, b], [b, a]]) if (p.work && q.path && p.x > Math.min(...q.path) - RS_BODY && p.x < Math.max(...q.path) + RS_BODY) out.push(`YM2 ${q.name} drives past ${p.name} working, at ${s.t}`);
+    // YM3: two machines never on the same vehicle's job at once.
+    if (forTp(a.current) >= 0 && forTp(a.current) === forTp(b.current)) out.push(`YM3 both on TP ${forTp(a.current)} at ${s.t}`);
+    s.rs.forEach((r, i) => {
+      if (r.current && r.current !== last[i]) {
+        const f = forTp(r.current);
+        if (f >= 0) tps[i].add(f);
+        // YM4: an automatic machine never starts a job another machine was given (queued or in hand).
+        if (!r.manual && f >= 0) for (const m of s.rs) if (m !== r && m.orders.some((o) => forTp(o) === f)) out.push(`YM4 ${r.name} took ${m.name}'s TP ${f} at ${s.t}`);
+      }
+      last[i] = r.current;
+    });
+  }
+  return { s, out, tps };
+}
+
+describe('yard rules for a shared zone (YM1-YM4, #88)', () => {
+  it('YM1: both machines work all of the zone: each serves 3+ of its 4 TPs (must fail when each keeps to its half)', () => {
+    for (const seed of [1, 2]) { const r = ymRun(seed, 3); expect(r.out).toEqual([]); for (const t of r.tps) expect(t.size).toBeGreaterThanOrEqual(3); }
+    const halves = ymRun(1, 3, (s) => sabotage(s, 'autoRsOrder', (orig) => (r) => {
+      const o = orig(r) as RsOrder | null, f = forTp(o);
+      if (f < 0) return o;
+      const x = s.layout.net.stands[f].x, mid = (s.yard.g.zones[0].x0 + s.yard.g.zones[0].x1) / 2;
+      return ((r as { id: number }).id === 0) === (x < mid) ? o : null;
+    }));
+    expect(halves.tps.some((t) => t.size < 3), 'must fail: each kept to its half').toBe(true);
+  }, 300_000);
+  it('YM2: never working the same or neighbouring bays, never driving past one lifting (must fail with the spacing off)', () => {
+    for (const seed of [1, 2, 3]) expect(ymRun(seed, 3).out).toEqual([]);
+    const off = ymRun(1, 3, (s) => { sabotage(s, 'rsCanClaim', () => () => true); sabotage(s, 'rsPathClear', () => () => true); sabotage(s, 'rsRoomHere', () => () => true); });
+    expect(off.out.some((v) => v.startsWith('YM2')), 'must fail: spacing off').toBe(true);
+  }, 300_000);
+  it('YM3: an automatic machine never takes the job the other has (must fail if it may)', () => {
+    const off = ymRun(1, 3, (s) => sabotage(s, 'rsTakenBy', () => () => null));
+    expect(off.out.some((v) => v.startsWith('YM3')), 'must fail: both on one job').toBe(true);
+  }, 300_000);
+  it('YM4: jobs you give RS1 stay RS1\'s; automatic RS2 never takes them (must fail if only jobs in hand count)', () => {
+    const drive = (s: Sim) => {
+      const r = s.rs[0];
+      if (r.orders.length >= 2) return;
+      const o = s.autoRsOrder(r), f = forTp(o);
+      if (o && f >= 0 && forTp(r.current) !== f && !r.orders.some((q) => forTp(q) === f) && !s.validateRsOrder(r, o, true)) r.orders.push(o);
+    };
+    const mine = (s: Sim) => { s.rs[0].manual = true; };
+    for (const seed of [1, 2]) expect(ymRun(seed, 3, mine, drive).out).toEqual([]);
+    const off = ymRun(1, 3, (s) => { mine(s); sabotage(s, 'rsTakenBy', () => (r, stand) => { for (const m of s.rs) if (m !== r && m.current && forTp(m.current) === stand) return m.name; return null; }); }, drive);
+    expect(off.out.some((v) => v.startsWith('YM4')), 'must fail: queued jobs taken').toBe(true);
+  }, 300_000);
 });

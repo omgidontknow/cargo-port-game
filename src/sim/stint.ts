@@ -226,9 +226,11 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   const s = sim.scenario.stint!;
   const r = sim.rs[s.rs ?? 0];
   const snap = sim.stintSnap!;
-  const st0 = snap.rsStats[r.id];
-  const moves = r.stats.takes + r.stats.gives - st0.takes - st0.gives;
-  const shifts = r.stats.shifts - st0.shifts;
+  // #88: in a shared zone you drive every machine in it: count them all.
+  const mine = s.rsAll ? sim.rs.filter((m) => m.zone === r.zone) : [r];
+  const sum = (f: (m: typeof r) => number) => mine.reduce((a, m) => a + f(m), 0);
+  const moves = sum((m) => m.stats.takes + m.stats.gives - snap.rsStats[m.id].takes - snap.rsStats[m.id].gives);
+  const shifts = sum((m) => m.stats.shifts - snap.rsStats[m.id].shifts);
   const wait = sim.kpi.tpWait[r.zone] - snap.kpi.tpWait[r.zone];
   const avgWait = moves > 0 ? wait / moves : wait;
   const craneWait = (sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard) - (snap.kpi.craneWaitTractor + snap.kpi.craneWaitYard);
@@ -242,10 +244,18 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { label: 'Crane waiting (tractors + yard)', value: mm(craneWait), term: 'Starvation' },
     { label: 'Blocked boxes in your bays', value: `${blocked} (${blockedDelta >= 0 ? '+' : ''}${blockedDelta} since you started)`, term: 'Blocked', note: 'boxes with a later-leaving box on top: future rehandles' },
   ];
+  if (mine.length > 1) {
+    // Each machine's share, and the minutes lost to the other one being in the way (YM2).
+    for (const m of mine) {
+      const n = m.stats.takes + m.stats.gives - snap.rsStats[m.id].takes - snap.rsStats[m.id].gives;
+      const idle = m.idle - snap.rsIdle[m.id], way = (m.stats.inWay ?? 0) - (snap.rsStats[m.id].inWay ?? 0);
+      lines.push({ label: `${m.name}`, value: `${n} moves · idle ${mm(idle)} · waited for the other ${mm(way)}`, note: 'idle: no order to work; waited: the other machine in the way' });
+    }
+  }
   const penalties: Penalty[] = [
     { what: `Rehandles (${shifts})`, points: Math.min(30, shifts * 1.5), dim: 'rehandles' },
     { what: `Vehicles waited ${mm(avgWait)} per move (target under 4 min)`, points: Math.min(30, Math.max(0, (avgWait - 240) / 60) * 3), dim: 'wait' },
-    { what: `Low productivity (${perH.toFixed(1)} moves/h; target 12+)`, points: Math.min(30, Math.max(0, 12 - perH) * 3), dim: 'moves' },
+    { what: `Low productivity (${perH.toFixed(1)} moves/h; target ${12 * mine.length}+)`, points: Math.min(30, Math.max(0, 12 * mine.length - perH) * 3 / mine.length), dim: 'moves' },
     { what: `More blocked boxes than you started with (+${Math.max(0, blockedDelta)})`, points: Math.min(20, Math.max(0, blockedDelta) * 1), dim: 'order' },
   ];
   const defs: DimDef[] = [
@@ -255,7 +265,7 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { key: 'order', label: 'Yard left tidy', max: 20 },
   ];
   // Biggest time losses: your vehicles that waited while you dug their box out, longest first.
-  const losses = sim.traces.filter((x) => x.rs === r.id && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);
+  const losses = sim.traces.filter((x) => mine.some((m) => m.id === x.rs) && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);
   return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], losses);
 }
 

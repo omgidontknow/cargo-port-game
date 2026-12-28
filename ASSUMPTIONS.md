@@ -512,3 +512,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - REAL: cranes on one rail are moved between neighbouring berths, usually when they finish a ship or as planned by the shift (02_DOMAIN_REFERENCE §2); planners plan a crane's bays before it arrives (unverified: no source cited for the planning practice).
 - SIMPLIFIED: "when free" means the crane has no bays left on its ship there; the planned bays it can't take at join (started or done) are dropped, not re-planned.
 - INVENTED: 5 min for the berth change (boom up, gang aboard at the new ship), on top of the gantry time.
+
+## A-067 Two reach stackers in one block (#88)
+- REAL: small terminals run more than one reach stacker in a block; they drive round each other and need clear space to lift (unverified for this layout: our block has one aisle).
+- SIMPLIFIED: both machines work all of the zone (YM1); the automatic driver shares jobs by the crane's order (YM3).
+- INVENTED: the 24.5 m spacing (never the same or the next bay at once), passing 2.5 m to each side of the aisle, not driving past a machine that is lifting, the 3 s turn (drawing and spacing only), and Act I · 3b's set-up (a slightly bigger truck wave, 16 an hour).

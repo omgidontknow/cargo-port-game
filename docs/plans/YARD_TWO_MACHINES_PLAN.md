@@ -1,7 +1,7 @@
 # Two reach stackers in one block (BACKLOG #88), then several blocks (#90)
 
 Owner, 2026-12-28: "Agreed" to the proposal. Reach stackers (not RTGs); #88 first, then #90.
-Status: **plan, waiting for the owner's OK on the rule changes (§2)**. The yard rules are frozen (`YARD_RULES.md`); §2 changes them.
+Status: **built 2026-12-28 on the session branch** (owner: "Approve YM1 to YM4, build #88"). The rules are in `YARD_RULES.md` §YM, with tests. The earned auto-assign switch and dragging orders (#87) are not built yet.
 
 ## 1. What the player gets (Act I · 3b, "Yard operator: two reach stackers")
 - Block A, bays 01–16, is **one zone with both machines**, RS1 and RS2, and its four transfer points (TPs). You drive both.

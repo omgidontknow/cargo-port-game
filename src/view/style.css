@@ -701,3 +701,9 @@ button.primary { background: #24445a; border-color: var(--accent); }
 .track .chip.inc { border-style: dashed; }
 .track .inchint { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); white-space: nowrap; pointer-events: none; }
 .lane.inc .lhd .st { flex: 1 1 100%; }
+/* #88: pick the reach stacker your orders go to (a shared zone) */
+.rspick { display: flex; gap: 6px; margin: 4px 0 6px; flex-wrap: wrap; }
+.rspick .rsp { flex: 1 1 0; min-width: 140px; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); line-height: 1.3; }
+.rspick .rsp b { font-size: 13px; }
+.rspick .rsp .rsst { display: block; font-size: 11.5px; color: var(--dim); user-select: text; }
+.rspick .rsp.on { border-color: #56b4e9; box-shadow: inset 0 0 0 1px #56b4e9; background: rgba(86, 180, 233, 0.12); }
