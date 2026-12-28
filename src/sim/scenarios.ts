@@ -27,7 +27,8 @@ export interface StintConfig {
   speed: number;
   /** Yard stint: the reach stacker the player drives (by index). */
   rs?: number;
-  /** #88: the player drives every reach stacker in `rs`'s zone (a shared zone, YM1), not only `rs`. */
+  /** The player drives every reach stacker in the yard, not only `rs`: #88 two in one shared zone (YM1, Act I · 3b),
+   *  or one in each half of the block (Act I · 3c). */
   rsAll?: boolean;
   /** First shift: plain-English helper on, problems introduced one at a time (D6). */
   guided?: boolean;
@@ -388,6 +389,24 @@ export const SCENARIOS: Scenario[] = [
         'Every vehicle at a TP is a job either machine can do: pick RS1 or RS2 at the top of the console, then give it the job.',
         'They get in each other\'s way: two machines never work the same bay or the bays next to it at once, and neither can drive past one that is lifting. The one that comes second waits ("waits for RS2").',
         'Keep them apart: one on the crane\'s side, one on the trucks? Or both on whatever is oldest? There is more than one good answer.',
+        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
+      ],
+    },
+  },
+  {
+    id: 'yard-halves-stint', group: 'act', name: 'Act I · 3c  Yard operator: two reach stackers, half a block each',
+    blurb: 'Same feeder, same truck wave as 3b, but each machine keeps to its own half of Block A, with its own transfer points. You drive both.',
+    // As Act I · 3b, but the usual layout (one zone per machine): the owner's comparison (2026-12-28).
+    tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      brief: [
+        'You drive both reach stackers. RS1 works Block A bays 01-08 with TP3 and TP4; RS2 works bays 09-16 with TP1 and TP2.',
+        'Each half is its own: a vehicle at TP1 is a job for RS2 only. Pick RS1 or RS2 at the top of the console (or tap it on the map); the jobs and bays below are that machine\'s.',
+        'The machines never meet, but they don\'t help each other either: one half can be swamped while the other stands idle.',
+        'Compare with Act I · 3b, where both share the whole block. Which works the wave better?',
         'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
       ],
     },

@@ -10,3 +10,8 @@ test('yard-two-stint seed 12: 12 h careless bot in both seats, zero violations',
   const { violations } = runChecked('yard-two-stint', 12, { hours: 12, bot: 'fuzz' });
   expect(violations).toEqual([]);
 });
+
+test('yard-halves-stint (Act I · 3c) seed 13: 12 h careless bot in both seats, zero violations', () => {
+  const { violations } = runChecked('yard-halves-stint', 13, { hours: 12, bot: 'fuzz' });
+  expect(violations).toEqual([]);
+}, 600000);

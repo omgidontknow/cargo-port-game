@@ -226,16 +226,17 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   const s = sim.scenario.stint!;
   const r = sim.rs[s.rs ?? 0];
   const snap = sim.stintSnap!;
-  // #88: in a shared zone you drive every machine in it: count them all.
-  const mine = s.rsAll ? sim.rs.filter((m) => m.zone === r.zone) : [r];
+  // #88: you drive every machine (a shared zone, or one each half): count them all, and all their zones.
+  const mine = s.rsAll ? sim.rs : [r];
+  const zones = [...new Set(mine.map((m) => m.zone))];
   const sum = (f: (m: typeof r) => number) => mine.reduce((a, m) => a + f(m), 0);
   const moves = sum((m) => m.stats.takes + m.stats.gives - snap.rsStats[m.id].takes - snap.rsStats[m.id].gives);
   const shifts = sum((m) => m.stats.shifts - snap.rsStats[m.id].shifts);
-  const wait = sim.kpi.tpWait[r.zone] - snap.kpi.tpWait[r.zone];
+  const wait = zones.reduce((a, z) => a + sim.kpi.tpWait[z] - snap.kpi.tpWait[z], 0);
   const avgWait = moves > 0 ? wait / moves : wait;
   const craneWait = (sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard) - (snap.kpi.craneWaitTractor + snap.kpi.craneWaitYard);
-  const blocked = blockedBoxes(sim, r.zone);
-  const blockedDelta = blocked - snap.blocked[r.zone];
+  const blocked = zones.reduce((a, z) => a + blockedBoxes(sim, z), 0);
+  const blockedDelta = blocked - zones.reduce((a, z) => a + snap.blocked[sim.rs.findIndex((m) => m.zone === z)], 0);
   const perH = moves / Math.max(1e-6, minutes / 60);
   const lines: ReportLine[] = [
     { label: 'Productive moves', value: `${moves} (${perH.toFixed(1)}/h)`, note: 'boxes onto or off a vehicle' },

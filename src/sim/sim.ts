@@ -855,7 +855,7 @@ export class Sim {
     const s = this.scenario.stint;
     if (!s) return;
     if (!this.stintSnap && this.t >= s.start - 1e-9) {
-      if (s.role === 'yard' && s.rs !== undefined) { const z = this.rs[s.rs].zone; for (const r of this.rs) if (r.id === s.rs || (s.rsAll && r.zone === z)) r.manual = true; }
+      if (s.role === 'yard' && s.rs !== undefined) for (const r of this.rs) if (r.id === s.rs || s.rsAll) r.manual = true;
       if (s.role === 'gate' && this.landside) this.landside.manualGate = true;
       this.stintSnap = { t: this.t, kpi: { ...this.kpi, tpWait: [...this.kpi.tpWait] }, rsStats: this.rs.map((r) => ({ ...r.stats })), rsIdle: this.rs.map((r) => r.idle), blocked: this.rs.map((r) => blockedBoxes(this, r.zone)) };
       this.log('stint', `${s.title} stint started: you are in charge`);

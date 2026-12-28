@@ -32,7 +32,7 @@ describe('headless multi-crane check: 8 h x seeds', () => {
 
 /** Phase 1 stints: the player's seat is played by a bot (good on seeds 1-2, careless on seed 3). */
 describe('headless stint check: 8 h x seeds, bot in the seat', () => {
-  for (const scenario of ['gate-stint', 'yard-stint', 'yard-two-stint']) {
+  for (const scenario of ['gate-stint', 'yard-stint', 'yard-two-stint', 'yard-halves-stint']) {
     for (const seed of [1, 2, 3]) {
       test(`${scenario} seed ${seed}`, () => {
         const { sim, violations } = runChecked(scenario, seed, { hours: 8, bot: seed === 3 ? 'fuzz' : 'good' });

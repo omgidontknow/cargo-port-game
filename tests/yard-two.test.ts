@@ -38,3 +38,19 @@ describe('#88 Act I · 3b, both machines yours', () => {
     expect(rep.lines.some((l) => l.label === 'RS2')).toBe(true);
   }, 120000);
 });
+
+describe('Act I · 3c, both machines yours, half a block each', () => {
+  it('the good bot drives both machines in their own halves; the debrief counts both zones', () => {
+    const g = new GameLoop('yard-halves-stint', 1); const bot = makeBot('good', 1);
+    const s = g.sim;
+    expect(s.rs.map((r) => r.zone)).toEqual([0, 1]);
+    const tps = (z: number) => s.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === z).map((st) => st.name).sort();
+    expect([tps(0), tps(1)]).toEqual([['TP3', 'TP4'], ['TP1', 'TP2']]); // as the brief says
+    while (!s.stintEnded) { bot.step(s, (c) => g.command(c)); s.step(); if (Math.round(s.t * 10) % 50 === 0) { const e = checkInvariants(s); if (e.length) throw new Error(e.join('; ')); } }
+    expect(s.rs.every((r) => r.manual)).toBe(true);
+    for (const r of s.rs) expect(r.stats.takes + r.stats.gives).toBeGreaterThan(3);
+    const rep = stintReport(s)!;
+    expect(rep.score).toBeGreaterThan(40);
+    expect(rep.lines.some((l) => l.label === 'RS1') && rep.lines.some((l) => l.label === 'RS2')).toBe(true);
+  }, 120000);
+});

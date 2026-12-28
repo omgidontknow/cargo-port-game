@@ -1099,3 +1099,11 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Choice:** each machine holds a spot in the aisle; spots stay 24.5 m apart; a machine can't drive past one that is lifting, and driving machines pass side by side. Deadlocks are broken in the rule itself: an idle machine backs off, two waiting machines swap, else the later one steps aside. Neither works a stack the other is working (orders on it wait at the head of the queue). Machines always turn to the stacks to work and lengthwise to drive, now drawn that way in every scenario.
 - **Rejected:** no passing (as on the crane rail): bays at each end would be out of one machine's reach, breaking YM1. Free passing at any time: a machine turned to the stacks fills the aisle in our layout.
 - **Not yet:** the earned auto-assign switch (plan §1) and dragging orders (#87).
+
+## 2026-12-28 · Act I · 3c: both machines, half a block each; "drive every machine" covers the whole yard (owner)
+- **Why**: the owner wants to compare sharing the block (3b) with the usual split. The stint flag `rsAll` now means every reach stacker in the yard (in 3b that is the same pair), so the picker, the radio, the bots and the debrief work unchanged across zones. The picker lists the machines left to right as they stand on the map (owner): in a shared zone they can pass, so the order follows them.
+- **Alternatives**: a second flag for "every zone" (two ways to say nearly the same thing); a fixed button order (wrong after the machines pass each other in 3b).
+
+## 2026-12-28 · Both machines' orders side by side, below the jobs (owner)
+- **Why**: driving two reach stackers, the player needs to see what each is doing and has queued without switching. Each machine gets a column: its button, then its Now and Queued orders. The picked one's list has the controls (reorder, cancel, Tip); the other is read only until tapped.
+- **Alternatives**: one list for the picked machine with a picker above (the first build: the other machine's plan was hidden); one merged list (who does what gets lost).
