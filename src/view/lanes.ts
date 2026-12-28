@@ -42,19 +42,15 @@ export function laneNeeds(sim: Sim): { T0: number; far: number } | null {
   return call ? { T0: sim.t - 1800, far: laneFar(sim, call, plansNow(sim)) } : null;
 }
 
-const shared = new WeakMap<object, number>();
 /** The time line each berth's editable lanes were last drawn on (for placing a dropped bay). */
 const drawn = new Map<number, Frame>();
 /**
- * One time line for several berths' lanes shown together: it starts where yours does and reaches past every ship's
- * window and forecast. Like a single ship's, its scale is fixed per ship of yours and only widens, in whole hours.
+ * Every strip shows one fixed window of time (owner, 2026-12-28: "strip should represent a fixed window of time"):
+ * half an hour back and five and a half ahead, sliding with the clock, never rescaled. Work past the right edge is
+ * marked there ("→ 05:10") instead of the strip widening.
  */
-export function sharedFrame(key: object, T0: number, far: number): Frame {
-  let span = shared.get(key) ?? Math.ceil((far - T0) / 3600) * 3600;
-  if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
-  shared.set(key, span);
-  return { T0, T1: T0 + span };
-}
+export const STRIP_SPAN = 6 * 3600;
+export function stripFrame(T0: number): Frame { return { T0, T1: T0 + STRIP_SPAN }; }
 
 /** The forecast for this tick (the lanes and the Ship tile share it). */
 /** (Per berth: the current berth's ship, D4.) */
@@ -240,8 +236,6 @@ export function nextShip(sim: Sim): { name: string; at: number; anchored: boolea
 }
 const shipNm = (n: string) => n.replace(/^MV /, '');
 
-/** Each ship's time-line span, s (see lanesHtml). */
-const spans = new WeakMap<object, number>();
 
 export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const call = sim.calls[sim.activeCall];
@@ -273,21 +267,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   const pvLast = pv ? lastBox(pv) : last;
   const sv = pv ? shiftView(sim, pv) : sv0;
   h = h.replace('%%SHIFT%%', shiftText(sim, sv, pv ? sv0 : null));
-  // The axis: a little history, then to past the window and the latest forecast.
-  const far = laneFar(sim, call, shown);
-  // A fixed scale per ship (owner): set when the lanes first show it, wide enough for the window and the forecast,
-  // then the time line slides left as time passes. It only widens (in whole hours) if the work runs past its end.
-  // Shown beside another berth's lanes, both use one shared time line (ui.frame).
-  let T0 = sim.t - 1800, T1: number;
-  if (ui.frame) ({ T0, T1 } = ui.frame);
-  else {
-    let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
-    if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
-    if (!pv) spans.set(call, span);
-    T1 = T0 + span;
-  }
+  // The axis: the fixed window (half an hour back, 5½ h ahead), or the one shared with the strips shown beside it.
+  const { T0, T1 } = ui.frame ?? stripFrame(sim.t - 1800);
   if (!ro) drawn.set(sim.cur, { T0, T1 });
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
+  // The window line only where it falls on the strip (past the right edge it would sit falsely at the edge).
+  const dlIn = call.deadline > 0 && call.deadline >= T0 && call.deadline <= T1;
   const step = T1 - T0 > 7 * 3600 ? 7200 : 3600;
   h += '<div class="laxis">';
   const shs = shiftChanges(T0, T1);
@@ -300,8 +285,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
   for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / step) * step; t < T1 - 0.04 * (T1 - T0); t += step) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09)) && !byNx(t)) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
   // A berth the computer runs: her next ship's arrival and window, when they fall on this time line (#73). Her
   // arrival label wins over a shift or window label at the same place (their lines still show).
-  for (const u of shs) if ((call.deadline < 0 || !near(u, call.deadline, 0.12)) && !byNx(u)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
-  if (call.deadline > 0 && !byNx(call.deadline)) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
+  // A shift change close to the window: both labels show, each hanging off the far side of its own line (owner,
+  // 2026-12-28: the shift line had no label when it fell next to "by 03:40").
+  const dlNear = (u: number) => call.deadline > 0 && near(u, call.deadline, 0.12);
+  for (const u of shs) if (!byNx(u)) h += `<span class="sh${dlNear(u) ? (u > call.deadline ? ' ar' : ' al') : ''}" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
+  const dlSide = shs.filter((u) => !byNx(u) && dlNear(u)).map((u) => (u > call.deadline ? ' al' : ' ar'))[0] ?? '';
+  if (dlIn && !byNx(call.deadline)) h += `<span class="dl${dlSide}" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   if (nx && nxIn) h += `<span class="arr${nxLeft ? ' al' : ' ar'}" style="left:${pct(nx.at)}%" title="${nx.anchored ? `${nx.name} is at anchor, waiting for this berth: she comes in once the last box is off` : `${nx.name} is due at this berth: ETA ${hhmm(nx.at)} (as announced; ships can be early or late)`}">${nx.anchored ? '⚓ ' : ''}${shipNm(nx.name)} ${nx.anchored ? 'next' : `due ${hhmm(nx.at)}`}</span>`;
   if (nx && nxWin && !(nxIn && byNx(nx.sail)) && !(call.deadline > 0 && near(nx.sail, call.deadline, 0.12))) h += `<span class="arr" style="left:${pct(nx.sail)}%" title="${nx.name}'s window ends ${hhmm(nx.sail)}">her window ${hhmm(nx.sail)}</span>`;
   h += '</div>';
@@ -391,10 +380,12 @@ export function lanesHtml(sim: Sim, ui: LaneUi): string {
       h += `<div class="chip${tiny}${dr ? ' mv' : ''}${lk ? ' lk' : ''}${cur ? ' cur' : ''}${rsw ? ' rst' : ''}${ui.sel === c.pos ? ' sel' : ''}${moved ? ' pv' : ''}" data-pos="${c.pos}"${ro ? '' : ` data-action="quay.selectBay:${c.pos}" role="button"`} style="left:${l}%;width:${r - l}%" title="${tip}">${dr ? '<i class="grip" aria-hidden="true">⠿</i>' : lk && !tiny ? '<i class="lock" aria-hidden="true"></i>' : ''}<b>${c.label}</b><small>${c.moves}</small></div>`;
     });
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
-    if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
+    if (dlIn) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
     if (nx && nxIn) h += `<i class="vl arr" style="left:${pct(nx.at)}%"></i>`;
     if (nx && nxWin) h += `<i class="vl arrw" style="left:${pct(nx.sail)}%"></i>`;
-    if (Number.isFinite(pvLast)) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
+    if (Number.isFinite(pvLast) && pvLast <= T1) h += `<i class="vl lb lv-${slackLevel(pvLast, call.deadline)}" style="left:${pct(pvLast)}%"></i>`;
+    // Its work runs past the strip's right edge: say till when, at the edge (the strip doesn't rescale).
+    if (Number.isFinite(p.end) && p.end > T1 && p.chips.length) h += `<span class="ovf" title="${cr.name}'s bays run past this strip: done ~${hhmm(p.end)}">→ ${hhmm(p.end)}</span>`;
     h += `<i class="vl now" style="left:${pct(sim.t)}%"></i></div></div>`;
   }
   // A neighbouring berth's end crane, to call over (D3 hand-over): it finishes its bay there first.

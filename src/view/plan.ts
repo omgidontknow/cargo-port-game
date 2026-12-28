@@ -6,7 +6,7 @@
  */
 import type { Sim } from '../sim/sim';
 import { draftPlans, lastBox, spreadNow } from '../sim/quay/forecast';
-import type { Frame } from './lanes';
+import { stripFrame, type Frame } from './lanes';
 import { labourAhead, labourPaid } from '../sim/quay/labour';
 import { posLabel } from '../sim/vessel';
 import { CRANE_TINT } from './cranes';
@@ -57,7 +57,6 @@ export function planDropAt(crane: number, pos: number, frac: number): number {
 const mins = (s: number) => Math.round(s / 60);
 const signed = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `−${-m}` : '±0');
 /** The time line's scale per ship, fixed once shown (as on the lanes), so two drafts compare at a glance. */
-const spans = new WeakMap<object, number>();
 
 /**
  * The plan as crane lanes (owner: "the split planner should look like the normal lanes, otherwise it's not possible to
@@ -121,24 +120,20 @@ export function planHtml(sim: Sim, ui: PlanUi, frame?: Frame): string {
   }
 
   // The time line: from just before the gangs come on to past the window and the latest finish.
-  const ends = plans.map((p) => p.end).filter(Number.isFinite);
-  let T0 = Math.min(sim.t, sim.workFrom - 15 * 60), T1: number;
-  if (frame) ({ T0, T1 } = frame);
-  else {
-    const far = Math.max(T0 + 4 * 3600, ...(call.deadline > 0 ? [call.deadline + 20 * 60] : []), ...ends.map((e) => e + 15 * 60));
-    let span = spans.get(call) ?? Math.ceil((far - T0) / 3600) * 3600;
-    if (T0 + span < far) span = Math.ceil((far - T0) / 3600) * 3600;
-    spans.set(call, span);
-    T1 = T0 + span;
-  }
+  // The fixed window every strip shows (owner), or the one shared with the strips beside it.
+  const { T0, T1 } = frame ?? stripFrame(Math.min(sim.t, sim.workFrom - 15 * 60));
   const span = T1 - T0;
   const pct = (t: number) => Math.max(0, Math.min(100, ((t - T0) / (T1 - T0)) * 100));
+  const dlIn = call.deadline > 0 && call.deadline >= T0 && call.deadline <= T1;
   const shs = shiftChanges(T0, T1);
   const near = (t: number, u: number, f: number) => Math.abs(t - u) <= f * (T1 - T0);
   h += '<div class="laxis">';
   for (let t = Math.ceil((T0 + 0.04 * (T1 - T0)) / 3600) * 3600; t < T1 - 0.04 * (T1 - T0); t += 3600) if ((call.deadline < 0 || !near(t, call.deadline, 0.11)) && !shs.some((u) => near(t, u, 0.09))) h += `<span style="left:${pct(t)}%">${hhmm(t)}</span>`;
-  for (const u of shs) if (call.deadline < 0 || !near(u, call.deadline, 0.12)) h += `<span class="sh" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
-  if (call.deadline > 0) h += `<span class="dl" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
+  // A shift change close to the window: both labels, each off the far side of its line (as on the lanes).
+  const dlNear = (u: number) => call.deadline > 0 && near(u, call.deadline, 0.12);
+  for (const u of shs) h += `<span class="sh${dlNear(u) ? (u > call.deadline ? ' ar' : ' al') : ''}" style="left:${pct(u)}%" title="">${term('Shift', `shift ${hhmm(u)}`)}</span>`;
+  const dlSide = shs.filter(dlNear).map((u) => (u > call.deadline ? ' al' : ' ar'))[0] ?? '';
+  if (dlIn) h += `<span class="dl${dlSide}" style="left:${pct(call.deadline)}%" title="">${term('BerthWindow', `by ${hhmm(call.deadline)}`)}</span>`;
   h += '</div>';
 
   // The berth is taken but no bay can be worked yet (BACKLOG #74).
@@ -191,8 +186,9 @@ export function planHtml(sim: Sim, ui: PlanUi, frame?: Frame): string {
       h += `<div class="band wt" style="left:${l}%;width:${r - l}%" title="${cr.name}'s loads wait ~${mins(f.end - f.start)} min for the yard (RS${f.zone + 1}'s zone)"><span>${r - l >= 9 ? `yard RS${f.zone + 1}` : ''}</span></div>`;
     }
     for (const u of shs) h += `<i class="vl sh" style="left:${pct(u)}%"></i>`;
-    if (call.deadline > 0) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
-    if (full) h += `<i class="vl lb lv-${lvOf(last)}" style="left:${pct(last)}%"></i>`;
+    if (dlIn) h += `<i class="vl dl" style="left:${pct(call.deadline)}%"></i>`;
+    if (full && last <= T1) h += `<i class="vl lb lv-${lvOf(last)}" style="left:${pct(last)}%"></i>`;
+    if (Number.isFinite(pl.end) && pl.end > T1 && pl.chips.length) h += `<span class="ovf" title="${cr.name}'s bays run past this strip: done ~${hhmm(pl.end)}">→ ${hhmm(pl.end)}</span>`;
     h += `<i class="vl now" style="left:${pct(sim.workFrom)}%" title="Gangs on ${start}"></i></div></div>`;
   }
 

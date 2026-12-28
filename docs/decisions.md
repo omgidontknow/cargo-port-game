@@ -1071,3 +1071,9 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **#73:** the next ship's arrival is the announced ETA, never the true one the sim holds (no peeking); a ship at anchor shows as "next" after the forecast last box. Her label hangs to one side of her line and clears the axis labels there.
 - **#74:** the shaded stretch runs from all fast (or now, while she comes alongside) to the gangs' start; its length is set by when the scenario starts the gangs (SIMPLIFIED).
 - **#78:** the panel scrolls itself, never the page, and never while you press, drag or select in it (owner rule on selection).
+
+## 2026-12-28: every strip is a fixed window of time (owner)
+- **Owner:** "the shift change and the by 03:40 lines are not moving left together"; "strip should represent a fixed window of time".
+- **Cause:** the lines did move together tick by tick (measured: the same px per step), but the strip's span grew by whole hours whenever the forecast slipped past its right edge, and a rescale moves far lines more than near ones. The shift label was also hidden next to the window label, so only one label moved.
+- **Choice:** one fixed window for every strip (berth schedule, lanes, planner, other berths, manager seat): 30 min back, 5½ h ahead (`STRIP_SPAN`, 6 h). Work past the right edge is tagged at the edge with its finish time; the window line is drawn only when it falls on the strip. A shift change next to the window line keeps its label: the two hang off opposite sides of their lines. Replaces the 2026-12-28 #80 entry's "widened to cover the schedule's need".
+- **Rejected:** widening less often (still a jump); a per-ship scale (the strips would differ again).
