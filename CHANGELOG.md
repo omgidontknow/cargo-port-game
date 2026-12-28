@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The "Waiting at TPs" tile is now **Crane waits** (#66): minutes the cranes stood ready with nothing to work this stint, by cause (no tractor, no box), with a codex entry. The TP count stays as a line.
 - Every strip shows a fixed window of time (owner): half an hour back and 5½ hours ahead, sliding with the clock and never rescaling. A crane whose bays run past the right edge shows "→ 05:10" there; the window line shows only when it falls on the strip.
 - A shift change next to the window line keeps its label (owner): "by 03:40" and "shift 04:00" now hang off either side of their lines instead of the shift label being hidden.
 - One time line for every strip (owner #80): the berth schedule, your lanes (or the split planner) and the other berths' lanes share one start and scale, so the window and shift lines slide together; the schedule's tracks now line up with the lanes'.

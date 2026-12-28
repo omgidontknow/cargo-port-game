@@ -499,3 +499,7 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - SIMPLIFIED: stepping in gives you a berth's calls and split whole (no partial delegation); a lent tractor joins the other fleet once its trip in hand is done; a working berth keeps one tractor per working crane.
 - INVENTED: the NPC's rules (a free gang whenever it helps; a gang moved only if the ship it leaves still makes her window; a call-out only if a window or tide would be missed and it saves at least 10 min); it looks every 5 min, leaves a berth 20 min after acting for it, and a manager's call defaults after 10 min.
 
+
+## A-065 Crane waits by cause (#66)
+- REAL: terminals log crane delays in minutes by cause; waits for the terminal's own tractors or boxes count against it.
+- SIMPLIFIED: only two causes (no tractor; box not at the quay yet, per yard rules Q7); real delay-code lists are much longer and ship-side delays are logged apart.

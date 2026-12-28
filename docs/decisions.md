@@ -1077,3 +1077,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Cause:** the lines did move together tick by tick (measured: the same px per step), but the strip's span grew by whole hours whenever the forecast slipped past its right edge, and a rescale moves far lines more than near ones. The shift label was also hidden next to the window label, so only one label moved.
 - **Choice:** one fixed window for every strip (berth schedule, lanes, planner, other berths, manager seat): 30 min back, 5½ h ahead (`STRIP_SPAN`, 6 h). Work past the right edge is tagged at the edge with its finish time; the window line is drawn only when it falls on the strip. A shift change next to the window line keeps its label: the two hang off opposite sides of their lines. Replaces the 2026-12-28 #80 entry's "widened to cover the schedule's need".
 - **Rejected:** widening less often (still a jump); a per-ship scale (the strips would differ again).
+
+## 2026-12-28: the yard's KPI tile measures crane delay minutes, not a queue count (#66, owner "do 66")
+- **Why:** terminals log crane lost time by cause in minutes (delay codes such as "waiting for discharge" and "waiting for load"; they come off net crane hours). No published standard for counting vehicles at transfer points was found (unverified).
+- **Choice:** the tile shows minutes this stint, split no tractor / no box, from the sim's existing `craneWaitTractor` / `craneWaitYard` (the yard rules Q7 split); the count stays as a line. Without a ship the tile stays a count.
+- **Later:** net vs gross crane rate in the debrief.

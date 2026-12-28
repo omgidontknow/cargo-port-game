@@ -114,11 +114,25 @@ function tiles(sim: Sim): Tile[] {
       sub: [], title: 'Average in-gate to out-gate time of trucks that left in the last 30 minutes',
     });
   }
-  out.push({
-    key: 'tp', chip: 'TPs', roles: ['yard'], label: `Waiting at ${term('TP', 'TPs')}`,
-    value: now.tpWait.toFixed(1), unit: '', level: lvl(now.tpWait, 1.5, 3),
-    spark: spark(hs.map((h) => h.tpWait), 4, 1.5), sub: [], title: 'Vehicles standing at transfer points waiting for a reach stacker (last minute)',
-  });
+  // BACKLOG #66 (owner): what terminals measure is the cranes' lost time by cause, in minutes (delay codes such as
+  // "waiting for discharge" and "waiting for load"), not a count of vehicles waiting. The count stays as a line.
+  if (sim.scenario.calls > 0 || !!sim.scenario.schedule?.length) {
+    const base = sim.stintSnap?.kpi;
+    const noTractor = (k.craneWaitTractor - (base?.craneWaitTractor ?? 0)) / 60, noBox = (k.craneWaitYard - (base?.craneWaitYard ?? 0)) / 60;
+    out.push({
+      key: 'tp', chip: 'Crane waits', roles: ['yard'], label: term('CraneWait', 'Crane waits'),
+      value: (noTractor + noBox).toFixed(0), unit: 'min', level: lvl(now.craneWait, 25, 50),
+      spark: spark(hs.map((h) => h.craneWait), 100, 25),
+      sub: [`no tractor ${noTractor.toFixed(0)} · no box ${noBox.toFixed(0)}`, `at ${term('TP', 'TPs')} now ${now.tpWait.toFixed(1)}`],
+      title: `Crane time lost to the yard${base ? ' this stint' : ''}: minutes the cranes stood ready with nothing to work, by cause. No tractor: none there to take or bring the box. No box: the box still on its way from the yard. The sparkline: share of crane time lost, last half hour. Last line: vehicles standing at the transfer points waiting for a reach stacker (last minute).`,
+    });
+  } else {
+    out.push({
+      key: 'tp', chip: 'TPs', roles: ['yard'], label: `Tractors queued at ${term('TP', 'TPs')}`,
+      value: now.tpWait.toFixed(1), unit: 'now', level: lvl(now.tpWait, 1.5, 3),
+      spark: spark(hs.map((h) => h.tpWait), 4, 1.5), sub: [], title: 'Vehicles standing at transfer points waiting for a reach stacker (last minute)',
+    });
+  }
   const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
   out.push({
     key: 'yard', chip: 'Yard', roles: ['yard'], label: 'Yard fill',
