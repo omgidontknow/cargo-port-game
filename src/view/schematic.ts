@@ -22,7 +22,7 @@ export interface SchemCtx {
   alpha: number;
   prevRs: Map<number, number>;
   prevCrane: { x: number; y: number; z: number }[];
-  hl: { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null };
+  hl: { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null; rs?: number };
   paths: boolean;
   boxColor: (c: Container | undefined) => string;
   colors: { tractor: string; rs: string; hatch: string; lane: string; crane: string; craneDark: string };
@@ -212,9 +212,13 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
   // Reach stackers in the aisle (turned with the block).
   for (const r of sim.rs) {
     const rx = c.prevRs.has(r.id) ? c.prevRs.get(r.id)! + (r.x - c.prevRs.get(r.id)!) * c.alpha : r.x;
-    const ay = y.g.aisleY;
-    g.fillStyle = c.colors.rs; g.fillRect(...rectVia(Bk, rx - 2, ay - 4.5, rx + 2, ay + 3.5));
-    g.fillStyle = '#2a2f33'; g.fillRect(...rectVia(Bk, rx - 1.4, ay + 1.3, rx + 1.4, ay + 3.3));
+    const ay = y.g.aisleY + (r.lat ?? 0), tn = r.turn ?? 1;
+    // Lengthwise while driving, turned to the stacks while working (#88: two machines pass side by side).
+    const hx = 2 + 3.5 * (1 - tn), f = r.faceStack ? -1 : 1;
+    const ya = ay - f * (2.2 + 2.3 * tn), yb = ay + f * (2.2 + 1.3 * tn), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
+    if (c.hl.rs === r.id) { g.strokeStyle = '#56b4e9'; g.lineWidth = 0.7; g.strokeRect(...rectVia(Bk, rx - hx - 0.8, y0 - 0.8, rx + hx + 0.8, y1 + 0.8)); }
+    g.fillStyle = c.colors.rs; g.fillRect(...rectVia(Bk, rx - hx, y0, rx + hx, y1));
+    g.fillStyle = '#2a2f33'; g.fillRect(...rectVia(Bk, rx - 1.4, f > 0 ? y1 - 2.2 : y0 + 0.2, rx + 1.4, f > 0 ? y1 - 0.2 : y0 + 2.2));
     if (r.load) { const hb = boxHalf(sim.containers.get(r.load)); const R = rectVia(Bk, rx - hb, ay - 6.2, rx + hb, ay - 3.9); g.fillStyle = c.boxColor(sim.containers.get(r.load)); g.fillRect(...R); g.strokeStyle = '#111'; g.lineWidth = 0.15; g.strokeRect(...R); }
     const q = Bk({ x: rx, y: ay });
     g.fillStyle = '#fff'; g.font = c.f(2.2); g.textAlign = 'center'; if (T) tx(r.name, q.x - 3.6, q.y); else tx(r.name, q.x + 2, q.y - 3.2); g.textAlign = 'left';

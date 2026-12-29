@@ -162,6 +162,30 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .q .qm { min-width: 26px; min-height: 28px; padding: 0 4px; border: 0; border-left: 1px solid #4d6577; border-radius: 0; background: transparent; color: #9fc3dc; font-size: 10px; }
 .q .qm:hover:not([disabled]) { background: rgba(86,180,233,.16); color: #fff; }
 .q .qm[disabled] { color: #3d4a54; cursor: default; }
+.q .qm.qg { font-size: 11px; color: #cfe3f1; padding: 0 6px; white-space: nowrap; }
+.q .qm.qg[disabled] { color: #3d4a54; }
+/* #87, #92: a reach stacker's queue, one order a row (no wrapping), draggable by its handle. */
+.qlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.qlist .q { display: flex; margin: 0; min-width: 0; }
+.qlist .q .qt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.qlist .q .qwho { white-space: nowrap; color: var(--dim); font-size: .92em; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.qlist .q .qbtns { display: flex; margin-left: auto; flex: none; }
+/* Two machines side by side: the narrow column puts each order's buttons on a line of their own, under its text. */
+.rscol .qlist .q .qt { flex: 1 1 0; }
+.rscol .qlist .q .qwho { flex: 0 1 auto; max-width: 45%; }
+@media (max-width: 900px) {
+  .rscol .qlist .q { flex-wrap: wrap; }
+  .rscol .qlist .q .qbtns { flex: 1 0 100%; justify-content: flex-end; border-top: 1px solid #4d6577; }
+  .rscol .qlist .q .qbtns .qm:first-child { border-left: 0; }
+}
+.qlist .q .qh { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: #7f97a8; padding: 4px 2px; margin-left: -2px; font-size: 13px; }
+.qlist .q.mv { touch-action: pan-y; }
+.qlist .q.dragsrc { opacity: .35; }
+.qlist .qdrop { height: 0; border-top: 3px solid #56b4e9; border-radius: 2px; margin: 1px 0; }
+.qlist.qno { outline: 1px dashed #ef9a94; outline-offset: 2px; border-radius: 4px; }
+.qlist .qempty { padding: 4px 0; }
+.qghost { position: fixed; z-index: 50; pointer-events: none; padding: 4px 8px; opacity: .92; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.dragfx { margin: 6px 0 2px; font-size: 12.5px; color: #f3c766; }
 /* Rows that act like buttons but keep their text selectable (role="button" divs). */
 .selrow { display: block; background: #1f2830; color: var(--text); border: 1px solid #33414c; border-radius: 4px; padding: 4px 8px; min-height: 30px; cursor: pointer; user-select: text; -webkit-user-select: text; }
 .selrow:hover { border-color: var(--accent); }
@@ -690,3 +714,24 @@ button.primary { background: #24445a; border-color: var(--accent); }
 .call .cb { font-size: 11px; color: var(--dim); margin-right: 6px; }
 .sch-tide { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, rgba(86,180,233,.22) 0 3px, rgba(86,180,233,.08) 3px 6px); border-left: 1px solid #56b4e9; border-right: 2px solid #56b4e9; pointer-events: auto; }
 @media (max-width: 900px) { .g-chip { font-size: 11.5px; padding: 3px 7px; } .b-head { font-size: 12px; } }
+/* BACKLOG #79: a crane of the next berth, its lane: hatched while it's still there, then the bays planned for it. */
+.lane.inc .lhd { border-top: 1px dashed var(--line); padding-top: 3px; }
+.lane.inc .st { color: var(--dim); white-space: normal; overflow: visible; text-overflow: clip; min-width: 0; }
+.lane.inc .lct small { opacity: .8; margin-left: 3px; }
+.lane.inc .track { background: rgba(14,18,23,.55); }
+.track .band.away { background: repeating-linear-gradient(135deg, rgba(160,150,120,.20) 0 5px, rgba(14,18,23,.85) 5px 10px); border: 1px solid rgba(180,170,130,.35); color: #d6ccb0; z-index: 0; }
+.track .chip.inc { border-style: dashed; }
+.track .inchint { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); white-space: nowrap; pointer-events: none; }
+.lane.inc .lhd .st { flex: 1 1 100%; }
+/* #88: pick the reach stacker your orders go to (a shared zone) */
+.rscols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: start; }
+.rscol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rscol .rsp { text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); line-height: 1.3; }
+.rscol .rsp b { font-size: 13px; }
+.rscol .rsp .dim { font-size: 11.5px; }
+.rscol .rsp.on { border-color: #56b4e9; box-shadow: inset 0 0 0 1px #56b4e9; background: rgba(86, 180, 233, 0.12); }
+.rscol .nowcard { margin: 0; }
+.rscol .nowcard.ro { opacity: .8; }
+/* Two columns are narrow: the Now/Queued label sits above its orders. */
+.rscol .nowcard .orow { grid-template-columns: 1fr; }
+.rscol .nowcard .orow > b { line-height: 1.6; }

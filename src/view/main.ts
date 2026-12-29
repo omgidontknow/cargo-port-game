@@ -7,7 +7,7 @@ import { whatIf, type WhatIfResult } from '../game/whatif';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, YardUi } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, yardRs, YardUi } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { GameLoop } from '../game/loop';
@@ -18,7 +18,7 @@ import { COLORS, VehPose, WorldRenderer } from './world';
 import { inspectHtml, Pick, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { dropAt, Frame, laneNeeds, lanesHtml, lanesWanted, LaneUi, stripFrame } from './lanes';
+import { canPlanFor, dropAt, Frame, incoming, laneNeeds, lanesHtml, lanesWanted, LaneUi, planWith, stripFrame } from './lanes';
 import { berthHead, mgrHtml, type MgrUi } from './gangs';
 import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
 import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
@@ -149,7 +149,18 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
   if (pos === null || crane === undefined) return;
   laneUi.sel = null; laneUi.drag = null; renderer.hl.ship = undefined;
   const before = game.sim.lastReject;
-  send(at === undefined ? { type: 'MOVE_POS', pos, crane } : { type: 'MOVE_POS', pos, crane, at });
+  const sim = game.sim;
+  // BACKLOG #79: to a crane of the next berth: into the bays planned for it. Out of such a plan to a crane here: off
+  // the plan, then (if it changes anything) moved as usual.
+  const inc = atFoc(() => incoming(sim));
+  const tgt = inc.find((i) => i.cr.id === crane);
+  if (tgt) send({ type: 'PLAN_INCOMING', crane, pos: atFoc(() => planWith(sim, crane, pos, at)), to: callTo(crane) });
+  else {
+    const from = inc.find((i) => i.planned.includes(pos));
+    if (from) send({ type: 'PLAN_INCOMING', crane: from.cr.id, pos: from.planned.filter((p) => p !== pos), to: callTo(from.cr.id) });
+    const own = atFoc(() => sim.quayCranes.find((c) => sim.cranePositions(c, c.seqIdx).includes(pos)));
+    if (!from || own?.id !== crane || at !== undefined) send(at === undefined ? { type: 'MOVE_POS', pos, crane } : { type: 'MOVE_POS', pos, crane, at });
+  }
   const r = game.sim.lastReject;
   if (r && r !== before) toast(`Not possible: ${r.msg}`);
   renderLanes(true);
@@ -255,7 +266,13 @@ function bringCallsIntoView(): void {
   else if (r.top > p.bottom - 60) panel.scrollBy({ top: r.top - p.top - 8, behavior: 'smooth' });
 }
 actions.on('quay.feedFirst', (a) => sendChecked({ type: 'FEED_FIRST', crane: a.n ?? -1, berth: foc() }));
-actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n }); });
+// The berth on screen (#83: a crane of the next berth is called to the berth you're looking at, not always berth 1).
+const callTo = (crane: number): number | undefined => { const f = Math.max(0, foc()); return game.sim.cranes[crane]?.berth !== f ? f : undefined; };
+actions.on('quay.callCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n, to: callTo(a.n) }); });
+// BACKLOG #79: a crane of the next berth, once it has no bays left there; or take that call back.
+actions.on('quay.callFree', (a) => { if (a.n !== undefined) sendChecked({ type: 'CALL_CRANE', crane: a.n, when: 'free', to: callTo(a.n) }); });
+actions.on('quay.clearPlan', (a) => { if (a.n !== undefined) sendChecked({ type: 'PLAN_INCOMING', crane: a.n, pos: [], to: callTo(a.n) }); });
+actions.on('quay.cancelCall', (a) => { if (a.n !== undefined) sendChecked({ type: 'CANCEL_CALL', crane: a.n, to: callTo(a.n) }); });
 actions.on('quay.releaseCrane', (a) => { if (a.n !== undefined) sendChecked({ type: 'RELEASE_CRANE', crane: a.n }); });
 actions.on('quay.sendCrane', (a) => { const [k, b] = (a.s ?? '').split('>').map(Number); if (Number.isInteger(k) && Number.isInteger(b)) sendChecked({ type: 'RELEASE_CRANE', crane: k, to: b }); });
 actions.on('quay.tractorMode', (a) => sendChecked({ type: 'TRACTOR_MODE', mode: a.s === 'fixed' ? 'fixed' : 'pooled', berth: foc() }));
@@ -314,6 +331,7 @@ let info: Pick | null = null;
 actions.on('view.tap', (a) => {
   const w = renderer.screenToWorld(a.x ?? 0, a.y ?? 0);
   info = pickAt(game.sim, w.x, w.y, renderer.tapTol());
+  if (info?.kind === 'rs' && game.sim.scenario.stint?.rsAll && game.sim.stintActive && game.sim.rs[info.id]?.manual && yardUi.rs !== info.id) { yardUi.rs = info.id; yardUi.qsel = null; renderPanel(true); }
   renderInfo();
 });
 actions.on('view.infoClose', () => { info = null; renderInfo(); });
@@ -455,7 +473,9 @@ actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { ga
 actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
 
 // ---- yard operator
-const myRs = () => game.sim.scenario.stint?.rs ?? 0;
+const myRs = () => yardRs(game.sim, yardUi);
+// #88: pick the reach stacker your orders go to (a shared zone), from the console or by tapping it on the map.
+actions.on('yard.rs', (a) => { if (a.n === undefined) return; yardUi.rs = a.n; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.job', (a) => { yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
 actions.on('yard.stack', (a) => {
   if (game.sim.scenario.stint?.role !== 'yard') return;
@@ -494,6 +514,9 @@ actions.on('yard.qsel', (a) => {
 actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
 actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
 actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
+// #87: give a queued order to the other machine (the button: end of its queue), or drop it at a place (a drag).
+actions.on('yard.give', (a) => { const [i, t] = (a.s ?? '').split('-').map(Number); if (Number.isFinite(i) && Number.isFinite(t)) sendChecked({ type: 'RS_PLACE', rs: myRs(), index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
+actions.on('yard.place', (a) => { const [rs, i, t, at] = (a.s ?? '').split('-').map(Number); if ([rs, i, t, at].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs, index: i, to: t, at }); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {
   const tr = game.sim.traces[a.n ?? -1];
@@ -623,7 +646,10 @@ function runWhatIf(idx: number): void {
 }
 function whatIfText(w: WhatIfResult, now: WhatIfResult, head: string): string {
   const diff = (a: number, b: number, unit: string, f = (x: number) => String(Math.round(x))) => Math.abs(a - b) < 0.5 ? '<span class="dim">same</span>' : `<b class="${a > b ? 'bad' : 'ok'}">${a > b ? '+' : '−'}${f(Math.abs(a - b))}${unit}</b>`;
-  const last = Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
+  // E4, the shift manager: every ship's minutes late, summed (and the night's last box).
+  const last = w.late !== undefined && now.late !== undefined
+    ? `ships late ${Math.round(w.late / 60)} min in all (${diff(w.late / 60, now.late / 60, ' min')}), last box ${Number.isFinite(w.last) ? hhmm(w.last) : '-'}`
+    : Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
   const short = w.short !== now.short ? `, ${w.short} box${w.short === 1 ? '' : 'es'} short-shipped (you: ${now.short})` : '';
   return `→ ${head}: ${last}, labour ${Math.round(w.labour)} gang-h (${diff(w.labour, now.labour, ' gang-h')}), cost £${Math.round(w.cost).toLocaleString('en-GB')} (${diff(w.cost, now.cost, '', (x) => `£${Math.round(x).toLocaleString('en-GB')}`)})${short}.`;
 }
@@ -937,7 +963,7 @@ function wireLaneDrag(): void {
     if (k >= 0) {
       const rc = tr!.getBoundingClientRect();
       const at = atFoc(() => dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))));
-      if (atFoc(() => game.sim.canMovePos(d.pos, k, at)) === null) next = { pos: d.pos, to: k, at };
+      if (atFoc(() => game.sim.canMovePos(d.pos, k, at, true)) === null || atFoc(() => canPlanFor(game.sim, k, d.pos))) next = { pos: d.pos, to: k, at };
     }
     if (next?.to !== laneUi.drag?.to || next?.at !== laneUi.drag?.at) { laneUi.drag = next; renderLanes(true); }
   }, { passive: false });
@@ -945,6 +971,63 @@ function wireLaneDrag(): void {
   addEventListener('pointercancel', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(false); });
 }
 wireLaneDrag();
+
+/** #87: dragging a reach stacker's queued order to a new place in its queue, or to the other machine you drive
+ *  (mouse and touch). A short press stays a tap (the order's own actions). The drop place shows as a gap. */
+let qDrag: { rs: number; i: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; id: number } | null = null;
+function qDragEnd(drop: boolean): void {
+  const d = qDrag, to = yardUi.drag;
+  qDrag = null; yardUi.drag = null;
+  d?.ghost?.remove();
+  // The click that follows a drag is not a tap on the order.
+  if (d?.on) addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+  if (d?.on && drop && to && !to.err) {
+    // `at` counts places in the list as it is; in its own list, the order's own place comes out first.
+    const at = to.to === d.rs && to.at > d.i ? to.at - 1 : to.at;
+    if (to.to !== d.rs || at !== d.i) { actions.trigger('yard.place', { s: `${d.rs}-${d.i}-${to.to}-${at}` }, 'drag'); return; }
+  }
+  renderPanel(true);
+}
+function wireQueueDrag(): void {
+  $('panel').addEventListener('pointerdown', (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLElement>('#pc .qlist .q.mv');
+    if (!li || e.button > 0 || (e.target as HTMLElement).closest('button')) return;
+    qDrag = { rs: Number(li.dataset.rs), i: Number(li.dataset.i), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
+  });
+  addEventListener('pointermove', (e) => {
+    const d = qDrag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
+      d.on = true;
+      const src = document.querySelector<HTMLElement>(`#pc .qlist .q[data-rs="${d.rs}"][data-i="${d.i}"]`);
+      const g = document.createElement('div');
+      g.className = 'q qghost'; g.textContent = src?.querySelector('.qt')?.textContent ?? '';
+      document.body.appendChild(g); d.ghost = g;
+      getSelection()?.removeAllRanges();
+    }
+    e.preventDefault();
+    d.ghost!.style.left = `${e.clientX + 10}px`; d.ghost!.style.top = `${e.clientY - 14}px`;
+    // Which list, and which place in it: before the row under the pointer (after it past its middle); else the end.
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const list = el?.closest<HTMLElement>('#pc .rscol, #pc .nowcard')?.querySelector<HTMLElement>('.qlist');
+    let next: YardUi['drag'] = null;
+    if (list) {
+      const to = Number(list.dataset.rsq);
+      const rows = [...list.querySelectorAll<HTMLElement>('.q[data-i]')];
+      let at = rows.length;
+      for (const row of rows) { const rc = row.getBoundingClientRect(); if (e.clientY < rc.top + rc.height / 2) { at = Number(row.dataset.i); break; } }
+      const sim = game.sim, from = sim.rs[d.rs], tgt = sim.rs[to];
+      const err = !tgt ? 'no such machine' : !tgt.manual ? `${tgt.name} is not yours to drive` : sim.rsPlaceError(from, d.i, tgt);
+      next = { rs: d.rs, i: d.i, to, at, err };
+    }
+    const cur = yardUi.drag;
+    if (next?.to !== cur?.to || next?.at !== cur?.at || next?.err !== cur?.err) { yardUi.drag = next; renderPanel(true); }
+  }, { passive: false });
+  addEventListener('pointerup', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(true); });
+  addEventListener('pointercancel', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(false); });
+}
+wireQueueDrag();
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */
 function renderPanel(force = false): void {
@@ -1000,6 +1083,11 @@ function stintHud(): string {
   const sim = game.sim;
   const st = sim.scenario.stint!;
   const left = st.start + st.length - sim.t;
+  if (st.role === 'quay' && sim.manager) {
+    // E4: the shift manager's bar: how many ships on the schedule are done.
+    const n = sim.scenario.schedule?.length ?? 1, done = sim.calls.filter((c) => c.status !== 'working' && c.tLastMove > 0).length;
+    return `<b class="role">${st.title}</b><span class="left">${sim.stintEnded ? 'last ship done: shift over' : `ships done ${done} of ${n}`}</span><button data-action="stint.debrief" title="${sim.stintEnded ? 'End-of-shift report' : 'How the night is going so far'}">Debrief</button>`;
+  }
   if (st.role === 'quay') {
     const call = sim.stintCall;
     const win = call && call.deadline >= 0 ? `window ${hhmm(call.deadline)}` : 'ship not alongside yet';

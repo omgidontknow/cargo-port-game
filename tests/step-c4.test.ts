@@ -30,7 +30,7 @@ function planEven(s: Sim): void {
 describe('C4 night-shift Act', () => {
   it('is the fifth Act, with calls, a quay stint that ends with the ship, and a labour budget', () => {
     const acts = SCENARIOS.filter((x) => x.group === 'act');
-    expect(acts.map((x) => x.id).indexOf('quay-night')).toBe(4);
+    expect(acts.filter((x) => !/· \d+[a-z]/.test(x.name)).map((x) => x.id).indexOf('quay-night')).toBe(4);
     const sc = scenarioById('quay-night');
     expect(sc.name).toMatch(/^Act I · 5/);
     expect(sc.cards).toBe(true);

@@ -11,7 +11,7 @@ import type { Command, Sim } from '../sim/sim';
 import { quayOutcome } from '../sim/stint';
 import { GameLoop, type LoggedCommand } from './loop';
 
-export interface WhatIfResult { last: number; labour: number; short: number; cost: number }
+export interface WhatIfResult { last: number; labour: number; short: number; cost: number; late?: number }
 
 export function* whatIf(scenarioId: string, seed: number, log: LoggedCommand[], orig: Sim, drop: number, mode: 'drop' | 'split', slice = 4000): Generator<number, WhatIfResult> {
   const g = new GameLoop(scenarioId, seed);

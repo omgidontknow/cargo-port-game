@@ -19,14 +19,16 @@ describe('scenario groups', () => {
   it('every scenario is in a group, with a label saying which', () => {
     for (const s of SCENARIOS) {
       expect(SCENARIO_GROUPS.map((g) => g.group)).toContain(s.group);
-      const prefix = s.group === 'act' ? /^Act [IVX]+ · \d+ / : s.group === 'sandbox' ? /^Sandbox: / : /^Test: /;
+      const prefix = s.group === 'act' ? /^Act [IVX]+ · \d+[a-z]? / : s.group === 'sandbox' ? /^Sandbox: / : /^Test: /;
       expect(s.name, s.id).toMatch(prefix);
     }
   });
 
-  it('acts are numbered in order with no gaps', () => {
-    const n = SCENARIOS.filter((s) => s.group === 'act').map((s) => Number(/· (\d+)/.exec(s.name)![1]));
+  it('acts are numbered in order with no gaps (a lettered Act, 3b, follows its number)', () => {
+    const all = SCENARIOS.filter((s) => s.group === 'act').map((s) => /· (\d+)([a-z]?)/.exec(s.name)!);
+    const n = all.filter((m) => !m[2]).map((m) => Number(m[1]));
     expect(n).toEqual(n.map((_, i) => i + 1));
+    all.forEach((m, i) => { if (m[2]) expect(all[i - 1][1]).toBe(m[1]); });
   });
 
   it('a test run shows no controls; the same ship in the sandbox does (must fail if the test run is playable)', () => {

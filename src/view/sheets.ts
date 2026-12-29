@@ -13,12 +13,14 @@ export function briefHtml(sim: Sim, plain: boolean): string {
   return `<div class="kicker">Act I · hands-on stint</div><h2>${st.title}</h2>
     <p class="dim">${sim.scenario.blurb}</p>
     <ul>${st.brief.map((b) => `<li>${b}</li>`).join('')}</ul>
-    ${plain ? `<div class="plain">${st.role === 'quay'
+    ${plain ? `<div class="plain">${st.role === 'quay' && sim.manager
+    ? 'In plain words: two ships are being worked at once, one at each berth. Each has a supervisor who decides which crane works which part of the ship. You decide who works where: a crane only works with a gang of dockers, and there are fewer gangs than cranes. Send a gang to the crane that needs it most, or pay for an extra gang on overtime. When a ship is running late, a call comes to you showing what each answer does to both ships.'
+    : st.role === 'quay'
     ? 'In plain words: a ship is being unloaded and loaded by up to three big cranes. First you decide which crane works which part of the ship (the split): tap a bay, then a crane. Each crane then works its own row of bays (its lane). The ship is done when the slowest crane is done, and she must be done by a set time. Some problems come to you as calls with two or three answers; each shows what it does to the finish time and to how many hours of dock labour you pay for. Pick one, or the supervisor picks a safe default for you.'
     : st.role === 'gate'
     ? 'In plain words: lorries arrive at the terminal gate one by one. For each, read the card: green ticks are fine, red crosses are problems. Let good trucks in, send fixable problems to the office (the trouble window), and turn away trucks whose problem only someone else can fix. Unsure? Press "What should I do?".'
     : 'In plain words: you drive the machine that stacks containers. Lorries and tractors wait beside your stacks. Pick one, then tap where its box goes, or dig out the box it wants. Boxes buried under others take extra moves, so think about what will be needed first.'}</div>` : ''}
-    <p class="dim">${st.endsWithShip ? `The shift ends with her last box, about five game hours: at ×${st.speed} about ${Math.round(5 * 3600 / st.speed / 60)} real minutes, plus the time you spend on calls (a call slows the game to ×1).` : `Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes).`} Space pauses. Dotted words explain themselves: hover or tap them.</p>
+    <p class="dim">${st.endsWithShip && sim.manager ? `The shift ends with the last ship's last box: at ×${st.speed} about ${Math.round(st.length / st.speed / 60 * 0.75)} real minutes, plus the time you spend on calls.` : st.endsWithShip ? `The shift ends with her last box, about five game hours: at ×${st.speed} about ${Math.round(5 * 3600 / st.speed / 60)} real minutes, plus the time you spend on calls (a call slows the game to ×1).` : `Shift length ${st.length / 60} game minutes at ×${st.speed} (about ${Math.round(st.length / st.speed / 60)} real minutes).`} Space pauses. Dotted words explain themselves: hover or tap them.</p>
     <div class="btns"><button class="primary" data-action="stint.begin">Start the shift</button><button data-action="codex.open">Codex</button></div>`;
 }
 

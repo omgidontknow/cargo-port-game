@@ -499,7 +499,21 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - SIMPLIFIED: stepping in gives you a berth's calls and split whole (no partial delegation); a lent tractor joins the other fleet once its trip in hand is done; a working berth keeps one tractor per working crane.
 - INVENTED: the NPC's rules (a free gang whenever it helps; a gang moved only if the ship it leaves still makes her window; a call-out only if a window or tide would be missed and it saves at least 10 min); it looks every 5 min, leaves a berth 20 min after acting for it, and a manager's call defaults after 10 min.
 
+## A-064 The shift manager's Acts (step E, E4)
+- REAL: a docker off sick leaves a gang short, and the shift manager has to cover it; gangs are ordered per shift, so a night planned to finish by the change orders none for the next shift and pays overtime if the work runs on (02_DOMAIN_REFERENCE §8 [33]).
+- SIMPLIFIED: the sick docker takes a whole gang out for the rest of the shift (unverified: whether a gang can work a member short depends on the local agreement); gangs are interchangeable, so the crane with least work left stops.
+- INVENTED: both Acts' set-ups (ships, sizes, windows, three gangs for four cranes in Act I · 7, four then five for six in Act I · 8, the 01:30 sick gang, STS2's 45 min breakdown); the labour budgets (28 and 78 gang-h, measured from the computer manager's runs over seeds 1–4); the manager's scoring (every ship's minutes late ×1.2, cap 40; a missed tide −20; labour over budget ×2, cap 30; boxes left ×4, cap 20; calls left unanswered ×3, cap 15).
 
 ## A-065 Crane waits by cause (#66)
 - REAL: terminals log crane delays in minutes by cause; waits for the terminal's own tractors or boxes count against it.
 - SIMPLIFIED: only two causes (no tractor; box not at the quay yet, per yard rules Q7); real delay-code lists are much longer and ship-side delays are logged apart.
+
+## A-066 Calling a crane over: now or when free (#79)
+- REAL: cranes on one rail are moved between neighbouring berths, usually when they finish a ship or as planned by the shift (02_DOMAIN_REFERENCE §2); planners plan a crane's bays before it arrives (unverified: no source cited for the planning practice).
+- SIMPLIFIED: "when free" means the crane has no bays left on its ship there; the planned bays it can't take at join (started or done) are dropped, not re-planned.
+- INVENTED: 5 min for the berth change (boom up, gang aboard at the new ship), on top of the gantry time.
+
+## A-067 Two reach stackers in one block (#88)
+- REAL: small terminals run more than one reach stacker in a block; they drive round each other and need clear space to lift (unverified for this layout: our block has one aisle).
+- SIMPLIFIED: both machines work all of the zone (YM1); the automatic driver shares jobs by the crane's order (YM3).
+- INVENTED: the 24.5 m spacing (never the same or the next bay at once), passing 2.5 m to each side of the aisle, not driving past a machine that is lifting, the 3 s turn (drawing and spacing only), and Act I · 3b's set-up (a slightly bigger truck wave, 16 an hour).

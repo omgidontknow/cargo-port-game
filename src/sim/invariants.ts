@@ -102,9 +102,13 @@ export function checkInvariants(sim: Sim, opt: InvariantOptions = DEFAULT_INVARI
       if (d < (a.width + b.width) / 2 + 0.2) errs.push(`overlap ${a.name}/${b.name} d=${d.toFixed(2)} at t=${sim.t}`);
     }
   }
-  // Reach stackers: one per zone, never overlapping.
+  // Reach stackers never overlap. One per zone: apart along the aisle. Two in a zone (#88): their bodies as drawn,
+  // lengthwise when driving (11 x 4.4 m) or turned to the stacks (4.4 x 9 m), each at its sideways offset.
   for (let i = 0; i < sim.rs.length; i++) for (let j = i + 1; j < sim.rs.length; j++) {
-    if (Math.abs(sim.rs[i].x - sim.rs[j].x) < 5.5) errs.push(`RS overlap ${sim.rs[i].name}/${sim.rs[j].name}`);
+    const a = sim.rs[i], b = sim.rs[j];
+    if (a.zone !== b.zone) { if (Math.abs(a.x - b.x) < 5.5) errs.push(`RS overlap ${a.name}/${b.name}`); continue; }
+    const hx = (r: typeof a) => 5.5 - 3.3 * (r.turn ?? 0), hy = (r: typeof a) => 2.2 + 2.3 * (r.turn ?? 0);
+    if (Math.abs(a.x - b.x) < hx(a) + hx(b) - 0.05 && Math.abs((a.lat ?? 0) - (b.lat ?? 0)) < hy(a) + hy(b) - 0.05) errs.push(`RS overlap ${a.name}/${b.name} at t=${sim.t.toFixed(1)} (x ${a.x.toFixed(1)}/${b.x.toFixed(1)})`);
   }
 
   // 3. Containers: each in exactly one place, consistent with its loc; count conserved.

@@ -27,6 +27,9 @@ export interface StintConfig {
   speed: number;
   /** Yard stint: the reach stacker the player drives (by index). */
   rs?: number;
+  /** The player drives every reach stacker in the yard, not only `rs`: #88 two in one shared zone (YM1, Act I · 3b),
+   *  or one in each half of the block (Act I · 3c). */
+  rsAll?: boolean;
   /** First shift: plain-English helper on, problems introduced one at a time (D6). */
   guided?: boolean;
   /** Quay stint: it ends when the ship's last box is done (`length` is only a cap). */
@@ -77,6 +80,8 @@ export interface Scenario {
   /** D3: tractors per berth's fleet (they add up to `tractors`); default: all in berth 1's. */
   fleets?: number[];
   reachStackers: 1 | 2 | 4;
+  /** #88 (YARD_RULES YM1): two reach stackers share each zone (half as many zones), both working all its bays and TPs. */
+  rsShare?: boolean;
   discharge: number;
   load: number;
   /** Number of vessel calls; Infinity = keep calling (soak). 0 with a schedule: the schedule's ships instead. */
@@ -105,6 +110,11 @@ export interface Scenario {
   seat?: 'manager';
   /** E2: the berths you start stepped in at (manager seat). */
   steppedIn?: number[];
+  /**
+   * E4: a gang goes home sick at `at` (sim seconds): one gang fewer for the rest of that shift. SIMPLIFIED (A-064):
+   * gangs are interchangeable, so the crane with least work left stops; the next shift is full again.
+   */
+  sickGang?: { at: number };
   /** E2: with a gang pool, the manager NPC moves gangs (default on; off for tests of the pool alone). */
   npcManager?: boolean;
   /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
@@ -178,6 +188,15 @@ export const SCENARIOS: Scenario[] = [
     blurb: 'Same ship, but only one reach stacker. Watch the crane wait for tractors that are waiting for the yard.',
     tractors: 5, reachStackers: 1, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
     transhipLoop: false, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'yard-two', group: 'test', name: 'Test: Two reach stackers sharing Block A (#88)',
+    blurb: 'Ships back to back (as the soak), but both reach stackers work all of Block A together, keeping out of each other\'s way (YARD_RULES YM1-YM4).',
+    // The soak's set-up (a transhipment loop: each ship's discharge is the next one's load), so it runs for days:
+    // with imports and a gate the yard filled up, and a loop plus a gate ran out of a weight class (both with or
+    // without sharing). Trucks with two machines are tested in Act I · 3b (harness and quick soak, with bots).
+    tractors: 6, reachStackers: 2, rsShare: true, discharge: 40, load: 40, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 20,
   },
   {
     id: 'soak', group: 'test', name: 'Test: Soak, back-to-back transhipment calls',
@@ -357,6 +376,42 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: 'yard-two-stint', group: 'act', name: 'Act I · 3b  Yard operator: two reach stackers',
+    blurb: 'Same feeder, same truck wave, but you drive both RS1 and RS2, and they share all of Block A. Who takes which job?',
+    tractors: 5, reachStackers: 2, rsShare: true, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    // The same wave as Act I · 3, a bit bigger: two machines can take more (INVENTED size and timing, A-031, A-067).
+    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      brief: [
+        'You drive both reach stackers, RS1 and RS2. They share all of Block A, bays 01-16, and its four transfer points.',
+        'Every vehicle at a TP is a job either machine can do: pick RS1 or RS2 at the top of the console, then give it the job.',
+        'They get in each other\'s way: two machines never work the same bay or the bays next to it at once, and neither can drive past one that is lifting. The one that comes second waits ("waits for RS2").',
+        'Keep them apart: one on the crane\'s side, one on the trucks? Or both on whatever is oldest? There is more than one good answer.',
+        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
+      ],
+    },
+  },
+  {
+    id: 'yard-halves-stint', group: 'act', name: 'Act I · 3c  Yard operator: two reach stackers, half a block each',
+    blurb: 'Same feeder, same truck wave as 3b, but each machine keeps to its own half of Block A, with its own transfer points. You drive both.',
+    // As Act I · 3b, but the usual layout (one zone per machine): the owner's comparison (2026-12-28).
+    tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 30,
+    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      brief: [
+        'You drive both reach stackers. RS1 works Block A bays 01-08 with TP3 and TP4; RS2 works bays 09-16 with TP1 and TP2.',
+        'Each half is its own: a vehicle at TP1 is a job for RS2 only. Pick RS1 or RS2 at the top of the console (or tap it on the map); the jobs and bays below are that machine\'s.',
+        'The machines never meet, but they don\'t help each other either: one half can be swamped while the other stands idle.',
+        'Compare with Act I · 3b, where both share the whole block. Which works the wave better?',
+        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
+      ],
+    },
+  },
+  {
     id: 'quay-feeder', group: 'act', name: 'Act I · 4  Quay controller: first split',
     blurb: 'The MV Wren, a small feeder, comes alongside at berth 1 just after midnight. Two cranes, under an hour of work: plan the split and watch it play out.',
     // The owner's first quay level (2026-12-22, QUAY_LADDER Q1): a short ship, so the split's effect shows fast.
@@ -431,6 +486,63 @@ export const SCENARIOS: Scenario[] = [
         'Later, the MV Grey Plover is due for berth 2. Ships don\'t always keep to their ETA. If she comes early, berth 2 will ask for a crane back: send one, or keep it and let her wait at anchor.',
         'The supervisor still calls you for the usual things: a late export box, a breakdown. No answer in time: the safe default.',
         'Graded on your ship in her window, labour, service to the line, calls answered, and the other berth: how late your choices made the Halsey Point and the Grey Plover.',
+      ],
+    },
+  },
+  {
+    id: 'mgr-short', group: 'act', name: 'Act I · 7  Shift manager: gangs are short',
+    blurb: 'Your first night as shift manager. Two feeders, four cranes, and only three gangs ordered. Where do the gangs go, and is an overtime gang worth it?',
+    // Step E, E4 (STEP_E_PLAN Q4). Two berths, two cranes each; three gangs: STS4 starts parked. The berth supervisors
+    // run their ships; you move gangs, call one out, hand a crane over or lend tractors (INVENTED set-up, A-064).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 60, load: 60, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 4, berthCranes: [2, 2], tractorMode: 'pooled', holdShare: [0.7, 0.4],
+    seat: 'manager', cards: true, gangs: [3, 0], parked: [3],
+    schedule: [
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: -30, alongside: -30, sailBy: 260 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -30, alongside: -30, sailBy: 250, discharge: 50, load: 50 },
+    ],
+    stint: {
+      role: 'quay', title: 'Shift manager', start: 5 * 60, length: 7 * 3600, speed: 30, endsWithShip: true, labourBudget: 28,
+      brief: [
+        'Tonight you are the shift manager: the whole quay is yours, both berths. Each berth has its own supervisor who runs the ship (the split, the calls). You run what they share: the gangs, the cranes and the tractors.',
+        'Berth 1 has the MV Saltholm Trader for Tidewater, 60 boxes off and 60 on, last box by 04:00. Berth 2 has the MV Halsey Point for Kestrel, 50 off and 50 on, last box by 03:50. Both are alongside and working.',
+        'Four cranes, but only three gangs were ordered for the night: STS1 and STS2 on the Saltholm Trader, STS3 on the Halsey Point, STS4 parked. A crane works only with a gang. None are ordered for the 04:00 shift: a crane still working then is on overtime.',
+        'Your levers, on the gang row at the top: send a gang from one crane to another (it finishes its bay in hand, then walks over, about 15 min); call out an overtime gang from home (about 45 min to get in, paid at least 4 h at ×1.5); hand an end crane to the other berth; lend tractors.',
+        'When a ship is running late with a crane standing idle, the call comes to you with what each answer does to both ships. No answer: nothing changes. Step in at a berth if you want its split and calls yourself.',
+        'Graded on both ships against their windows, labour (gang-hours, overtime counts ×1.5), boxes left behind and calls answered.',
+      ],
+    },
+  },
+  {
+    id: 'mgr-night', group: 'act', name: 'Act I · 8  Shift manager: the whole quay',
+    blurb: 'The whole quay over a night: a window ship on berth 1, a tide-bound feeder on berth 2, a third ship due, four gangs for six cranes. Then a gang goes home sick and a crane breaks down.',
+    // Step E, E4 (STEP_E_PLAN Q6). Six cranes, three a berth; four gangs, five from the 04:00 shift. The MV Halsey
+    // Point must catch her tide (her line sails her short, or she misses it: 12 h); the MV Grey Plover is due at berth
+    // 2 once she has gone. A gang goes home sick at 01:30; STS2 breaks down (INVENTED set-up, A-064).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 60, load: 60, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', holdShare: [0.7, 0.4], etaNoise: 20,
+    seat: 'manager', cards: true, gangs: [4, 5], parked: [2, 5], sickGang: { at: 90 * 60 },
+    craneBreaks: [{ crane: 1, after: 100 * 60, minutes: 45 }],
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: -30, alongside: -30, sailBy: 270, discharge: 70, load: 70 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -30, alongside: -30, sailBy: 210, discharge: 50, load: 50, tide: { sailShort: 10 } },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 240, sailBy: 420, discharge: 35, load: 35 },
+    ],
+    stint: {
+      role: 'quay', title: 'Shift manager', start: 5 * 60, length: 9 * 3600, speed: 30, endsWithShip: true, labourBudget: 78,
+      brief: [
+        'The whole quay tonight, both berths and six cranes. Four gangs are ordered till the 04:00 shift change, five after it.',
+        'Berth 1: the MV Ardent Tern for Northwind, 70 off and 70 on, last box by 04:10. Berth 2: the MV Halsey Point for Kestrel, 50 off and 50 on. She is tide-bound: her last box must be aboard by 03:10 for the 03:30 tide. If she isn\'t done, Kestrel sail her short (up to 10 exports left behind) or she misses the tide and waits 12 h.',
+        'Once the Halsey Point has gone, the MV Grey Plover comes in to berth 2 (due about 04:00), 35 off and 35 on, last box by 06:40.',
+        'STS3 and STS6 start without gangs. Send a gang to a crane, call one out on overtime, hand an end crane across, lend tractors, or step in at a berth to run it yourself. Things will go wrong tonight.',
+        'A call that comes to you shows what each answer does to both ships. No answer: nothing changes.',
+        'Graded on every ship against her window (the tide for the Halsey Point), labour, boxes left behind and calls answered.',
       ],
     },
   },

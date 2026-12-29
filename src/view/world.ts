@@ -29,7 +29,7 @@ export interface Camera { x: number; y: number; scale: number } // world point a
 export interface VehPose { front: Vec; heading: number; spine: Vec[]; s?: number; r0?: number }
 
 /** Things the UI wants emphasised (selected truck, target stack...). View-only. */
-export interface Highlights { vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null; /** Bay position picked in the crane lanes. */ ship?: number }
+export interface Highlights { /** #88: the reach stacker your orders go to (a shared zone) */ rs?: number; vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null; /** Bay position picked in the crane lanes. */ ship?: number }
 
 const HAULIER_CAB: Record<string, string> = {
   'Brackwater Haulage': '#e8e8e8', 'Ostley & Sons': '#8fb3c9', 'Northgate Carriers': '#b9a3c9', 'Fenmoor Freight': '#a9c99b', 'Saltmarsh Transport': '#d9b38c',
@@ -485,13 +485,17 @@ export class WorldRenderer {
     // Reach stackers: body, boom reaching over the stacks, shadow.
     for (const r of sim.rs) {
       const px = prevRs.has(r.id) ? prevRs.get(r.id)! + (r.x - prevRs.get(r.id)!) * alpha : r.x;
-      const ay = y.g.aisleY;
-      g.fillStyle = PLAN.shadow; g.fillRect(px - 2.2 + 1.2, ay - 5 + 1.2, 4.4, 9);
-      g.fillStyle = COLORS.rs; g.fillRect(px - 2.2, ay - 3, 4.4, 7);
-      g.fillStyle = '#7a3a10'; g.fillRect(px - 0.7, ay - 5.2, 1.4, 5); // boom
-      g.fillStyle = '#20262b'; g.fillRect(px - 1.6, ay + 1.2, 3.2, 2.2); // cab roof
-      if (r.load) { const lc = sim.containers.get(r.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), px - hb, ay - 6.6, hb * 2, 2.44, s, 1); }
-      this.label(g, r.name, px - 2.2, ay + 7.4, this.f(2.2, true));
+      const ay = y.g.aisleY + (r.lat ?? 0);
+      // Turned to the stacks while working; lengthwise in the aisle while driving (#88: two machines pass side by side).
+      g.save(); g.translate(px, ay); g.rotate(Math.PI / 2 + (r.faceStack ? 1 : -1) * (r.turn ?? 1) * Math.PI / 2);
+      g.fillStyle = PLAN.shadow; g.fillRect(-2.2 + 1.2, -5 + 1.2, 4.4, 9);
+      if (this.hl.rs === r.id) { g.strokeStyle = '#56b4e9'; g.lineWidth = 0.7; g.strokeRect(-3.1, -6.1, 6.2, 11); }
+      g.fillStyle = COLORS.rs; g.fillRect(-2.2, -3, 4.4, 7);
+      g.fillStyle = '#7a3a10'; g.fillRect(-0.7, -5.2, 1.4, 5); // boom
+      g.fillStyle = '#20262b'; g.fillRect(-1.6, 1.2, 3.2, 2.2); // cab roof
+      if (r.load) { const lc = sim.containers.get(r.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), -hb, -6.6, hb * 2, 2.44, s, 1); }
+      g.restore();
+      this.label(g, r.name, px - 2.2, y.g.aisleY + 7.4 + Math.max(0, r.lat ?? 0), this.f(2.2, true));
     }
 
     sim.cranes.forEach((c, i) => this.drawCrane(g, sim, c, prevCrane[i], alpha));

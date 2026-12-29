@@ -190,7 +190,9 @@ export class Radio {
   }
 
   private yard(): void {
-    const sim = this.sim, mine = sim.stintActive && sim.scenario.stint?.role === 'yard' ? sim.scenario.stint.rs ?? -1 : -1;
+    const sim = this.sim, mineRs = sim.stintActive && sim.scenario.stint?.role === 'yard' ? sim.scenario.stint.rs ?? -1 : -1;
+    const mine = mineRs >= 0 ? sim.rs[mineRs]?.zone ?? -1 : -1; // the player's zone (#88: a shared zone has two machines)
+    const all = mine >= 0 && !!sim.scenario.stint?.rsAll; // #88 Act I · 3c: you drive both halves, so every zone is yours
     // Yard queue: the tractor at its head speaks up once a second tractor is waiting behind it.
     const nq = sim.yardQueue.length;
     const head = nq ? sim.tractors[sim.yardQueue[0]] : null;
@@ -205,13 +207,13 @@ export class Radio {
       const w = this.held(`tp${st.id}`, waiting);
       this.learnHandOver(st.id, c, waiting);
       // In the yard stint, only the player's zone talks: the other reach stacker isn't theirs to fix.
-      const heard = mine < 0 || st.zone === mine;
+      const heard = mine < 0 || all || st.zone === mine;
       const occ = c ? (c.kind === 'tractor' ? c.t.id : c.k.id) : -1;
       let lv = this.tpLevel.get(st.id);
       if (!lv || lv.veh !== occ) { lv = { veh: occ, n: 0 }; this.tpLevel.set(st.id, lv); }
       if (!c || !heard || !waiting) continue;
-      const rs = sim.rs[st.zone];
-      const you = st.zone === mine ? " (that's you)" : '';
+      const rs = { name: sim.zoneRsName(st.zone) };
+      const you = st.zone === mine || all ? " (that's you)" : '';
       const v = c.kind === 'tractor' ? c.t.veh : c.k.veh;
       const at = v ? sim.traffic.pose(v, 2).front : null;
       if (c.kind === 'tractor') {
@@ -240,11 +242,14 @@ export class Radio {
 
   /** Is the reach stacker working for this vehicle now (its take or give, or digging out the box it wants)? */
   private rsServing(stand: number, c: Client): boolean {
-    const sim = this.sim, o = sim.rs[sim.layout.net.stands[stand].zone!]?.current;
-    if (!o) return false;
-    if (o.k !== 'shift') return o.stand === stand;
+    const sim = this.sim, zone = sim.layout.net.stands[stand].zone;
     const want = sim.clientWants(c), box = want ? sim.containers.get(want) : undefined;
-    return !!box && box.loc.k === 'yard' && box.loc.bay === o.from.bay && box.loc.row === o.from.row;
+    return sim.rs.some((r) => {
+      const o = r.zone === zone ? r.current : null;
+      if (!o) return false;
+      if (o.k !== 'shift') return o.stand === stand;
+      return !!box && box.loc.k === 'yard' && box.loc.bay === o.from.bay && box.loc.row === o.from.row;
+    });
   }
 
   /** Learn the normal hand-over: the reach stacker's time working for the vehicle (not on others in between). */

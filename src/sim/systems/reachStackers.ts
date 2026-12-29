@@ -8,30 +8,155 @@ import { V, DT, Z_CHASSIS, RS_CARRY_Z } from './constants';
 import { dueOut, nextLoads } from '../due';
 import type { Sim, RsOrder, Client, RS } from '../sim';
 
+/** #88 YM2: spots two machines hold are at least this far apart: never the same or neighbouring bays (bay pitch 12.5 m; INVENTED, A-067). */
+export const RS_GAP = 24.5;
+/** A reach stacker's length plus a margin (m): the room one needs to turn and work beside another (equipment.json 11 m, approx.). */
+export const RS_BODY = 9;
+/** Passing: closer than this, two machines keep to either side of the aisle (m), by this much (m), easing at this speed (m/s). */
+const RS_PASS_NEAR = 35, RS_LAT = 2.5, RS_LAT_SPEED = 1.5;
+/** Seconds to turn between lengthwise and facing the stacks (drawing and spacing only; the turn's time is inside the manoeuvre). */
+const RS_TURN_SECS = 3;
+
 export class ReachStackerSystem {
   // ---------------------------------------------------------------- reach stackers
   rsSpread(this: Sim): number { return Math.max(0.8, Math.min(1.4, this.rngOps.normal(1, 0.1))); }
 
   stepRS(this: Sim, r: RS): void {
+    const mates = this.rsMates(r);
+    r.turn = Math.max(0, Math.min(1, (r.turn ?? 0) + (r.work ? DT : -DT) / RS_TURN_SECS));
+    if (mates.length) this.rsPass(r, mates);
     if (!r.program) {
       let o: RsOrder | null = null;
+      r.hold = null;
       if (r.manual) {
         while (r.orders.length && !o) {
+          // #88: an order on a stack or job the other machine is on waits its turn at the head of the queue.
+          const clash = mates.length ? this.rsClash(r, r.orders[0]) : null;
+          if (clash) { r.hold = clash; break; }
           const head = r.orders.shift()!;
           const err = this.validateRsOrder(r, head, false);
           if (err) { r.lastError = err; this.log('yard', `${r.name}: order cancelled: ${err}`); } else o = head;
         }
       } else o = this.autoRsOrder(r);
-      if (!o) { r.idle += DT; return; }
+      if (!o) {
+        r.idle += DT;
+        // YM2: an idle machine standing where the other one needs to work backs off to make room.
+        if (mates.length) this.rsMakeRoom(r, mates);
+        return;
+      }
       r.program = this.rsProgram(r, o);
       r.current = o;
       r.phase = 0;
     }
     r.program.step(DT);
+    if (r.program.current?.label.startsWith('waits for ') && (r.turn ?? 0) <= 0) r.stats.inWay = (r.stats.inWay ?? 0) + DT;
     this.kpi.rsBusy += DT;
     this.lastProgressT = this.t;
-    if (r.program.done) { r.program = null; r.job = null; r.current = null; }
+    if (r.program.done) { r.program = null; r.job = null; r.current = null; r.work = false; r.want = null; r.path = null; }
   }
+
+  // ----- #88: two reach stackers in one zone (YARD_RULES YM1-YM4)
+  /** The other machines working this machine's zone (none in a zone of its own). */
+  rsMates(this: Sim, r: RS): RS[] { return this.rs.length > this.yard.g.zones.length ? this.rs.filter((o) => o !== r && o.zone === r.zone) : []; }
+
+  /**
+   * YM2: may `r` take the aisle spot `to`? Not within RS_GAP of a spot another machine holds, unless that machine is
+   * itself waiting to come to `r`'s spot (they swap, passing each other in the aisle).
+   */
+  rsCanClaim(this: Sim, r: RS, to: number, mates: RS[]): boolean {
+    for (const o of mates) {
+      if (Math.abs((o.claim ?? o.x) - to) >= RS_GAP) continue;
+      if (o.want != null && o.side == null && Math.abs(o.want - (r.claim ?? r.x)) < RS_GAP && Math.abs(o.want - to) >= RS_GAP) continue;
+      return false;
+    }
+    return true;
+  }
+  /** Nothing turned to the stacks (working, or turning) on the stretch from..to: a machine can't drive past one. */
+  rsPathClear(this: Sim, from: number, to: number, mates: RS[]): boolean {
+    const lo = Math.min(from, to) - RS_BODY, hi = Math.max(from, to) + RS_BODY;
+    return mates.every((o) => !((o.work || (o.turn ?? 0) > 0) && o.x > lo && o.x < hi));
+  }
+  /** Room to turn and work here: no other machine within a body's length, or driving past. */
+  rsRoomHere(this: Sim, r: RS, mates: RS[]): boolean {
+    return mates.every((o) => Math.abs(o.x - r.x) >= RS_BODY && !(o.path && r.x > Math.min(...o.path) - RS_BODY && r.x < Math.max(...o.path) + RS_BODY));
+  }
+  /** Passing in the aisle: two machines driving lengthwise near each other keep to either side of it (eased). */
+  rsPass(this: Sim, r: RS, mates: RS[]): void {
+    let target = 0;
+    for (const o of mates) if (Math.abs(o.x - r.x) < RS_PASS_NEAR) target = o.id < r.id ? RS_LAT : -RS_LAT;
+    const l = r.lat ?? 0, step = RS_LAT_SPEED * DT;
+    r.lat = Math.abs(target - l) <= step ? target : l + Math.sign(target - l) * step;
+  }
+  /**
+   * YM2: two machines waiting, each for the spot the other stands on (and no swap fits): the one that started waiting
+   * later steps aside to the nearest spot clear of the other's spot and of where it wants to go, then waits there.
+   */
+  rsSidestep(this: Sim, r: RS, mates: RS[], to: number): void {
+    if (r.side == null) {
+      if ((r.turn ?? 0) > 0 || this.rsCanClaim(r, to, mates)) return;
+      const o = mates.find((m) => m.want != null && m.side == null && Math.abs(m.want - (r.claim ?? r.x)) < RS_GAP
+        && ((m.wantSince ?? 0) < (r.wantSince ?? 0) || ((m.wantSince ?? 0) === (r.wantSince ?? 0) && m.id < r.id)));
+      if (!o) return;
+      let best: number | null = null;
+      for (let x = Math.ceil(r.xmin); x <= r.xmax; x += 1) {
+        if (Math.abs(x - o.want!) < RS_GAP || Math.abs(x - (o.claim ?? o.x)) < RS_GAP || !this.rsPathClear(r.x, x, mates)) continue;
+        if (best === null || Math.abs(x - r.x) < Math.abs(best - r.x)) best = x;
+      }
+      if (best === null) return;
+      r.side = best; r.claim = best; r.path = [r.x, best];
+      this.log('yard', `${r.name}: steps aside for ${o.name}`);
+    }
+    const step = V(EQ.reachStacker.speedEmpty) * DT, d = r.side - r.x;
+    if (Math.abs(d) <= step) { r.x = r.side; r.side = null; r.path = null; } else r.x += Math.sign(d) * step;
+  }
+
+  /** YM2: an idle machine on the spot another wants drives off to the nearest spot clear of both machines' spots. */
+  rsMakeRoom(this: Sim, r: RS, mates: RS[]): void {
+    const o = mates.find((m) => m.want != null && Math.abs(m.want - (r.claim ?? r.x)) < RS_GAP);
+    if (!o) return;
+    let best: number | null = null;
+    for (let x = Math.ceil(r.xmin); x <= r.xmax; x += 1) {
+      if (Math.abs(x - o.want!) < RS_GAP || mates.some((m) => Math.abs(x - (m.claim ?? m.x)) < RS_GAP)) continue;
+      if (best === null || Math.abs(x - r.x) < Math.abs(best - r.x)) best = x;
+    }
+    if (best === null) return;
+    const { acts, travel } = this.rsMoves(r);
+    travel(best, false);
+    r.job = null;
+    r.program = new Program(acts);
+    this.log('yard', `${r.name}: backs off to make room for ${o.name}`);
+  }
+  /** The stacks (bay,row) an order touches. */
+  rsStacks(this: Sim, o: RsOrder): string[] {
+    return o.k === 'take' ? [`${o.to.bay},${o.to.row}`] : o.k === 'give' ? [`${o.from.bay},${o.from.row}`] : [`${o.from.bay},${o.from.row}`, `${o.to.bay},${o.to.row}`];
+  }
+  /** The TP whose vehicle an order serves (a dig: the one it digs for), or -1. */
+  rsFor(this: Sim, o: RsOrder): number { return o.k === 'shift' ? o.for ?? -1 : o.stand; }
+  /** YM4: does another machine have this TP's job (in hand or queued)? Its name, or null. */
+  rsTakenBy(this: Sim, r: RS, stand: number, ignore?: RS): string | null {
+    if (stand < 0) return null;
+    for (const o of this.rsMates(r)) if (o !== ignore && ((o.current && this.rsFor(o.current) === stand) || o.orders.some((q) => this.rsFor(q) === stand))) return o.name;
+    return null;
+  }
+  /** #88: why an order must wait for another machine (it is on the same stack, or has that vehicle's job), or null. */
+  rsClash(this: Sim, r: RS, o: RsOrder): string | null {
+    const mine = this.rsStacks(o);
+    for (const m of this.rsMates(r)) {
+      if (!m.current) continue;
+      if (this.rsStacks(m.current).some((k) => mine.includes(k))) return `waits for ${m.name}: same stack`;
+      const f = this.rsFor(o);
+      if (f >= 0 && this.rsFor(m.current) === f) return `waits for ${m.name}: same vehicle`;
+    }
+    return null;
+  }
+  /** Stacks other machines in the zone are working now (a box can't be set down there). */
+  rsBusyStacks(this: Sim, r: RS): Set<string> {
+    const out = new Set<string>();
+    for (const m of this.rsMates(r)) if (m.current) for (const k of this.rsStacks(m.current)) out.add(k);
+    return out;
+  }
+  /** The machines of a zone, by name ("RS1" or "RS1/RS2"). */
+  zoneRsName(this: Sim, zone: number): string { return this.rs.filter((r) => r.zone === zone).map((r) => r.name).join('/') || `zone ${zone + 1}`; }
 
   // ----- yard clients: whoever is booked on a transfer point (tractor or truck)
   clientAt(this: Sim, standId: number): Client | null {
@@ -77,15 +202,19 @@ export class ReachStackerSystem {
 
   /** The automatic reach-stacker driver: the same orders a player would give. */
   autoRsOrder(this: Sim, r: RS): RsOrder | null {
-    const cands: { key: number; since: number; o: () => RsOrder }[] = [];
+    const cands: { key: number; since: number; near: number; o: () => RsOrder }[] = [];
+    const mates = this.rsMates(r), busy = mates.length ? this.rsBusyStacks(r) : null;
+    const free = (bay: number, row: number) => !busy || !busy.has(`${bay},${row}`);
     for (const st of this.layout.net.stands) {
       if (st.kind !== 'yard' || st.zone !== r.zone) continue;
+      // YM3/YM4: never a job another machine has (in hand, queued, or given to it by the player).
+      if (mates.length && this.rsTakenBy(r, st.id)) continue;
       const c = this.clientAt(st.id);
       if (!c) continue;
       const drop = this.clientDrop(c);
       if (drop && this.clientReady(c)) {
         const box = this.containers.get(drop)!;
-        cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'take', stand: st.id, to: this.chooseStack(r, st.x, null, box) }) });
+        cands.push({ key: this.clientKey(c), since: this.clientSince(c), near: Math.abs(st.x - r.x), o: () => ({ k: 'take', stand: st.id, to: this.chooseStack(r, st.x, null, box) }) });
       }
       const want = this.clientWants(c);
       if (want) {
@@ -93,16 +222,20 @@ export class ReachStackerSystem {
         if (!box || box.loc.k !== 'yard') continue;
         const loc = box.loc;
         const stack = this.yard.stacks[loc.bay][loc.row];
+        if (!free(loc.bay, loc.row)) continue;
+        const near = Math.abs(this.yard.bayX(loc.bay) - r.x);
         if (stack.length - 1 > loc.tier) {
           const top = this.containers.get(stack[stack.length - 1])!;
-          cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top) }) });
-        } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), since: this.clientSince(c), o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
+          cands.push({ key: this.clientKey(c), since: this.clientSince(c), near, o: () => ({ k: 'shift', from: { bay: loc.bay, row: loc.row }, to: this.chooseStack(r, this.yard.bayX(loc.bay), { bay: loc.bay, row: loc.row }, top), ...(mates.length ? { for: st.id } : {}) }) });
+        } else if (this.clientReady(c)) cands.push({ key: this.clientKey(c), since: this.clientSince(c), near, o: () => ({ k: 'give', from: { bay: loc.bay, row: loc.row }, stand: st.id }) });
       }
     }
     if (!cands.length) return null;
     let best = cands[0];
     // BACKLOG #58: on a tie, whoever has waited at its stand longest (not the lower-numbered vehicle).
-    for (const c of cands) if (c.key < best.key || (c.key === best.key && c.since < best.since)) best = c;
+    // YM3 (a shared zone): on a tie of the key, the job nearer to this machine first.
+    if (mates.length) { for (const c of cands) if (c.key < best.key || (c.key === best.key && (c.near < best.near || (c.near === best.near && c.since < best.since)))) best = c; }
+    else for (const c of cands) if (c.key < best.key || (c.key === best.key && c.since < best.since)) best = c;
     return best.o();
   }
 
@@ -110,8 +243,15 @@ export class ReachStackerSystem {
     return s.bay >= 0 && s.bay < this.yard.g.bays && s.row >= 0 && s.row < this.yard.g.rows && this.yard.zoneOfBay(s.bay) === r.zone;
   }
 
+  /** #87: why queued order `index` of `from` can't go to machine `to`'s queue, or null (YM4: you move it). */
+  rsPlaceError(this: Sim, from: RS, index: number, to: RS): string | null {
+    const o = from.orders[index];
+    if (!o) return 'no such order';
+    return from === to ? null : this.validateRsOrder(to, o, true, from);
+  }
+
   /** Why an order cannot be carried out (null = fine). `queued` = checking when the player queues it. */
-  validateRsOrder(this: Sim, r: RS, o: RsOrder, queued: boolean): string | null {
+  validateRsOrder(this: Sim, r: RS, o: RsOrder, queued: boolean, ignore?: RS): string | null {
     const stackOf = (s: { bay: number; row: number }) => this.yard.stacks[s.bay][s.row];
     const pos = (s: { bay: number; row: number }) => `A-${String(s.bay + 1).padStart(2, '0')}-${s.row + 1}`;
     if (o.k === 'take' || o.k === 'give') {
@@ -119,6 +259,8 @@ export class ReachStackerSystem {
       if (!st || st.kind !== 'yard' || st.zone !== r.zone) return `${st?.name ?? 'stand'} is not one of ${r.name}'s transfer points`;
       const c = this.clientAt(o.stand);
       if (!c) return `nobody at ${st.name}`;
+      const other = queued ? this.rsTakenBy(r, o.stand, ignore) : null;
+      if (other) return `${other} already has ${st.name}'s job`;
       if (o.k === 'take') {
         if (!this.clientDrop(c)) return `${this.clientName(c)} at ${st.name} has nothing to drop`;
         if (!this.inZone(r, o.to)) return `${pos(o.to)} is outside ${r.name}'s bays`;
@@ -144,10 +286,29 @@ export class ReachStackerSystem {
     const E = EQ.reachStacker;
     const acts: Action[] = [];
     let x = r.x, z = r.z;
+    const mates = this.rsMates(r);
+    const other = mates.map((m) => m.name).join('/');
     const travel = (to: number, laden: boolean) => {
       to = Math.max(r.xmin, Math.min(r.xmax, to));
       const from = x, d = to - from, v = laden ? V(E.speedLaden) : V(E.speedEmpty), a = V(E.accel);
-      if (Math.abs(d) > 0.01) acts.push({ label: 'travel', dur: trapTime(d, v, a), update: (f) => { r.x = from + d * trapFrac(f, d, v, a); } });
+      if (Math.abs(d) > 0.01) {
+        if (!mates.length) acts.push({ label: 'travel', dur: trapTime(d, v, a), onStart: () => { r.work = false; }, update: (f) => { r.x = from + d * trapFrac(f, d, v, a); } });
+        else {
+          // YM2: wait until the spot is clear of the other machine's spot and nothing turned is in the way, then hold
+          // it. While waiting, a machine standing where the other needs to go steps aside (rsSidestep), so the drive
+          // starts from wherever it is then.
+          acts.push({ label: `waits for ${other}`, dur: 0, waitReason: 'in the way', onStart: () => { r.work = false; r.want = to; r.wantSince = this.t; },
+            until: () => {
+              if (r.side == null && (r.turn ?? 0) <= 0 && this.rsCanClaim(r, to, mates) && this.rsPathClear(r.x, to, mates)) return true;
+              this.rsSidestep(r, mates, to);
+              return false;
+            }, onEnd: () => { r.claim = to; r.want = null; } });
+          let f0 = from, d0 = d;
+          const mv: Action = { label: 'travel', dur: trapTime(d, v, a), onStart: () => { r.work = false; f0 = r.x; d0 = to - f0; mv.dur = trapTime(d0, v, a); r.path = [f0, to]; }, onEnd: () => { r.path = null; r.x = to; },
+            update: (f) => { r.x = Math.abs(d0) > 1e-9 ? f0 + d0 * trapFrac(f, d0, v, a) : to; } };
+          acts.push(mv);
+        }
+      }
       x = to;
     };
     const lift = (to: number, laden: boolean) => {
@@ -155,7 +316,10 @@ export class ReachStackerSystem {
       acts.push({ label: 'boom', dur: Math.abs(d) / v + 1, update: (f) => { r.z = from + d * f; } });
       z = to;
     };
-    const maneuver = (label: string) => acts.push({ label, dur: V(E.maneuverSeconds) * this.rsSpread() });
+    const maneuver = (label: string) => {
+      if (mates.length) acts.push({ label: `waits for ${other}`, dur: 0, waitReason: 'in the way', until: () => this.rsRoomHere(r, mates) });
+      acts.push({ label, dur: V(E.maneuverSeconds) * this.rsSpread(), onStart: () => { r.work = true; r.faceStack = label === 'approach stack'; } });
+    };
     return { acts, travel, lift, maneuver, E };
   }
 
@@ -166,8 +330,10 @@ export class ReachStackerSystem {
     const loads = nextLoads(this);
     const inSoon = dueOut(this, incoming, loads).k;
     const shield = inSoon !== 'soon' && inSoon !== 'now';
+    const busy = this.rsMates(r).length ? this.rsBusyStacks(r) : null;
     for (const bay of this.yard.baysInZone(r.zone)) for (let row = 0; row < this.yard.g.rows; row++) {
       if (exclude && exclude.bay === bay && exclude.row === row) continue;
+      if (busy?.has(`${bay},${row}`)) continue; // #88: never onto a stack the other machine is working
       const st = this.yard.stacks[bay][row];
       if (st.length >= this.yard.maxTiers[row]) continue;
       let bound = 0, outbound = 0, soon = 0;

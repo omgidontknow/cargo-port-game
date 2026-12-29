@@ -41,7 +41,10 @@ test('your lanes show your berth\'s cranes and the next berth\'s end crane to ca
   const s = at('sb-two', 95);
   const mine = lanesHtml(s, { open: true, sel: null, drag: null });
   expect(mine).toContain('quay.callCrane:3'); // Call STS4 over
-  expect(mine).not.toContain('data-crane="3"'); // but no lane of its bays
+  // BACKLOG #79: a lane to plan its bays here, empty till you do (its bays at berth 2 aren't shown on yours).
+  const inc = mine.slice(mine.indexOf('lane other inc'));
+  expect(inc).toContain('data-crane="3"');
+  expect(inc.slice(0, inc.indexOf('lhint'))).not.toContain('class="chip');
   const theirs = s.inBerth(1, () => lanesHtml(s, { watch: true, open: true, sel: null, drag: null, title: 'Berth 2' }));
   expect(theirs).toContain('data-crane="3"');
   expect(theirs).not.toContain('data-action');

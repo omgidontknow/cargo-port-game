@@ -10,6 +10,9 @@ const DAY = 86400;
 /** The shift changes in (a, b], sim time in seconds. */
 export function shiftChanges(a: number, b: number): number[] {
   const out: number[] = [];
+  // A forecast with work no crane can do ends at Infinity: a week's changes are plenty (and finite).
+  b = Math.min(b, a + 7 * DAY);
+  if (!Number.isFinite(a)) return out;
   for (let d = Math.floor(a / DAY) * DAY; d <= b; d += DAY) for (const h of SHIFT_CHANGE_HOURS) { const t = d + h * 3600; if (t > a && t <= b) out.push(t); }
   return out;
 }

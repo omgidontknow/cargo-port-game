@@ -404,7 +404,7 @@ function raiseSlowYard(sim: Sim, plans: CranePlan[]): void {
       raise(sim, {
         kind: 'slowYard', crane: cr.id, cranes: [cr.id], pos: chip.pos, other: zone, key,
         title: `Slow yard for ${cr.name}, ${chip.label}.`,
-        text: `Its loads for ${posLabel(call, chip.pos)} (yard ${sim.rs[zone]?.name ?? `zone ${zone + 1}`}) are forecast to wait ~${Math.round(total / 60)} min from ${hhmm(chip.start)}.`,
+        text: `Its loads for ${posLabel(call, chip.pos)} (yard ${sim.zoneRsName(zone)}) are forecast to wait ~${Math.round(total / 60)} min from ${hhmm(chip.start)}.`,
         options, def: 'leave', weighty: false, expires: Math.max(sim.t + 5 * 60, Math.min(chip.start, sim.t + RAIL_HELD_MIN)),
       });
       break;

@@ -35,6 +35,11 @@ export function makeBot(kind: 'good' | 'fuzz', seed: number): Bot {
           send({ type: 'GATE', truck: k.id, action: e.action, reason: e.reason ?? undefined });
         }
       }
+      // #87: the careless player drags a queued order now and then, to a random place or machine (valid or not).
+      if (kind === 'fuzz') for (const r of sim.rs) if (r.manual && r.orders.length && rng.next() < 0.01) {
+        const t = rng.pick(sim.rs);
+        send({ type: 'RS_PLACE', rs: r.id, index: rng.int(0, r.orders.length - 1), to: t.id, at: rng.int(0, t.orders.length) });
+      }
       for (const r of sim.rs) {
         if (!r.manual || r.program || r.orders.length) continue;
         if (kind === 'fuzz' && rng.next() < 0.02) {

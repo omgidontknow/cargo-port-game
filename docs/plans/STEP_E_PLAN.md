@@ -53,6 +53,8 @@ You move up a seat: from one ship to the whole quay for a night. The berth super
 - Step in / hand back buttons on each berth's lanes. Phone: tap-then-tap, folded lanes by default, as today.
 
 ### E4. Acts
+- **Built (2026-12-27):** both Acts (`mgr-short`, `mgr-night`), the sick gang (A-064), the manager's debrief and what-if replays, and a fix found on the way (a crane's done jobs from the berth's last ship locked every bay of the next one to it). Measured over seeds 1–4: left alone, Act I · 7's Halsey Point is 30–45 min late and Act I · 8's Grey Plover about an hour late; the computer manager's calls bring them in on time for overtime. **For E5:** the computer manager sometimes makes things worse (Act I · 8 seed 1: both early ships later than left alone), so "the usual call" isn't always good advice.
+- **Later (owner, 2026-12-27):** the folded one-line-per-berth phone layout comes after the two Acts.
 - **Act I · 7 "Gangs are short" (Q4):** two ships, four cranes, three gangs. You're the shift manager for the first time: where do the gangs go, and is overtime worth it? About 4–6 h.
 - **Act I · 8 "Shift manager" (Q6):** the whole quay over a night: a tide-bound feeder on berth 2, a window ship on berth 1, a third ship due, a sick gang, a breakdown. Step in where it matters.
 

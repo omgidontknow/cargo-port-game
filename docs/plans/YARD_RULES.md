@@ -29,7 +29,7 @@
 2. **Y1.2 Free boxes only.** A box already booked to another job (`boundWi`) is skipped. SIMPLIFIED.
 
 ## Y2. Reach stacker order choice
-1. **Y2.1 One reach stacker per zone**, working only its own bays and TPs. SIMPLIFIED.
+1. **Y2.1 One reach stacker per zone**, working only its own bays and TPs. SIMPLIFIED. (A zone set up with two machines follows §YM instead, #88.)
 2. **Y2.2 It picks its next order from whoever is at its TPs**, lowest key first (`autoRsOrder`, `clientKey`):
    - **tractors:** their job's place in the crane's order, counted from the crane's progress (`order − releasedThrough`), so the crane's next box comes first;
    - **trucks:** after the tractors, oldest first;
@@ -58,3 +58,10 @@
 1. **Y5.1 A truck with an appointment books a TP** after the gate: to collect, the free TP of its box's zone nearest the box; to drop, the same choice as a discharge (Y3.2). REAL (appointments), SIMPLIFIED.
 2. **Y5.2 Trucks queue for a TP** if none is free, and the reach stacker serves them per Y2.2.
 3. **Y5.3 Trouble trucks** go to the trouble window first and only then to the yard (`landside.ts`). Out of scope here.
+
+## YM. Two reach stackers in one zone (owner 2026-12-28, BACKLOG #88)
+> Approved by the owner 2026-12-28 ("Approve YM1 to YM4"). Applies to zones set up with two machines (`rsShare`: the test scenario `yard-two` and Act I · 3b). It replaces **Y2.1** there; every other rule stands. Tests: `tests/yard-rules.test.ts`, "yard rules for a shared zone", each with a must-fail check. Code: `reachStackers.ts` (`rsCanClaim`, `rsPathClear`, `rsRoomHere`, `rsSidestep`, `rsMakeRoom`, `rsTakenBy`, `rsClash`).
+1. **YM1 A zone can have two reach stackers.** Both work all its bays and all its TPs. A job at a TP belongs to the zone until a machine is given it. SIMPLIFIED.
+2. **YM2 In the way.** Each machine holds a spot in the aisle (where it is, or where it is driving to). Two spots are never within 24.5 m (the same or the next bay, pitch 12.5 m); the machine that asks second waits. A machine can't drive past one turned to the stacks (lifting), nor turn to work while the other is within a body length or driving past. Driving machines pass each other, one to each side of the aisle. An idle machine on a spot the other wants backs off; two machines each waiting for the other's spot swap if they can, else the one that started waiting later steps aside. INVENTED (the 1-bay gap and the passing; real reach stackers drive round each other and need clear space to lift: A-067).
+3. **YM3 Automatic assignment.** A free automatic machine takes the next job by Y2.2's key among the jobs no other machine has (in hand or queued); on a tie of the key, the job nearer to it, then Y2.2's tie-break. Neither machine sets a box down on a stack the other is working, or starts an order on it. SIMPLIFIED.
+4. **YM4 Orders stay with their machine.** An order given to RS1 is worked by RS1 only, until you move or cancel it; giving the other machine a job one already has is refused ("RS2 already has TP2's job"); an order on a stack or vehicle the other machine is working waits at the head of the queue ("waits for RS2"). Y2.5's checks run per machine.

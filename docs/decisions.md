@@ -1065,6 +1065,12 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Choice:** in the manager's seat a gang call's default is "leave it"; the NPC's pick is shown as "the usual call" but only applied when no one is in the seat (controller seat, a week left to run). The berth supervisors' calls follow the same rule (owner: "the supervisor only acts on a berth you haven't taken over"): the breakdown call's default is now "keep the split"; the others already left things as they were (the shift-change call's "order the next shift's gang" is what happens if nobody says otherwise, so it stays).
 - **#72:** on a join the supervisor re-splits only if the new split's simulated finish is no worse than the plan as it stands; the forecast's anticipated re-split and the manager's previews use the same test (a joining crane that wouldn't help stands by).
 
+## 2026-12-27: the shift manager's Acts and debrief (E4)
+- **Seat:** the Acts are quay stints (`role: 'quay'`) in the manager seat, so the lanes, schedule and crane views work as for the controller; the stint ends when every ship on the schedule is done (or at its cap).
+- **Debrief:** every ship scored against her window (forecast while at work; a ship not yet working is an estimate, not scored), a missed tide extra; the whole quay's labour against a budget measured from the computer manager's runs; boxes left; calls left unanswered. The what-if replays drop one of your manager commands and compare the ships' minutes late in all.
+- **Sick gang:** one gang fewer for the rest of the shift, the crane with least left stopping (gangs are interchangeable, A-061), rather than a named crane: keeps one rule for "more gangs held than on the quay".
+- **Fix with it:** `movable` only counts the current ship's jobs. A crane's list keeps a berth's last ship's done jobs; their bay numbers were read against the new ship, which locked her bays to that crane.
+
 ## 2026-12-28: one time line for every strip; the next ship on a computer-run berth (owner #80, #73, #74, #78)
 - **Owner:** markers should move together on all strips (#80); show the next ship on a berth the computer runs (#73); shade when the berth is taken but no bay can be worked (#74); new calls land out of view (#78).
 - **#80:** the berth schedule takes the lanes' time line (start and scale) instead of its own 10 h, 15-minute-stepped one; the shared span is widened to cover the schedule's need, capped at 8 h ahead so the lanes keep their room. Its tracks got the lanes' left edge and border so one time sits at one x. Rejected: keeping the schedule on its own wider scale (lines would still slide at different speeds).
@@ -1083,10 +1089,35 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Choice:** the tile shows minutes this stint, split no tractor / no box, from the sim's existing `craneWaitTractor` / `craneWaitYard` (the yard rules Q7 split); the count stays as a line. Without a ship the tile stays a count.
 - **Later:** net vs gross crane rate in the debrief.
 
+## 2026-12-28: plan an incoming crane, call it now or when free (#79, #85, #83; owner "do 79")
+- **Choice:** the plan for a crane of the next berth is sim state (`Crane.planned`, command PLAN_INCOMING), not view state, so it survives redraws, is in the command log and applies itself when the crane joins (only bays still untouched, in your order; your split then stands). "Call when free" is a pending hand-over that goes once the crane has no bays (or lift in hand) left on a ship being worked there; CANCEL_CALL takes it back. The forecast what-if (`plansIncoming`) runs the planner with the crane swapped in as one of this berth's, joining after it is free plus a berth-change allowance.
+- **#85:** a crane whose gang is on its way (joinAt set) may take bays; at join, bays you gave it stand and no re-split is made.
+- **#83:** the call commands carry the target berth (`to`, the berth on screen); in the manager seat they need you stepped in there.
+- **Rejected:** a view-only trial lane (lost on reload, can't apply itself at join); letting the supervisor re-split after a planned join (undoes the player's plan).
+
+## 2026-12-28: two reach stackers share a zone by holding aisle spots (#88; owner "Approve YM1 to YM4, build #88")
+- **Choice:** each machine holds a spot in the aisle; spots stay 24.5 m apart; a machine can't drive past one that is lifting, and driving machines pass side by side. Deadlocks are broken in the rule itself: an idle machine backs off, two waiting machines swap, else the later one steps aside. Neither works a stack the other is working (orders on it wait at the head of the queue). Machines always turn to the stacks to work and lengthwise to drive, now drawn that way in every scenario.
+- **Rejected:** no passing (as on the crane rail): bays at each end would be out of one machine's reach, breaking YM1. Free passing at any time: a machine turned to the stacks fills the aisle in our layout.
+- **Not yet:** the earned auto-assign switch (plan §1) and dragging orders (#87).
+
+## 2026-12-28 · Act I · 3c: both machines, half a block each; "drive every machine" covers the whole yard (owner)
+- **Why**: the owner wants to compare sharing the block (3b) with the usual split. The stint flag `rsAll` now means every reach stacker in the yard (in 3b that is the same pair), so the picker, the radio, the bots and the debrief work unchanged across zones. The picker lists the machines left to right as they stand on the map (owner): in a shared zone they can pass, so the order follows them.
+- **Alternatives**: a second flag for "every zone" (two ways to say nearly the same thing); a fixed button order (wrong after the machines pass each other in 3b).
+
+## 2026-12-28 · Both machines' orders side by side, below the jobs (owner)
+- **Why**: driving two reach stackers, the player needs to see what each is doing and has queued without switching. Each machine gets a column: its button, then its Now and Queued orders. The picked one's list has the controls (reorder, cancel, Tip); the other is read only until tapped.
+- **Alternatives**: one list for the picked machine with a picker above (the first build: the other machine's plan was hidden); one merged list (who does what gets lost).
+
 ## 2026-12-28 · Remove the per-job "Why this box?" note from the yard console (owner)
 - **Why**: it opened under the jobs when a crane collect was picked, so the console jumped in height. The rule it explained (any box of the class; the yard system picks box and TP together) stays as backlog #38: stated once, near the next-loads strip.
 - **Alternatives**: a fixed-height slot for it (empty space most of the time); a tooltip on the job (hidden on phones).
 
+## 2026-12-28 · Drag a reach stacker's orders (#87; owner "let's do 87 next")
+- **What**: each queued order has a handle; drag it to a new place in its queue, or onto the other machine's list when you drive two (sim command `RS_PLACE`, checked by the same `validateRsOrder` as a new order). The drop place shows as a gap; a line says which orders would be done later. ▲▼ and "→RS2" are the keyboard and phone way. Orders are one a row (no wrapping, #92).
+- **Why**: reordering by arrows one step at a time was slow under a truck wave; with two machines, moving work between them is the decision 3b and 3c are about (YM4: orders move only when you move them).
+- **No queue-jump limits** on the player's own orders: the yard rules' priorities (Y2.2) steer the automatic driver; a manual driver may do things in any order, and an order that no longer fits when its turn comes is cancelled with a message (as before, RS_MOVE).
+- **§7 checklist**: pillars agency and readable consequences; the decision is which vehicle waits (crane's tractor vs a truck, several good answers); the interaction is in the console, not on the map (map drag would hide the stacks: kept as is); the drop preview shows the cost before you commit, and the debrief's waits trace it after; no automation added; realistic? operators re-sequencing their job list on the machine terminal is unverified: tagged SIMPLIFIED; polish: one order a row, no overlap.
+- **Alternatives**: tap-to-pick, tap-to-place (two taps, but the drop place is easy to miss on a phone: the buttons cover it); a full forecast of each vehicle's wait (later, with #91's crane marks).
 ## 2026-12-28 · Yard console: Tip and Cancel buttons removed (owner)
 - **What**: the Now card's Tip (what the automatic driver would do) and Cancel (drop the picked job or stack) buttons are removed. Esc and a tap on empty space still clear a pick; each queued order keeps its ✕.
 - **Why**: owner request; they took space in the Now card and Tip told the player the answer instead of letting them decide (pillar: agency).
