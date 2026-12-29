@@ -3,7 +3,13 @@ name: Soak
 on:
   push:
     branches: ['**']
+    # Only when the sim, its data or the tests change (CLAUDE.md: soak when src/sim changed; owner, 2026-12-29).
+    paths: ['src/sim/**', 'src/data/**', 'tests/**', 'vitest*.ts', 'package.json', 'package-lock.json', '.github/workflows/soak.yml']
   workflow_dispatch:
+# A newer push to the same branch cancels the older soak (16 jobs): the runners stay free for Checks.
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   # Full soak (20 seeds × 7 days, stress, honesty gate, regression seeds), one file per job in parallel (owner,
   # 2026-12-16: soak in CI). A change to src/sim merges only when this is green.
