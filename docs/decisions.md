@@ -1147,3 +1147,7 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Why**: a quick fix waited ~25 min, ~15 of it the same check three times; 16 soak jobs on every push (backlog edits included) queued the Checks run behind them; every merge-back stopped on a CHANGELOG/BACKLOG conflict; Pages builds a preview for every branch, so old fix branches slowed each deploy.
 - **Safety**: main still only moves to a commit with a green Checks run; a `src/sim` change still needs a green Soak on its branch (the path filter matches it). Union merges can't lose lines.
 - Report: `docs/reports/tidy-2026-12-29.md` (session branch).
+
+## 2026-12-29 · Pages: no preview for merged branches (owner)
+- **What**: `scripts/build-pages.sh` skips a branch whose tip is already in main's history. Replaces "delete merged fix branches" (a cloud session's proxy refuses branch deletion).
+- **Why**: every branch was rebuilt (with `npm ci`) on each deploy; 13 merged fix branches slowed every Pages run and cluttered the preview list.
