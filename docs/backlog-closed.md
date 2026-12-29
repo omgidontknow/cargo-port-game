@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#30, #31** (closed 2026-12-29, checked against the code): gang shifts, calls and cost are in (the shift-change call with overtime previewed in gang-hours, the labour figure on the lanes, labour in the debrief; step C and the cost ledger), and pooled gangs that move between cranes and ships are in (E0 gang pool, `GANG_MOVE`, Acts I · 7 and I · 8).
+
 - **#91, #92** (2026-12-29): TP job rows in fixed columns (TP · vehicle · drop/collect · box · status · wait · tag), one line on a desktop, two fixed lines on a phone; a tractor shows the crane it feeds (crane badge in that crane's colour), a road truck its plate (grey road badge), also in the orders lists. No box number (hover). Collect status: "on top" / "under N boxes" / "the crane needs it now".
 
 - **#96, #97, #98 (done 2026-12-29, owner "do 96, 97 and 98"):** with two machines in one zone (Act I · 3b), the block plan's planned boxes, the stack heights the slot hints use, housekeeping ("Due out soon") and the job tags count both machines' orders; the other machine's planned boxes are dotted pink, and a tip says which machine and order lands them (#96). Both machines' queues have ▲▼, →RSn and ✕ and can be tapped to show on the plan, whichever machine is picked; the pick only says where new orders go (#97). Key: "export, next ship" and "planned" (#98).
