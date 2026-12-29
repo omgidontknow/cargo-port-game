@@ -1,7 +1,9 @@
 # Step C plan: the quay supervisor stint ("Night shift, berth 1")
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Status: **building** (C1 built 2026-12-20: feed first, call / release a crane, gang shifts, fixed − / + and #54; see §11); **answered** (2026-12-16); **revised after the pre-step C review (2026-12-20, §10 overrides earlier sections where they differ)**. Nothing here is built yet.
-> Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `PHASE2_PLAN.md` §2–§6, `STEP_B_PLAN.md` (built: split engine, berth supervisor, honest forecast, lanes, drag a bay anywhere, Watch view).
+> Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `PHASE2_PLAN.md` §2–§6, `docs/plans/done/STEP_B_PLAN.md` (built: split engine, berth supervisor, honest forecast, lanes, drag a bay anywhere, Watch view).
 > Sources: pillars (00) §2, §3.6, §7, §8; domain (02) §3 (the operations controller handles exceptions live), §6.2–6.4, §13 (misconceptions 2 and 5); the quay demo (`demos/quay/`: calls, cards, previews, debrief); BACKLOG #28–#31, #35, #36.
 
 ## 0. The goal in one line

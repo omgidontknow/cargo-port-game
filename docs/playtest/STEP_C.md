@@ -1,6 +1,6 @@
 # Step C playtest (C1–C6), before step D
 
-Refreshed 2026-12-23. Everything in step C is built: your crane split, the supervisor's calls, the two quay Acts, the debrief with "Where the time went" and "What if you hadn't?", and bots in the soak. This playtest is the gate before step D (`docs/plans/STEP_D_PLAN.md`).
+Refreshed 2026-12-23. Everything in step C is built: your crane split, the supervisor's calls, the two quay Acts, the debrief with "Where the time went" and "What if you hadn't?", and bots in the soak. This playtest is the gate before step D (`docs/plans/done/STEP_D_PLAN.md`).
 
 About 30 min in all. Phone or desktop; try at least one Act on each.
 

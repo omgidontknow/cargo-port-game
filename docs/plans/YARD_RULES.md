@@ -2,7 +2,7 @@
 
 > **Frozen 2026-12-20** after review (BACKLOG #43, #53). The owner signed off §P ("get a box") and the answers to Q2–Q7 below.
 > Each rule has a test in `tests/yard-rules.test.ts` (part of `npm run check`), with a check that must fail when the rule is broken. A rule changes only if a test fails or the owner changes it, as with `RAIL_RULES.md` and `TRACTOR_RULES.md`.
-> Code: `src/sim/systems/transfer.ts`, `reachStackers.ts`, `tractors.ts`, `src/sim/landside.ts`. Test numbers: `docs/plans/YARD_Q1B_TEST.md`.
+> Code: `src/sim/systems/transfer.ts`, `reachStackers.ts`, `tractors.ts`, `src/sim/landside.ts`. Test numbers: `docs/plans/done/YARD_Q1B_TEST.md`.
 > **Layouts.** There is one yard block (rows A-01…), split into **zones**, one per reach stacker. The four-reach-stacker yard (every multi-crane scenario) has one transfer point (TP) per zone; the two-reach-stacker yard (default, Feeder 700, the stints) has two per zone.
 
 ## Answers (2026-12-20)

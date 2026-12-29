@@ -1,5 +1,5 @@
 /**
- * Step C, C2a (docs/plans/STEP_C_PLAN.md §3): the supervisor's calls. A breakdown waits for your answer; a crane held
+ * Step C, C2a (docs/plans/done/STEP_C_PLAN.md §3): the supervisor's calls. A breakdown waits for your answer; a crane held
  * by its neighbour and gangs running past a shift change are raised from the forecast; each answer does what it says
  * and its preview is the forecast of that answer. Each test has a check that fails when the rule is broken.
  */

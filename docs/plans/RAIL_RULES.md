@@ -1,7 +1,7 @@
 # Rail rules: how quay cranes share one rail
 
 > **Renamed 2026-12-18 (owner):** the rules are RR1, RR2, … (were R1, R2, …), so they can't be mistaken for the rail rework steps R1–R6.
-> Step R1 of `docs/plans/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
+> Step R1 of `docs/plans/done/RAIL_REWORK_PLAN.md`. Agreed with the owner on 2026-12-16 (answers in §6) and reviewed again on 2026-12-17 (fixes in §7).
 > **Frozen 2026-12-17 (owner).** A rule changes only if a test fails. The failing case and the proposed fix go to the owner first.
 > **Amended 2026-12-17 (owner agreed):** four fixes found by the tests and the soak (§8), marked *[fix 1–4]* below.
 > These rules replace everything the sim's rail code does today. The forecast plays exactly the same rules, from the same module.

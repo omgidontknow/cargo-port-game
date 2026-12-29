@@ -370,7 +370,7 @@ Status: open
 ## A-043 "Get a box": a load's box and transfer point chosen at the yard (yard rules §P)
 Tag: SIMPLIFIED (a load job goes to a tractor with no box, only while the yard holds more fitting unbooked boxes than tractors already sent; box and transfer point are chosen together at the yard queue entry, at the tractor's own TP, or among TPs still ahead on the one-way yard road; a freed TP goes to the waiting load tractor whose crane needs it soonest, ties to the longest waiting), INVENTED (the score: blockers × 100 + carry in m + vehicles at the zone's TPs × 30; no digging ahead for loads)
 Real world: unverified. Terminal operating systems may assign the box at dispatch or late, once the vehicle is in the yard; we have not confirmed which is usual. Owner signed off the rule 2026-12-20 with that marked.
-Game: all scenarios. Against booking box and TP at dispatch it was never slower and up to 40 min faster per ship in multi-crane scenarios (`docs/plans/YARD_Q1B_TEST.md`).
+Game: all scenarios. Against booking box and TP at dispatch it was never slower and up to 40 min faster per ship in multi-crane scenarios (`docs/plans/done/YARD_Q1B_TEST.md`).
 Confidence: low (timing of the real choice), medium (the queue and order rules)
 Status: open
 

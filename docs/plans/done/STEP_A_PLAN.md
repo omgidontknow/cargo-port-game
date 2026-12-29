@@ -1,5 +1,7 @@
 # Step A plan: several cranes on the real map
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Status: **built, watch-only** (2026-12-15). Owner answers: Q1 watch-only playtest on `main` first; Q2 yes (170 m, two cranes + STS3 at 23:00); Q3 no twin carry in step A.
 > Context:
 > - `DEMOS_INTO_GAME.md` §5.2: the build steps are A cranes, B split and forecasts, C quay supervisor stint, D second berth, E shift manager.

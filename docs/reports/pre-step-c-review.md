@@ -1,6 +1,6 @@
 # Pre-step C review (2026-12-20)
 
-Main at `7e2bf0e`. Checked against `docs/plans/STEP_C_PLAN.md` (written 2026-12-16), the four frozen rule sets (rail, tractor, yard, forecast), the code, `ASSUMPTIONS.md`, `BACKLOG.md` and `docs/progress.md`. Ranked by risk to step C. **You pick what to fix.**
+Main at `7e2bf0e`. Checked against `docs/plans/done/STEP_C_PLAN.md` (written 2026-12-16), the four frozen rule sets (rail, tractor, yard, forecast), the code, `ASSUMPTIONS.md`, `BACKLOG.md` and `docs/progress.md`. Ranked by risk to step C. **You pick what to fix.**
 
 ## Summary
 - **The base is in good shape.** On main:

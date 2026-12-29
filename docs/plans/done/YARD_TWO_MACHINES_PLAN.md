@@ -1,5 +1,7 @@
 # Two reach stackers in one block (BACKLOG #88), then several blocks (#90)
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 Owner, 2026-12-28: "Agreed" to the proposal. Reach stackers (not RTGs); #88 first, then #90.
 Status: **built 2026-12-28 on the session branch** (owner: "Approve YM1 to YM4, build #88"). The rules are in `YARD_RULES.md` §YM, with tests. The earned auto-assign switch and dragging orders (#87) are not built yet.
 

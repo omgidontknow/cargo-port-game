@@ -57,7 +57,7 @@ export class TransferSystem {
 
   /**
    * Hand out freed transfer points. Load pickups first (P5, allocateBoxless), then queued drops, strictly first come,
-   * first served (Y4.2; Q4: following the crane order instead was tried and was no better, YARD_Q1B_TEST.md).
+   * first served (Y4.2; Q4: following the crane order instead was tried and was no better, docs/plans/done/YARD_Q1B_TEST.md).
    */
   serveYardQueue(this: Sim): void {
     this.allocateBoxless();

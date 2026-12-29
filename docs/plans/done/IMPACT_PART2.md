@@ -1,5 +1,7 @@
 # Impact proposal part 2: radio, map signals, health strip, waves
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Status: built (owner said "go", 2026-12-14). Parent: `IMPACT_PROPOSAL.md` §1c, §2a, §2b.
 > Lesson from the shelved crane demo (decisions 2026-12-14): being busy isn't fun by itself. Every call and signal must point at a decision the player can make.
 

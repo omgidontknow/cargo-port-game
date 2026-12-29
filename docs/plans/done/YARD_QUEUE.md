@@ -1,5 +1,7 @@
 # Plan: tractor queue between the quay crane and the yard (owner idea, 2026-12-14)
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 **Status: built (owner said go, 2026-12-14).** As built, the queue sits at the east end of the crane lane, not on the yard road: the yard road has only 17 m before TP1. The crane lane is used only by crane-bound tractors, so queuing there doesn't block other traffic.
 
 ## Today

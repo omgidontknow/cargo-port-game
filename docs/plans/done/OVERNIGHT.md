@@ -1,5 +1,7 @@
 # Overnight run: deep sweep, review and tidy
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Code word: **"lights out"**. Say it and I start this plan on whatever `main` is at that moment, so changes made before bed are included.
 > Owner, 2026-12-16: soaks keep finding old bugs; clear out residual problems before step C, without slowing day work.
 > Refreshed 2026-12-17 after rail rework R6 merged (`722126d`): new sweep coverage, invariant audit, yard rules draft.

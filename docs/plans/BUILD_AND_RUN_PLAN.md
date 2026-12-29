@@ -1,7 +1,7 @@
 # Build and run plan: your own terminal, week by week
 
 > Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9.
-> Context: `01_GAME_DESIGN_BRIEF.md` §3 (Acts II–IV), §5 (core loops), §6 (time model); `05_BUILD_PLAN.md` Phases 3–8; `00_AGENCY_AND_FUN.md` §2, §5, §7; `STEP_D_PLAN.md` (two berths, layout from data, schedule); the demos `demos/grow` (Grow Coldharbour) and `demos/contracts` (decisions 2026-12-17).
+> Context: `01_GAME_DESIGN_BRIEF.md` §3 (Acts II–IV), §5 (core loops), §6 (time model); `05_BUILD_PLAN.md` Phases 3–8; `00_AGENCY_AND_FUN.md` §2, §5, §7; `docs/plans/done/STEP_D_PLAN.md` (two berths, layout from data, schedule); the demos `demos/grow` (Grow Coldharbour) and `demos/contracts` (decisions 2026-12-17).
 
 ## 0. The goal in one line
 You run a terminal of your own over weeks and months, as its controller and manager: ships come on a schedule, your staff (NPCs) work them on the same sim as the Acts, and you run the whole show live, with time always running at the speed you choose, deciding what to build, buy and promise as you go, so the terminal grows (or goes bust).
