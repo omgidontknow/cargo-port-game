@@ -342,3 +342,8 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 
 ## 2026-12-29 · Dev menu: dev tools only (#68, owner)
 - Removed what the top bar already has (pause, ×1–×16 speeds, Plain English) and the cash/reputation stubs (no economy yet; the `dev.grant` action goes too). Kept: saved states, send trucks, crane and supervisor controls, and a Debug group (step one tick, +1 min, autoplay, overlays, copy state). Step and +1 min stay: the top bar has no single-step, and their keys (. and ,) still work.
+
+## 2026-12-29 · Renderer: PixiJS v8 and a style frame first (#6, owner: "Let's do 6")
+- **PixiJS v8** (WebGL) for the world map, as docs/04 already names. Ground is built once (textures, roads, markings); boxes, ships, vehicles and cranes redraw each frame into Graphics; shadows are a blurred layer; light is a tint plus additive sprites. Labels sit above the tint.
+- **Style frame first** (docs/07 §5): `demos/styleframe/` draws a real sim moment (sb-three at 02:45) with the new renderer (`src/view/pixi/world.ts`) and three lights; draft guide in `docs/plans/STYLE_GUIDE.md`. Nothing in the game changes until the owner approves the look; then the Canvas site plan is ported to it (the schematic view stays Canvas for now).
+- **Why**: the look is agreed once, on one scene, before every view is redrawn to match. **Alternatives**: keep Canvas 2D and add detail (no GPU blur, glow or cheap per-frame redraw of hundreds of boxes); port first and style later (two rounds of redrawing).

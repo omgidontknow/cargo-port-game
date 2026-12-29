@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Style frame for the new map look (#6, branch only, for approval): `demos/styleframe/`, a PixiJS (WebGL) drawing of a live three-crane feeder with day, dusk and night light, shadows and detailed cranes, ship, boxes and vehicles. The game itself is unchanged.
 - Dev menu (#68): only dev tools, grouped; pause, speed and Plain English are in the top bar, so they are gone from it, and the empty cash/reputation stubs are removed.
 - The demo pages are now on the live site at `demos/<name>/` (quay, bay, berths, control, dispatch, berthplan, yardplan, grow, contracts), not linked from the game. Code tidy: no change to play.
 - Grow Coldharbour demo (branch only): the later version from the `claude/grow-loan-demand` branch (bank card with overdraft and loan prospects, month playback, revenue vs costs charts, illustrated intro, why kit can't be ordered). That branch is binned.

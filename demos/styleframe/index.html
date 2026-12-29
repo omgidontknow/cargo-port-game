@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Style frame · Stack Overflow</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1418; color: #d9e2ea; font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; user-select: text; -webkit-user-select: text; }
+  header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid #2a353e; background: #11181d; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header .dim { color: #8796a3; font-weight: 400; }
+  button { background: #1b242b; color: #d9e2ea; border: 1px solid #33414c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button.on { border-color: #56b4e9; background: #17324a; }
+  #map { flex: 1; position: relative; overflow: hidden; touch-action: none; }
+  #map canvas { display: block; user-select: none; -webkit-user-select: none; }
+  #note { position: absolute; left: 10px; bottom: 10px; max-width: 520px; background: rgba(15,20,24,.86); border: 1px solid #2a353e; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Style frame <span class="dim">BACKLOG #6 · PixiJS · for approval</span></h1>
+  <span class="dim">Light:</span>
+  <button data-light="day">Day</button><button data-light="dusk" class="on">Dusk</button><button data-light="night">Night</button>
+  <span class="dim">·</span>
+  <button id="play">⏸ Pause</button>
+  <button data-view="berth" class="on">Berth</button><button data-view="crane">Close-up</button><button data-view="yard">Yard</button><button data-view="whole">Whole</button>
+</header>
+<div id="map"><div id="note">Three-crane feeder at Coldharbour, 02:45, from the real sim (running at ×5). Drag to pan, wheel or pinch to zoom. Only the map would change: panels stay as they are.</div></div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -50,6 +50,16 @@ export const checks = {
     }
     return fails;
   },
+  /** The #6 style frame (PixiJS, WebGL) draws the live sim: a canvas fills the map and no page error. */
+  async styleframe({ page, base, shot }) {
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.goto(`${base}/demos/styleframe/?light=night&still=1`);
+    await page.waitForFunction(() => window.__frameReady, null, { timeout: 30000 }).catch(() => errs.push('never ready'));
+    const r = await page.evaluate(() => { const c = document.querySelector('#map canvas'); return c ? c.getBoundingClientRect().height : 0; });
+    await shot('frame');
+    return [...errs, ...(r > 100 ? [] : [`canvas height ${r}`])];
+  },
   /** Every scenario in the picker loads and runs a few seconds without a page error. */
   async acts({ page, base }) {
     await page.goto(`${base}/?new=1`);
