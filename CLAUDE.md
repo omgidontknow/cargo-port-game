@@ -33,15 +33,17 @@ Single-player **container terminal simulation game** (working title *Stack Overf
 ## Run and check
 ```
 npm run dev          # http://localhost:5173  (?dev=1 for the dev menu)
-npm run check        # type-check + unit/harness tests (8 h × seeds × scenarios) + build. Before every merge.
+npm run check        # type-check + unit/harness tests (8 h × seeds × scenarios) + build. CI runs it on every code push.
+npm run check:fast   # type-check + only the tests touching what changed + build (~30 s for a view change). Before pushing.
+npm run smoke        # browser smoke, desktop + phone (every Act loads, yard rows, drag, calls). Before every merge.
 npm run soak:quick   # regression seeds + short heavy-fuzz runs, a few minutes. While working on src/sim.
 npm run soak         # full soak (20 seeds × 7 days, stress, honesty gate); runs in CI as the Soak workflow.
 npm run sweep        # deep sweep shard (CI: Actions → Deep sweep, 200 runs × 7 days, heavy fuzz, weekly).
 ```
 Before every merge:
-- `npm run check` passes; if `src/sim` changed, `npm run soak:quick` passes locally and the CI **Soak** workflow is green on the branch;
+- `npm run check:fast` passes locally and CI **Checks** (the full `npm run check`) is green on the branch; if `src/sim` changed, `npm run soak:quick` passes locally and the CI **Soak** workflow is green on the branch;
 - any soak or sweep failure becomes a regression seed in `tests/regressions.ts` before it is fixed;
-- browser smoke test, with screenshots for visual changes, on desktop and a phone viewport;
+- `npm run smoke` passes (add a check to `scripts/smoke/checks.mjs` for new UI), with screenshots for visual changes, on desktop and a phone viewport;
 - update `docs/progress.md`, plus `ASSUMPTIONS.md`, `BACKLOG.md` and `CHANGELOG.md` where relevant;
 - add a `docs/decisions.md` entry for any design or technical choice.
 

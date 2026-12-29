@@ -11,3 +11,4 @@ site/
 test-results/
 sweep-results/
 /radio-*.png
+smoke-out/

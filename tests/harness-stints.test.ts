@@ -1,0 +1,25 @@
+import { describe, expect, test } from 'vitest';
+import { runChecked } from './helpers/run';
+
+/**
+ * Pre-merge sim check (docs/testing.md): 8 simulated hours across several seeds and scenarios,
+ * invariants every tick: no overlaps, no deadlocks, containers conserved. (The 7-day soak is `npm run soak`.)
+ */
+/** Phase 1 stints: the player's seat is played by a bot (good on seeds 1-2, careless on seed 3). */
+describe('headless stint check: 8 h x seeds, bot in the seat', () => {
+  for (const scenario of ['gate-stint', 'yard-stint', 'yard-two-stint', 'yard-halves-stint']) {
+    for (const seed of [1, 2, 3]) {
+      test(`${scenario} seed ${seed}`, () => {
+        const { sim, violations } = runChecked(scenario, seed, { hours: 8, bot: seed === 3 ? 'fuzz' : 'good' });
+        expect(violations).toEqual([]);
+        expect(sim.landside!.stats.arrived).toBeGreaterThan(40);
+        if (scenario !== 'gate-stint') expect(sim.kpi.craneMovesTotal).toBeGreaterThan(50);
+      });
+    }
+  }
+  test('gate-first (guided) seed 1, careless bot', () => {
+    const { sim, violations } = runChecked('gate-first', 1, { hours: 8, bot: 'fuzz' });
+    expect(violations).toEqual([]);
+    expect(sim.landside!.stats.arrived).toBeGreaterThan(40);
+  });
+});
