@@ -332,3 +332,11 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - **Not done**: moving the 7 MB of playtest screenshots. Inside the repo a move doesn't shrink the clone or speed anything up; removing them from history would need a force-push of main.
 - **Alternatives**: deleting the old entries (loses history); one file per month for everything (more files to search, little gain at this size).
 
+## 2026-12-29 · Code tidy: demos on main, splits for the files every change touches (owner: "demos on main unlinked", "Do group 4")
+- **Demos on main, unlinked**: `demos/` and their tests are on main and built to `demos/<name>/`; the game links to none of them. **Why**: the session branch was main plus the demos, so every merge needed a hand-made file list and `-X ours`, and union merges brought archived CHANGELOG lines back. Now it merges like any branch. Their branch preview goes (Pages skips merged branches); the live URLs replace it.
+- **sim.ts**: the command handlers (`applyCommand` and what it calls, `reject`, `incomingCommand`) move to `systems/commands.ts`, installed on Sim.prototype like the other systems; `MAINT_FAIL_ODDS` to `systems/constants.ts` (still exported from sim.ts). 1,345 → 1,076 lines. Same code; the determinism and soak tests confirm.
+- **scenarios.ts**: types, sandboxes and lookup stay; the data moves to `scenarios/test-runs.ts` and `scenarios/acts.ts` (menu order kept).
+- **main.ts**: the shared view state (`game`, `info`, UI selections, actions, renderer) to `state.ts` (assigned only through `setGame` / `setInfo`); drags to `drag.ts`; yard actions to `actions-yard.ts`; what-if replays to `whatif-view.ts`. 1,125 → ~890 lines. **Not moved yet**: the quay, call and manager actions, which share the call-timing state (`callRestore`, `seenCards`) with the frame loop; split them when next touched.
+- **Other**: CSS rules no page uses removed; the bundle warning limit raised to 800 KB (the game needs its one chunk); `npm run smoke` checks the demo pages load.
+- **Alternatives**: a full state-container rewrite of main.ts (bigger change, more risk, no gain in play); leaving the demos branch-only (keeps the manual merge step).
+

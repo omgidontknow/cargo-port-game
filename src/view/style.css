@@ -16,7 +16,6 @@ body[data-role="gate"] #barR, body[data-role="yard"] #barR { width: clamp(440px,
 #scenario { max-width: 230px; }
 #bar .title { font-size: 14px; margin-right: 8px; }
 .dim { color: var(--dim); font-weight: normal; }
-#bar .sep { width: 1px; height: 20px; background: var(--line); }
 button, select, input { background: #1f2830; color: var(--text); border: 1px solid #33414c; border-radius: 4px; padding: 4px 8px; font: inherit; }
 button:hover { border-color: var(--accent); cursor: pointer; }
 button.on { background: #24445a; border-color: var(--accent); }
@@ -35,13 +34,10 @@ main { display: flex; flex: 1; min-height: 0; }
 body.schem #viewChip { border-color: #d9b93c88; }
 #legend { max-width: calc(100% - 120px); }
 #legend i.ln { height: 4px; border-radius: 2px; }
-#legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
-#legend i.dia { width: 8px; height: 8px; transform: rotate(45deg); }
 #legend i { display: inline-block; width: 12px; height: 8px; margin: 0 4px 0 10px; vertical-align: middle; border-radius: 1px; }
 #panel { width: 440px; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); padding: 10px 12px; }
 #panel h3 { margin: 20px 0 7px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
 #panel h3:first-child { margin-top: 0; }
-.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .kpi { background: #1b242b; border-radius: 4px; padding: 6px 8px; }
 .kpi .v { font-size: 18px; font-variant-numeric: tabular-nums; }
 .kpi .l { color: var(--dim); font-size: 11px; }
@@ -80,7 +76,7 @@ button { min-height: 30px; }
   #barR, body[data-role="gate"] #barR, body[data-role="yard"] #barR { width: 100%; border-left: none; border-top: 1px solid var(--line); }
   #scenario { max-width: 175px; }
   #bar label { font-size: 12px; }
-  #bar .sep, #bar .title .dim { display: none; }
+  #bar .title .dim { display: none; }
   main { flex-direction: column; height: auto; }
   #worldWrap { height: auto; flex: none; }
   #mapArea { height: 58vh; flex: none; }
@@ -89,7 +85,6 @@ button { min-height: 30px; }
   #viewChip { top: auto; bottom: 8px; right: auto; left: 8px; min-height: 30px; font-size: 11px; padding: 2px 8px; }
   #viewChip b { font-size: 11px; } #viewChip .swt { display: none; }
   #dev { width: auto; left: 8px; }
-  .kpis { grid-template-columns: repeat(2, 1fr); }
   .wis { max-height: 40vh; }
   button { min-height: 36px; }
 }
@@ -110,9 +105,7 @@ button.primary { background: #1f5a3f; border-color: #3aa071; font-weight: 600; }
 .cam { margin: 6px 0; text-align: center; }
 .camimg { display: block; width: 100%; max-width: 480px; margin: 0 auto; border-radius: 4px; border: 1px solid #2d3740; image-rendering: auto; user-select: none; -webkit-user-drag: none; }
 .door { width: 132px; padding: 6px; background: repeating-linear-gradient(90deg, #8a5a2b 0 6px, #7a4f26 6px 12px); border: 2px solid #4c3218; border-radius: 3px; color: #f5efe6; font-family: 'Courier New', monospace; }
-.door .plateNo { font-weight: 700; font-size: 13px; letter-spacing: .05em; }
 .door .iso { font-size: 11px; opacity: .9; }
-.door .sealTag { margin-top: 10px; display: inline-block; background: #e3c234; color: #222; font-size: 10px; padding: 1px 4px; border-radius: 2px; }
 .camcap { font-size: 10px; margin-top: 2px; }
 table.tx th { color: var(--dim); width: 38%; font-weight: normal; white-space: normal; }
 table.tx td { white-space: normal; }
@@ -661,11 +654,6 @@ table.trk td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pbay.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pgive { border-color: var(--c) !important; }
 .pgive.on { background: color-mix(in srgb, var(--c) 35%, transparent); }
-.plane { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 5px 8px; margin: 3px 0; border-left: 3px solid var(--c); background: #141a20; border-radius: 0 6px 6px 0; font-size: 13px; }
-.plane .nm { color: var(--c); }
-.plane .st { color: var(--dim); font-size: 12px; }
-.plane .pb { font-variant-numeric: tabular-nums; }
-.plane .fc { margin-left: auto; color: var(--dim); font-size: 12px; }
 .psend { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 @media (max-width: 600px) { .pbay b { font-size: 10.5px; letter-spacing: -.02em; } .pbay i { display: none; } .pship { gap: 2px; } }
 .pbay.mv { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }

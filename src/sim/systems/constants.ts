@@ -58,3 +58,5 @@ export function distribute(total: number, parts: number): number[] {
 export const LASH_MIN_AHEAD = 10 * 60;
 /** Tractors are sent for a held bay this long before the hold lifts (INVENTED). */
 export const LASH_LEAD = 3 * 60;
+/** Odds that a crane called off unfinished maintenance breaks down later in the night (INVENTED, A-058). */
+export const MAINT_FAIL_ODDS = 0.4;

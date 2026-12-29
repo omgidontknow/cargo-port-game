@@ -2,59 +2,46 @@ import { SCENARIOS, SCENARIO_GROUPS } from '../sim/scenarios';
 import { checkInvariants } from '../sim/invariants';
 import { isValidContainerNumber } from '../sim/iso6346';
 import { TERMS } from '../data/terms';
-import { quayOutcome, stintReport } from '../sim/stint';
-import { whatIf, type WhatIfResult } from '../game/whatif';
+import { stintReport } from '../sim/stint';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, yardRs, YardUi, fitBadges } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, decisionReviewHtml, CardShots, yardConsoleHtml, YardUi, fitBadges } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { GameLoop } from '../game/loop';
 import { autosave, BUILD, loadSave, makeSave, parseSave, readAutosave, sameSim, Save, SaveError } from '../game/save';
-import { Actions } from '../input/actions';
 import { bindDom } from '../input/bindings';
-import { COLORS, VehPose, WorldRenderer } from './world';
-import { inspectHtml, Pick, pickAt } from './inspect';
+import { COLORS, VehPose } from './world';
+import { inspectHtml, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { pulseHtml } from './pulse';
-import { canPlanFor, dropAt, Frame, incoming, laneNeeds, lanesHtml, lanesWanted, LaneUi, planWith, stripFrame } from './lanes';
-import { berthHead, mgrHtml, type MgrUi } from './gangs';
+import { Frame, incoming, laneNeeds, lanesHtml, lanesWanted, planWith, stripFrame } from './lanes';
+import { berthHead, mgrHtml } from './gangs';
 import { anchorageHtml, scheduleHtml, scheduleWanted } from './schedule';
-import { planDropAt, planGive, planHtml, planInit, planNeeds, PlanUi, planWanted } from './plan';
-import { buriedDue } from '../sim/due';
+import { planGive, planHtml, planInit, planNeeds, planWanted } from './plan';
 import { hhmmss, logHtml, TSTATE, truckTable, vesselInfo } from './panels';
 import { hhmm } from './fmt';
 import { held, patchChildren, putText } from './dom';
 import { DEV_CASES, devCranes } from './devmenu';
 import { briefHtml, codexHtml, debriefHtml, type Pb } from './sheets';
+import { laneDrag, wireDrags } from './drag';
+import { runWhatIf } from './whatif-view';
+import { registerYardActions } from './actions-yard';
+import { $, canvas, renderer, params, game, setGame, info, setInfo, PLAIN_KEY, plainPref, gateUi, YARD_SHIFTS_KEY, yardShiftsDone, yardUi, laneUi, planUi, mgrUi, actions, toast, foc, atFoc } from './state';
 import { CALL_MODES, callReaction, callsHtml, clearSent, markSent, newCalls, type CallMode } from './calls';
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const canvas = $<HTMLCanvasElement>('world');
 const panel = $('panel');
-const renderer = new WorldRenderer(canvas);
-renderer.mode = (() => { try { return localStorage.getItem('so.mapMode') === 'plan' ? 'plan' : 'schematic'; } catch { return 'schematic'; } })();
-const params = new URLSearchParams(location.search);
 /** Dev mode: ?dev=1 (or the Vite dev server). Turns on the dev menu and per-tick invariant checks. */
 // On by default until v1.0 (owner's request); ?dev=0 hides it. Per-tick invariant checks only with ?dev=1 or the dev server.
 const DEV_MENU = params.get('dev') !== '0';
 const CHECK_INVARIANTS = params.get('dev') === '1' || import.meta.env.DEV;
 
-let game = undefined as unknown as GameLoop;
 let prev = new Map<number, VehPose>();
 let prevRs = new Map<number, number>();
 let prevCrane: { x: number; y: number; z: number }[] = [];
 let violation: string | null = null;
 // View-only UI state (selections). Never part of the simulation.
-const PLAIN_KEY = 'stack-overflow/plain';
-const plainPref = () => params.get('plain') === '1' || (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
-const plainStart = plainPref();
-const gateUi: GateUi = { sel: null, plain: plainStart, answer: null, fixing: null, seen: new Set() };
-const YARD_SHIFTS_KEY = 'so.yardShifts';
-const yardShiftsDone = () => { try { return Number(localStorage.getItem(YARD_SHIFTS_KEY) ?? '0') || 0; } catch { return 0; } };
-// Slot hints: on for the first yard shift, then off (owner decision 2026-12-14); the button switches them either way.
-const yardUi: YardUi = { qsel: null, job: null, src: null, plain: plainStart, slots: yardShiftsDone() === 0, focus: null };
 let debriefShown = false;
 let lastRejectT = -1;
 let autoplay: Bot | null = null;
@@ -73,9 +60,7 @@ syncPlainBtn();
 if (pm) { const el = $('preview'); el.textContent = `PREVIEW: ${decodeURIComponent(pm[1])} · ${BUILD}`; el.hidden = false; }
 
 // ---- actions: every input (mouse, keyboard, touch) goes through here
-const actions = new Actions();
 const SPEEDS = [1, 5, 30, 300];
-const toast = (msg: string) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout((toast as unknown as { h: number }).h); (toast as unknown as { h: number }).h = window.setTimeout(() => { t.hidden = true; }, 2500); };
 
 actions.on('time.togglePause', () => {
   game.paused = !game.paused;
@@ -99,7 +84,6 @@ actions.on('ui.map', () => {
 let pulseOpen = !window.matchMedia('(max-width: 900px)').matches;
 let pulseCache = '';
 // ---- crane lanes (step B): drag or tap a bay to the next crane; hand the split back.
-const laneUi: LaneUi = { open: matchMedia('(min-width: 901px)').matches, sel: null, drag: null };
 // ---- watch view (#33): crane lanes and a reach stacker's yard panel, live and read only (not in a stint).
 const watch = { on: params.get('watch') === '1', rs: 0 };
 const watchUi: YardUi = { job: null, src: null, plain: false, slots: false, focus: null };
@@ -114,12 +98,7 @@ function syncWatch(): void {
   document.getElementById('lanes')?.classList.toggle('watch', !!laneUi.watch);
 }
 actions.on('quay.lanes', () => { laneUi.open = !laneUi.open; renderLanes(true); });
-/** E3: the berth your lanes and their buttons act on: berth 1 (controller), or the one the manager has stepped in at. */
-const foc = (): number => { const s = game?.sim; if (!s?.manager) return 0; return [...s.steppedIn].sort((a, b) => a - b)[0] ?? -1; };
-/** Run fn in your lanes' berth (the manager not stepped in anywhere: berth 1, read only). */
-const atFoc = <T>(fn: () => T): T => game.sim.inBerth(Math.max(0, foc()), fn);
 // ---- E3: the shift manager's strip: gangs, cranes between berths, tractors, step in / hand back.
-const mgrUi: MgrUi = { sel: null };
 actions.on('mgr.crane', (a) => { mgrUi.sel = a.n === undefined || mgrUi.sel === a.n ? null : a.n; renderLanes(true); });
 actions.on('mgr.gangTo', (a) => { if (mgrUi.sel !== null && a.n !== undefined) { const from = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'GANG_MOVE', from, to: a.n }); } });
 actions.on('mgr.free', () => { if (mgrUi.sel !== null) { const crane = mgrUi.sel; mgrUi.sel = null; sendChecked({ type: 'CALL_CRANE', crane }); } });
@@ -167,7 +146,6 @@ function moveBay(pos: number | null, crane: number | undefined, at: number | und
 }
 actions.on('quay.handBack', () => { send({ type: 'SPLIT_AUTO', berth: foc() }); renderLanes(true); });
 // ---- Act I · 4: planning the crane split before work starts (a draft in the view; sending it is a command).
-const planUi: PlanUi = { groups: null, sel: null, drag: null };
 actions.on('plan.bay', (a) => {
   planUi.sel = a.n === undefined || planUi.sel === a.n ? null : a.n;
   renderer.hl.ship = planUi.sel ?? undefined;
@@ -327,14 +305,13 @@ actions.on('view.mode', () => {
   syncMapMode();
 });
 // Tap on the map: what is this? (A tap in the yard stint's block view still works through the console.)
-let info: Pick | null = null;
 actions.on('view.tap', (a) => {
   const w = renderer.screenToWorld(a.x ?? 0, a.y ?? 0);
-  info = pickAt(game.sim, w.x, w.y, renderer.tapTol());
+  setInfo(pickAt(game.sim, w.x, w.y, renderer.tapTol()));
   if (info?.kind === 'rs' && game.sim.scenario.stint?.rsAll && game.sim.stintActive && game.sim.rs[info.id]?.manual && yardUi.rs !== info.id) { yardUi.rs = info.id; yardUi.qsel = null; renderPanel(true); }
   renderInfo();
 });
-actions.on('view.infoClose', () => { info = null; renderInfo(); });
+actions.on('view.infoClose', () => { setInfo(null); renderInfo(); });
 actions.on('game.new', () => newGame(scenarioSel.value, Number($<HTMLInputElement>('seed').value) || 1));
 actions.on('game.restart', () => newGame(game.scenarioId, game.seed));
 actions.on('save.export', () => {
@@ -456,7 +433,7 @@ function fixFeedback(msg?: string): void {
 document.addEventListener('pointerdown', (e) => {
   const t = e.target as HTMLElement;
   if (!$('dev').hidden && !t.closest('#dev') && !t.closest('#devBtn')) { $('dev').hidden = true; }
-  if (!$('info').hidden && !t.closest('#info') && t.id !== 'world') { info = null; renderInfo(); }
+  if (!$('info').hidden && !t.closest('#info') && t.id !== 'world') { setInfo(null); renderInfo(); }
   if (document.body.classList.contains('menuOpen') && !t.closest('#bar')) actions.trigger('ui.menu');
 }, true);
 panel.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'fixIn') fixFeedback(); });
@@ -472,65 +449,8 @@ actions.on('gate.review', (a) => showReview(a));
 actions.on('gate.reviewClose', () => { closeModal(); if (resumeAfterReview) { game.paused = false; resumeAfterReview = false; syncButtons(); } });
 actions.on('gate.refuse', (a) => { const k = decidable(); if (k) { captureCard('decided'); seenProblems(k); send({ type: 'GATE', truck: k.id, action: 'REFUSE', reason: a.s as GateReason }); } });
 
-// ---- yard operator
-const myRs = () => yardRs(game.sim, yardUi);
-// #88: pick the reach stacker your orders go to (a shared zone), from the console or by tapping it on the map.
-actions.on('yard.rs', (a) => { if (a.n === undefined) return; yardUi.rs = a.n; yardUi.qsel = null; renderPanel(true); });
-actions.on('yard.job', (a) => { yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
-actions.on('yard.stack', (a) => {
-  if (game.sim.scenario.stint?.role !== 'yard') return;
-  const [bay, row] = (a.s ?? '').split('-').map(Number);
-  const o = yardTapStack(game.sim, yardUi, { bay, row });
-  if (o) send({ type: 'RS_ORDER', rs: myRs(), order: o }); else renderPanel(true);
-});
-// Housekeeping: start digging out a box that's due soon (its stack's top box is the one to move).
-actions.on('yard.dig', (a) => {
-  if (game.sim.scenario.stint?.role !== 'yard') return;
-  const [bay, row] = (a.s ?? '').split('-').map(Number);
-  yardUi.job = null;
-  yardUi.src = yardUi.src && yardUi.src.bay === bay && yardUi.src.row === row ? null : { bay, row };
-  // The box's truck, when it's on the map: select it too (info card + highlight), so you can see how close it is.
-  if (yardUi.src) {
-    const sim = game.sim, zone = sim.rs[myRs()].zone;
-    const b = buriedDue(sim, zone).find((x) => x.bay === bay && x.row === row);
-    const k = b && (b.c.truckRef ?? -1) >= 0 ? sim.landside?.truck(b.c.truckRef!) : undefined;
-    if (k?.veh) { info = { kind: 'truck', id: k.id }; renderInfo(); }
-  } else if (info?.kind === 'truck') { info = null; renderInfo(); }
-  renderPanel(true);
-});
-actions.on('ui.deselect', () => {
-  if (laneUi.sel !== null) { laneUi.sel = null; renderer.hl.ship = undefined; renderLanes(true); }
-  if (yardUi.job === null && !yardUi.src && !yardUi.qsel && !yardUi.focus) return;
-  yardUi.job = null; yardUi.src = null; yardUi.qsel = null; yardUi.focus = null; renderPanel(true);
-});
-actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; yardUi.qsel = null; renderPanel(true); });
-actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
-// #97: queue buttons name their machine ("rs_i"; i = -1 for the move in progress); a bare number is the picked machine's.
-const rsI = (a: { n?: number; s?: string }): [number, number] | null => {
-  if (a.s !== undefined) { const [m, i] = a.s.split('_').map(Number); return Number.isFinite(m) && Number.isFinite(i) ? [m, i] : null; }
-  return a.n !== undefined ? [myRs(), a.n] : null;
-};
-actions.on('yard.qsel', (a) => {
-  const p = rsI(a), r = p ? game.sim.rs[p[0]] : undefined;
-  if (!p || !r) return;
-  const o = p[1] === -1 ? (r.program ? r.current ?? undefined : undefined) : r.orders[p[1]];
-  yardUi.qsel = !o || yardUi.qsel === o ? null : o;
-  renderPanel(true);
-});
-actions.on('yard.cancel', (a) => { const p = rsI(a); if (p) send({ type: 'RS_CANCEL', rs: p[0], index: p[1] }); });
-actions.on('yard.up', (a) => { const p = rsI(a); if (p) send({ type: 'RS_MOVE', rs: p[0], index: p[1], by: -1 }); });
-actions.on('yard.down', (a) => { const p = rsI(a); if (p) send({ type: 'RS_MOVE', rs: p[0], index: p[1], by: 1 }); });
-// #87: give a queued order to the other machine (the button: end of its queue), or drop it at a place (a drag).
-actions.on('yard.give', (a) => { const [m, i, t] = (a.s ?? '').split('_').map(Number); if ([m, i, t].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs: m, index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
-actions.on('yard.place', (a) => { const [rs, i, t, at] = (a.s ?? '').split('-').map(Number); if ([rs, i, t, at].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs, index: i, to: t, at }); });
-actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
-actions.on('yard.trace', (a) => {
-  const tr = game.sim.traces[a.n ?? -1];
-  if (!tr) return;
-  const same = yardUi.focus && yardUi.focus.bay === tr.bay && yardUi.focus.row === tr.row;
-  yardUi.focus = same ? null : { bay: tr.bay, row: tr.row };
-  renderPanel(true);
-});
+// ---- yard operator (actions-yard.ts)
+registerYardActions({ send, sendChecked, renderPanel, renderInfo, renderLanes });
 actions.on('dev.copyState', async () => {
   const s = makeSave(game);
   const text = JSON.stringify({ bug: 'paste into an issue', seed: s.seed, scenario: s.scenario, tick: s.tick, gameTime: hhmmss(game.sim.t), url: location.href, save: s });
@@ -623,43 +543,6 @@ function showDebrief(): void {
   }
   openModal(debriefHtml(r, old, game.sim.scenario.stint?.start ?? 0), 'stint.continue', !r.over);
 }
-/**
- * C5 "what if you hadn't?": replay the night without one decision, in slices so the page stays responsive. Only its
- * own result span is written to (text elsewhere stays selectable). One replay at a time; a new game cancels it.
- */
-let wifRun = 0;
-function runWhatIf(idx: number): void {
-  const r = stintReport(game.sim);
-  const d = r?.decisions?.find((x) => x.idx === idx && x.whatIf);
-  const out = document.getElementById(`wif-${idx}`);
-  if (!r || !d || !out) return;
-  const run = ++wifRun, g0 = game;
-  const now = quayOutcome(game.sim);
-  const it = whatIf(game.scenarioId, game.seed, game.log, game.sim, idx, d.whatIf!);
-  out.textContent = 'replaying… 0%';
-  const tick = () => {
-    if (run !== wifRun || g0 !== game) { out.textContent = ''; return; }
-    const t0 = performance.now();
-    for (;;) {
-      const s = it.next();
-      if (s.done) { out.innerHTML = whatIfText(s.value, now, d.whatIf === 'split' ? 'With the even split' : 'Without it'); return; }
-      out.textContent = `replaying… ${Math.round(s.value * 100)}%`;
-      if (performance.now() - t0 > 30) break;
-    }
-    setTimeout(tick, 0);
-  };
-  setTimeout(tick, 0);
-}
-function whatIfText(w: WhatIfResult, now: WhatIfResult, head: string): string {
-  const diff = (a: number, b: number, unit: string, f = (x: number) => String(Math.round(x))) => Math.abs(a - b) < 0.5 ? '<span class="dim">same</span>' : `<b class="${a > b ? 'bad' : 'ok'}">${a > b ? '+' : '−'}${f(Math.abs(a - b))}${unit}</b>`;
-  // E4, the shift manager: every ship's minutes late, summed (and the night's last box).
-  const last = w.late !== undefined && now.late !== undefined
-    ? `ships late ${Math.round(w.late / 60)} min in all (${diff(w.late / 60, now.late / 60, ' min')}), last box ${Number.isFinite(w.last) ? hhmm(w.last) : '-'}`
-    : Number.isFinite(w.last) ? `last box ${hhmm(w.last)} (${diff(w.last / 60, now.last / 60, ' min')})` : 'last box: not done';
-  const short = w.short !== now.short ? `, ${w.short} box${w.short === 1 ? '' : 'es'} short-shipped (you: ${now.short})` : '';
-  return `→ ${head}: ${last}, labour ${Math.round(w.labour)} gang-h (${diff(w.labour, now.labour, ' gang-h')}), cost £${Math.round(w.cost).toLocaleString('en-GB')} (${diff(w.cost, now.cost, '', (x) => `£${Math.round(x).toLocaleString('en-GB')}`)})${short}.`;
-}
-
 /** Review pop-up for one gate decision ("gate.review:<truck>" from the console, ":d<truck>" from the debrief). */
 let resumeAfterReview = false;
 function showReview(a: { n?: number; s?: string }): void {
@@ -722,7 +605,7 @@ function startFromSave(s: Save): void {
 }
 
 function attach(g: GameLoop): void {
-  game = g;
+  setGame(g);
   prev = new Map(); prevRs = new Map(); prevCrane = []; violation = null;
   gateUi.sel = null; gateUi.seen.clear(); pbRecorded = false; yardUi.job = null; yardUi.src = null; yardUi.focus = null; yardUi.slots = yardShiftsDone() === 0; debriefShown = g.sim.stintEnded; lastRejectT = g.sim.lastReject?.t ?? -1;
   autoplay = null;
@@ -744,7 +627,7 @@ function attach(g: GameLoop): void {
   renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 22]
     : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
   $('myAreaBtn').hidden = !role || role === 'quay';
-  info = null; renderInfo();
+  setInfo(null); renderInfo();
   // A new game starts the panel from scratch (the old scenario's console must not linger).
   panel.innerHTML = '';
   legend();
@@ -819,7 +702,7 @@ let infoHtml = '';
 function renderInfo(): void {
   const el = $('info');
   const html = info && game ? inspectHtml(game.sim, info, TSTATE) : null;
-  if (!html) { if (info) info = null; el.hidden = true; infoHtml = ''; return; }
+  if (!html) { if (info) setInfo(null); el.hidden = true; infoHtml = ''; return; }
   const full = `<button class="x" data-action="view.infoClose" aria-label="Close">×</button>${html}`;
   if (full !== infoHtml && !held(el)) { el.innerHTML = full; infoHtml = full; }
   el.hidden = false;
@@ -913,127 +796,7 @@ function renderManager(el: HTMLElement): void {
   if (h !== lanesCache && (laneDrag?.on || !held(el))) { el.innerHTML = h; lanesCache = h; el.hidden = false; }
 }
 
-/** Dragging a bay chip to the neighbouring crane's lane (mouse and touch; a short press is a tap, handled as an action). */
-let laneDrag: { pos: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; id: number } | null = null;
-function laneDragEnd(drop: boolean): void {
-  const d = laneDrag;
-  laneDrag = null;
-  d?.ghost?.remove();
-  const to = laneUi.drag, pto = planUi.drag;
-  laneUi.drag = null; planUi.drag = null;
-  if (d?.on && drop && pto) actions.trigger('plan.drop', { n: pto.to, m: pto.pos, x: pto.at }, 'drag');
-  else if (d?.on && drop && to) actions.trigger('quay.moveBay', { n: to.to, m: to.pos, x: to.at }, 'drag');
-  else renderLanes(true);
-}
-function wireLaneDrag(): void {
-  const host = document.getElementById('panel')!;
-  host.addEventListener('pointerdown', (e) => {
-    const chip = (e.target as HTMLElement).closest<HTMLElement>('#lanes .chip.mv, #lanes .pbay.mv');
-    if (!chip || e.button > 0) return;
-    laneDrag = { pos: Number(chip.dataset.pos), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
-  });
-  addEventListener('pointermove', (e) => {
-    const d = laneDrag;
-    if (!d || e.pointerId !== d.id) return;
-    if (!d.on) {
-      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 10) return;
-      d.on = true;
-      const src = document.querySelector<HTMLElement>(`#lanes .chip[data-pos="${d.pos}"], #lanes .pbay[data-pos="${d.pos}"]`);
-      const g = (src?.cloneNode(true) as HTMLElement | undefined) ?? document.createElement('div');
-      g.className = 'chip ghost'; g.removeAttribute('data-action'); g.removeAttribute('style'); g.removeAttribute('title');
-      if (src) g.style.setProperty('--c', getComputedStyle(src).getPropertyValue('--c'));
-      document.body.appendChild(g); d.ghost = g;
-      laneUi.sel = null; planUi.sel = null;
-    }
-    e.preventDefault();
-    d.ghost!.style.left = `${e.clientX - 28}px`; d.ghost!.style.top = `${e.clientY - 16}px`;
-    // Planning the split (Act I · 4): any crane's lane, or back to the bays to plan.
-    if (planWanted(game.sim)) {
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const ship = el?.closest<HTMLElement>('#lanes .pship');
-      const ptr = el?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
-      const pk = ship ? -1 : ptr ? Number(ptr.dataset.crane) : null;
-      let pn: PlanUi['drag'] = null;
-      if (pk === -1) pn = { pos: d.pos, to: -1 };
-      else if (pk !== null && !game.sim.planReach(game.sim.cranes[pk], d.pos)) {
-        const rc = ptr!.getBoundingClientRect();
-        pn = { pos: d.pos, to: pk, at: planDropAt(pk, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))) };
-      }
-      if (pn?.to !== planUi.drag?.to || pn?.at !== planUi.drag?.at) { planUi.drag = pn; renderLanes(true); }
-      return;
-    }
-    const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('#lanes .lane')?.querySelector<HTMLElement>('.track');
-    const k = tr ? Number(tr.dataset.crane) : -1;
-    // Where along that lane: the drop point picks the place in that crane's order (its own lane: a reorder).
-    let next: { pos: number; to: number; at: number } | null = null;
-    if (k >= 0) {
-      const rc = tr!.getBoundingClientRect();
-      const at = atFoc(() => dropAt(game.sim, k, d.pos, Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width))));
-      if (atFoc(() => game.sim.canMovePos(d.pos, k, at, true)) === null || atFoc(() => canPlanFor(game.sim, k, d.pos))) next = { pos: d.pos, to: k, at };
-    }
-    if (next?.to !== laneUi.drag?.to || next?.at !== laneUi.drag?.at) { laneUi.drag = next; renderLanes(true); }
-  }, { passive: false });
-  addEventListener('pointerup', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(true); });
-  addEventListener('pointercancel', (e) => { if (laneDrag && e.pointerId === laneDrag.id) laneDragEnd(false); });
-}
-wireLaneDrag();
-
-/** #87: dragging a reach stacker's queued order to a new place in its queue, or to the other machine you drive
- *  (mouse and touch). A short press stays a tap (the order's own actions). The drop place shows as a gap. */
-let qDrag: { rs: number; i: number; x0: number; y0: number; on: boolean; ghost: HTMLElement | null; id: number } | null = null;
-function qDragEnd(drop: boolean): void {
-  const d = qDrag, to = yardUi.drag;
-  qDrag = null; yardUi.drag = null;
-  d?.ghost?.remove();
-  // The click that follows a drag is not a tap on the order.
-  if (d?.on) addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
-  if (d?.on && drop && to && !to.err) {
-    // `at` counts places in the list as it is; in its own list, the order's own place comes out first.
-    const at = to.to === d.rs && to.at > d.i ? to.at - 1 : to.at;
-    if (to.to !== d.rs || at !== d.i) { actions.trigger('yard.place', { s: `${d.rs}-${d.i}-${to.to}-${at}` }, 'drag'); return; }
-  }
-  renderPanel(true);
-}
-function wireQueueDrag(): void {
-  $('panel').addEventListener('pointerdown', (e) => {
-    const li = (e.target as HTMLElement).closest<HTMLElement>('#pc .qlist .q.mv');
-    if (!li || e.button > 0 || (e.target as HTMLElement).closest('button')) return;
-    qDrag = { rs: Number(li.dataset.rs), i: Number(li.dataset.i), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
-  });
-  addEventListener('pointermove', (e) => {
-    const d = qDrag;
-    if (!d || e.pointerId !== d.id) return;
-    if (!d.on) {
-      if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
-      d.on = true;
-      const src = document.querySelector<HTMLElement>(`#pc .qlist .q[data-rs="${d.rs}"][data-i="${d.i}"]`);
-      const g = document.createElement('div');
-      g.className = 'q qghost'; g.textContent = src?.querySelector('.qt')?.textContent ?? '';
-      document.body.appendChild(g); d.ghost = g;
-      getSelection()?.removeAllRanges();
-    }
-    e.preventDefault();
-    d.ghost!.style.left = `${e.clientX + 10}px`; d.ghost!.style.top = `${e.clientY - 14}px`;
-    // Which list, and which place in it: before the row under the pointer (after it past its middle); else the end.
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const list = el?.closest<HTMLElement>('#pc .rscol, #pc .nowcard')?.querySelector<HTMLElement>('.qlist');
-    let next: YardUi['drag'] = null;
-    if (list) {
-      const to = Number(list.dataset.rsq);
-      const rows = [...list.querySelectorAll<HTMLElement>('.q[data-i]')];
-      let at = rows.length;
-      for (const row of rows) { const rc = row.getBoundingClientRect(); if (e.clientY < rc.top + rc.height / 2) { at = Number(row.dataset.i); break; } }
-      const sim = game.sim, from = sim.rs[d.rs], tgt = sim.rs[to];
-      const err = !tgt ? 'no such machine' : !tgt.manual ? `${tgt.name} is not yours to drive` : sim.rsPlaceError(from, d.i, tgt);
-      next = { rs: d.rs, i: d.i, to, at, err };
-    }
-    const cur = yardUi.drag;
-    if (next?.to !== cur?.to || next?.at !== cur?.at || next?.err !== cur?.err) { yardUi.drag = next; renderPanel(true); }
-  }, { passive: false });
-  addEventListener('pointerup', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(true); });
-  addEventListener('pointercancel', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(false); });
-}
-wireQueueDrag();
+wireDrags({ renderLanes, renderPanel });
 window.addEventListener('resize', () => { const pc = document.getElementById('pc'); if (pc) fitBadges(pc); });
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */

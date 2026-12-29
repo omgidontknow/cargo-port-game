@@ -25,6 +25,7 @@ const build = process.env.BUILD_LABEL || gitInfo();
 export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(build), __SIM__: JSON.stringify(simHash()) },
-  // Phase 2 demo pages (branch preview only until the owner says "merge it" or "bin it").
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), quay: resolve(__dirname, 'demos/quay/index.html'), bay: resolve(__dirname, 'demos/bay/index.html'), berths: resolve(__dirname, 'demos/berths/index.html'), control: resolve(__dirname, 'demos/control/index.html'), dispatch: resolve(__dirname, 'demos/dispatch/index.html'), berthplan: resolve(__dirname, 'demos/berthplan/index.html'), yardplan: resolve(__dirname, 'demos/yardplan/index.html'), grow: resolve(__dirname, 'demos/grow/index.html'), contracts: resolve(__dirname, 'demos/contracts/index.html') } } },
+  // The demo pages: built on main at demos/<name>/, not linked from the game (owner, 2026-12-29).
+  // The game is one ~520 KB chunk (sim + view + codex); splitting it buys nothing on a page that needs all of it.
+  build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), quay: resolve(import.meta.dirname, 'demos/quay/index.html'), bay: resolve(import.meta.dirname, 'demos/bay/index.html'), berths: resolve(import.meta.dirname, 'demos/berths/index.html'), control: resolve(import.meta.dirname, 'demos/control/index.html'), dispatch: resolve(import.meta.dirname, 'demos/dispatch/index.html'), berthplan: resolve(import.meta.dirname, 'demos/berthplan/index.html'), yardplan: resolve(import.meta.dirname, 'demos/yardplan/index.html'), grow: resolve(import.meta.dirname, 'demos/grow/index.html'), contracts: resolve(import.meta.dirname, 'demos/contracts/index.html') } } },
 });

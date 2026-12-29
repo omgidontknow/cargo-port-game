@@ -24,6 +24,17 @@ async function orderDrop(page) {
 }
 
 export const checks = {
+  /** The demo pages (on main at demos/<name>/, not linked from the game) load and draw without a page error. */
+  async demos({ page, base }) {
+    const fails = [];
+    for (const d of ['quay', 'bay', 'berths', 'control', 'dispatch', 'berthplan', 'yardplan', 'grow', 'contracts']) {
+      const r = await page.goto(`${base}/demos/${d}/`);
+      if (!r || !r.ok()) { fails.push(`${d}: HTTP ${r?.status()}`); continue; }
+      await page.waitForTimeout(800);
+      if (!(await page.evaluate(() => document.body.innerText.trim().length > 20))) fails.push(`${d}: page is blank`);
+    }
+    return fails;
+  },
   /** Every scenario in the picker loads and runs a few seconds without a page error. */
   async acts({ page, base }) {
     await page.goto(`${base}/?new=1`);

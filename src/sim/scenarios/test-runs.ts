@@ -1,0 +1,146 @@
+/** Test runs (read-only in the menu); data only. Part of SCENARIOS (src/sim/scenarios.ts), in menu order. */
+import type { Scenario } from '../scenarios';
+
+export const TEST_RUNS: Scenario[] = [
+  {
+    id: 'default', group: 'test', name: 'Test: One crane, one ship (Phase 0)',
+    blurb: 'A feeder berths at Coldharbour. One STS crane, five tractors, two reach stackers in the yard.',
+    tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'starved', group: 'test', name: 'Test: Crane starvation (one reach stacker)',
+    blurb: 'Same ship, but only one reach stacker. Watch the crane wait for tractors that are waiting for the yard.',
+    tractors: 5, reachStackers: 1, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'yard-two', group: 'test', name: 'Test: Two reach stackers sharing Block A (#88)',
+    blurb: 'Ships back to back (as the soak), but both reach stackers work all of Block A together, keeping out of each other\'s way (YARD_RULES YM1-YM4).',
+    // The soak's set-up (a transhipment loop: each ship's discharge is the next one's load), so it runs for days:
+    // with imports and a gate the yard filled up, and a loop plus a gate ran out of a weight class (both with or
+    // without sharing). Trucks with two machines are tested in Act I · 3b (harness and quick soak, with bots).
+    tractors: 6, reachStackers: 2, rsShare: true, discharge: 40, load: 40, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'soak', group: 'test', name: 'Test: Soak, back-to-back transhipment calls',
+    blurb: 'Test harness: ships keep calling; each discharges transhipment boxes for the next.',
+    tractors: 6, reachStackers: 2, discharge: 40, load: 40, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 20,
+  },
+  {
+    id: 'crane-only', group: 'test', name: 'Test: Crane own cycle (instant landside)',
+    blurb: 'Test harness: boxes are supplied and taken away instantly, so only the crane cycle limits the rate.',
+    tractors: 0, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: true, backgroundImports: 0,
+  },
+  {
+    id: 'feeder700', group: 'test', name: 'Test: Feeder 700, mixed 20/40 ft bays (one crane)',
+    blurb: 'Test harness: a 170 m feeder with 20 ft and 40 ft bays (01, 03, 06 …), worked by STS1 alone.',
+    tractors: 6, reachStackers: 2, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20, vessel: 'feeder700',
+  },
+  {
+    id: 'three-crane', group: 'test', name: 'Test: Three-crane feeder',
+    blurb: 'A 170 m feeder with mixed 20 ft and 40 ft bays. STS1 and STS2 work her from the start; STS3 joins two hours in. Tractors pooled.',
+    tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 315,
+  },
+  {
+    id: 'two-berth', group: 'test', name: 'Test: Two-berth terminal (one ship)',
+    blurb: 'The two-berth Coldharbour (step D): a quay 200 m longer, berth 2 empty for now, and block B east of block A. The three-crane feeder at berth 1, her export boxes in both blocks.',
+    terminal: 'coldharbour-2b',
+    tractors: 12, reachStackers: 2, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 2 * 3600 }], tractorMode: 'pooled', lastBoxBy: 330,
+  },
+  {
+    id: 'two-ships', group: 'test', name: 'Test: Two berths, two ships at once',
+    blurb: 'The two-berth Coldharbour (step D, D3): three cranes and eight tractors per berth, a ship at each berth and more on the schedule. Berth 2 is run by its own supervisor; you watch berth 1.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', etaNoise: 20,
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: 0, sailBy: 200 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: 20, sailBy: 220 },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 180, sailBy: 400 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 230, sailBy: 450 },
+    ],
+  },
+  {
+    id: 'shift-manager', group: 'sandbox', name: 'Sandbox: Shift manager (four gangs, six cranes, a tide)',
+    blurb: 'Step E work in progress: you are the shift manager over both berths. Four gangs for six cranes: STS3 and STS6 start parked. The MV Halsey Point at berth 2 is tide-bound. Move gangs, call one out, hand a crane over, lend tractors; step in at a berth to take its calls and split.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', etaNoise: 20,
+    seat: 'manager', cards: true, gangs: [4], parked: [2, 5],
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: 0, sailBy: 200 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: 20, sailBy: 210, tide: { sailShort: 15 } },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 180, sailBy: 400 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 230, sailBy: 450 },
+    ],
+  },
+  {
+    id: 'schedule', group: 'test', name: 'Test: Ships on a schedule (anchorage)',
+    blurb: 'Four feeders on the berth schedule (step D). Some arrive while the berth is still busy and wait at anchor. Arrivals move about ±20 min around their ETA. Two cranes; each ship loads what the one before discharged.',
+    tractors: 10, reachStackers: 4, discharge: 40, load: 40, calls: 0, callGapMinutes: 60,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 2, tractorMode: 'pooled', etaNoise: 20,
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', eta: 0, sailBy: 190 },
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', eta: 135, sailBy: 360 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', eta: 300, sailBy: 540 },
+      { name: 'MV Brennmark', line: 'Northwind Lines', eta: 510, sailBy: 720 },
+    ],
+  },
+  {
+    id: 'crowded-rail', group: 'test', name: 'Test: Crowded rail (three cranes, seven bays)',
+    blurb: 'Three cranes on a Feeder 500: too many cranes for the ship. Watch them wait for each other.',
+    tractors: 10, reachStackers: 4, discharge: 70, load: 70, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 20,
+    cranes: 3, tractorMode: 'pooled', lastBoxBy: 225,
+  },
+  {
+    id: 'breakdown', group: 'test', name: 'Test: Breakdown (STS2 down for an hour, about 01:00)',
+    blurb: 'Three cranes on the Feeder 700, tractors fixed to cranes. Work starts about 00:25; STS2 breaks down 30 min later, after the move it is on (about 01:00), for an hour.',
+    tractors: 12, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, tractorMode: 'fixed', craneBreaks: [{ crane: 1, after: 30 * 60, minutes: 60 }], lastBoxBy: 315,
+  },
+  {
+    id: 'uneven-ship', group: 'test', name: 'Test: Uneven ship (two cranes, slow end)',
+    blurb: 'Two cranes on the Feeder 700. The west end is all hold work under hatch covers; the east end all deck boxes. Same box count each end, not the same time.',
+    tractors: 10, reachStackers: 4, discharge: 90, load: 90, calls: 1, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 2, tractorMode: 'pooled', holdShare: [1, 0], lastBoxBy: 315,
+  },
+  {
+    id: 'soak-cranes', group: 'test', name: 'Test: Soak, three cranes, ships back to back (pooled)',
+    blurb: 'Test harness: Feeder 700 calls one after another; STS3 joins an hour in and STS2 breaks down every call.',
+    tractors: 12, reachStackers: 4, discharge: 60, load: 60, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10, vessel: 'feeder700',
+    cranes: 3, craneJoins: [{ crane: 2, after: 3600 }], craneBreaks: [{ crane: 1, after: 40 * 60, minutes: 30 }], tractorMode: 'pooled',
+  },
+  {
+    id: 'soak-berths', group: 'test', name: 'Test: Soak, two berths, ships back to back',
+    blurb: 'Test harness (D3): the two-berth Coldharbour, three cranes and eight tractors per berth, ships back to back at both berths; STS3 and STS4 change berth every few hours and STS5 breaks down every call.',
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 50, load: 50, calls: Infinity, callGapMinutes: 40,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', callBerths: [1],
+    craneBreaks: [{ crane: 4, after: 40 * 60, minutes: 30 }],
+    handovers: Array.from({ length: 28 }, (_, i) => ({ crane: i % 4 < 2 ? 3 : 2, to: i % 2 === 0 ? (i % 4 < 2 ? 0 : 1) : (i % 4 < 2 ? 1 : 0), at: (2 + i * 5.5) * 3600 })),
+  },
+  {
+    id: 'soak-fixed', group: 'test', name: 'Test: Soak, crowded rail, ships back to back (fixed tractors)',
+    blurb: 'Test harness: three cranes on a Feeder 500, tractors fixed to cranes, calls one after another.',
+    tractors: 10, reachStackers: 4, discharge: 45, load: 45, calls: Infinity, callGapMinutes: 45,
+    transhipLoop: true, instantLandside: false, backgroundImports: 10,
+    cranes: 3, tractorMode: 'fixed',
+  },
+];
