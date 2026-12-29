@@ -5,7 +5,7 @@
  * dusk and night (floodlight pools, lit cabs, crane lamps). Status colours (import / export / transhipment) stay the
  * Okabe-Ito set the rest of the game uses, so the boxes read the same in every view.
  */
-import { Application, BlurFilter, Container as PContainer, Graphics, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
+import { Application, BlurFilter, CanvasSource, Container as PContainer, Graphics, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
 import type { Crane, Sim } from '../../sim/sim';
 import type { Container } from '../../sim/types';
 import type { Vec } from '../../sim/geometry';
@@ -57,6 +57,11 @@ const shade = (col: number, f: number): number => {
 /** Sun direction: shadow offset per metre of height (south-east). */
 const SUN = { x: 0.32, y: 0.38 };
 
+/** A repeating ground texture that looks the same at every zoom: power-of-two size, mipmapped and smoothed, so
+ *  fine detail (slab joints, ripples) fades evenly when zoomed out instead of flickering in and out. */
+function groundTexture(c: HTMLCanvasElement): Texture {
+  return new Texture({ source: new CanvasSource({ resource: c, autoGenerateMipmaps: true, scaleMode: 'linear', mipmapFilter: 'linear', addressMode: 'repeat', maxAnisotropy: 8 }) });
+}
 /** A soft round glow (radial gradient) for lights: drawn once to a canvas, used as a texture. */
 function glowTexture(): Texture {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -79,20 +84,24 @@ function rippleTexture(): Texture {
       g.beginPath(); g.moveTo(x + dx - w / 2, y + dy); g.quadraticCurveTo(x + dx, y + dy - 1.5, x + dx + w / 2, y + dy); g.stroke();
     }
   }
-  return Texture.from(c);
+  return groundTexture(c);
 }
 /** Concrete slab texture for the quay apron and yard: light speckle and joints every 6 m (texture is 24 m square). */
 function slabTexture(): Texture {
-  const n = 240, c = document.createElement('canvas'); c.width = c.height = n;
+  // 256 px for 24 m (about 10.7 px a metre); joints every 6 m (64 px), drawn soft (a 3 px gradient), so they read as
+  // a gentle grid close up and fade, not flicker, when zoomed out.
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
   const g = c.getContext('2d')!;
   g.fillStyle = '#4a5056'; g.fillRect(0, 0, n, n);
   let seed = 3;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 2600; i++) { const v = Math.round(60 + rnd() * 30); g.fillStyle = `rgba(${v},${v + 4},${v + 8},${0.18 + rnd() * 0.2})`; g.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 2, 1 + rnd() * 2); }
+  for (let i = 0; i < 2600; i++) { const v = Math.round(60 + rnd() * 30); g.fillStyle = `rgba(${v},${v + 4},${v + 8},${0.12 + rnd() * 0.14})`; g.fillRect(rnd() * n, rnd() * n, 1 + rnd() * 2, 1 + rnd() * 2); }
   for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(20,24,28,${0.03 + rnd() * 0.04})`; g.beginPath(); g.ellipse(rnd() * n, rnd() * n, 6 + rnd() * 18, 3 + rnd() * 10, rnd() * 3, 0, Math.PI * 2); g.fill(); }
-  g.strokeStyle = 'rgba(28,32,36,0.55)'; g.lineWidth = 1;
-  for (let k = 0; k <= n; k += 60) { g.beginPath(); g.moveTo(k + 0.5, 0); g.lineTo(k + 0.5, n); g.moveTo(0, k + 0.5); g.lineTo(n, k + 0.5); g.stroke(); }
-  return Texture.from(c);
+  for (let k = 0; k < n; k += 64) for (const [o, a] of [[-1, 0.08], [0, 0.22], [1, 0.08]] as const) {
+    g.fillStyle = `rgba(28,32,36,${a})`;
+    g.fillRect(((k + o) + n) % n, 0, 1, n); g.fillRect(0, ((k + o) + n) % n, n, 1);
+  }
+  return groundTexture(c);
 }
 
 export interface Cam { x: number; y: number; scale: number }
@@ -158,7 +167,7 @@ export class PixiWorld {
     this.water = new TilingSprite({ texture: rip, width: 2400, height: 800 }); this.water.position.set(-800, -800); this.water.tileScale.set(0.22);
     this.water2 = new TilingSprite({ texture: rip, width: 2400, height: 800 }); this.water2.position.set(-800, -800); this.water2.tileScale.set(0.37); this.water2.alpha = 0.6;
     this.ground.addChild(this.water, this.water2);
-    const slab = new TilingSprite({ texture: slabTexture(), width: xE + 80 - xW, height: yEnd }); slab.position.set(xW, 0); slab.tileScale.set(0.1);
+    const slab = new TilingSprite({ texture: slabTexture(), width: xE + 80 - xW, height: yEnd }); slab.position.set(xW, 0); slab.tileScale.set(24 / 256);
     this.ground.addChild(slab);
     const g = new Graphics();
     // Quay wall: shadowed face on the water, capping beam, fenders and bollards.
