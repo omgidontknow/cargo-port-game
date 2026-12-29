@@ -66,10 +66,19 @@ export function orderText(sim: Sim, o: RsOrder): string {
   return `rehandle ${posOf(o.from)} → ${posOf(o.to)}`;
 }
 
-/** Height a stack will have once the orders already queued (and the current one) are done. */
-function heightAfterQueue(sim: Sim, rsId: number, s: Spot): number {
+/** #96: the machines whose orders change this machine's stacks: every machine in its zone (two in a shared zone). */
+function zoneRs(sim: Sim, rsId: number): RS[] {
   const r = sim.rs[rsId];
+  return [r, ...sim.rs.filter((m) => m !== r && m.zone === r.zone)];
+}
+/** Height a stack will have once the orders already queued (and the current ones) are done, by every machine in the zone. */
+function heightAfterQueue(sim: Sim, rsId: number, s: Spot): number {
   let h = sim.yard.stacks[s.bay][s.row].length;
+  for (const r of zoneRs(sim, rsId)) h += queueDelta(r, s);
+  return h;
+}
+function queueDelta(r: RS, s: Spot): number {
+  let h = 0;
   const same = (a: Spot) => a.bay === s.bay && a.row === s.row;
   const cur = r.program ? r.current : null;
   if (cur) {
@@ -83,17 +92,21 @@ function heightAfterQueue(sim: Sim, rsId: number, s: Spot): number {
   return h;
 }
 
-type Slot = { id: string | null; plan: number };
+type Slot = { id: string | null; plan: number; by?: number };
 /**
  * The block as it will be once RS's current and queued orders are done: boxes not there yet are "planned"
  * (with the order number that lands them, 0 = the one in progress), and boxes that will be lifted away are listed.
  */
 type Move = { id: string | null; from: Spot | null; to: Spot | null; stand: number | null };
-function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Slot[]>; leave: Map<string, number>; moves: Map<number, Move> } {
-  const r = sim.rs[rsId];
+function projectQueue(sim: Sim, rsId: number): { st: Map<string, Slot[]>; leave: Map<string, { n: number; by: number }>; moves: Map<string, Move> } {
   const st = new Map<string, Slot[]>();
-  const leave = new Map<string, number>();
-  const moves = new Map<number, Move>();
+  const leave = new Map<string, { n: number; by: number }>();
+  const moves = new Map<string, Move>();
+  // #96: every machine in the zone (yours first), each order numbered in its own machine's queue.
+  for (const r of zoneRs(sim, rsId)) projectOne(sim, r, yardJobs(sim, r.id), st, leave, moves);
+  return { st, leave, moves };
+}
+function projectOne(sim: Sim, r: RS, jobs: Job[], st: Map<string, Slot[]>, leave: Map<string, { n: number; by: number }>, moves: Map<string, Move>): void {
   const get = (s: Spot): Slot[] => {
     const k = spotKey(s);
     let a = st.get(k);
@@ -102,18 +115,17 @@ function projectQueue(sim: Sim, rsId: number, jobs: Job[]): { st: Map<string, Sl
   };
   const apply = (o: RsOrder, n: number, phase: number): void => {
     let moving: Slot | null = null;
-    if (phase >= 1) moving = { id: r.load, plan: n };
-    else if (o.k === 'take') moving = { id: jobs.find((j) => j.stand === o.stand && j.kind === 'drop')?.box ?? null, plan: n };
+    if (phase >= 1) moving = { id: r.load, plan: n, by: r.id };
+    else if (o.k === 'take') moving = { id: jobs.find((j) => j.stand === o.stand && j.kind === 'drop')?.box ?? null, plan: n, by: r.id };
     else {
       moving = get(o.from).pop() ?? null;
-      if (moving && moving.plan < 0 && moving.id) leave.set(moving.id, n);
+      if (moving && moving.plan < 0 && moving.id) leave.set(moving.id, { n, by: r.id });
     }
-    if (o.k !== 'give' && moving && phase < 2) get(o.to).push({ id: moving.id, plan: n });
-    moves.set(n, { id: moving?.id ?? null, from: o.k === 'take' ? null : o.from, to: o.k === 'give' ? null : o.to, stand: o.k === 'shift' ? null : o.stand });
+    if (o.k !== 'give' && moving && phase < 2) get(o.to).push({ id: moving.id, plan: n, by: r.id });
+    moves.set(`${r.id}:${n}`, { id: moving?.id ?? null, from: o.k === 'take' ? null : o.from, to: o.k === 'give' ? null : o.to, stand: o.k === 'shift' ? null : o.stand });
   };
   if (r.program && r.current) apply(r.current, 0, r.phase);
   r.orders.forEach((o, i) => apply(o, i + 1, 0));
-  return { st, leave, moves };
 }
 
 /** The machine the player is giving orders to: the stint's, or (#88, a shared zone) the one picked in the console. */
@@ -178,13 +190,20 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const pastVehicle = !!r.current && ((r.current.k === 'take' && r.phase >= 1) || (r.current.k === 'give' && r.phase >= 2));
   const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
   const tpOrders = orders.filter((x) => !(x.now && pastVehicle));
-  const proj = projectQueue(sim, rsId, jobs);
-  const qn = !ui.qsel ? -1 : r.program && r.current === ui.qsel ? 0 : r.orders.indexOf(ui.qsel) + 1;
-  if (qn < 0 || (qn === 0 && ui.qsel && r.current !== ui.qsel)) ui.qsel = null;
-  const qmove = ui.qsel && qn >= 0 ? proj.moves.get(qn) ?? null : null;
+  const proj = projectQueue(sim, rsId);
+  const zone = zoneRs(sim, rsId);
+  // #96: digging done by any machine in the zone counts for housekeeping and the jobs.
+  const zoneOrders = zone.flatMap((m) => [...(m.program && m.current ? [{ o: m.current, now: true }] : []), ...m.orders.map((o) => ({ o, now: false }))]);
+  // #97: the picked order may be on any machine you drive.
+  const qOwner = ui.qsel ? zone.find((m) => (m.program && m.current === ui.qsel) || m.orders.includes(ui.qsel!)) : undefined;
+  const qn = !ui.qsel || !qOwner ? -1 : qOwner.program && qOwner.current === ui.qsel ? 0 : qOwner.orders.indexOf(ui.qsel) + 1;
+  if (qn < 0) ui.qsel = null;
+  const qPast = !!qOwner?.current && ((qOwner.current.k === 'take' && qOwner.phase >= 1) || (qOwner.current.k === 'give' && qOwner.phase >= 2));
+  const qmove = ui.qsel && qOwner && qn >= 0 ? proj.moves.get(`${qOwner.id}:${qn}`) ?? null : null;
+  const landsWith = (by: number | undefined, n: number) => `${zone.length > 1 && by !== undefined ? `${sim.rs[by].name} ` : ''}${n ? `order ${n}` : 'the move in progress'}`;
   if (qmove) {
     for (const sp of [qmove.from, qmove.to]) if (sp) hl.stacks.push({ bay: sp.bay, row: sp.row, color: '#f0e442' });
-    if (qmove.stand !== null && !(qn === 0 && pastVehicle)) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
+    if (qmove.stand !== null && !(qn === 0 && qPast)) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
   }
   // #88: the other machines of a shared zone, and the jobs they have (YM4: a job stays with the machine given it).
   const mates = sim.rs.filter((m) => m !== r && m.zone === r.zone);
@@ -209,14 +228,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
         const at = { bay: c.loc.bay, row: c.loc.row };
         // A queued move that lifts this very box (not onto this vehicle) takes it away: say so.
         const away = proj.leave.get(c.id);
-        if (away !== undefined) return `⚠ ${away ? `order ${away}` : 'the move in progress'} takes this box to another stack`;
+        if (away !== undefined) return `⚠ ${landsWith(away.by, away.n)} takes this box to another stack`;
         const stack = sim.yard.stacks[at.bay][at.row];
         if (stack[stack.length - 1] === c.id) {
           const landing = (proj.st.get(spotKey(at)) ?? []).some((x) => x.plan >= 0);
           return landing ? '⚠ a queued move lands a box on top of it' : null;
         }
         const above = heightAfterQueue(sim, rsId, at) - 1 - c.loc.tier;
-        const digs = orders.filter(({ o }) => o.k === 'shift' && spotKey(o.from) === spotKey(at)).length;
+        const digs = zoneOrders.filter(({ o }) => o.k === 'shift' && spotKey(o.from) === spotKey(at)).length;
         if (digs && above <= 0) return '◐ on top once dug out: tap its stack to hand it over';
         if (digs) return `◐ digging ordered: ${above} more to move`;
       }
@@ -226,7 +245,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   /** Housekeeping row: are the moves that dig this box out underway or queued (and is anything queued to land on it)? */
   const digState = (b: { bay: number; row: number; tier: number; above: number }): string => {
     const at = { bay: b.bay, row: b.row };
-    const digs = orders.filter(({ o }) => (o.k === 'shift' || o.k === 'give') && spotKey(o.from) === spotKey(at));
+    const digs = zoneOrders.filter(({ o }) => (o.k === 'shift' || o.k === 'give') && spotKey(o.from) === spotKey(at));
     const left = heightAfterQueue(sim, rsId, at) - 1 - b.tier;
     const now = digs.some((d) => d.now) ? '▶ digging now · ' : '';
     if (digs.length && left <= 0) return ` <span class="jobst">${now}✓ move(s) ordered: on top once done</span>`;
@@ -266,13 +285,13 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
         if (sl && sl.plan >= 0) {
           const pc = id ? sim.containers.get(id) : undefined;
           const ptxt = !pc ? '' : pc.flow === 'IMP' ? '' : pc.wclass;
-          tips.push(`${pc ? fmt(pc.id) : 'a box'}: planned, lands with ${sl.plan ? `order ${sl.plan}` : 'the move in progress'}`);
-          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : 'exp'} ${qmove && id && id === qmove.id ? 'qs' : ''}">${ptxt}</i>`);
+          tips.push(`${pc ? fmt(pc.id) : 'a box'}: planned, lands with ${landsWith(sl.by, sl.plan)}`);
+          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : 'exp'} ${sl.by !== undefined && sl.by !== r.id ? 'oth' : ''} ${qmove && id && id === qmove.id ? 'qs' : ''}">${ptxt}</i>`);
           continue;
         }
         if (!sl) { tiers.push('<i class="e"></i>'); continue; }
         const lv = id ? proj.leave.get(id) : undefined;
-        if (id && lv !== undefined) tips.push(`${fmt(id)}: leaving with ${lv ? `order ${lv}` : 'the move in progress'}`);
+        if (id && lv !== undefined) tips.push(`${fmt(id)}: leaving with ${landsWith(lv.by, lv.n)}`);
         const c = id ? sim.containers.get(id) : undefined;
         const want = id && wanted && id === wanted.id;
         const cls = !c ? '' : c.flow === 'IMP' ? 'imp' : c.outCall === thisShip ? 'exp' : 'exp nx';
@@ -296,7 +315,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const head = '<span class="rl">Bay</span>' + bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
   // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
   const waitingN = jobs.filter((j) => j.ready).length;
-  const doing = (!r.program && r.hold ? `idle <span class="warn">· next order ${r.hold}</span>` : r.program && !r.current ? `<span class="warn">backing off to make room</span>` : r.program ? `${r.current ? `<span class="q qnow ${ui.qsel === r.current ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:-1" title="Show this move on the block plan">${orderText(sim, r.current)}</span></span> ` : ''}${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle');
+  const doing = (!r.program && r.hold ? `idle <span class="warn">· next order ${r.hold}</span>` : r.program && !r.current ? `<span class="warn">backing off to make room</span>` : r.program ? `${r.current ? `<span class="q qnow ${ui.qsel === r.current ? 'on' : ''}"><span class="qt" role="button" tabindex="0" data-action="yard.qsel:${r.id}_-1" title="Show this move on the block plan">${orderText(sim, r.current)}</span></span> ` : ''}${r.program.current?.label ?? ''}` : waitingN && !r.orders.length ? `idle <span class="warn">· ${waitingN} vehicle${waitingN > 1 ? 's' : ''} waiting for your orders</span>` : 'idle');
   // #87: who an order serves: the vehicle at its TP (a tractor feeds the crane; a truck is landside).
   const who = (o: RsOrder) => {
     const st = sim.rsFor(o);
@@ -309,12 +328,13 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const multiRs = watch === undefined && sim.rs.length > 1 && !!sim.scenario.stint?.rsAll;
   const queueList = (m: RS, controls: boolean) => {
     const n = m.orders.length, mv = watch === undefined && m.manual;
+    const k = (i: number) => `${m.id}_${i}`; // #97: every button names its machine
     const rows = m.orders.map((o, i) => `<li class="q ${mv ? 'mv' : ''} ${controls && ui.qsel === o ? 'on' : ''} ${dragging && dragging.rs === m.id && dragging.i === i ? 'dragsrc' : ''}" data-rs="${m.id}" data-i="${i}">`
       + (mv ? '<span class="qh" aria-hidden="true" title="Drag to reorder, or to the other machine">⠿</span>' : '')
-      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${i}" title="Show this move on the block plan"` : ''}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
-      + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${i}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${i}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
-        + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${i}-${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
-        + `<button class="qx" data-action="yard.cancel:${i}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}" title="Show this move on the block plan"` : ''}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
+      + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${k(i)}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${k(i)}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
+        + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${k(i)}_${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
+        + `<button class="qx" data-action="yard.cancel:${k(i)}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
       + '</li>');
     if (dragging && dragging.to === m.id && !dragging.err) rows.splice(dragging.at, 0, '<li class="qdrop" aria-hidden="true"></li>');
     const no = dragging && dragging.to === m.id && dragging.err;
@@ -343,13 +363,13 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // on the map, left to right (owner): in a shared zone they can pass each other, so the order follows them.
   const nowCard = `<div class="card nowcard"><div class="orow"><b>Now:</b><span>${doing}${r.program?.current?.waitReason ? ` <span class="warn">(${r.program.current.waitReason})</span>` : ''}</span></div>
       <div class="orow"><b>Queued:</b>${queue}</div></div>`;
-  // The other machine's orders, read only: tap its name to work on them.
+  // The other machine's orders: editable too (#97); tap its name to send new orders there.
   const otherCard = (m: RS) => {
     const lbl = m.program?.current?.label ?? '';
     const now = !m.program ? (m.hold ? `idle <span class="warn">· next order ${m.hold}</span>` : 'idle')
       : !m.current ? '<span class="warn">backing off to make room</span>'
-      : `<span class="q"><span class="qt">${orderText(sim, m.current)}</span></span> ${lbl}${m.program.current?.waitReason ? ` <span class="warn">(${m.program.current.waitReason})</span>` : ''}`;
-    return `<div class="card nowcard ro"><div class="orow"><b>Now:</b><span>${now}</span></div><div class="orow"><b>Queued:</b>${queueList(m, false)}</div></div>`;
+      : `<span class="q qnow ${ui.qsel === m.current ? 'on' : ''}"><span class="qt" ${m.manual ? `role="button" tabindex="0" data-action="yard.qsel:${m.id}_-1" title="Show this move on the block plan"` : ''}>${orderText(sim, m.current)}</span></span> ${lbl}${m.program.current?.waitReason ? ` <span class="warn">(${m.program.current.waitReason})</span>` : ''}`;
+    return `<div class="card nowcard ro"><div class="orow"><b>Now:</b><span>${now}</span></div><div class="orow"><b>Queued:</b>${queueList(m, m.manual)}</div></div>`;
   };
   const multi = multiRs;
   const ordersHtml = multi
@@ -368,7 +388,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     ${ordersHtml}
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
-    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship (H/M/L: ${term('Stacking', 'heavy loads first')}) <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i> planned (a queued move lands it here) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
+    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i> planned ${mates.length ? '<i class="b plan imp oth"></i> planned, other machine ' : ''}<i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
     ${!loads.length ? '' : loads.by ? loads.by.filter((b) => b.k.length).map((b) => `<div class="loads"><span class="dim">${b.crane}'s next loads:</span> ${b.k.slice(0, 8).map((w, i) => `<i class="lw ${i < Math.ceil(SOON_LOADS / loads.by!.length) ? 'soon' : ''}">${w}</i>`).join('')}</div>`).join('')

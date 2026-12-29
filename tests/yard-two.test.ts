@@ -81,3 +81,22 @@ describe('#87 RS_PLACE: drag an order to a new place, or to the other machine', 
     expect(s.lastReject?.msg).toMatch(/outside RS2's bays/);
   });
 });
+
+describe('#96, #97 both machines in one zone: plan, housekeeping and queue buttons know both', () => {
+  it('the other machine\'s queued move shows as planned (marked), and its queue has its own buttons', async () => {
+    const { yardConsoleHtml } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    for (const m of s.rs) m.manual = true; // as once the player takes the stint
+    const b = s.rs[1], bays = s.yard.baysInZone(b.zone);
+    const from = bays.find((x) => s.yard.stacks[x][0].length > 0)!;
+    const to = bays.find((x) => x !== from && s.yard.stacks[x][2].length < s.yard.maxTiers[2] - 1)!;
+    b.orders.push({ k: 'shift', from: { bay: from, row: 0 }, to: { bay: to, row: 2 } });
+    const ui = { rs: 0, job: null, src: null, plain: false, slots: false, focus: null, qsel: null };
+    const html = yardConsoleHtml(s, ui as never, {} as never);
+    expect(html).toMatch(/class="b plan [a-z]* oth/);
+    expect(html).toContain(`data-action="yard.cancel:1_${b.orders.length - 1}"`);
+    expect(html).not.toContain('heavy loads first');
+    expect(html).not.toContain('a queued move lands it here');
+  });
+});
