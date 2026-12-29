@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The site plan has the new look (#6, branch only): drawn in WebGL with shadows, detailed cranes, ship, boxes and vehicles, and light that follows the clock (floodlights at night, dusk from 19:00, day from 07:00). Labels, rings, badges, highlights, taps and drags work as before. The schematic view is unchanged. Without WebGL (or with `?gl=0`) the old map is drawn.
 - Style frame for the new map look (#6, branch only, for approval): `demos/styleframe/`, a PixiJS (WebGL) drawing of a live three-crane feeder with day, dusk and night light, shadows and detailed cranes, ship, boxes and vehicles. The game itself is unchanged. Touch: swipe to pan and pinch to zoom work as one gesture (the centre of your fingers pans, their spread zooms), with no jump when a finger lifts.
 - Dev menu (#68): only dev tools, grouped; pause, speed and Plain English are in the top bar, so they are gone from it, and the empty cash/reputation stubs are removed.
 - The demo pages are now on the live site at `demos/<name>/` (quay, bay, berths, control, dispatch, berthplan, yardplan, grow, contracts), not linked from the game. Code tidy: no change to play.

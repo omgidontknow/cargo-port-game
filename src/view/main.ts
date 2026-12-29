@@ -875,4 +875,18 @@ function gateInfo(): string {
   if (params.get('paused') === '1') { game.paused = true; syncButtons(); }
   if (DEV_MENU && params.get('devmenu') === '1') actions.trigger('dev.toggleMenu');
   requestAnimationFrame(frame);
+  startArt();
 })();
+
+/** #6: the site plan's art in WebGL (PixiJS), loaded after the game starts; until then, or without WebGL, or with
+ *  ?gl=0, the Canvas renderer draws everything as before. The light follows the game clock. */
+function startArt(): void {
+  if (params.get('gl') === '0') return;
+  import('./pixi/world').then(async ({ PixiWorld }) => {
+    const pw = new PixiWorld();
+    pw.light = 'clock';
+    await pw.init($('mapArea'), { before: canvas });
+    renderer.art = pw;
+    document.body.dataset.art = 'gl';
+  }).catch((e) => console.warn('WebGL map unavailable, using the Canvas map', e));
+}

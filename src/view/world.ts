@@ -31,11 +31,18 @@ export interface VehPose { front: Vec; heading: number; spine: Vec[]; s?: number
 /** Things the UI wants emphasised (selected truck, target stack...). View-only. */
 export interface Highlights { /** #88: the reach stacker your orders go to (a shared zone) */ rs?: number; vehicles: Set<number>; stacks: { bay: number; row: number; color: string }[]; zone: number | null; /** Bay position picked in the crane lanes. */ ship?: number }
 
-const HAULIER_CAB: Record<string, string> = {
+export const HAULIER_CAB: Record<string, string> = {
   'Brackwater Haulage': '#e8e8e8', 'Ostley & Sons': '#8fb3c9', 'Northgate Carriers': '#b9a3c9', 'Fenmoor Freight': '#a9c99b', 'Saltmarsh Transport': '#d9b38c',
 };
 
 export type MapMode = 'plan' | 'schematic';
+/** The WebGL art layer under this canvas (#6, `pixi/world.ts`): when set, the site plan's art is drawn there and
+ *  this canvas draws only what sits on top (labels, highlights, rings, signals, overlays). */
+export interface ArtLayer {
+  cam: Camera;
+  draw(sim: Sim, timeS: number, ip: { prev: Map<number, VehPose>; alpha: number; prevRs: Map<number, number>; prevCrane: { x: number; y: number; z: number }[] }): void;
+  show(on: boolean): void;
+}
 
 /** Aerial site-plan palette (dusk, muted so the status colours stay readable). */
 const PLAN = {
@@ -56,6 +63,7 @@ export class WorldRenderer {
    *  gate right to left) for tall screens; the one that shows bigger is used. */
   private shapes: { flow: Diagram; turned: Diagram } | null = null;
   private pats: { concrete: CanvasPattern; water: CanvasPattern; grass: CanvasPattern } | null = null;
+  art: ArtLayer | null = null;
   constructor(public canvas: HTMLCanvasElement) {}
 
   /** The whole terminal: zooming out stops here and panning keeps it on screen. */
@@ -160,8 +168,16 @@ export class WorldRenderer {
     if (cv.width !== cv.clientWidth * dpr || cv.height !== cv.clientHeight * dpr) { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
     const g = cv.getContext('2d')!;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = this.mode === 'plan' ? PLAN.grass : SCHEM.bg;
-    g.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
+    const art = this.mode === 'plan' ? this.art : null;
+    this.art?.show(!!art);
+    if (art) {
+      g.clearRect(0, 0, cv.clientWidth, cv.clientHeight);
+      art.cam = this.cam;
+      art.draw(sim, performance.now() / 1000, { prev, alpha, prevRs, prevCrane });
+    } else {
+      g.fillStyle = this.mode === 'plan' ? PLAN.grass : SCHEM.bg;
+      g.fillRect(0, 0, cv.clientWidth, cv.clientHeight);
+    }
     const s = this.cam.scale;
     g.setTransform(dpr * s, 0, 0, dpr * s, -this.cam.x * s * dpr, -this.cam.y * s * dpr);
     if (this.mode === 'schematic' && this.diagram) {
@@ -284,13 +300,16 @@ export class WorldRenderer {
   private drawPlan(g: CanvasRenderingContext2D, sim: Sim, prev: Map<number, VehPose>, alpha: number, prevRs: Map<number, number>, prevCrane: { x: number; y: number; z: number }[]): void {
     const s = this.cam.scale;
     const L = sim.layout;
-    const P = this.patterns(g);
     const F = L.land;
+    /** Draw the art here (no WebGL layer), or only what goes on top of it. */
+    const art = !this.art;
     const yEnd = F ? F.fenceY : L.block.rowY0 + 24;
     const xW = F ? F.fenceX0 : -40;
     // The terminal's east end (D1: from its description; Coldharbour's quay ends at 440).
     const xE = L.terminal.quay.east;
 
+    if (art) {
+    const P = this.patterns(g);
     // Ground: grass beyond the fence, terminal paving inside it, water off the quay.
     g.fillStyle = P.grass; g.fillRect(-600, -600, 2000, 1400);
     g.fillStyle = P.concrete; g.fillRect(xW, 0, xE + 80 - xW, yEnd);
@@ -317,6 +336,7 @@ export class WorldRenderer {
       fence(F.fenceX0, 50, F.fenceX0, F.outY - 6); fence(F.fenceX0, F.outY + 6, F.fenceX0, F.fenceY);
       fence(F.fenceX0, F.fenceY, F.colX - 16, F.fenceY); fence(F.colX + 16, F.fenceY, xE + 80, F.fenceY);
     }
+    } // art
     if (this.hl.zone !== null) {
       const z = sim.yard.g.zones[this.hl.zone];
       g.fillStyle = 'rgba(86,180,233,0.10)'; g.fillRect(z.x0, 100, z.x1 - z.x0, 26);
@@ -326,6 +346,7 @@ export class WorldRenderer {
     const net = L.net;
     g.lineCap = 'butt'; g.lineJoin = 'round';
     const width = (k: string) => (k === 'stand' ? 3.6 : 4.2);
+    if (art) {
     g.strokeStyle = PLAN.markingDim;
     for (const link of net.links) { g.lineWidth = width(link.kind) + 0.5; poly(g, link.line.pts); g.stroke(); }
     g.strokeStyle = PLAN.asphalt;
@@ -344,6 +365,7 @@ export class WorldRenderer {
         g.restore();
       }
     }
+    } // art
     if (this.overlays.has('reservations')) {
       for (const link of net.links) for (const c of link.cells) {
         const cell = net.cells[c.cell];
@@ -360,26 +382,28 @@ export class WorldRenderer {
       const link = net.links[st.link];
       const a = link.line.pts[0], b = link.line.pts[link.line.pts.length - 1];
       // Yard queue (A-033) bays: amber dashed, in the buffer off the quay.
+      const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
+      if (art) {
       g.strokeStyle = st.kind === 'gate' ? 'rgba(240,200,60,0.9)' : st.kind === 'trouble' ? 'rgba(230,150,90,0.9)' : st.kind === 'buffer' ? 'rgba(242,177,52,0.8)' : PLAN.marking; g.lineWidth = 0.22;
       if (st.kind === 'buffer') g.setLineDash([1.2, 0.9]);
-      const horiz = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
       if (horiz) g.strokeRect(Math.min(a.x, b.x), a.y - 1.8, Math.abs(b.x - a.x), 3.6);
       else g.strokeRect(a.x - 1.8, Math.min(a.y, b.y), 3.6, Math.abs(b.y - a.y));
       g.setLineDash([]);
+      }
       if (st.kind === 'gate' || s < 2.5) continue;
       g.fillStyle = 'rgba(232,234,228,0.55)'; g.font = this.f(1.8, true, 0);
       if (horiz) g.fillText(st.name, Math.min(a.x, b.x) + 0.8, a.y + 0.65);
       else { g.save(); g.translate(a.x + 0.65, Math.max(a.y, b.y) - 0.8); g.rotate(-Math.PI / 2); g.fillText(st.name, 0, 0); g.restore(); }
     }
-    if (F) this.drawLandside(g, sim);
+    if (F && art) this.drawLandside(g, sim);
 
     // Yard block: painted ground slots, then container roofs with shadows (taller stacks cast longer ones).
     const y = sim.yard;
-    for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
+    if (art) for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
       const x0 = y.bayX(b) - 6.1, y0 = y.rowY(r) - 1.22;
       g.strokeStyle = 'rgba(232,234,228,0.35)'; g.lineWidth = 0.12; g.strokeRect(x0, y0, 12.2, 2.44);
     }
-    for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
+    if (art) for (let b = 0; b < y.g.bays; b++) for (let r = 0; r < y.g.rows; r++) {
       const st = y.stacks[b][r];
       if (!st.length) continue;
       const hb = boxHalf(sim.containers.get(st[st.length - 1]));
@@ -391,10 +415,10 @@ export class WorldRenderer {
       if (!st.length) continue;
       const top = sim.containers.get(st[st.length - 1]), hb = boxHalf(top);
       const x0 = y.bayX(b) - hb, y0 = y.rowY(r) - 1.22;
-      this.roof(g, boxColor(top), x0, y0, hb * 2, 2.44, s, 0.72 + 0.28 * (st.length / y.maxTiers[r]));
+      if (art) this.roof(g, boxColor(top), x0, y0, hb * 2, 2.44, s, 0.72 + 0.28 * (st.length / y.maxTiers[r]));
       if (s > 4) { g.fillStyle = '#10151a'; g.font = this.f(1.9, false, 0); g.fillText(String(st.length), x0 + hb - 0.5, y0 + 1.9); }
     }
-    for (const z of y.g.zones.slice(0, -1)) { g.strokeStyle = PLAN.yellow; g.lineWidth = 0.22; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
+    if (art) for (const z of y.g.zones.slice(0, -1)) { g.strokeStyle = PLAN.yellow; g.lineWidth = 0.22; g.setLineDash([1.5, 1.5]); line(g, z.x1, 100, z.x1, 124); g.setLineDash([]); }
     for (const h of this.hl.stacks) {
       g.strokeStyle = h.color; g.lineWidth = 0.6;
       g.strokeRect(y.bayX(h.bay) - 6.4, y.rowY(h.row) - 1.5, 12.8, 3.0);
@@ -407,12 +431,12 @@ export class WorldRenderer {
     const rs = sim.restow;
     if (rs && rs.apron.length) {
       const top = sim.containers.get(rs.apron[rs.apron.length - 1]), hb = boxHalf(top);
-      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(rs.x - hb + 0.6, APRON_Y - 1.15 + 0.6, hb * 2, 2.3);
-      this.roof(g, top ? COLORS[top.flow] : '#888', rs.x - hb, APRON_Y - 1.15, hb * 2, 2.3, this.cam.scale, 1);
+      if (art) g.fillStyle = 'rgba(0,0,0,0.3)', g.fillRect(rs.x - hb + 0.6, APRON_Y - 1.15 + 0.6, hb * 2, 2.3);
+      if (art) this.roof(g, top ? COLORS[top.flow] : '#888', rs.x - hb, APRON_Y - 1.15, hb * 2, 2.3, this.cam.scale, 1);
       g.strokeStyle = '#f2b134'; g.lineWidth = Math.max(0.3, 1.2 / this.cam.scale); g.strokeRect(rs.x - hb - 0.5, APRON_Y - 1.65, hb * 2 + 1, 3.3);
       if (this.cam.scale >= 2) this.label(g, `restow${rs.apron.length > 1 ? ` ×${rs.apron.length}` : ''}`, rs.x + hb + 1, APRON_Y + 0.8, this.f(2));
     }
-    for (const call of ships) for (const bay of call.bays) if (bay.hatch === 'apron') {
+    if (art) for (const call of ships) for (const bay of call.bays) if (bay.hatch === 'apron') {
       // A 20' bay's half of its position's cover (the two halves read as one cover with a seam).
       const hw = bay.size === 20 ? 3.25 : 6.3, hx = call.berthX + bay.dx - hw;
       g.fillStyle = PLAN.shadow; g.fillRect(hx + 0.4, 6.4, hw * 2, 6);
@@ -424,7 +448,7 @@ export class WorldRenderer {
       const cur = sim.traffic.pose(t.veh, 6);
       const p = prev.get(t.veh.id);
       const spine = p ? cur.spine.map((q, i) => lerpV(p.spine[i] ?? q, q, alpha)) : cur.spine;
-      this.drawTractor(g, spine, t.load ? sim.containers.get(t.load) : undefined, t.name, s);
+      this.drawTractor(g, spine, t.load ? sim.containers.get(t.load) : undefined, t.name, s, art);
     }
     if (sim.landside) for (const k of sim.landside.trucks) {
       if (!k.veh) continue;
@@ -434,7 +458,7 @@ export class WorldRenderer {
       if (this.hl.vehicles.has(k.id)) {
         g.strokeStyle = 'rgba(86,180,233,0.55)'; g.lineWidth = 5; g.lineCap = 'round'; poly(g, spine); g.stroke(); g.lineCap = 'butt';
       }
-      this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused, !k.load && k.kind === 'PICK' && !k.served);
+      this.drawTractor(g, spine, k.load ? sim.containers.get(k.load) : undefined, k.plate, s, art, HAULIER_CAB[k.haulier] ?? '#ddd', k.refused, !k.load && k.kind === 'PICK' && !k.served);
     }
 
     // Status rings: amber = held up for 30 s+, red = stuck behind something for over 2 minutes.
@@ -488,8 +512,9 @@ export class WorldRenderer {
       const ay = y.g.aisleY + (r.lat ?? 0);
       // Turned to the stacks while working; lengthwise in the aisle while driving (#88: two machines pass side by side).
       g.save(); g.translate(px, ay); g.rotate(Math.PI / 2 + (r.faceStack ? 1 : -1) * (r.turn ?? 1) * Math.PI / 2);
-      g.fillStyle = PLAN.shadow; g.fillRect(-2.2 + 1.2, -5 + 1.2, 4.4, 9);
       if (this.hl.rs === r.id) { g.strokeStyle = '#56b4e9'; g.lineWidth = 0.7; g.strokeRect(-3.1, -6.1, 6.2, 11); }
+      if (!art) { g.restore(); this.label(g, r.name, px - 2.2, y.g.aisleY + 7.4 + Math.max(0, r.lat ?? 0), this.f(2.2, true)); continue; }
+      g.fillStyle = PLAN.shadow; g.fillRect(-2.2 + 1.2, -5 + 1.2, 4.4, 9);
       g.fillStyle = COLORS.rs; g.fillRect(-2.2, -3, 4.4, 7);
       g.fillStyle = '#7a3a10'; g.fillRect(-0.7, -5.2, 1.4, 5); // boom
       g.fillStyle = '#20262b'; g.fillRect(-1.6, 1.2, 3.2, 2.2); // cab roof
@@ -498,7 +523,7 @@ export class WorldRenderer {
       this.label(g, r.name, px - 2.2, y.g.aisleY + 7.4 + Math.max(0, r.lat ?? 0), this.f(2.2, true));
     }
 
-    sim.cranes.forEach((c, i) => this.drawCrane(g, sim, c, prevCrane[i], alpha));
+    sim.cranes.forEach((c, i) => this.drawCrane(g, sim, c, prevCrane[i], alpha, art));
 
     // Area labels last, so nothing covers them.
     const lf = this.f(3, true);
@@ -582,17 +607,21 @@ export class WorldRenderer {
   private drawShipAt(g: CanvasRenderingContext2D, sim: Sim, call: Sim['calls'][number]): void {
     const cy = VESSEL_CLASS.centreY, hb = call.beam / 2;
     const x0 = call.x, x1 = call.x + call.loa;
+    const art = !this.art;
     const hull = (dx: number, dy: number) => {
       g.beginPath();
       g.moveTo(x0 + dx, cy + dy); g.quadraticCurveTo(x0 + 2 + dx, cy - hb + dy, x0 + 14 + dx, cy - hb + dy); g.lineTo(x1 - 3 + dx, cy - hb + dy); g.lineTo(x1 + dx, cy - hb + 2 + dy);
       g.lineTo(x1 + dx, cy + hb - 2 + dy); g.lineTo(x1 - 3 + dx, cy + hb + dy); g.lineTo(x0 + 14 + dx, cy + hb + dy); g.quadraticCurveTo(x0 + 2 + dx, cy + hb + dy, x0 + dx, cy + dy);
     };
+    if (art) {
     g.fillStyle = 'rgba(0,0,0,0.3)'; hull(1.5, 1.5); g.fill();
     g.fillStyle = '#6a2e2a'; hull(0, 0); g.fill();
     g.strokeStyle = '#2b1210'; g.lineWidth = 0.3; g.stroke();
     g.fillStyle = '#4d5459'; g.fillRect(x0 + 10, cy - hb + 1.2, call.loa - 14, call.beam - 2.4); // main deck
+    }
     call.bays.forEach((bay) => {
       const bx = call.x + bay.dx, hw = bay.size === 20 ? 3.25 : 6.3;
+      if (art) {
       if (bay.hatch === 'closed') this.roof(g, COLORS.hatch, bx - hw, rowY(3) - 1.5, hw * 2, rowY(4) - rowY(3) + 3, this.cam.scale, 1);
       else { g.fillStyle = '#15191c'; g.fillRect(bx - hw, rowY(3) - 1.5, hw * 2, rowY(4) - rowY(3) + 3); }
       const rows = new Map<number, string | null>();
@@ -603,6 +632,7 @@ export class WorldRenderer {
         const bc = sim.containers.get(id), hb = boxHalf(bc);
         g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(bx - hb + 0.6, rowY(rowNo) - 1.15 + 0.6, hb * 2, 2.3);
         this.roof(g, boxColor(bc), bx - hb, rowY(rowNo) - 1.15, hb * 2, 2.3, this.cam.scale, 1);
+      }
       }
       if (this.cam.scale >= 3) this.label(g, String(bay.bayNo).padStart(2, '0'), bx - 1.3, cy - hb - 1, this.f(bay.size === 20 ? 1.8 : 2.2));
     });
@@ -628,16 +658,19 @@ export class WorldRenderer {
       }
     }
     // Accommodation aft (white superstructure, shadow) and funnel.
+    if (art) {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x1 - 15 + 2.5, cy - 7 + 2.5, 9, 14);
     g.fillStyle = '#ece6da'; g.fillRect(x1 - 15, cy - 7, 9, 14);
     g.fillStyle = '#c8c1b4'; g.fillRect(x1 - 15, cy - 9, 2, 18); // bridge wings
     g.fillStyle = '#2a2a2a'; g.fillRect(x1 - 7, cy - 1.6, 2.6, 3.2);
+    }
     this.label(g, shipTitle(call), x0 + 12, cy + hb + 4.2 - call.beam - 8, this.f(3, true));
   }
 
-  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, cab = COLORS.tractor, refused = false, awaiting = false): void {
+  private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, art: boolean, cab = COLORS.tractor, refused = false, awaiting = false): void {
     const n = spine.length - 1;
     const front = spine[n], back = spine[0];
+    if (!art) { if (scale > 3) this.label(g, name, back.x - 1, back.y - 2, this.f(2.2)); return; }
     const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
     // A 20' box rides at the rear of the 40' chassis (about half the box section).
     const boxPts = spine.slice(0, Math.max(2, Math.round(n * (box && boxHalf(box) < 5 ? 0.42 : 0.78))));
@@ -663,7 +696,7 @@ export class WorldRenderer {
     if (scale > 3) this.label(g, name, back.x - 1, back.y - 2, this.f(2.2));
   }
 
-  private drawCrane(g: CanvasRenderingContext2D, sim: Sim, c: Crane, prevC: { x: number; y: number; z: number } | undefined, alpha: number): void {
+  private drawCrane(g: CanvasRenderingContext2D, sim: Sim, c: Crane, prevC: { x: number; y: number; z: number } | undefined, alpha: number, art: boolean): void {
     const x = prevC ? prevC.x + (c.x - prevC.x) * alpha : c.x;
     const ty = prevC ? prevC.y + (c.trolleyY - prevC.y) * alpha : c.trolleyY;
     const hz = prevC ? prevC.z + (c.hoistZ - prevC.z) * alpha : c.hoistZ;
@@ -671,12 +704,13 @@ export class WorldRenderer {
     // E3: with a gang pool, a crane with no gang (none on its way either) is drawn faded: parked for want of a gang.
     const noGang = !!sim.pool && !c.active && c.joinAt < 0;
     if (noGang) { g.save(); g.globalAlpha = 0.45; }
-    try { this.drawCraneBody(g, sim, c, x, ty, hz, multi); } finally { if (noGang) g.restore(); }
+    try { this.drawCraneBody(g, sim, c, x, ty, hz, multi, art); } finally { if (noGang) g.restore(); }
   }
 
-  private drawCraneBody(g: CanvasRenderingContext2D, sim: Sim, c: Crane, x: number, ty: number, hz: number, multi: boolean): void {
+  private drawCraneBody(g: CanvasRenderingContext2D, sim: Sim, c: Crane, x: number, ty: number, hz: number, multi: boolean, art: boolean): void {
     const L = sim.layout;
     const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF;
+    if (art) {
     // Long shadow (the crane is ~50 m tall): boom and portal thrown to the south-east.
     g.fillStyle = 'rgba(0,0,0,0.22)';
     // Boom up (no ship secured): seen from above it ends just past the waterside rail, and throws a longer shadow.
@@ -703,6 +737,7 @@ export class WorldRenderer {
     if (c.load === 'HATCH') this.roof(g, COLORS.hatch, x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k, this.cam.scale, 1);
     else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); this.roof(g, boxColor(lc), x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, this.cam.scale, 1); }
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
+    } // art
     // Names: zoomed out they outgrow the gap between cranes, so odd cranes drop a line when a neighbour is close.
     const nf = this.f(2.6, true); g.font = nf;
     const nw = g.measureText(c.name).width, near = multi && sim.cranes.some((o) => o !== c && Math.abs(o.x - c.x) < nw + 1);

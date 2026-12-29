@@ -73,6 +73,25 @@ export const checks = {
     }
     return [...errs, ...(r > 100 ? [] : [`canvas height ${r}`])];
   },
+  /** #6: the site plan draws its art in WebGL under the Canvas overlay (labels, rings) and takes taps through it. */
+  async mapgl({ page, base, shot }) {
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.addInitScript(() => localStorage.setItem('so.mapMode', 'plan'));
+    await page.goto(`${base}/?new=1&scenario=sb-three&seed=1`);
+    await page.waitForFunction(() => document.body.dataset.art === 'gl', null, { timeout: 30000 }).catch(() => errs.push('WebGL art layer never started'));
+    await page.waitForTimeout(2500);
+    const r = await page.evaluate(() => {
+      const w = document.getElementById('world'), gl = w.parentElement.querySelector('canvas:not(#world)');
+      const b = w.getBoundingClientRect(), top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { gl: !!gl, glH: gl ? gl.getBoundingClientRect().height : 0, wH: b.height, onTop: top === w };
+    });
+    await shot('plan');
+    if (!r.gl) errs.push('no WebGL canvas');
+    else if (Math.abs(r.glH - r.wH) > 2) errs.push(`WebGL canvas ${r.glH} px tall, map ${r.wH} px`);
+    if (!r.onTop) errs.push('the overlay canvas is not on top (taps and labels would be hidden)');
+    return errs;
+  },
   /** Every scenario in the picker loads and runs a few seconds without a page error. */
   async acts({ page, base }) {
     await page.goto(`${base}/?new=1`);

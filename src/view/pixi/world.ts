@@ -12,8 +12,28 @@ import type { Vec } from '../../sim/geometry';
 import { boxHalf, rowY, VESSEL_CLASS } from '../../sim/vessel';
 import { APRON_Y } from '../../sim/systems/constants';
 import { boomUp, CRANE_TINT, PORTAL_HALF, shipsNow } from '../cranes';
+import type { Layout } from '../../sim/layout';
+import { HAULIER_CAB, type VehPose } from '../world';
 
-export type Light = 'day' | 'dusk' | 'night';
+/** Where things were at the last sim step, for drawing between steps (same as the Canvas renderer). */
+export interface Interp { prev: Map<number, VehPose>; alpha: number; prevRs: Map<number, number>; prevCrane: { x: number; y: number; z: number }[] }
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const hex = (css: string): number => parseInt(css.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
+
+/**
+ * Light from the clock (SIMPLIFIED: fixed dusk 19:00-21:00 and dawn 05:00-07:00 all year; real sunset at a UK port
+ * runs from about 16:00 in December to 21:30 in June). Returns how dark it is (0 day, 1 night) and how much dusk
+ * colour to add (peaks halfway through the change).
+ */
+export function lightAt(t: number): { night: number; dusk: number } {
+  const h = (((t % 86400) + 86400) % 86400) / 3600;
+  const ramp = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  const sm = (x: number) => x * x * (3 - 2 * x);
+  const night = h >= 12 ? sm(ramp(19, 21, h)) : 1 - sm(ramp(5, 7, h));
+  return { night, dusk: 4 * night * (1 - night) };
+}
+
+export type Light = 'day' | 'dusk' | 'night' | 'clock';
 
 /** Style guide v0 palette (docs/plans/STYLE_GUIDE.md). Numbers are 0xRRGGBB. */
 export const PAL = {
@@ -95,19 +115,30 @@ export class PixiWorld {
   private night = new Graphics();
   private glows = new PContainer();
   private glowTex!: Texture;
-  private built = false;
+  private builtFor: Layout | null = null;
+  /** Game mode: no Pixi ticker or labels; the page calls draw() each frame and its own canvas draws labels on top. */
+  private manual = false;
+  private host!: HTMLElement;
+  private cranesG: Graphics[] = [];
+  private craneLayer = new PContainer();
   private textCache = new Map<string, Text>();
 
-  async init(host: HTMLElement): Promise<void> {
-    await this.app.init({ resizeTo: host, background: PAL.grass, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true });
-    host.appendChild(this.app.canvas);
+  async init(host: HTMLElement, opts: { before?: Element } = {}): Promise<void> {
+    this.host = host; this.manual = !!opts.before;
+    await this.app.init({ ...(this.manual ? { width: Math.max(1, host.clientWidth), height: Math.max(1, host.clientHeight), autoStart: false } : { resizeTo: host }), background: PAL.grass, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
+    if (this.manual) {
+      this.app.ticker.stop();
+      const c = this.app.canvas;
+      c.style.position = 'absolute'; c.style.inset = '0'; c.style.pointerEvents = 'none';
+      host.insertBefore(c, opts.before!);
+    } else host.appendChild(this.app.canvas);
     this.glowTex = glowTexture();
     const q = Math.min(window.innerWidth, window.innerHeight) < 700 ? 2 : 3; // phones: fewer blur passes
     this.shadows.filters = [new BlurFilter({ strength: 3, quality: q })];
     this.shadows.alpha = 0.42;
     this.farShadows.filters = [new BlurFilter({ strength: 6, quality: q })];
     this.farShadows.alpha = 0.2;
-    this.world.addChild(this.ground, this.farShadows, this.shadows, this.dyn, this.top);
+    this.world.addChild(this.ground, this.farShadows, this.shadows, this.dyn, this.top, this.craneLayer);
     this.app.stage.addChild(this.world, this.night, this.glows, this.labelLayer);
     this.labelLayer.addChild(this.labels);
     this.glows.blendMode = 'add';
@@ -115,6 +146,7 @@ export class PixiWorld {
 
   /** Static ground: water, quay, paving, roads, markings, rails. Built once per layout. */
   private build(sim: Sim): void {
+    for (const c of this.ground.removeChildren()) c.destroy();
     const L = sim.layout, F = L.land, xE = L.terminal.quay.east;
     const yEnd = F ? F.fenceY : L.block.rowY0 + 24, xW = F ? F.fenceX0 : -40;
     const rip = rippleTexture();
@@ -181,10 +213,43 @@ export class PixiWorld {
     this.masts = [];
     for (let x = 10; x < xE; x += 60) { this.masts.push({ x, y: L.laneY.railLand + 7 }); this.masts.push({ x: x + 30, y: y.g.rowY0 + y.g.rows * y.g.rowPitch + 3 }); }
     for (const m of this.masts) { g.circle(m.x, m.y, 0.9).fill(0x6b747a); g.circle(m.x, m.y, 0.45).fill(0xcfd5d8); }
+    if (F) this.landside(g, sim);
     this.ground.addChild(g);
-    this.built = true;
+    this.builtFor = L;
   }
   private masts: Vec[] = [];
+
+  /** Fence, in-gate canopy and booth, trouble window office, out-gate portal (static). */
+  private landside(g: Graphics, sim: Sim): void {
+    const F = sim.layout.land!, xE = sim.layout.terminal.quay.east, x = F.colX;
+    const fence = (x0: number, y0: number, x1: number, y1: number) => {
+      g.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 0.25, color: 0xbec8cd, alpha: 0.75 });
+      const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 4));
+      for (let i = 0; i <= n; i++) g.rect(x0 + ((x1 - x0) * i) / n - 0.25, y0 + ((y1 - y0) * i) / n - 0.25, 0.5, 0.5);
+      g.fill({ color: 0xbec8cd, alpha: 0.9 });
+    };
+    fence(F.fenceX0, 50, F.fenceX0, F.outY - 6); fence(F.fenceX0, F.outY + 6, F.fenceX0, F.fenceY);
+    fence(F.fenceX0, F.fenceY, F.colX - 16, F.fenceY); fence(F.colX + 16, F.fenceY, xE + 80, F.fenceY);
+    // In-gate canopy (translucent roof panels) with the clerk's booth between the lanes and camera gantries.
+    g.rect(x - 13 + 2.4, F.gateY - 7 + 2.8, 26, 14).fill({ color: 0x000000, alpha: 0.3 });
+    g.rect(x - 13, F.gateY - 7, 26, 14).fill({ color: 0xd2d6d8, alpha: 0.32 });
+    for (let i = 1; i < 6; i++) g.rect(x - 13, F.gateY - 7 + (14 * i) / 6 - 0.1, 26, 0.2).fill({ color: 0xe6eaec, alpha: 0.6 });
+    g.rect(x - 13, F.gateY - 7, 26, 14).stroke({ width: 0.25, color: 0xe6eaec, alpha: 0.75 });
+    g.roundRect(x - 1.4, F.gateY - 2.5, 2.8, 5, 0.3).fill(0xd8d2c0);
+    g.rect(x - 14, F.gateY + 8.5, 28, 0.7).fill(0xc9b458); g.rect(x - 14, F.gateY - 9.2, 28, 0.7).fill(0xc9b458);
+    // Trouble window office: flat roof, roof plant, a shadow.
+    const ox = x - 38, oy = F.troubleY - 8;
+    g.rect(ox + 2, oy + 2.4, 10, 16).fill({ color: 0x000000, alpha: 0.35 });
+    g.rect(ox, oy, 10, 16).fill(0x6b625a);
+    g.rect(ox, oy, 10, 0.4).fill({ color: 0xffffff, alpha: 0.18 });
+    g.rect(ox, oy, 10, 16).stroke({ width: 0.2, color: 0x000000, alpha: 0.4 });
+    g.rect(ox + 2, oy + 3, 3, 2.4).fill(0x8b847b); g.rect(ox + 5.6, oy + 9, 2.6, 2.6).fill(0x8b847b);
+    // Out-gate OCR portal over the out lane.
+    g.rect(F.outGateX - 0.6 + 1.2, F.outY - 5.5 + 1.4, 1.2, 11).fill({ color: 0x000000, alpha: 0.3 });
+    g.rect(F.outGateX - 0.6, F.outY - 5.5, 1.2, 11).fill(0xc9b458);
+    g.rect(F.outGateX - 1.2, F.outY - 6.4, 2.4, 1.4).fill(0x2a2f33); g.rect(F.outGateX - 1.2, F.outY + 5, 2.4, 1.4).fill(0x2a2f33);
+    this.masts.push({ x: x + 18, y: F.gateY }, { x: x - 30, y: F.troubleY + 10 });
+  }
 
   private label(key: string, text: string, x: number, y: number, size: number, color = 0xdfe6ea, bold = true): void {
     let t = this.textCache.get(key);
@@ -197,9 +262,18 @@ export class PixiWorld {
   }
 
   /** One frame. `alpha` and the prev maps are for interpolation (same as the Canvas renderer). */
-  draw(sim: Sim, timeS: number): void {
-    if (!this.built) this.build(sim);
+  draw(sim: Sim, timeS: number, ip?: Interp): void {
+    if (this.builtFor !== sim.layout) this.build(sim);
+    if (this.manual) {
+      const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
+      if (w !== this.app.screen.width || h !== this.app.screen.height) this.app.renderer.resize(w, h);
+    }
     const s = this.cam.scale;
+    const a = ip?.alpha ?? 1;
+    const spineOf = (v: Sim['tractors'][number]['veh']): Vec[] => {
+      const cur = sim.traffic.pose(v, 6).spine, p = ip?.prev.get(v.id);
+      return p ? cur.map((q, i) => ({ x: lerp((p.spine[i] ?? q).x, q.x, a), y: lerp((p.spine[i] ?? q).y, q.y, a) })) : cur;
+    };
     this.world.scale.set(s); this.world.position.set(-this.cam.x * s, -this.cam.y * s);
     this.labelLayer.scale.set(s); this.labelLayer.position.set(-this.cam.x * s, -this.cam.y * s);
     this.water.tilePosition.set(timeS * 0.6, timeS * 0.25); this.water2.tilePosition.set(-timeS * 0.4, timeS * 0.15);
@@ -230,17 +304,31 @@ export class PixiWorld {
     }
 
     // --- tractors and trucks.
-    for (const t of sim.tractors) this.tractor(sim.traffic.pose(t.veh, 6).spine, t.load ? sim.containers.get(t.load) : undefined, PAL.tractor, t.name);
-    if (sim.landside) for (const k of sim.landside.trucks) if (k.veh) this.tractor(sim.traffic.pose(k.veh, 6).spine, k.load ? sim.containers.get(k.load) : undefined, 0xdcdcdc, k.plate);
+    const fronts: { p: Vec; h: number }[] = [];
+    const veh = (spine: Vec[], box: Container | undefined, cab: number, refused = false, awaiting = false) => {
+      this.tractor(spine, box, cab, refused, awaiting);
+      const n = spine.length - 1; fronts.push({ p: spine[n], h: Math.atan2(spine[n].y - spine[n - 1].y, spine[n].x - spine[n - 1].x) });
+    };
+    for (const t of sim.tractors) veh(spineOf(t.veh), t.load ? sim.containers.get(t.load) : undefined, PAL.tractor);
+    if (sim.landside) for (const k of sim.landside.trucks) if (k.veh) veh(spineOf(k.veh), k.load ? sim.containers.get(k.load) : undefined, hex(HAULIER_CAB[k.haulier] ?? '#dddddd'), k.refused, !k.load && k.kind === 'PICK' && !k.served);
 
     // --- reach stackers.
-    for (const r of sim.rs) this.reachStacker(sim, r);
+    for (const r of sim.rs) { const p = ip?.prevRs.get(r.id); this.reachStacker(sim, r, p !== undefined ? lerp(p, r.x, a) : r.x); }
 
     // --- cranes last (tallest).
-    for (const c of sim.cranes) this.crane(sim, c);
+    sim.cranes.forEach((c, i) => {
+      let g = this.cranesG[i];
+      if (!g) { g = this.cranesG[i] = new Graphics(); this.craneLayer.addChild(g); }
+      g.clear(); g.visible = true;
+      // E3: with a gang pool, a crane with no gang (none on its way either) is drawn faded: parked for want of a gang.
+      g.alpha = sim.pool && !c.active && c.joinAt < 0 ? 0.45 : 1;
+      const p = ip?.prevCrane[i];
+      this.crane(sim, c, g, p ? lerp(p.x, c.x, a) : c.x, p ? lerp(p.y, c.trolleyY, a) : c.trolleyY, p ? lerp(p.z, c.hoistZ, a) : c.hoistZ);
+    });
+    for (let i = sim.cranes.length; i < this.cranesG.length; i++) this.cranesG[i].visible = false;
 
     // Labels.
-    if (s >= 2) {
+    if (s >= 2 && !this.manual) {
       sim.cranes.forEach((c) => this.label(`cr${c.id}`, c.name, c.x - 3.5, 52, 3));
       this.label('quay', sim.layout.berths.length > 1 ? sim.layout.berths[0].name : 'Quay · berth 1', 4, 44, 3);
       for (const p of y.g.parts) this.label(`blk${p.name}`, `Block ${p.name}`, p.x0 + 2, 127, 3);
@@ -252,23 +340,29 @@ export class PixiWorld {
     const W = this.app.screen.width, H = this.app.screen.height;
     this.night.clear();
     let used = 0; // light sprites are pooled: reused frame to frame, the rest hidden
-    if (this.light !== 'day') {
-      const night = this.light === 'night';
-      this.night.rect(0, 0, W, H).fill({ color: night ? 0x050b1a : 0x1a1030, alpha: night ? 0.62 : 0.3 });
+    const lt = this.light === 'clock' ? lightAt(sim.t) : this.light === 'night' ? { night: 1, dusk: 0 } : this.light === 'dusk' ? { night: 0.5, dusk: 1 } : { night: 0, dusk: 0 };
+    if (lt.night > 0.01) {
+      // Dusk: a violet wash; night: deep navy. Both in one tint, so the change through the evening is smooth.
+      const nightA = 0.62 * Math.max(0, lt.night - 0.5) * 2, duskA = 0.3 * lt.dusk;
+      this.night.rect(0, 0, W, H).fill({ color: 0x1a1030, alpha: duskA });
+      if (nightA > 0) this.night.rect(0, 0, W, H).fill({ color: 0x050b1a, alpha: nightA });
       const pool = (x: number, yy: number, r: number, a: number, tint = 0xffe0b0) => {
         let sp = this.glows.children[used] as Sprite | undefined;
         if (!sp) { sp = new Sprite(this.glowTex); sp.anchor.set(0.5); this.glows.addChild(sp); }
         used++; sp.visible = true; sp.tint = tint; sp.alpha = a;
         sp.position.set((x - this.cam.x) * s, (yy - this.cam.y) * s); sp.width = sp.height = r * 2 * s;
       };
-      const k = night ? 1 : 0.5;
+      const k = Math.min(1, lt.night);
       for (const m of this.masts) pool(m.x, m.y, 34, 0.5 * k);
-      for (const c of sim.cranes) { pool(c.x, (L.laneY.railSea + L.laneY.railLand) / 2, 20, 0.55 * k, 0xfff1d8); pool(c.x, c.trolleyY, 9, 0.6 * k, 0xffffff); pool(c.x, boomUp(sim, c) ? L.laneY.railSea - 9 : -38, 2.2, 0.9 * k, 0xff4030); }
-      for (const t of sim.tractors) { const p = sim.traffic.pose(t.veh, 2); pool(p.front.x + Math.cos(p.heading) * 5, p.front.y + Math.sin(p.heading) * 5, 4.5, 0.55 * k, 0xfff6e0); }
+      sim.cranes.forEach((c, i) => { const cx = ip?.prevCrane[i] ? lerp(ip.prevCrane[i].x, c.x, a) : c.x; pool(cx, (L.laneY.railSea + L.laneY.railLand) / 2, 20, 0.55 * k, 0xfff1d8); pool(cx, c.trolleyY, 9, 0.6 * k, 0xffffff); pool(cx, boomUp(sim, c) ? L.laneY.railSea - 9 : -38, 2.2, 0.9 * k, 0xff4030); });
+      for (const f of fronts) pool(f.p.x + Math.cos(f.h) * 5, f.p.y + Math.sin(f.h) * 5, 4.5, 0.55 * k, 0xfff6e0);
       for (const call of shipsNow(sim)) pool(call.x + call.loa - 10, VESSEL_CLASS.centreY + call.dy, 8, 0.45 * k, 0xffe9c0);
     }
     for (let i = used; i < this.glows.children.length; i++) this.glows.children[i].visible = false;
+    if (this.manual) this.app.render();
   }
+  /** Show or hide the canvas (the schematic view draws on its own). */
+  show(on: boolean): void { if (this.app.canvas) this.app.canvas.style.visibility = on ? 'visible' : 'hidden'; }
 
   /** A container roof from above: body, corrugation, a lit north-west edge and a dark south-east edge, corner castings. */
   private box(g: Graphics, c: Container | undefined, x: number, y: number, w: number, h: number, bright: number): void {
@@ -340,7 +434,7 @@ export class PixiWorld {
     g.rect(ax + 5, cy - 2, 3, 0.8).fill(0x111111);
   }
 
-  private tractor(spine: Vec[], box: Container | undefined, cab: number, _name: string): void {
+  private tractor(spine: Vec[], box: Container | undefined, cab: number, refused = false, awaiting = false): void {
     const g = this.dyn, sh = this.shadows;
     const n = spine.length - 1, front = spine[n];
     const h = Math.atan2(front.y - spine[n - 1].y, front.x - spine[n - 1].x);
@@ -354,6 +448,9 @@ export class PixiWorld {
       line(g, boxPts, 2.35, flowCol(box));
       line(g, boxPts, 0.35, 0xffffff, 0.22, -0.3, -0.75);
       line(g, boxPts, 0.3, 0x000000, 0.3, 0.2, 0.95);
+    } else if (awaiting) {
+      // Collection truck, empty trailer: a faint dashed import-blue slot where its box will go.
+      for (let i = 0; i + 1 < boxPts.length; i += 2) line(g, [boxPts[i], boxPts[i + 1]], 2.2, PAL.IMP, 0.5);
     }
     // Cab: rounded body, windscreen, roof highlight.
     const c = Math.cos(h), s = Math.sin(h);
@@ -363,14 +460,15 @@ export class PixiWorld {
     g.poly(rect(0.3, -1.05, 1.1, 1.05)).fill(PAL.cabGlass);
     g.poly(rect(-3.6, -1.25, 0.2, -0.95)).fill({ color: 0xffffff, alpha: 0.3 });
     g.poly(rect(-3.6, 0.85, 1.2, 1.25)).fill({ color: 0x000000, alpha: 0.25 });
+    if (refused) g.poly(rect(-3.6, -1.25, -2.6, 1.25)).fill(PAL.rs); // turned away: an orange flag on the cab
   }
 
-  private reachStacker(sim: Sim, r: Sim['rs'][number]): void {
+  private reachStacker(sim: Sim, r: Sim['rs'][number], rx = r.x): void {
     const g = this.dyn, sh = this.shadows;
     const ay = sim.yard.g.aisleY + (r.lat ?? 0);
     const rot = Math.PI / 2 + (r.faceStack ? 1 : -1) * (r.turn ?? 1) * Math.PI / 2;
     const c = Math.cos(rot), s = Math.sin(rot);
-    const T = (x: number, y: number) => [r.x + x * c - y * s, ay + x * s + y * c];
+    const T = (x: number, y: number) => [rx + x * c - y * s, ay + x * s + y * c];
     const rect = (x0: number, y0: number, x1: number, y1: number) => [...T(x0, y0), ...T(x1, y0), ...T(x1, y1), ...T(x0, y1)];
     const shp = rect(-2.4, -6.5, 2.4, 4.4).map((v, i) => v + (i % 2 ? 2.2 : 1.8));
     sh.poly(shp).fill(PAL.shadow);
@@ -384,9 +482,9 @@ export class PixiWorld {
     else g.poly(rect(-3, -6.9, 3, -6.3)).fill(0x2a2f33); // spreader
   }
 
-  private crane(sim: Sim, c: Crane): void {
-    const g = this.top, sh = this.farShadows, L = sim.layout;
-    const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF, x = c.x;
+  private crane(sim: Sim, c: Crane, g: Graphics, x: number, ty: number, hz: number): void {
+    const sh = this.farShadows, L = sim.layout;
+    const rs = L.laneY.railSea, rl = L.laneY.railLand, P = PORTAL_HALF;
     const up = boomUp(sim, c), tip = up ? rs - 9 : -40;
     const H = 30; // shadow offset height, m (the sun is high enough that a 50 m crane's shadow stays near it)
     // Shadows: portal legs and beams, then the boom far to the south-east.
@@ -422,13 +520,13 @@ export class PixiWorld {
     const tint = parseInt(CRANE_TINT[c.id % CRANE_TINT.length].slice(1), 16);
     if (sim.cranes.length > 1) { g.rect(x - 3.4, 41.5, 6.8, 2).fill(tint); g.rect(bx0, tip, bw, 2).fill(tint); }
     // Operator cab under the trolley rail, on the sea side of the portal.
-    g.roundRect(x + 2.4, c.trolleyY - 1.4, 2.4, 2.8, 0.4).fill(PAL.craneWhite);
+    g.roundRect(x + 2.4, ty - 1.4, 2.4, 2.8, 0.4).fill(PAL.craneWhite);
     // Trolley, hoist ropes and spreader (bigger when hoisted: nearer the eye).
-    const k = 1 + Math.max(0, c.hoistZ) / 60, ty = c.trolleyY;
+    const k = 1 + Math.max(0, hz) / 60;
     g.rect(x - 3, ty - 2.2, 6, 4.4).fill(PAL.trolley);
     g.rect(x - 3, ty - 2.2, 6, 0.4).fill({ color: 0xffffff, alpha: 0.2 });
     if (c.load === 'HATCH') this.hatch(g, x - 6.3 * k, ty - 3 * k, 12.6 * k, 6 * k);
-    else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); sh.rect(x - hb + c.hoistZ * SUN.x * 0.4, ty - 1.22 + c.hoistZ * SUN.y * 0.4, hb * 2, 2.44).fill(PAL.shadow); this.box(g, lc, x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, 1.08); }
+    else if (c.load) { const lc = sim.containers.get(c.load), hb = boxHalf(lc); sh.rect(x - hb + hz * SUN.x * 0.4, ty - 1.22 + hz * SUN.y * 0.4, hb * 2, 2.44).fill(PAL.shadow); this.box(g, lc, x - hb * k, ty - 1.22 * k, hb * 2 * k, 2.44 * k, 1.08); }
     else g.rect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k).stroke({ width: 0.35, color: 0xf0e442 });
   }
 }

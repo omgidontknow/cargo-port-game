@@ -521,3 +521,7 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 ## A-068 TP job rows: which crane a tractor feeds, and wait colours (#91, #92)
 - **SIMPLIFIED**: a tractor's badge names the crane of its current work instruction (else the crane it is fixed to). Real yard screens (TOS job lists) show the vehicle and job; how they show the crane is not verified.
 - **INVENTED**: wait shown amber from 3 min and red from 10 min, for emphasis only (not scored).
+
+## A-069 Light on the site plan follows the clock (#6)
+- **SIMPLIFIED**: day 07:00–19:00, dusk 19:00–21:00, night 21:00–05:00, dawn 05:00–07:00, the same all year. At a UK port, sunset runs from about 16:00 in December to about 21:30 in June (unverified against a specific port).
+- **INVENTED**: floodlight mast spacing (every 60 m on the apron and along the yard) is for the look only; real masts are spaced to a lighting design, which we have not sourced.

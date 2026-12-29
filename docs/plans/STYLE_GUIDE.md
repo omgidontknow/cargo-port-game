@@ -27,7 +27,6 @@ port follows this guide, and every later art change is checked against it.
 
 ## Light
 - Three states: **Day**, **Dusk** (purple tint 30 %), **Night** (navy tint 62 %). A light pool is an additive soft sprite: masts every 60 m beside the crane rail and the yard, a crane's apron and trolley floods, red aviation lamps on the boom tips, tractor headlights, deck lights aft.
-- Later (with the renderer port): the light follows the sim clock (dusk around shift change), not a button.
 
 ## Type
 - Map labels: Inter/system sans, bold, white with a soft dark halo; they sit above the night tint so they stay readable. Sizes in world metres (3 m), hidden when zoomed far out.
@@ -35,6 +34,6 @@ port follows this guide, and every later art change is checked against it.
 ## Motion
 - Water drifts all the time, also when paused. Vehicles and cranes move only as the sim does (no extra animation that could lie about state).
 
-## Open questions for the owner
-- Crane colour: blue (here) or the light grey of the current map?
-- Is night too dark for long play? The tint can be lighter, or only on a toggle.
+## Owner decisions (2026-12-29)
+- Look approved. Cranes stay blue. Night darkness is fine.
+- In the game the light follows the clock: day 07:00–19:00, dusk 19:00–21:00, night 21:00–05:00, dawn 05:00–07:00 (SIMPLIFIED: no seasons). The style frame keeps its Day/Dusk/Night buttons.

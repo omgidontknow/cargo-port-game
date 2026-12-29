@@ -18,7 +18,7 @@ _Updated before every merge to `main`._
 - Earlier work: `docs/progress-archive.md`.
 
 ## In progress
-- #6 PixiJS renderer: style frame on the session branch for owner approval (`demos/styleframe/`, `docs/plans/STYLE_GUIDE.md`); the port of the site plan waits for that.
+- #6 PixiJS renderer: style frame approved (blue cranes, night as is). The game's site plan now draws its art in WebGL under the Canvas overlay (session branch, waits for "merge it"). Schematic view still Canvas.
 - Owner playtest of this week's changes: `docs/playtest/STEP_B.md`, "New since 16 Dec" (step C doesn't wait for it).
 - Earlier work now finished: overnight run 2026-12-18 (`docs/reports/overnight-2026-12-18.md`); rail rework R1–R6 (`docs/plans/done/RAIL_REWORK_PLAN.md`); step A (several cranes); step B (crane lanes, berth supervisor, honest forecast, drag a bay; `docs/plans/done/STEP_B_PLAN.md`); impact proposal parts 1–2 (part 3, gate as flow, parked by the owner).
 
