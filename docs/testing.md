@@ -20,7 +20,9 @@
 | Command | What | When |
 |---|---|---|
 | `npm test` | Unit tests, save round-trip, fixtures, actions, **harness**: default / starved / soak scenarios × seeds 1–3 × 8 simulated hours, invariants every tick (no overlaps, no deadlock/stuck agents, containers conserved), plus a fuzz run | Every commit |
-| `npm run check` | Type-check + `npm test` + production build | **Before every merge** (also CI on every push) |
+| `npm run check` | Type-check + `npm test` + production build | CI on every code push; must be green before main moves |
+| `npm run check:fast` | Type-check + `vitest related` (the tests importing what changed since main; the full suite if config, packages or test helpers changed) + build | Locally before pushing |
+| `npm run smoke` | Builds, serves and drives the game in Chromium on desktop and phone: every scenario loads and runs, TP rows (#91/#92), order drag (#87), call speed (#93). Exit 1 on a page error or failed check. `-- yard calls`, `--desk`/`--phone`, `--no-build` | Before every merge; add a check in `scripts/smoke/checks.mjs` for new UI |
 | `npm run soak:quick` | Every regression seed (`tests/regressions.ts`) + one 2-day heavy-fuzz run per soak scenario, a few minutes | While working on `src/sim` |
 | `npm run soak` | 20 seeds × 7 days + stress + honesty gate. Runs in CI as the **Soak** workflow (one job per file, in parallel), with the regression seeds | A `src/sim` change merges only when it is green |
 | `npm run sweep` | Deep sweep: 200 runs × 7 days over the soak scenarios, fuzz ×4, 20 shards (CI: Actions → Deep sweep, weekly or by hand) | Overnight; every failure becomes a regression seed |

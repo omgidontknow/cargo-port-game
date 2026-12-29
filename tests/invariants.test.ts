@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { run, working } from './helpers/invariants';
 import { createSim, queueRoomNeeded, RELEASED, TRACTOR_LENGTH, type Sim } from '../src/sim/sim';
 import { scenarioById } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
@@ -9,55 +10,6 @@ import EQ from '../src/data/equipment.json';
  * still) and must fail (a real bug), so a soak failure means a bug in the sim, not in the checker, and a clean soak
  * means something.
  */
-
-/** Step for `secs`, checking every tick; returns the first violations (empty: none). */
-function run(sim: Sim, secs: number, each?: (sim: Sim) => void): string[] {
-  const end = sim.t + secs;
-  while (sim.t < end) {
-    sim.step();
-    each?.(sim);
-    const v = checkInvariants(sim);
-    if (v.length) return v;
-  }
-  return [];
-}
-
-/** A multi-crane sim with its ship being worked. */
-function working(id = 'three-crane', seed = 1): Sim {
-  const sim = createSim(scenarioById(id), seed);
-  while (sim.calls[sim.activeCall]?.status !== 'working') sim.step();
-  run(sim, 15 * 60);
-  return sim;
-}
-
-describe('invariants: real reasons to stand still pass', () => {
-  it('every crane broken down for 2 h: no stall', () => {
-    const sim = working();
-    sim.cranes.forEach((c) => { if (c.active) sim.dispatch({ type: 'DEV_BREAK', crane: c.id, minutes: 120 }); });
-    expect(run(sim, 3 * 3600)).toEqual([]);
-    expect(sim.cranes.some((c) => c.downUntil >= 0)).toBe(false);
-  }, 60_000);
-
-  it('the working cranes broken down while the third is not on the quay yet: no stall', () => {
-    const sim = working();
-    const absent = sim.cranes.filter((c) => !c.active);
-    expect(absent.length).toBeGreaterThan(0); // three-crane: STS3 joins two hours in
-    sim.cranes.forEach((c) => { if (c.active) sim.dispatch({ type: 'DEV_BREAK', crane: c.id, minutes: 90 }); });
-    expect(run(sim, 2 * 3600)).toEqual([]);
-  }, 60_000);
-
-  it('STS1 broken down for an hour: the others carry on, no violation', () => {
-    const sim = working();
-    sim.dispatch({ type: 'DEV_BREAK', crane: 0, minutes: 60 });
-    expect(run(sim, 3600 + 1800)).toEqual([]);
-  }, 60_000);
-
-  it('the gap between ships is not a stall', () => {
-    const sim = createSim(scenarioById('soak-cranes'), 3);
-    expect(run(sim, 30 * 3600)).toEqual([]);
-    expect(sim.kpi.callsCompleted).toBeGreaterThanOrEqual(3);
-  }, 120_000);
-});
 
 describe('invariants: real bugs fail', () => {
   it('nothing moves while there is work: stall', () => {

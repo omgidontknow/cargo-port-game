@@ -1,0 +1,121 @@
+// Smoke checks for scripts/smoke/run.mjs. Each takes { page, base, view, shot } and returns a list of problems
+// (empty: passed). Page errors are caught by the runner. Add a check here when a change needs one.
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Open a scenario fresh; begin the stint if it has a brief. */
+async function open(page, base, scenario, extra = '') {
+  await page.goto(`${base}/?scenario=${scenario}&seed=1&new=1${extra}`);
+  // The brief (Begin) or, for scenarios without one, the running game (its time controls).
+  await page.waitForSelector('[data-action="stint.begin"], [data-action="time.togglePause"]', { state: 'attached', timeout: 20000 });
+  const begin = await page.$('[data-action="stint.begin"]');
+  if (begin) await begin.click();
+  await page.waitForSelector('[data-action="time.togglePause"]', { state: 'attached', timeout: 20000 });
+}
+const speed = (page, x) => page.evaluate((x) => document.querySelector(`[data-action="time.speed:${x}"]`)?.click(), x);
+const pause = (page) => page.evaluate(() => document.querySelector('[data-action="time.togglePause"]')?.click());
+
+/** Order the first drop job at a TP into a free stack (yard Acts). */
+async function orderDrop(page) {
+  await page.evaluate(() => document.querySelector('.jobs .job.k-drop:not(.done)')?.click());
+  await wait(150);
+  await page.evaluate(() => { const st = [...document.querySelectorAll('.plan .stk:not(.full)')]; st[st.length - 1]?.click(); });
+  await wait(250);
+}
+
+export const checks = {
+  /** Every scenario in the picker loads and runs a few seconds without a page error. */
+  async acts({ page, base }) {
+    await page.goto(`${base}/?new=1`);
+    await page.waitForSelector('#scenario option', { state: 'attached' });
+    const ids = await page.$$eval('#scenario option', (o) => o.map((x) => x.value).filter(Boolean));
+    const fails = [];
+    for (const id of ids) {
+      try { await open(page, base, id); await speed(page, 30); await wait(1500); }
+      catch (e) { fails.push(`${id}: ${e.message.split('\n')[0]}`); }
+    }
+    return fails;
+  },
+
+  /** #91/#92: TP job rows in fixed columns, one line (two on a phone), never overflowing; badges in the orders. */
+  async yard({ page, base, view, shot }) {
+    const fails = [];
+    for (const sc of ['yard-stint', 'yard-two-stint']) {
+      await open(page, base, sc);
+      await speed(page, 5);
+      await page.waitForFunction(() => document.querySelectorAll('.jobs .job.k-drop').length >= 1, null, { timeout: 60000 }).catch(() => fails.push(`${sc}: no drop job within 60 s`));
+      await pause(page);
+      await orderDrop(page);
+      const rows = await page.$$eval('.jobs .job', (e) => e.map((x) => ({ h: Math.round(x.getBoundingClientRect().height), over: x.scrollWidth > x.clientWidth + 1 })));
+      if (rows.some((r) => r.over)) fails.push(`${sc}: a TP row overflows`);
+      if (new Set(rows.map((r) => r.h)).size > 1) fails.push(`${sc}: TP rows differ in height (${rows.map((r) => r.h).join(', ')})`);
+      const lefts = await page.$$eval('.jobs .job:not(.empty) .jk', (e) => [...new Set(e.map((x) => Math.round(x.getBoundingClientRect().left)))]);
+      if (lefts.length > 1) fails.push(`${sc}: drop/collect column not aligned (${lefts.join(', ')})`);
+      if (!(await page.$('.jobs .jobst'))) fails.push(`${sc}: no tag after ordering a drop`);
+      // Two machines: the picked one is busy, so the drop is queued and its badge shows in the orders list.
+      if (sc === 'yard-two-stint' && !(await page.$('.qlist .qwho .vb'))) fails.push(`${sc}: no vehicle badge in the orders list`);
+      await page.$eval('.jobs', (e) => e.scrollIntoView());
+      await shot(sc);
+    }
+    return fails;
+  },
+
+  /** #87: drag an order to reorder it, and onto the other machine (Act I · 3b). */
+  async drag({ page, base, shot }) {
+    const fails = [];
+    await open(page, base, 'yard-two-stint');
+    await page.waitForSelector('.rscols');
+    await pause(page);
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate((k) => { const full = [...document.querySelectorAll('.plan .stk')].filter((e) => e.querySelector('i.b:not(.plan)')); full[k * 2]?.click(); }, k);
+      await wait(100);
+      await page.evaluate((k) => { const st = [...document.querySelectorAll('.plan .stk:not(.full)')]; st[st.length - 1 - k]?.click(); }, k);
+      await wait(150);
+    }
+    const q = (sel) => page.$$eval(sel, (e) => e.map((x) => x.textContent));
+    const before = await q('.rscol.on .qlist .q .qt');
+    if (before.length < 2) return [`only ${before.length} order(s) queued`];
+    const drag = async (from, to) => {
+      await page.locator(from).first().scrollIntoViewIfNeeded();
+      const a = await page.locator(from).first().boundingBox(), c = await page.locator(to).first().boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 4, { steps: 3 });
+      await page.mouse.move(c.x + c.width / 2, c.y + 3, { steps: 8 });
+      await wait(150); await page.mouse.up(); await wait(600);
+    };
+    await drag('.rscol.on .qlist .q:last-child .qh', '.rscol.on .qlist .q:first-child');
+    const after = await q('.rscol.on .qlist .q .qt');
+    if (after[0]?.replace(/^\d+\. /, '') !== before[before.length - 1].replace(/^\d+\. /, '')) fails.push(`reorder: expected the last order first, got ${JSON.stringify(after)}`);
+    const otherBefore = (await q('.rscol:not(.on) .qlist .q .qt')).length;
+    await drag('.rscol.on .qlist .q:first-child .qh', '.rscol:not(.on) .qlist');
+    if ((await q('.rscol:not(.on) .qlist .q .qt')).length !== otherBefore + 1) fails.push('give: the order did not move to the other machine');
+    await shot('3b');
+    return fails;
+  },
+
+  /** #93: a call slows the game to ×1 and answering it restores the speed (Act I · 6 needs a split sent first). */
+  async calls({ page, base }) {
+    const fails = [];
+    await page.addInitScript(() => localStorage.setItem('so.callMode', 'slow'));
+    await open(page, base, 'quay-two');
+    await page.waitForSelector('#lanes .pbay');
+    for (const k of [0, 0, 0, 1, 1, 1, 1]) {
+      const a = await page.locator('#lanes .pbay').first().boundingBox(), t = await page.locator(`#lanes .track[data-crane="${k}"]`).first().boundingBox();
+      if (!a || !t) break;
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2 + 15, a.y + a.height / 2 + 5, { steps: 3 });
+      await page.mouse.move(t.x + t.width * 0.97, t.y + t.height / 2, { steps: 8 }); await page.mouse.up(); await wait(150);
+    }
+    await page.click('[data-action="plan.send"]');
+    const sp = () => page.evaluate(() => [...document.querySelectorAll('[data-action^="time.speed"]')].find((e) => e.classList.contains('on'))?.innerText ?? 'paused');
+    await speed(page, 300); await wait(500);
+    const before = await sp();
+    await page.waitForSelector('#calls [data-action^="quay.answer"]', { timeout: 180000 });
+    await wait(300);
+    if ((await sp()) !== '×1') fails.push(`on a call the speed is ${await sp()}, not ×1`);
+    await page.evaluate(() => document.querySelector('#calls [data-action^="quay.answer"]').click());
+    await wait(1500);
+    if ((await sp()) !== before) fails.push(`after answering the speed is ${await sp()}, not ${before}`);
+    return fails;
+  },
+};

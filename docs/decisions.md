@@ -1151,3 +1151,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 ## 2026-12-29 · Pages: no preview for merged branches (owner)
 - **What**: `scripts/build-pages.sh` skips a branch whose tip is already in main's history. Replaces "delete merged fix branches" (a cloud session's proxy refuses branch deletion).
 - **Why**: every branch was rebuilt (with `npm ci`) on each deploy; 13 merged fix branches slowed every Pages run and cluttered the preview list.
+
+## 2026-12-29 · Faster checks: check:fast, split slow tests, smoke in the repo (owner approved, tidy report M4-M6)
+- **check:fast** (`scripts/check-fast.mjs`): type-check, `vitest related` on the files changed since main, build. The full `npm run check` still gates main (CI Checks on the branch). A view change runs in ~30 s instead of ~5 min; a sim change still pulls in most tests.
+- **Slow files split** so the 4 workers stay busy: `harness.test.ts` into three (sim, cranes, stints), `invariants.test.ts` into two (the long "real reasons to stand still" runs on their own), helpers in `tests/helpers/invariants.ts`. Same tests.
+- **Smoke** (`npm run smoke`, `scripts/smoke/`): the ad-hoc scratch scripts become checks in the repo: every scenario loads and runs, yard rows, drag, call speed; desktop + phone; fails on any page error.
