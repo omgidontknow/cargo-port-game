@@ -35,6 +35,8 @@ export const HAULIER_CAB: Record<string, string> = {
   'Brackwater Haulage': '#e8e8e8', 'Ostley & Sons': '#8fb3c9', 'Northgate Carriers': '#b9a3c9', 'Fenmoor Freight': '#a9c99b', 'Saltmarsh Transport': '#d9b38c',
 };
 
+/** The map's label font (style guide v0): the UI's system font, as in the style frame. */
+export const LABEL_FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export type MapMode = 'plan' | 'schematic';
 /** The WebGL art layer under this canvas (#6, `pixi/world.ts`): when set, the site plan's art is drawn there and
  *  this canvas draws only what sits on top (labels, highlights, rings, signals, overlays). */
@@ -89,8 +91,8 @@ export class WorldRenderer {
   tapTol(): number { return Math.max(3, 16 / this.cam.scale); }
 
   /** Font for a label of `size` metres, never smaller than `minPx` screen pixels (readable when zoomed out). */
-  f(size: number, bold = false, minPx = 10): string {
-    return `${bold ? 'bold ' : ''}${Math.max(size, minPx / this.cam.scale).toFixed(2)}px sans-serif`;
+  f(size: number, bold = false, minPx = 11): string {
+    return `${bold ? '700' : '500'} ${Math.max(size, minPx / this.cam.scale).toFixed(2)}px ${LABEL_FONT}`;
   }
 
   /** Fit a world rectangle on screen, centred. Default: the player's area. */
@@ -229,7 +231,7 @@ export class WorldRenderer {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     const now = performance.now();
     const placed: [number, number, number, number][] = [];
-    g.font = 'bold 12px sans-serif'; g.textBaseline = 'middle';
+    g.font = `700 12px ${LABEL_FONT}`; g.textBaseline = 'middle';
     for (const s of sig) {
       // A marker on a vehicle follows it as drawn (between sim steps), not in steps.
       const v = s.veh !== undefined ? sim.traffic.vehicles.find((u) => u.id === s.veh) : undefined;
@@ -279,21 +281,27 @@ export class WorldRenderer {
     const x1 = w - 14, x0 = x1 - len, y = h - 16;
     g.fillStyle = 'rgba(12,16,19,0.72)'; g.fillRect(x0 - 8, y - 22, len + 16, 30);
     g.fillStyle = '#e8edf0'; g.fillRect(x0, y - 3, len / 2, 4); g.strokeStyle = '#e8edf0'; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y - 2.5, len - 1, 3);
-    g.font = '11px sans-serif'; g.textAlign = 'center';
+    g.font = `500 11px ${LABEL_FONT}`; g.textAlign = 'center';
     g.fillText('0', x0, y - 7); g.fillText(`${nice} m`, x1 - 6, y - 7); g.fillText(String(nice / 2), x0 + len / 2, y - 7);
     // North arrow (the landside lies south of the yard).
     const nx = w - 24, ny = h - 64;
     g.fillStyle = 'rgba(12,16,19,0.72)'; g.beginPath(); g.arc(nx, ny, 15, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#e8edf0'; g.beginPath(); g.moveTo(nx, ny - 11); g.lineTo(nx + 5, ny + 4); g.lineTo(nx, ny + 1); g.closePath(); g.fill();
     g.fillStyle = '#8a959d'; g.beginPath(); g.moveTo(nx, ny - 11); g.lineTo(nx - 5, ny + 4); g.lineTo(nx, ny + 1); g.closePath(); g.fill();
-    g.fillStyle = '#e8edf0'; g.font = 'bold 10px sans-serif'; g.fillText('N', nx, ny + 13);
+    g.fillStyle = '#e8edf0'; g.font = `700 10px ${LABEL_FONT}`; g.fillText('N', nx, ny + 13);
     g.textAlign = 'start';
   }
 
   /** Label with a dark halo, so it reads on any ground. */
+  /** Map label (style guide v0): bold, with a soft dark glow instead of a hard outline, so it reads on any ground
+   *  and over the WebGL art. The glow scales with the text (about a tenth of its height). */
   private label(g: CanvasRenderingContext2D, t: string, x: number, y: number, font: string, fill = PLAN.label): void {
-    g.font = font; g.lineJoin = 'round';
-    g.strokeStyle = 'rgba(10,13,16,0.85)'; g.lineWidth = 3 / this.cam.scale; g.strokeText(t, x, y);
+    g.font = font;
+    const px = parseFloat(font.split(' ')[1]) * this.cam.scale; // text height on screen, px
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.85)'; g.shadowBlur = Math.max(3, px * 0.35) * (window.devicePixelRatio || 1);
+    g.fillStyle = fill; g.fillText(t, x, y); g.fillText(t, x, y); // twice: a denser glow
+    g.restore();
     g.fillStyle = fill; g.fillText(t, x, y);
   }
 
@@ -526,7 +534,7 @@ export class WorldRenderer {
     sim.cranes.forEach((c, i) => this.drawCrane(g, sim, c, prevCrane[i], alpha, art));
 
     // Area labels last, so nothing covers them.
-    const lf = this.f(3, true);
+    const lf = this.f(3, true, 13);
     this.label(g, 'Tractor pool', 42, 72, lf);
     if (s >= 2) {
       const ly = sim.layout.laneY;
@@ -589,7 +597,7 @@ export class WorldRenderer {
   private drawLandsideLabels(g: CanvasRenderingContext2D, sim: Sim): void {
     const L = sim.layout.land!;
     const x = L.colX;
-    const lf = this.f(3.2, true);
+    const lf = this.f(3.2, true, 13);
     this.label(g, 'In-gate', x + 15, L.gateY + 1, lf);
     this.label(g, 'Trouble window', x - 62, L.troubleY - 10, lf);
     this.label(g, 'Truck holding', x - 44, L.holdY + 1, lf);
@@ -664,7 +672,7 @@ export class WorldRenderer {
     g.fillStyle = '#c8c1b4'; g.fillRect(x1 - 15, cy - 9, 2, 18); // bridge wings
     g.fillStyle = '#2a2a2a'; g.fillRect(x1 - 7, cy - 1.6, 2.6, 3.2);
     }
-    this.label(g, shipTitle(call), x0 + 12, cy + hb + 4.2 - call.beam - 8, this.f(3, true));
+    this.label(g, shipTitle(call), x0 + 12, cy + hb + 4.2 - call.beam - 8, this.f(3, true, 13));
   }
 
   private drawTractor(g: CanvasRenderingContext2D, spine: Vec[], box: Container | undefined, name: string, scale: number, art: boolean, cab = COLORS.tractor, refused = false, awaiting = false): void {
@@ -739,7 +747,7 @@ export class WorldRenderer {
     else { g.strokeStyle = '#f0e442'; g.lineWidth = 0.35; g.strokeRect(x - 6.1 * k, ty - 1.22 * k, 12.2 * k, 2.44 * k); }
     } // art
     // Names: zoomed out they outgrow the gap between cranes, so odd cranes drop a line when a neighbour is close.
-    const nf = this.f(2.6, true); g.font = nf;
+    const nf = this.f(2.6, true, 12); g.font = nf;
     const nw = g.measureText(c.name).width, near = multi && sim.cranes.some((o) => o !== c && Math.abs(o.x - c.x) < nw + 1);
     this.label(g, c.name, x - 3, near && c.id % 2 ? 53 + Math.max(2.6, 10 / this.cam.scale) * 1.15 : 53, nf);
     // Status tag over the boom tip (several cranes): what it is doing, in words.
