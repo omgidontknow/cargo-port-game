@@ -59,19 +59,28 @@ const ICON_ROAD = '<svg class="vic" viewBox="0 0 16 16" width="12" height="12" a
 
 /**
  * #91: who is waiting at a TP, as a lozenge: a terminal tractor shows the crane it feeds (crane icon, that crane's
- * colour, as on the lanes), a road truck its number plate (road icon, grey). `short` (the orders lists): the truck's
- * plate is cut to its first part.
+ * colour, as on the lanes), a road truck its full number plate (road icon, grey). Where space is short (the orders
+ * lists) the text ends in '…' (full text on hover).
  */
-export function vehicleBadge(sim: Sim, c: NonNullable<ReturnType<Sim['clientAt']>>, short = false): string {
+export function vehicleBadge(sim: Sim, c: NonNullable<ReturnType<Sim['clientAt']>>): string {
   if (c.kind === 'truck') {
-    const plate = short ? c.k.plate.split(' ')[0] : c.k.plate;
-    return `<span class="vb trk" title="Road truck ${c.k.plate}, from outside the terminal">${ICON_ROAD}<span class="vt">${plate}</span></span>`;
+    return `<span class="vb trk" title="Road truck ${c.k.plate}, from outside the terminal">${ICON_ROAD}<span class="vt">${c.k.plate}</span></span>`;
   }
   const t = c.t, box = t.load ? sim.containers.get(t.load) : undefined;
   const wi = t.wi >= 0 ? sim.wis[t.wi] : box && box.boundWi >= 0 ? sim.wis[box.boundWi] : undefined;
   const cr = wi ? sim.cranes[wi.crane] : t.fixedTo >= 0 ? sim.cranes[t.fixedTo] : undefined;
   if (!cr) return `<span class="vb" title="Terminal tractor ${t.name}, working the ship">${ICON_CRANE}<span class="vt">${t.name}</span></span>`;
   return `<span class="vb" style="background:${CRANE_TINT[cr.id % CRANE_TINT.length]}" title="Terminal tractor ${t.name}, feeding ${cr.name}">${ICON_CRANE}<span class="vt">${t.name} (${cr.name})</span></span>`;
+}
+
+/** Orders lists (owner): a badge shows its full plate or crane when there is room, else only its icon (never a cut word).
+ *  Run after each redraw and on resize; it only toggles a class, so it never redraws text. */
+export function fitBadges(root: ParentNode): void {
+  for (const vb of root.querySelectorAll<HTMLElement>('.qwho .vb')) {
+    vb.classList.remove('ico');
+    const vt = vb.querySelector<HTMLElement>('.vt');
+    if (vt && vt.scrollWidth > vt.clientWidth + 1) vb.classList.add('ico');
+  }
 }
 
 export function orderText(sim: Sim, o: RsOrder): string {
@@ -358,7 +367,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const who = (o: RsOrder) => {
     const st = sim.rsFor(o);
     const c = st >= 0 ? sim.clientAt(st) : null;
-    return c ? ` <span class="qwho">${vehicleBadge(sim, c, true)}</span>` : '';
+    return c ? ` <span class="qwho">${vehicleBadge(sim, c)}</span>` : '';
   };
   // #87: a machine's queue, one order a row (owner #92: no wrapping), draggable to a new place or to the other
   // machine you drive. The machine being given orders has the buttons (the keyboard and phone way to do the same).

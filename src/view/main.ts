@@ -7,7 +7,7 @@ import { whatIf, type WhatIfResult } from '../game/whatif';
 import { makeBot, Bot } from '../game/bots';
 import type { ActionId } from '../input/actions';
 import { snapshotElement } from './snapshot';
-import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, yardRs, YardUi } from './consoles';
+import { cardProblems, gateConsoleHtml, gateSelect, GateUi, decisionReviewHtml, CardShots, yardConsoleHtml, yardTapStack, yardRs, YardUi, fitBadges } from './consoles';
 import type { GateCase, GateReason } from '../sim/types';
 import { FIXTURES } from '../data/fixtures';
 import { GameLoop } from '../game/loop';
@@ -1034,6 +1034,7 @@ function wireQueueDrag(): void {
   addEventListener('pointercancel', (e) => { if (qDrag && e.pointerId === qDrag.id) qDragEnd(false); });
 }
 wireQueueDrag();
+window.addEventListener('resize', () => { const pc = document.getElementById('pc'); if (pc) fitBadges(pc); });
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */
 function renderPanel(force = false): void {
@@ -1063,7 +1064,7 @@ function renderPanel(force = false): void {
   const an = anchorageHtml(sim);
   if (an !== anchorCache && !held($('anchorage'))) { $('anchorage').innerHTML = an; $('anchorage').hidden = !an; anchorCache = an; }
   const pc = $('pc'), pi = $('pi');
-  if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; }
+  if (force || c !== panelHtml.c) { patchChildren(pc, c, force); panelHtml.c = c; fitBadges(pc); }
   if (role === 'gate') {
     const card = document.getElementById('gatecard');
     const id = card ? Number(card.dataset.truck) : null;
