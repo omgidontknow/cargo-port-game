@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Yard: a TP job's tag says which machine has it, the same whichever reach stacker you select ("✓ RS1 has it", "▶ RS1 on it", "▶ RS1 carrying it") (#102, #95). TP job rows are slightly shorter and the green tag brighter.
+- Yard: a TP job's tag says which machine has it, the same whichever reach stacker you select ("✓ RS1 has it", "▶ RS1 on it", "▶ RS1 carrying it") (#102, #95). TP job rows are slightly shorter and the green tag brighter; a job a machine already has fades, but its tag stays bright.
 - Map labels restyled to match the new look (#6): bold system font with a soft dark glow instead of a hard outline, and a little larger when zoomed out. The apron's slab joints now look the same at every zoom.
 - The site plan has the new look (#6, branch only): drawn in WebGL with shadows, detailed cranes, ship, boxes and vehicles, and light that follows the clock (floodlights at night, dusk from 19:00, day from 07:00). Labels, rings, badges, highlights, taps and drags work as before. The schematic view is unchanged. Without WebGL (or with `?gl=0`) the old map is drawn.
 - Style frame for the new map look (#6, branch only, for approval): `demos/styleframe/`, a PixiJS (WebGL) drawing of a live three-crane feeder with day, dusk and night light, shadows and detailed cranes, ship, boxes and vehicles. The game itself is unchanged. Touch: swipe to pan and pinch to zoom work as one gesture (the centre of your fingers pans, their spread zooms), with no jump when a finger lifts.

@@ -398,8 +398,10 @@ body.bigMap #barR { display: none; }
 
 #speeds.paused button.on { background: #1f3342; border-style: dashed; opacity: .8; }
 .traces { margin-bottom: 10px; }
-.jobs .job.done { opacity: .55; border-style: dashed; }
-.jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #23573b; color: #b2f5cc; } /* owner 2026-12-29: brighter */
+.jobs .job.done { border-style: dashed; }
+/* Owner 2026-12-29: a job a machine already has fades, but its tag (who has it) stays bright. */
+.jobs .job.done > :not(.jg) { opacity: .55; }
+.jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #2b8a57; color: #f0fff5; font-weight: 600; } /* owner 2026-12-29: brighter */
 .jobst.part { background: #3a321f; color: #f0c96a; }
 .jobst.warn2 { background: #3a1f24; color: #ff9aa4; }
 
