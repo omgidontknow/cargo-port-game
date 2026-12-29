@@ -357,6 +357,16 @@ actions.on('dev.crane', (a) => {
   if (k === 'sup') send({ type: 'DEV_SUPERVISOR', on: x === '1' });
   setTimeout(renderDev, 50);
 });
+/** Dev: the site plan's light, for checking the look (#6): the game clock, or held at day, dusk or night. Also ?light=day. */
+const LIGHTS = ['clock', 'day', 'dusk', 'night'] as const;
+let mapLight: (typeof LIGHTS)[number] = (LIGHTS as readonly string[]).includes(params.get('light') ?? '') ? params.get('light') as (typeof LIGHTS)[number] : 'clock';
+actions.on('dev.light', () => {
+  mapLight = LIGHTS[(LIGHTS.indexOf(mapLight) + 1) % LIGHTS.length];
+  const art = renderer.art as unknown as { light?: string } | null;
+  if (art) art.light = mapLight;
+  toast(renderer.art ? `Map light: ${mapLight === 'clock' ? 'follows the clock' : mapLight}` : 'Map light: needs the WebGL map (site plan)');
+  renderDev();
+});
 actions.on('dev.autoplay', () => { autoplay = autoplay ? null : makeBot('good', game.seed); toast(autoplay ? 'Autoplay on: a bot makes your decisions' : 'Autoplay off'); renderDev(); });
 
 // ---- stints (brief, debrief) and the codex
@@ -575,7 +585,7 @@ function renderDev(): void {
     <div class="dim small">Trucks queue outside the gate. Logged as commands, so saves replay them.</div>` : ''}
     ${devCranes(game.sim)}
     <h4>Debug</h4>
-    <div class="row"><button data-action="time.step" title="Pause and run one tick (.)">Step one tick</button><button data-action="time.minute" title="Pause and run one game minute (,)">+1 min</button><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button></div>
+    <div class="row"><button data-action="time.step" title="Pause and run one tick (.)">Step one tick</button><button data-action="time.minute" title="Pause and run one game minute (,)">+1 min</button><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button><button data-action="dev.light" title="Site plan light: the clock, or held at day, dusk or night">Light: ${mapLight === 'clock' ? 'clock' : mapLight}</button></div>
     <div class="row">${ov('paths', 'Paths')}${ov('reservations', 'Reservations')}${ov('states', 'Vehicle states')}</div>
     <div class="row"><button data-action="dev.copyState">Copy state for a bug report (seed + save)</button></div>
     <div class="dim small">Invariants checked every tick in dev mode.</div>`;
@@ -884,7 +894,7 @@ function startArt(): void {
   if (params.get('gl') === '0') return;
   import('./pixi/world').then(async ({ PixiWorld }) => {
     const pw = new PixiWorld();
-    pw.light = 'clock';
+    pw.light = mapLight;
     await pw.init($('mapArea'), { before: canvas });
     renderer.art = pw;
     document.body.dataset.art = 'gl';

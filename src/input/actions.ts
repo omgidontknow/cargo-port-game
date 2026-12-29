@@ -9,7 +9,7 @@ export type ActionId =
   | 'mgr.crane' | 'mgr.gangTo' | 'mgr.free' | 'mgr.callout' | 'mgr.hand' | 'mgr.lend' | 'mgr.stepIn' | 'mgr.handBack'
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
-  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.autoplay' | 'dev.plain' | 'dev.trucks' | 'dev.crane'
+  | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.autoplay' | 'dev.light' | 'dev.plain' | 'dev.trucks' | 'dev.crane'
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief' | 'debrief.whatif'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.fixApply' | 'gate.fixCancel' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
