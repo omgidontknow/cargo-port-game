@@ -525,3 +525,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 ## A-069 Light on the site plan follows the clock (#6)
 - **SIMPLIFIED**: day 07:00–19:00, dusk 19:00–21:00, night 21:00–05:00, dawn 05:00–07:00, the same all year. At a UK port, sunset runs from about 16:00 in December to about 21:30 in June (unverified against a specific port).
 - **INVENTED**: floodlight mast spacing (every 60 m on the apron and along the yard) is for the look only; real masts are spaced to a lighting design, which we have not sourced.
+
+## A-070 Yard service and yard fill figures (#104)
+- **SIMPLIFIED**: Yard service = vehicle-minutes standing ready at TPs ÷ vehicles served (one per take or give), since the stint began. Terminals report truck turnaround time and treat it as the whole process (gate, yard, operations) ([APM Terminals, Compass gate analytics](https://compass.apmterminals.com/docs/deviation-management/deviation-management-gate)); the yard's own share shown alone is our simplification.
+- **REAL**: rehandles as unproductive moves, reported as a share of moves ([Marine Insight on unproductive moves](https://www.marineinsight.com/why-were-up-to-75-of-container-moves-at-one-terminal-classed-as-unproductive/)); yard-equipment moves an hour as a productivity ratio of throughput per asset ([BTS port metrics](https://www.bts.gov/sites/bts.dot.gov/files/2024-08/PPFSWG%20071516%20Smith%20Port%20Metrics%20Presentation_0.pdf)).
+- **INVENTED**: the 3 and 6 minute amber and red marks on Yard service.

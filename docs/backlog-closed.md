@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#104** (done 2026-12-29, owner "Do 104"): the Crane waits tile duplicated the Vessel tile. Vessel keeps crane lost time (cause split on hover); the yard's tile is now **Yard service** (minutes a vehicle waits at a TP per vehicle served, crane minutes lost for a box still in the yard, vehicles at TPs now); Yard fill shows rehandles as a share of moves and reach stacker moves an hour. Sources and INVENTED colour marks in A-070.
+
 - **#103, #105** (done 2026-12-29, owner "do 103 and 105"): the block plan's stacks have no outline (a highlight is a 2 px inner ring that takes no room), so each box is wider and the grid shorter. The reach stacker's orders drop the "Now" / "Queued" labels: the move under way heads the list, lit and edged in blue, with a lock where a queued order has its drag handle, its stage (travel, approach stack…) and the vehicle it serves. Smoke checks both.
 
 - **#102, #95** (done 2026-12-29, owner "build #102 and #95"): who has a TP job reads the same whichever reach stacker is selected: "✓ RS1 has it" when queued, "▶ RS1 on it" while under way, "▶ RS1 carrying it" once the box is lifted off and still its job's box. Once a move is past the vehicle, the next vehicle at that TP is a new job and gets no tag (checked: TP2's untagged row in the #95 screenshot was the next tractor's box). Test: tags identical for RS1 and RS2 selected through a whole Act I · 3b run. Also: TP job rows slightly shorter, green tag brighter.

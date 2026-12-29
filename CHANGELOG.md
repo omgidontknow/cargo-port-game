@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Terminal bar: the Crane waits tile is now **Yard service** (wait at TPs per vehicle, crane time lost to the yard, vehicles at TPs), so it no longer repeats the Vessel tile; Yard fill shows rehandles as a share of moves and reach stacker moves an hour (#104).
 - Yard: no outline round each stack, so the block plan is more compact (#103). Orders lists lose the "Now" / "Queued" labels; the move under way heads the list, set apart, with a lock and its vehicle (#105).
 - Yard: a TP job's tag says which machine has it, the same whichever reach stacker you select ("✓ RS1 has it", "▶ RS1 on it", "▶ RS1 carrying it") (#102, #95). TP job rows are slightly shorter and the green tag brighter; a job a machine already has fades, but its tag stays bright.
 - Map labels restyled to match the new look (#6): bold system font with a soft dark glow instead of a hard outline, and a little larger when zoomed out. The apron's slab joints now look the same at every zoom.

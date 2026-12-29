@@ -354,3 +354,8 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - Pixi loads after the game starts (its own chunk); until then, without WebGL, or with `?gl=0`, the Canvas draws everything as before. The schematic view is still Canvas only.
 - The light follows the game clock (day, dusk, night, dawn); most Acts are night shifts, so most play is under floodlights (owner: night is fine).
 - **Alternatives**: port overlays to Pixi too (more work, text less crisp, no gain); replace the Canvas outright (no fallback on devices without WebGL).
+
+## 2026-12-29 · Terminal bar: Vessel owns crane lost time, the yard gets its own figures (#104, owner: "Do 104")
+- The Crane waits tile repeated the Vessel tile's "waiting N min". Now the Vessel tile keeps crane lost time (split by cause in its hover text), and the yard role's tile is **Yard service**: average minutes a vehicle waits at a TP per vehicle served, the crane minutes lost for a box still in the yard (the yard's share only), and vehicles at TPs now. Yard fill shows rehandles as a share of moves and reach stacker moves an hour instead of a raw count and % busy.
+- **Why**: each tile answers one question (is the ship going well; is the yard serving its vehicles; is the yard healthy), and the yard player sees figures they control.
+- **Alternatives**: keep Crane waits and drop the Vessel line (the quay player would lose it); a 30-minute window for the wait (needs a new sim sample; the stint average is view-only).

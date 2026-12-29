@@ -93,10 +93,10 @@ function tiles(sim: Sim): Tile[] {
       key: 'ship', chip: 'Vessel', roles: ['yard'],
       label: `Vessel <b>${call.name}</b> · ${STATUS[call.status] ?? call.status}`,
       value: rate < 0 ? '–' : rate.toFixed(0), unit: `moves/h ${term('GCR', 'GCR')}`,
-      title: 'Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift.',
+      title: `Crane moves per hour over the last 15 minutes (gross crane rate). Below: moves done of the plan; how much of the last minute the crane stood waiting, and its minutes waiting this shift (no tractor ${(k.craneWaitTractor / 60).toFixed(0)} min · box still in the yard ${(k.craneWaitYard / 60).toFixed(0)} min).`,
       level: working ? lvl(now.craneWait, 25, 50) : 'info',
       spark: spark(rates, 30),
-      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`, ...[shiftText(sim, shiftView(sim, plansNow(sim)))].filter(Boolean).map((x) => `<span class="lbx">${x}</span>`)] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · waiting ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`],
+      sub: [...(lanesWanted(sim) ? [`<span class="lbx lv-${slackLevel(lastBox(plansNow(sim)), call.deadline)}" title="The planner's forecast of the last box, and the berth window">${lastBoxText(sim)}</span>`, ...[shiftText(sim, shiftView(sim, plansNow(sim)))].filter(Boolean).map((x) => `<span class="lbx">${x}</span>`)] : []), `<span class="prog"><i style="width:${pct.toFixed(0)}%"></i></span>${call.moves}/${total || '–'} · ${term('CraneWait', 'waiting')} ${working ? `${now.craneWait.toFixed(0)}% · ` : ''}${waitMin.toFixed(0)} min`],
       side: craneLines(sim),
     });
   }
@@ -114,31 +114,34 @@ function tiles(sim: Sim): Tile[] {
       sub: [], title: 'Average in-gate to out-gate time of trucks that left in the last 30 minutes',
     });
   }
-  // BACKLOG #66 (owner): what terminals measure is the cranes' lost time by cause, in minutes (delay codes such as
-  // "waiting for discharge" and "waiting for load"), not a count of vehicles waiting. The count stays as a line.
-  if (sim.scenario.calls > 0 || !!sim.scenario.schedule?.length) {
-    const base = sim.stintSnap?.kpi;
-    const noTractor = (k.craneWaitTractor - (base?.craneWaitTractor ?? 0)) / 60, noBox = (k.craneWaitYard - (base?.craneWaitYard ?? 0)) / 60;
-    out.push({
-      key: 'tp', chip: 'Crane waits', roles: ['yard'], label: term('CraneWait', 'Crane waits'),
-      value: (noTractor + noBox).toFixed(0), unit: 'min', level: lvl(now.craneWait, 25, 50),
-      spark: spark(hs.map((h) => h.craneWait), 100, 25),
-      sub: [`no tractor ${noTractor.toFixed(0)} · no box ${noBox.toFixed(0)}`, `at ${term('TP', 'TPs')} now ${now.tpWait.toFixed(1)}`],
-      title: `Crane time lost to the yard${base ? ' this stint' : ''}: minutes the cranes stood ready with nothing to work, by cause. No tractor: none there to take or bring the box. No box: the box still on its way from the yard. The sparkline: share of crane time lost, last half hour. Last line: vehicles standing at the transfer points waiting for a reach stacker (last minute).`,
-    });
-  } else {
-    out.push({
-      key: 'tp', chip: 'TPs', roles: ['yard'], label: `Tractors queued at ${term('TP', 'TPs')}`,
-      value: now.tpWait.toFixed(1), unit: 'now', level: lvl(now.tpWait, 1.5, 3),
-      spark: spark(hs.map((h) => h.tpWait), 4, 1.5), sub: [], title: 'Vehicles standing at transfer points waiting for a reach stacker (last minute)',
-    });
-  }
-  const rsUtil = sim.t > 0 ? (k.rsBusy / (sim.t * sim.rs.length)) * 100 : 0;
+  // BACKLOG #104 (owner): the Vessel tile owns crane lost time; this tile is the yard's own service, so the two don't
+  // repeat each other. Since the stint began (or the start). Vehicle wait at a TP is part of truck turn time, which
+  // terminals report as Gate + Yard + Operations (APM Terminals); one vehicle served per take or give.
+  const base = sim.stintSnap?.kpi;
+  const since = (x: number, y: number | undefined) => x - (y ?? 0);
+  const tpSecs = since(k.tpWait.reduce((a, b) => a + b, 0), base?.tpWait.reduce((a, b) => a + b, 0));
+  const served = since(k.rsProductive, base?.rsProductive);
+  const avgWait = served >= 3 ? tpSecs / served / 60 : -1;
+  const hasShip = sim.scenario.calls > 0 || !!sim.scenario.schedule?.length;
+  const noBox = since(k.craneWaitYard, base?.craneWaitYard) / 60;
+  out.push({
+    key: 'tp', chip: 'Yard service', roles: ['yard'], label: term('YardService', 'Yard service'),
+    value: avgWait < 0 ? '–' : avgWait.toFixed(1), unit: 'min wait', level: avgWait < 0 ? 'info' : lvl(avgWait, 3, 6),
+    spark: spark(hs.map((h) => h.tpWait), 4, 1.5),
+    sub: [...(hasShip ? [`crane lost ${noBox.toFixed(0)} min`] : []), `at ${term('TP', 'TPs')} ${now.tpWait.toFixed(1)} · ${served} served`],
+    title: `How well the yard serves its vehicles${base ? ' this stint' : ''} (shown once 3 have been served): average minutes a tractor or truck stood ready at a transfer point before a reach stacker dealt with it (part of truck turn time). ${hasShip ? 'The crane line counts only the crane time lost because its box was still in the yard; time lost for want of a tractor is the Vessel tile\'s. ' : ''}The sparkline: vehicles waiting at TPs, last half hour.`,
+  });
+  // #104: rehandles as a share of all reach stacker moves (unproductive moves), and moves an hour per machine.
+  const reh = since(k.rehandles, base?.rehandles), moves = served + reh;
+  const hrs = (sim.t - (sim.stintSnap?.t ?? 0)) / 3600;
+  const share = moves > 0 ? (100 * reh) / moves : 0;
+  const perH = hrs > 0 ? moves / hrs / Math.max(1, sim.rs.length) : 0;
   out.push({
     key: 'yard', chip: 'Yard', roles: ['yard'], label: 'Yard fill',
     value: now.fill.toFixed(0), unit: '%', level: lvl(now.fill, 80, 90),
     spark: spark(hs.map((h) => h.fill), 100, 80),
-    sub: [`${k.rehandles} ${term('Rehandle', k.rehandles === 1 ? 'rehandle' : 'rehandles')} · ${term('RS', 'RS')} ${rsUtil.toFixed(0)}%`], title: 'Yard fill; rehandles this shift; share of the shift the reach stackers were busy',
+    sub: [`${term('Rehandle', 'rehandles')} ${moves >= 5 ? `${share.toFixed(0)}%` : '–'} · ${term('RS', 'RS')} ${moves >= 5 ? perH.toFixed(0) : '–'}/h`],
+    title: `Yard fill. Rehandles: the share of reach stacker moves${base ? ' this stint' : ''} that only moved a box out of the way (unproductive moves, ${reh} of ${moves}). Moves an hour: per machine, every lift counted.`,
   });
   return out;
 }
