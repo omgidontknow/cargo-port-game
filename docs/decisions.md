@@ -1126,3 +1126,8 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **What**: the speed before a call slowed or paused the game is remembered (once per run of calls); when no call is open, the game returns to it. Choosing a speed in the meantime cancels the return; pressing play after a pause-on-call uses the remembered speed.
 - **Why**: the slow-down is to give the player time to decide, not to change how fast they play; staying at ×1 after answering meant a tap back up every call.
 - **Alternatives**: restore after each answered call even if others are open (rejected: the next open call still needs time).
+
+## 2026-12-29 · Two machines: plan and queues know both (#96, #97, #98; owner)
+- **What**: every machine in the zone counts for the planned boxes, stack heights (slot hints, "full"), housekeeping digs and job tags; the other machine's planned boxes are dotted pink. Each queue's buttons name their machine (`yard.up:<rs>_<i>`), so either list can be edited; picking a machine only decides where new orders (taps on stacks and jobs) go. Key labels shortened.
+- **Why**: in a shared block the other machine's moves change your stacks too; showing only the picked machine's plan let the player stack onto a box the other machine was about to land on, and made them switch machines just to tidy a queue.
+- **Order of the two queues in the projection**: yours first, then the other machine's (the real order between machines depends on who gets there first): SIMPLIFIED, shown only as "planned".

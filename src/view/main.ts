@@ -505,17 +505,23 @@ actions.on('ui.deselect', () => {
 });
 actions.on('yard.clear', () => { yardUi.job = null; yardUi.src = null; yardUi.qsel = null; renderPanel(true); });
 actions.on('yard.undo', () => send({ type: 'RS_CANCEL', rs: myRs() }));
+// #97: queue buttons name their machine ("rs_i"; i = -1 for the move in progress); a bare number is the picked machine's.
+const rsI = (a: { n?: number; s?: string }): [number, number] | null => {
+  if (a.s !== undefined) { const [m, i] = a.s.split('_').map(Number); return Number.isFinite(m) && Number.isFinite(i) ? [m, i] : null; }
+  return a.n !== undefined ? [myRs(), a.n] : null;
+};
 actions.on('yard.qsel', (a) => {
-  const r = game.sim.rs[myRs()];
-  const o = a.n === -1 ? (r.program ? r.current ?? undefined : undefined) : a.n !== undefined ? r.orders[a.n] : undefined;
+  const p = rsI(a), r = p ? game.sim.rs[p[0]] : undefined;
+  if (!p || !r) return;
+  const o = p[1] === -1 ? (r.program ? r.current ?? undefined : undefined) : r.orders[p[1]];
   yardUi.qsel = !o || yardUi.qsel === o ? null : o;
   renderPanel(true);
 });
-actions.on('yard.cancel', (a) => { if (a.n !== undefined) send({ type: 'RS_CANCEL', rs: myRs(), index: a.n }); });
-actions.on('yard.up', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: -1 }); });
-actions.on('yard.down', (a) => { if (a.n !== undefined) send({ type: 'RS_MOVE', rs: myRs(), index: a.n, by: 1 }); });
+actions.on('yard.cancel', (a) => { const p = rsI(a); if (p) send({ type: 'RS_CANCEL', rs: p[0], index: p[1] }); });
+actions.on('yard.up', (a) => { const p = rsI(a); if (p) send({ type: 'RS_MOVE', rs: p[0], index: p[1], by: -1 }); });
+actions.on('yard.down', (a) => { const p = rsI(a); if (p) send({ type: 'RS_MOVE', rs: p[0], index: p[1], by: 1 }); });
 // #87: give a queued order to the other machine (the button: end of its queue), or drop it at a place (a drag).
-actions.on('yard.give', (a) => { const [i, t] = (a.s ?? '').split('-').map(Number); if (Number.isFinite(i) && Number.isFinite(t)) sendChecked({ type: 'RS_PLACE', rs: myRs(), index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
+actions.on('yard.give', (a) => { const [m, i, t] = (a.s ?? '').split('_').map(Number); if ([m, i, t].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs: m, index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
 actions.on('yard.place', (a) => { const [rs, i, t, at] = (a.s ?? '').split('-').map(Number); if ([rs, i, t, at].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs, index: i, to: t, at }); });
 actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
 actions.on('yard.trace', (a) => {
