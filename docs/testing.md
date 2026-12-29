@@ -45,7 +45,10 @@ The top bar shows `build main@<commit>` (previews: `<branch>@<commit>`). Claude 
 - Fixtures `gate-mid` and `yard-mid` load a stint 25 / 20 minutes in.
 
 ## CI and previews
-- `.github/workflows/checks.yml` runs `npm run check` on every push.
+- `.github/workflows/checks.yml` runs `npm run check` on every push, except pushes that only change docs (`*.md`, `docs/`). A newer push to a branch cancels its older run. On `main` it skips the work when the same commit already passed on its branch (main only fast-forwards to checked commits).
+- `.github/workflows/soak.yml` runs only when `src/sim`, `src/data`, `tests` or the test config change; a newer push cancels the older soak.
+- `.gitattributes`: `CHANGELOG.md`, `docs/decisions.md` and `ASSUMPTIONS.md` merge with `union` (both sides' new lines kept, no conflict). Check the order after a merge; BACKLOG.md merges normally.
+- Merged `claude/fix-*` branches should be deleted once they land (every branch is a preview build in the Pages run). A cloud session can't delete remote branches (proxy 403): the owner deletes them on GitHub (Branches page).
 - `.github/workflows/pages.yml` runs after a successful check run. It builds `main` at the site root and every other branch at `/preview/<branch-slug>/`. The index is at `/preview/`.
 - Live site: `https://omgidontknow.github.io/cargo-port-game/`.
 

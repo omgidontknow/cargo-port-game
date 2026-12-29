@@ -2,15 +2,36 @@ name: Checks
 on:
   push:
     branches: ['**']
+    # A push that only changes docs (backlog, changelog, plans) can't break the build: no run (owner, 2026-12-29).
+    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
+# A newer push to the same branch replaces an older run still going (main runs always finish).
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions:
+  contents: read
+  actions: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # main only ever moves (fast-forward) to a commit that already passed on its branch: don't check it twice.
+      - name: already checked?
+        id: seen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/checks.yml/runs?head_sha=${{ github.sha }}&status=success" --jq '.total_count' || echo 0)
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$n" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Commit ${{ github.sha }} already passed Checks on its branch: skipping."; fi
       - uses: actions/checkout@v4
+        if: steps.seen.outputs.skip != 'true'
       - uses: actions/setup-node@v4
+        if: steps.seen.outputs.skip != 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.seen.outputs.skip != 'true'
       - run: npm run check
+        if: steps.seen.outputs.skip != 'true'
