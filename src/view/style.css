@@ -142,7 +142,7 @@ table.tx td { white-space: normal; }
 /* #91 + #92: fixed columns shared by every row (subgrid), each as wide as its widest entry; one line on a desktop,
    two fixed lines on a phone. Only the status is cut short (full text on hover); the wait and the tag never are. */
 .jobs { grid-template-columns: auto auto auto auto minmax(0, max-content) auto minmax(0, 1fr) auto; column-gap: 8px; }
-.jobs .job { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; white-space: nowrap; box-sizing: border-box; min-height: calc(2.8em + 10px); }
+.jobs .job { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; white-space: nowrap; box-sizing: border-box; min-height: calc(2.3em + 8px); } /* owner 2026-12-29: slightly shorter */
 .jobs .job.empty { display: grid; }
 .jobs .job.empty .dim { grid-column: 2 / -1; }
 .jobs .job .jk { margin-right: 0; justify-self: stretch; text-align: center; }
@@ -159,7 +159,7 @@ table.tx td { white-space: normal; }
 .vb .vic { flex: none; }
 @media (max-width: 900px) {
   .jobs { grid-template-columns: auto auto auto minmax(0, 1fr) auto; row-gap: 4px; }
-  .jobs .job { grid-template-rows: auto auto; row-gap: 2px; min-height: calc(4.2em + 10px); }
+  .jobs .job { grid-template-rows: auto auto; row-gap: 2px; min-height: calc(3.8em + 8px); }
   .jobs .job .jtp { grid-area: 1 / 1; } .jobs .job .jv { grid-area: 1 / 2; } .jobs .job .jk { grid-area: 1 / 3; } .jobs .job .jb { grid-area: 1 / 4 / 2 / 6; }
   .jobs .job .js { grid-area: 2 / 1 / 3 / 3; } .jobs .job .jw { grid-area: 2 / 3; } .jobs .job .jg { grid-area: 2 / 4 / 3 / 6; justify-self: end; }
 }
@@ -399,7 +399,7 @@ body.bigMap #barR { display: none; }
 #speeds.paused button.on { background: #1f3342; border-style: dashed; opacity: .8; }
 .traces { margin-bottom: 10px; }
 .jobs .job.done { opacity: .55; border-style: dashed; }
-.jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #1f3a2b; color: #8fdcae; }
+.jobst { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 3px; font-size: 11px; background: #23573b; color: #b2f5cc; } /* owner 2026-12-29: brighter */
 .jobst.part { background: #3a321f; color: #f0c96a; }
 .jobst.warn2 { background: #3a1f24; color: #ff9aa4; }
 

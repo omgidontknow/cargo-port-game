@@ -100,3 +100,26 @@ describe('#96, #97 both machines in one zone: plan, housekeeping and queue butto
     expect(html).not.toContain('a queued move lands it here');
   });
 });
+
+describe('#102, #95 who has a TP job reads the same whichever machine is selected', () => {
+  it('every job tag is identical for RS1 and RS2 selected', async () => {
+    const { yardConsoleHtml } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-two-stint', 1); const bot = makeBot('good', 1); const s = g.sim;
+    const tags = (rs: number): string => {
+      const html = yardConsoleHtml(s, { rs, job: null, src: null, plain: false, slots: false, focus: null, qsel: null } as never, { vehicles: new Set(), stacks: [], zone: null } as never);
+      return [...html.matchAll(/<b class="jtp">([^<]+)<\/b>[\s\S]*?<span class="jg">([\s\S]*?)<\/span><\/div>/g)].map((m) => `${m[1]}:${m[2].replace(/<[^>]+>/g, '')}`).join(' | ');
+    };
+    let compared = 0, onIt = 0, has = 0;
+    for (let i = 0; i < 40000 && !s.stintEnded; i++) {
+      bot.step(s, (c) => g.command(c)); s.step();
+      if (!s.stintActive || i % 25) continue;
+      const a = tags(0), b = tags(1);
+      expect(a).toBe(b);
+      compared++;
+      if (/has it/.test(a)) has++;
+      if (/on it/.test(a)) onIt++;
+    }
+    expect(compared).toBeGreaterThan(100);
+    expect(onIt + has).toBeGreaterThan(20); // tags were shown and compared, not only empty rows
+  }, 180000);
+});

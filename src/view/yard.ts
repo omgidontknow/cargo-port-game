@@ -207,12 +207,6 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   })));
   const serveLine = soonCls.length ? `<div class="loads serve"><span class="dim">Each load takes any box of its class for this ship:</span> ${soonCls.map((k) => { const e = serve.get(k)!; return `<span class="${e.top ? '' : 'bad'}"><b>${k}</b> ${e.top} on top${e.under ? ` · ${e.under} buried` : ''}</span>`; }).join(' ')}</div>` : '';
 
-  // Orders already given for each job: the job needs nothing more from you (or only part of the digging).
-  // Once the move in progress is past the vehicle (box lifted off it, or landed on it), that vehicle may have gone
-  // and the next one at the same TP is a different job: don't credit it with the move in progress.
-  const pastVehicle = !!r.current && ((r.current.k === 'take' && r.phase >= 1) || (r.current.k === 'give' && r.phase >= 2));
-  const orders = [...(r.program && r.current ? [{ o: r.current, now: true }] : []), ...r.orders.map((o) => ({ o, now: false }))];
-  const tpOrders = orders.filter((x) => !(x.now && pastVehicle));
   const proj = projectQueue(sim, rsId);
   const zone = zoneRs(sim, rsId);
   // #96: digging done by any machine in the zone counts for housekeeping and the jobs.
@@ -228,23 +222,32 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     for (const sp of [qmove.from, qmove.to]) if (sp) hl.stacks.push({ bay: sp.bay, row: sp.row, color: '#f0e442' });
     if (qmove.stand !== null && !(qn === 0 && qPast)) { const cl = sim.clientAt(qmove.stand); if (cl) hl.vehicles.add(cl.kind === 'tractor' ? cl.t.id : cl.k.id); }
   }
-  // #88: the other machines of a shared zone, and the jobs they have (YM4: a job stays with the machine given it).
+  // #102 + #95: who has a TP's job reads the same whichever machine is selected: every machine of the zone, the
+  // selected one first, with its order queued ("✓ RS1 has it"), under way ("▶ RS1 on it"), or past the vehicle but
+  // still on this job's box ("▶ RS1 carrying it" once lifted off; "✓ RS1 loaded it" once set on the truck). Past the
+  // vehicle, only the same box counts: the next vehicle at that TP is a different job (YM4: a job stays with its machine).
   const mates = sim.rs.filter((m) => m !== r && m.zone === r.zone);
-  const mateHas = (j: Job): string | null => {
-    for (const m of mates) {
+  const machines = [r, ...mates];
+  const whoHas = (j: Job): string | null => {
+    for (const m of machines) {
       const past = !!m.current && ((m.current.k === 'take' && m.phase >= 1) || (m.current.k === 'give' && m.phase >= 2));
-      const all = [...(m.program && m.current && !past ? [{ o: m.current, now: true }] : []), ...m.orders.map((o) => ({ o, now: false }))];
-      const h = all.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand) || (o.k === 'shift' && o.for === j.stand));
-      if (h) return h.now ? `▶ ${m.name} now` : `✓ ${m.name} has it`;
+      const all = [...(m.program && m.current ? [{ o: m.current, now: true }] : []), ...m.orders.map((o) => ({ o, now: false }))];
+      for (const h of all) {
+        if (!((h.o.k === 'take' && j.kind === 'drop' && h.o.stand === j.stand) || (h.o.k === 'give' && j.kind === 'collect' && h.o.stand === j.stand) || (h.o.k === 'shift' && h.o.for === j.stand))) continue;
+        const where = h.o.k === 'take' ? `to ${posOf(h.o.to)}` : h.o.k === 'give' ? `from ${posOf((h.o as { from: Spot }).from)}` : 'digging it out';
+        if (h.now && past) {
+          if (h.o.k === 'take' && m.load === j.box) return `▶ ${m.name} carrying it|${m.name} has lifted this box off the vehicle and is taking it ${where}`;
+          if (h.o.k === 'give' && sim.containers.get(j.box)?.loc.k !== 'yard') return `✓ ${m.name} loaded it|${m.name} has set this box on the vehicle`;
+          continue; // the move in progress was for the vehicle before this one
+        }
+        return h.now ? `▶ ${m.name} on it|${m.name} is doing this job now (${where})` : `✓ ${m.name} has it|queued for ${m.name}, ${where}`;
+      }
     }
     return null;
   };
   const covered = (j: Job): string | null => {
-    const hit = tpOrders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
-    const who = mates.length ? `${r.name} ` : '';
-    if (hit) return hit.now ? `▶ ${who}now` : `✓ ${who}ordered|${hit.o.k === 'take' ? `to ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`}`;
-    const other = mateHas(j);
-    if (other) return other;
+    const who = whoHas(j);
+    if (who) return who;
     if (j.kind === 'collect') {
       const c = sim.containers.get(j.box);
       if (c && c.loc.k === 'yard') {
