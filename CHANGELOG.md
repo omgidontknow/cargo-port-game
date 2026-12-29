@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Grow Coldharbour demo (branch only): the later version from the `claude/grow-loan-demand` branch (bank card with overdraft and loan prospects, month playback, revenue vs costs charts, illustrated intro, why kit can't be ordered). That branch is binned.
 - Yard console orders lists: a truck shows its full number plate when there is room; when the column is too narrow it shows just the road icon (owner).
 - Yard console: jobs at your transfer points line up in fixed columns and stay on one line (two on a phone). A tractor shows the crane it feeds ("T1 (STS2)", crane icon, that crane's colour); a road truck shows its plate (road icon, grey), here and in the orders lists. Collect jobs say "on top" or "under N boxes"; no box number (hover the row) (#91, #92).
 - Yard, two machines (Act I · 3b): the block plan, slot hints and housekeeping now count both machines' orders; the other machine's planned boxes are dotted pink (#96). You can reorder, hand over, cancel and show either machine's orders whichever is picked; the pick only says where new orders go (#97). Shorter key: "export, next ship", "planned" (#98).
