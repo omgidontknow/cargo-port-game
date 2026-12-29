@@ -88,6 +88,7 @@ It stays inside its ± throughout, so the honesty gate passes, but it overstates
 | 95 | Yard | TP2's job doesn't say "RS1 has it" while RS1 is already doing it (owner, 2026-12-28, Act I · 3b on the branch, 00:41, screenshot). RS1's Now line is "TP2 → A-12-3" (boom), yet TP2's card shows no tag; TP1 and TP4, which are only queued for RS1, do show "✓ RS1 has it". The tag probably looks at queued orders only, not the one being done. Show it for the current order too (perhaps "RS1 on it" for the one under way). |
 | 96 | Yard | With two machines (Acts I · 3b, 3c), Due out soon · housekeeping and the block plan's planned moves (dashed slots) seem to know only the machine you have picked (owner, 2026-12-29). The other machine's queued and current moves should count too: housekeeping shouldn't suggest a box the other machine is already moving, and the plan should show both machines' planned landings (marked by machine). |
 | 97 | Yard | With two machines (Acts I · 3b, 3c), each machine's queued orders should be editable (▲▼, →RSn, ✕, tap to show) whichever machine is picked; the pick only says which machine new orders go to (owner, 2026-12-29). Today the other machine's list is read-only except for dragging. |
+| 98 | Yard | Block plan key: change "export, next ship (H/M/L: heavy loads first)" to "export, next ship" (owner, 2026-12-29). |
 
 ## Closed (most recent first)
 
