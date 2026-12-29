@@ -1,7 +1,7 @@
 # Step E plan: the shift manager
 
 > Status: **approved 2026-12-27** (owner: "go with your picks"). Building: E0, E1 and E2 built; E3 mostly built.
-> Context: `DEMOS_INTO_GAME.md` §5.2 (step E), `QUAY_LADDER.md` (Q4 "Gangs are short", Q6 "Shift manager"), `STEP_D_PLAN.md` (two berths, built), the shift manager demo (`demos/berths`, played 2026-12-17), `DEMO_FEEDBACK_MAP.md` (sail-short rule).
+> Context: `DEMOS_INTO_GAME.md` §5.2 (step E), `QUAY_LADDER.md` (Q4 "Gangs are short", Q6 "Shift manager"), `docs/plans/done/STEP_D_PLAN.md` (two berths, built), the shift manager demo (`demos/berths`, played 2026-12-17), `DEMO_FEEDBACK_MAP.md` (sail-short rule).
 > Sources: pillars (00) §2, §7, §8; domain (02) §3 (roles), §6.1 (ship call), §8 (labour: gangs ordered per shift, paid for the full shift [33]), §4 (tide as an external constraint).
 
 ## 0. The goal in one line

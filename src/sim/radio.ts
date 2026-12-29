@@ -3,7 +3,7 @@ import type { Vec } from './geometry';
 import type { Truck } from './types';
 
 /**
- * Radio calls, map signals and health samples (impact part 2, docs/plans/IMPACT_PART2.md).
+ * Radio calls, map signals and health samples (impact part 2, docs/plans/done/IMPACT_PART2.md).
  * Read-only: it watches the sim and never changes its state, RNG or event log, so replays and the
  * events hash are unaffected. Thresholds are INVENTED (A-031); the situations are REAL.
  */

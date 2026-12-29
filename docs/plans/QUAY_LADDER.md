@@ -6,7 +6,7 @@ Status: proposal. Owner answers (2026-12-22): Q1 small feeder first (**built**, 
 In Act I · 4 the decisions are bunched at the start. You plan the split, then mostly watch. The only things that need you mid-shift are the six call types (breakdown, rail held, gang shift, slow yard, no tractors, late box), and some of those, breakdown cards included, are off in the Act. A 5-hour, 180-move ship makes the waiting long.
 
 ## What is already planned (from the docs)
-- **Step C, rest of it** (`STEP_C_PLAN.md`):
+- **Step C, rest of it** (`docs/plans/done/STEP_C_PLAN.md`):
   - C5: a causal trace in the debrief;
   - C6: bots in the soak, tuning.
   - The restow call was left out (backlog).

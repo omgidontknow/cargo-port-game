@@ -1,5 +1,7 @@
 # Rail rework: get to the bottom of the repeated soak failures
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Owner, 2026-12-16: "Let's get to the bottom of the logic problems causing the repeated soak failures. How do we do this right, and how will it conflict with the existing branch?"
 > Status: plan, not started. Needs the owner's go (touches the core of `src/sim/sim.ts`, `src/sim/quay/forecast.ts` and the invariants).
 
@@ -125,7 +127,7 @@ The branch holds the batch: #35, #36, #22, #24, "Why this box?", the green outli
 | Stall-check fixes in `invariants.ts` | **Kept**, and covered by the new invariant unit tests (R5). |
 | #22 / #24 / "Why this box?" / outline removal (view only) | **No conflict.** |
 | Soak in CI, quick soak, sweep, regression seeds | **No conflict.** These are the tools the rework is judged by. All 4 regression seeds must pass. |
-| `docs/plans/OVERNIGHT.md` "carried in" block | **Superseded** by this plan. The sweep part of the overnight run stays. |
+| `docs/plans/done/OVERNIGHT.md` "carried in" block | **Superseded** by this plan. The sweep part of the overnight run stays. |
 
 So the rework is not a merge conflict in the git sense. It's done **on this branch**, and it replaces only the rail parts of what's there. The rest of the batch ships with it.
 

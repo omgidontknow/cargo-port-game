@@ -1,5 +1,7 @@
 # Yard rules Q1, option B: transfer point taken on arrival (experiment)
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 Branch only (`TP_ON_ARRIVAL = true` in `src/sim/systems/constants.ts`). Main still books the transfer point (TP) at dispatch.
 
 ## What B does

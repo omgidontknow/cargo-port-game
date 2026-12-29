@@ -1,5 +1,5 @@
 /**
- * Step C, C1 (docs/plans/STEP_C_PLAN.md §2, §10): the player's crane and tractor controls. Feed first (TR3 (b)'s
+ * Step C, C1 (docs/plans/done/STEP_C_PLAN.md §2, §10): the player's crane and tractor controls. Feed first (TR3 (b)'s
  * favoured crane), call a parked crane, release a crane with no bays left, gang hours, and fixed tractors shared by
  * need once a crane finishes (TR3 fixed (b3), BACKLOG #54). Each test has a check that fails when the rule is broken.
  */

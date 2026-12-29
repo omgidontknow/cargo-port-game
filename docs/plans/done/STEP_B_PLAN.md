@@ -1,5 +1,7 @@
 # Step B plan: the crane split and honest forecasts
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Status: **answered, ready to build** (2026-12-16). Owner answers: Q1 "some dragging would be nice" (so step B includes dragging a bay, B7); Q2 yes; Q3 yes; Q4 yes.
 > Context: `DEMOS_INTO_GAME.md` §5.2 sets the steps:
 > - **A**: several cranes on the real map (built, watch-only);

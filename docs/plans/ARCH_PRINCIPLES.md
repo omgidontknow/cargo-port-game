@@ -1,7 +1,7 @@
 # Architecture principles: outside recommendations, first assessment
 
 > Owner, 2026-12-17: shared a set of recommendations ("Cargo Port Simulation Game (Web)") and asked whether we agree, and to add a review against them, with the cost of adopting each, to the overnight plan.
-> This is the first assessment, from a quick survey of the code. The overnight review (`OVERNIGHT.md`, step 4) checks it properly and writes the full report. **Nothing here is decided until the owner has read the review.**
+> This is the first assessment, from a quick survey of the code. The overnight review (`docs/plans/done/OVERNIGHT.md`, step 4) checks it properly and writes the full report. **Nothing here is decided until the owner has read the review.**
 
 ## Where the code stands (survey, 2026-12-17)
 - `src/sim` is headless: no DOM, no wall clock, no `Math.random`. Nothing in it imports from `view`, `input` or `game`. This is a rule in `CLAUDE.md`, but no test enforces it.

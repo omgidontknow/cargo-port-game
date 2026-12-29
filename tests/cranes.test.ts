@@ -4,7 +4,7 @@ import { scenarioById, SCENARIOS } from '../src/sim/scenarios';
 import { checkInvariants } from '../src/sim/invariants';
 import { dueOut, nextLoads } from '../src/sim/due';
 
-/** Step A: several STS cranes on one rail (docs/plans/STEP_A_PLAN.md). */
+/** Step A: several STS cranes on one rail (docs/plans/done/STEP_A_PLAN.md). */
 describe('cranes on one rail', () => {
   it('keeps one crane and one crane lane in every older scenario', () => {
     for (const sc of SCENARIOS.filter((s) => !s.cranes)) {

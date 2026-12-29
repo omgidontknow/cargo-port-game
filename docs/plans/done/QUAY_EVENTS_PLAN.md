@@ -1,5 +1,7 @@
 # Plan: restow and lashing surprises, and exports against the cut-off (owner's picks, 2026-12-22)
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 Status: **agreed 2026-12-22.** Owner: shift via the quay only (no on-board shift); rolls cost less than short-shipping a box that was in; the cut-off call replaces the scripted late box. Source: `docs/plans/QUAY_LADDER.md`, "keep the seat busy".
 
 ## 1. Restow / lashing surprise

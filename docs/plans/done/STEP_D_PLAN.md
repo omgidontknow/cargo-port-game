@@ -1,7 +1,9 @@
 # Step D plan: a second berth on the map
 
+> Archived 2026-12-29: built. Kept for history; the status line below is as it was when last edited.
+
 > Status: **proposal for the owner** (2026-12-23). Nothing built. Questions in §9 (all answered 2026-12-23).
-> Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `QUAY_LADDER.md` (Q3 "Two feeders" waits for this), `STEP_C_PLAN.md` (step C built, C1–C6), `05_BUILD_PLAN.md` (Phases 3, 5, 6, 7).
+> Context: `DEMOS_INTO_GAME.md` §5.2 (steps A–F), `QUAY_LADDER.md` (Q3 "Two feeders" waits for this), `docs/plans/done/STEP_C_PLAN.md` (step C built, C1–C6), `05_BUILD_PLAN.md` (Phases 3, 5, 6, 7).
 > Sources: pillars (00) §2, §7, §8; domain (02) §2 (quay, anchorage), §6.1 (ship call steps), §10 (bunching, berth conflict), §11 (BMPH, port stay, berth schedule reliability).
 
 ## 0. The goal in one line
