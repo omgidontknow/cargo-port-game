@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#68** (done 2026-12-29, owner "Do 68"): the dev menu keeps only dev tools, in groups: start from a saved state, send trucks, cranes and tractors, berth supervisor, debug (step one tick, +1 min, bot autoplay, overlays, copy state). Removed: its pause and speed buttons and Plain English (all in the top bar), and the cash/reputation stubs.
+
 - **#30, #31** (closed 2026-12-29, checked against the code): gang shifts, calls and cost are in (the shift-change call with overtime previewed in gang-hours, the labour figure on the lanes, labour in the debrief; step C and the cost ledger), and pooled gangs that move between cranes and ships are in (E0 gang pool, `GANG_MOVE`, Acts I · 7 and I · 8).
 
 - **#91, #92** (2026-12-29): TP job rows in fixed columns (TP · vehicle · drop/collect · box · status · wait · tag), one line on a desktop, two fixed lines on a phone; a tractor shows the crane it feeds (crane badge in that crane's colour), a road truck its plate (grey road badge), also in the orders lists. No box number (hover). Collect status: "on top" / "under N boxes" / "the crane needs it now".

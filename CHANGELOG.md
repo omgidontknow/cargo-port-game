@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dev menu (#68): only dev tools, grouped; pause, speed and Plain English are in the top bar, so they are gone from it, and the empty cash/reputation stubs are removed.
 - The demo pages are now on the live site at `demos/<name>/` (quay, bay, berths, control, dispatch, berthplan, yardplan, grow, contracts), not linked from the game. Code tidy: no change to play.
 - Grow Coldharbour demo (branch only): the later version from the `claude/grow-loan-demand` branch (bank card with overdraft and loan prospects, month playback, revenue vs costs charts, illustrated intro, why kit can't be ordered). That branch is binned.
 - `demos/control/`: one day shift (06:00–14:00) as shift controller of the whole small terminal: one ship with two cranes, ten tractors, two yard blocks with three reach stackers, the gate's morning peak. The NPC planner's plan has flaws. Calls ("Needs you") are pinned on the map: a reach stacker breakdown, trouble trucks, a late export, crane waits, gate queues, the planner's suggestion. Tap a crane (tractors), a block (who it serves first, where imports go), a reach stacker then a block (move it), the gate (lanes, overtime clerk). Debrief with grades and crane losses linked to your last decision there. Wide and phone layouts.

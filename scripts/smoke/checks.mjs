@@ -24,6 +24,21 @@ async function orderDrop(page) {
 }
 
 export const checks = {
+  /** #68: the dev menu opens with dev-only tools; no speed or pause buttons (the top bar has them). */
+  async dev({ page, base, shot }) {
+    await page.goto(`${base}/?scenario=gate-stint&seed=1&new=1`);
+    await page.waitForSelector('#devBtn', { state: 'attached' });
+    const begin = await page.$('[data-action="stint.begin"]'); if (begin) await begin.click();
+    await page.click('#devBtn');
+    await page.waitForSelector('#dev h4');
+    const r = await page.$$eval('#dev', ([d]) => ({ heads: [...d.querySelectorAll('h4')].map((h) => h.textContent), speed: d.querySelectorAll('[data-action^="time.speed"], [data-action="time.togglePause"], [data-action="dev.plain"], [data-action^="dev.grant"]').length, step: !!d.querySelector('[data-action="time.step"]') }));
+    await shot('menu');
+    const fails = [];
+    if (r.speed) fails.push(`dev menu still has ${r.speed} top-bar duplicate(s)`);
+    if (!r.step) fails.push('no Step button');
+    if (!r.heads.includes('Debug') || !r.heads.includes('Send trucks now')) fails.push(`sections: ${r.heads.join(', ')}`);
+    return fails;
+  },
   /** The demo pages (on main at demos/<name>/, not linked from the game) load and draw without a page error. */
   async demos({ page, base }) {
     const fails = [];

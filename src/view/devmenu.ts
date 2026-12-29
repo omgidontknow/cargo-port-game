@@ -27,11 +27,11 @@ export function devCranes(sim: Sim): string {
     if (pb.length > 1) moves.push(`<button data-action="dev.crane:move/${pb[0]}/${a.id}">${posLabel(call, pb[0])} ${b.name} → ${a.name}</button>`);
   }
   const m = sim.tractorMode;
-  return `<h4>Cranes and tractors (step A)</h4>${cr}
+  return `<h4>Cranes and tractors</h4>${cr}
     ${moves.length ? `<div class="row">${moves.join('')}</div>` : ''}
     <div class="row"><button data-action="dev.crane:pooled/-1" class="${m === 'pooled' && sim.favour < 0 ? 'on' : ''}">Pooled (favour the long crane)</button>${sim.cranes.map((c) => `<button data-action="dev.crane:pooled/${c.id}" class="${m === 'pooled' && sim.favour === c.id ? 'on' : ''}">Favour ${c.name}</button>`).join('')}<button data-action="dev.crane:fixed" class="${m === 'fixed' ? 'on' : ''}">Fixed tractors (even)</button></div>
     <div class="dim small">A breakdown starts after the crane's current move. A bay can move only if nobody has started it.</div>
-    <h4>Berth supervisor (step B)</h4>
+    <h4>Berth supervisor</h4>
     <div class="row"><button data-action="dev.crane:sup/1" class="${sim.supervisor ? 'on' : ''}">Supervisor on</button><button data-action="dev.crane:sup/0" class="${sim.supervisor ? '' : 'on'}">Off (step A: even split, no re-splits)</button></div>
     <div class="dim small">${sim.splits.length ? sim.splits.slice(-5).map((x) => `${hhmm(x.t)} ${x.why}: ${x.what}`).join('<br>') : 'No re-splits yet.'}${sim.splitOverride ? '<br>The player has the split.' : ''}</div>`;
 }

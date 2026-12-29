@@ -334,7 +334,6 @@ $<HTMLInputElement>('importFile').addEventListener('change', async (e) => {
 actions.on('overlay.toggle', (a) => { const o = a.s!; if (renderer.overlays.has(o)) renderer.overlays.delete(o); else renderer.overlays.add(o); renderDev(); });
 actions.on('dev.toggleMenu', () => { if (!DEV_MENU) return; $('dev').hidden = !$('dev').hidden; renderDev(); });
 actions.on('dev.loadFixture', (a) => { const f = FIXTURES.find((x) => x.id === a.s); if (f) { startFromSave(f.save); toast(`Fixture: ${f.name}`); } });
-actions.on('dev.grant', () => toast('No economy yet: cash and reputation arrive with Phases 6–7.'));
 actions.on('dev.plain', () => {
   gateUi.plain = yardUi.plain = !gateUi.plain;
   try { localStorage.setItem(PLAIN_KEY, gateUi.plain ? '1' : '0'); } catch { /* private mode */ }
@@ -566,27 +565,19 @@ function renderDev(): void {
   const ov = (k: string, label: string) => `<button data-action="overlay.toggle:${k}" class="${renderer.overlays.has(k) ? 'on' : ''}">${label}</button>`;
   d.innerHTML = `
     <div class="devhead"><b>Dev menu</b> <span class="dim">build ${BUILD}</span><button data-action="dev.toggleMenu">✕</button></div>
-    <h4>Saved states <span class="dim">(scenarios: the picker in the top bar)</span></h4>
+    <div class="dim small">Scenarios, game speed and Plain English are in the top bar.</div>
+    <h4>Start from a saved state</h4>
     <div class="grid">${FIXTURES.map((f) => `<button data-action="dev.loadFixture:${f.id}">${f.name}</button>`).join('')}</div>
-    <h4>Time</h4>
-    <div class="row"><button data-action="time.togglePause">${game.paused ? '▶' : '⏸'}</button>${[1, 4, 16].map((s) => `<button data-action="time.speed:${s}" class="${game.speed === s && !game.paused ? 'on' : ''}">${s}×</button>`).join('')}<button data-action="time.step">Step</button><button data-action="time.minute">+1 min</button></div>
     ${game.sim.landside ? `<h4>Send trucks now</h4>
     <div class="row"><button data-action="dev.trucks:any:5">5 trucks (random)</button><button data-action="dev.trucks:any:1">1 truck</button></div>
     <div class="row">${DEV_CASES.map(([c, l]) => `<button data-action="dev.trucks:${c}:1">${l}</button>`).join('')}</div>
     <div class="row">${['SEAL_MISMATCH', 'NO_BOOKING', 'NO_VGM', 'NO_APPOINTMENT'].map((c) => `<button data-action="dev.trucks:M_${c}:1">misread + ${DEV_CASES.find((x) => x[0] === c)![1]}</button>`).join('')}</div>
     <div class="dim small">Trucks queue outside the gate. Logged as commands, so saves replay them.</div>` : ''}
     ${devCranes(game.sim)}
-    <h4>Plain-English helper</h4>
-    <div class="row"><button data-action="dev.plain" class="${gateUi.plain ? 'on' : ''}">Explain everything in plain words (${gateUi.plain ? 'on' : 'off'})</button></div>
-    <div class="dim small">Adds everyday explanations under each line and a "What should I do?" button at the gate. Also: <code>?plain=1</code>.</div>
-    <h4>Autoplay</h4>
-    <div class="row"><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button></div>
-    <h4>Grant</h4>
-    <div class="row"><button data-action="dev.grant:cash" class="stub">+ cash (stub)</button><button data-action="dev.grant:rep" class="stub">+ reputation (stub)</button></div>
-    <h4>Overlays</h4>
+    <h4>Debug</h4>
+    <div class="row"><button data-action="time.step" title="Pause and run one tick (.)">Step one tick</button><button data-action="time.minute" title="Pause and run one game minute (,)">+1 min</button><button data-action="dev.autoplay" class="${autoplay ? 'on' : ''}">Bot plays the stint (${autoplay ? 'on' : 'off'})</button></div>
     <div class="row">${ov('paths', 'Paths')}${ov('reservations', 'Reservations')}${ov('states', 'Vehicle states')}</div>
-    <h4>Bug report</h4>
-    <div class="row"><button data-action="dev.copyState">Copy state (seed + save)</button></div>
+    <div class="row"><button data-action="dev.copyState">Copy state for a bug report (seed + save)</button></div>
     <div class="dim small">Invariants checked every tick in dev mode.</div>`;
 }
 

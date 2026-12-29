@@ -340,3 +340,5 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - **Other**: CSS rules no page uses removed; the bundle warning limit raised to 800 KB (the game needs its one chunk); `npm run smoke` checks the demo pages load.
 - **Alternatives**: a full state-container rewrite of main.ts (bigger change, more risk, no gain in play); leaving the demos branch-only (keeps the manual merge step).
 
+## 2026-12-29 · Dev menu: dev tools only (#68, owner)
+- Removed what the top bar already has (pause, ×1–×16 speeds, Plain English) and the cash/reputation stubs (no economy yet; the `dev.grant` action goes too). Kept: saved states, send trucks, crane and supervisor controls, and a Debug group (step one tick, +1 min, autoplay, overlays, copy state). Step and +1 min stay: the top bar has no single-step, and their keys (. and ,) still work.
