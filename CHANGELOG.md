@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard console: jobs at your transfer points line up in fixed columns and stay on one line (two on a phone). A tractor shows the crane it feeds ("T1 (STS2)", crane icon, that crane's colour); a road truck shows its plate (road icon, grey), here and in the orders lists. Collect jobs say "on top" or "under N boxes"; no box number (hover the row) (#91, #92).
 - Yard, two machines (Act I · 3b): the block plan, slot hints and housekeeping now count both machines' orders; the other machine's planned boxes are dotted pink (#96). You can reorder, hand over, cancel and show either machine's orders whichever is picked; the pick only says where new orders go (#97). Shorter key: "export, next ship", "planned" (#98).
 - Yard console: drag an order by its handle (⠿) to change when the reach stacker does it, or, driving two machines, onto the other machine's list (#87). A line says which orders would be done later before you let go; ▲▼ and "→RS2" do the same by tap. Orders are one a row, so they no longer wrap.
 - New Act I · 3c, **Yard operator: two reach stackers, half a block each** (owner): the 3b feeder and truck wave, but RS1 keeps to bays 01-08 (TP3, TP4) and RS2 to bays 09-16 (TP1, TP2). You drive both; pick one at the top of the console or tap it on the map.

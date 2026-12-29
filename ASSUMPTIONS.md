@@ -517,3 +517,7 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - REAL: small terminals run more than one reach stacker in a block; they drive round each other and need clear space to lift (unverified for this layout: our block has one aisle).
 - SIMPLIFIED: both machines work all of the zone (YM1); the automatic driver shares jobs by the crane's order (YM3).
 - INVENTED: the 24.5 m spacing (never the same or the next bay at once), passing 2.5 m to each side of the aisle, not driving past a machine that is lifting, the 3 s turn (drawing and spacing only), and Act I · 3b's set-up (a slightly bigger truck wave, 16 an hour).
+
+## A-068 TP job rows: which crane a tractor feeds, and wait colours (#91, #92)
+- **SIMPLIFIED**: a tractor's badge names the crane of its current work instruction (else the crane it is fixed to). Real yard screens (TOS job lists) show the vehicle and job; how they show the crane is not verified.
+- **INVENTED**: wait shown amber from 3 min and red from 10 min, for emphasis only (not scored).
