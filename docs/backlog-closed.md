@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#102, #95** (done 2026-12-29, owner "build #102 and #95"): who has a TP job reads the same whichever reach stacker is selected: "✓ RS1 has it" when queued, "▶ RS1 on it" while under way, "▶ RS1 carrying it" once the box is lifted off and still its job's box. Once a move is past the vehicle, the next vehicle at that TP is a new job and gets no tag (checked: TP2's untagged row in the #95 screenshot was the next tractor's box). Test: tags identical for RS1 and RS2 selected through a whole Act I · 3b run. Also: TP job rows slightly shorter, green tag brighter.
+
 - **#68** (done 2026-12-29, owner "Do 68"): the dev menu keeps only dev tools, in groups: start from a saved state, send trucks, cranes and tractors, berth supervisor, debug (step one tick, +1 min, bot autoplay, overlays, copy state). Removed: its pause and speed buttons and Plain English (all in the top bar), and the cash/reputation stubs.
 
 - **#30, #31** (closed 2026-12-29, checked against the code): gang shifts, calls and cost are in (the shift-change call with overtime previewed in gang-hours, the labour figure on the lanes, labour in the debrief; step C and the cost ledger), and pooled gangs that move between cranes and ships are in (E0 gang pool, `GANG_MOVE`, Acts I · 7 and I · 8).

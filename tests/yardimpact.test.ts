@@ -118,6 +118,6 @@ describe('Yard console: jobs show the orders already given', () => {
     g.sim.step();
     const html = yardConsoleHtml(g.sim, ui, hl as never);
     expect(count(html)).toBe(before + 1);
-    expect(html).toMatch(/✓ ordered|▶ (RS\d )?now/);
+    expect(html).toMatch(/✓ RS\d has it|▶ RS\d (on it|carrying it)/);
   });
 });
