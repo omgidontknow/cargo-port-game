@@ -51,13 +51,26 @@ export const checks = {
     return fails;
   },
   /** The #6 style frame (PixiJS, WebGL) draws the live sim: a canvas fills the map and no page error. */
-  async styleframe({ page, base, shot }) {
+  async styleframe({ page, base, view, shot }) {
     const errs = [];
     page.on('pageerror', (e) => errs.push(String(e)));
     await page.goto(`${base}/demos/styleframe/?light=night&still=1`);
     await page.waitForFunction(() => window.__frameReady, null, { timeout: 30000 }).catch(() => errs.push('never ready'));
     const r = await page.evaluate(() => { const c = document.querySelector('#map canvas'); return c ? c.getBoundingClientRect().height : 0; });
     await shot('frame');
+    if (view === 'phone') {
+      // Touch: a one-finger swipe pans, a two-finger pinch zooms (owner playtest: neither was reliable).
+      const cdp = await page.context().newCDPSession(page);
+      const T = (type, ps) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ps.map(([x, y], id) => ({ x, y, id })) });
+      const cam = () => page.evaluate(() => window.__cam());
+      const c0 = await cam();
+      await T('touchStart', [[200, 400]]); for (let i = 1; i <= 10; i++) await T('touchMove', [[200 - i * 10, 400]]); await T('touchEnd', []);
+      const c1 = await cam();
+      await T('touchStart', [[180, 400], [220, 400]]); for (let i = 1; i <= 10; i++) await T('touchMove', [[180 - i * 8, 400], [220 + i * 8, 400]]); await T('touchEnd', []);
+      const c2 = await cam();
+      if (Math.abs((c1.x - c0.x) * c0.scale - 100) > 2) errs.push(`swipe moved ${((c1.x - c0.x) * c0.scale).toFixed(0)} px, not 100`);
+      if (Math.abs(c2.scale / c1.scale - 5) > 0.1) errs.push(`pinch zoomed ×${(c2.scale / c1.scale).toFixed(2)}, not ×5`);
+    }
     return [...errs, ...(r > 100 ? [] : [`canvas height ${r}`])];
   },
   /** Every scenario in the picker loads and runs a few seconds without a page error. */

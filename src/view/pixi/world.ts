@@ -102,9 +102,10 @@ export class PixiWorld {
     await this.app.init({ resizeTo: host, background: PAL.grass, antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true });
     host.appendChild(this.app.canvas);
     this.glowTex = glowTexture();
-    this.shadows.filters = [new BlurFilter({ strength: 3, quality: 3 })];
+    const q = Math.min(window.innerWidth, window.innerHeight) < 700 ? 2 : 3; // phones: fewer blur passes
+    this.shadows.filters = [new BlurFilter({ strength: 3, quality: q })];
     this.shadows.alpha = 0.42;
-    this.farShadows.filters = [new BlurFilter({ strength: 6, quality: 3 })];
+    this.farShadows.filters = [new BlurFilter({ strength: 6, quality: q })];
     this.farShadows.alpha = 0.2;
     this.world.addChild(this.ground, this.farShadows, this.shadows, this.dyn, this.top);
     this.app.stage.addChild(this.world, this.night, this.glows, this.labelLayer);
@@ -250,14 +251,15 @@ export class PixiWorld {
     // --- light: a night tint over the world, then additive light pools on top.
     const W = this.app.screen.width, H = this.app.screen.height;
     this.night.clear();
-    this.glows.removeChildren();
+    let used = 0; // light sprites are pooled: reused frame to frame, the rest hidden
     if (this.light !== 'day') {
       const night = this.light === 'night';
       this.night.rect(0, 0, W, H).fill({ color: night ? 0x050b1a : 0x1a1030, alpha: night ? 0.62 : 0.3 });
       const pool = (x: number, yy: number, r: number, a: number, tint = 0xffe0b0) => {
-        const sp = new Sprite(this.glowTex); sp.anchor.set(0.5); sp.tint = tint; sp.alpha = a;
+        let sp = this.glows.children[used] as Sprite | undefined;
+        if (!sp) { sp = new Sprite(this.glowTex); sp.anchor.set(0.5); this.glows.addChild(sp); }
+        used++; sp.visible = true; sp.tint = tint; sp.alpha = a;
         sp.position.set((x - this.cam.x) * s, (yy - this.cam.y) * s); sp.width = sp.height = r * 2 * s;
-        this.glows.addChild(sp);
       };
       const k = night ? 1 : 0.5;
       for (const m of this.masts) pool(m.x, m.y, 34, 0.5 * k);
@@ -265,6 +267,7 @@ export class PixiWorld {
       for (const t of sim.tractors) { const p = sim.traffic.pose(t.veh, 2); pool(p.front.x + Math.cos(p.heading) * 5, p.front.y + Math.sin(p.heading) * 5, 4.5, 0.55 * k, 0xfff6e0); }
       for (const call of shipsNow(sim)) pool(call.x + call.loa - 10, VESSEL_CLASS.centreY + call.dy, 8, 0.45 * k, 0xffe9c0);
     }
+    for (let i = used; i < this.glows.children.length; i++) this.glows.children[i].visible = false;
   }
 
   /** A container roof from above: body, corrugation, a lit north-west edge and a dark south-east edge, corner castings. */

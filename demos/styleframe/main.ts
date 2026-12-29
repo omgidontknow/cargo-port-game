@@ -33,22 +33,39 @@ const playBtn = document.getElementById('play')!;
 const syncPlay = () => { playBtn.textContent = playing ? '⏸ Pause' : '▶ Play'; };
 syncPlay(); playBtn.addEventListener('click', () => { playing = !playing; syncPlay(); });
 
-// Pan and zoom (mouse, wheel, touch).
+// Pan and zoom (mouse, wheel, touch). One gesture from all fingers down: the centre of the fingers pans, their spread
+// zooms about that centre, so a pinch that drifts also pans and lifting a finger never jumps. The canvas takes no
+// pointer events itself (Pixi's event system stays out of it); the map element gets them all.
+pw.app.canvas.style.pointerEvents = 'none';
 const pts = new Map<number, { x: number; y: number }>();
-host.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); host.setPointerCapture(e.pointerId); });
-host.addEventListener('pointerup', (e) => pts.delete(e.pointerId));
-host.addEventListener('pointercancel', (e) => pts.delete(e.pointerId));
-host.addEventListener('pointermove', (e) => {
-  const p = pts.get(e.pointerId); if (!p) return;
-  if (pts.size === 1) { pw.cam.x -= (e.clientX - p.x) / pw.cam.scale; pw.cam.y -= (e.clientY - p.y) / pw.cam.scale; }
-  else if (pts.size === 2) {
-    const [a, b] = [...pts.values()], d0 = Math.hypot(a.x - b.x, a.y - b.y);
-    p.x = e.clientX; p.y = e.clientY;
-    const [c, d] = [...pts.values()], d1 = Math.hypot(c.x - d.x, c.y - d.y);
-    zoomAt(d1 / d0, (c.x + d.x) / 2, (c.y + d.y) / 2); return;
-  }
-  p.x = e.clientX; p.y = e.clientY;
+let prev: { cx: number; cy: number; spread: number } | null = null;
+const gesture = () => {
+  if (!pts.size) return null;
+  const v = [...pts.values()];
+  const cx = v.reduce((t, p) => t + p.x, 0) / v.length, cy = v.reduce((t, p) => t + p.y, 0) / v.length;
+  const spread = v.length < 2 ? 0 : v.reduce((t, p) => t + Math.hypot(p.x - cx, p.y - cy), 0) / v.length;
+  return { cx, cy, spread };
+};
+const drop = (e: PointerEvent) => { pts.delete(e.pointerId); prev = gesture(); };
+host.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('#note')) return; // leave the note's text selectable
+  if (e.isPrimary) pts.clear(); // a new first finger: anything left over was lost
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  host.setPointerCapture(e.pointerId);
+  prev = gesture();
+  e.preventDefault();
 });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) host.addEventListener(t, drop);
+host.addEventListener('pointermove', (e) => {
+  const p = pts.get(e.pointerId); if (!p || !prev) return;
+  p.x = e.clientX; p.y = e.clientY;
+  const g = gesture()!;
+  if (g.spread > 0 && prev.spread > 0) zoomAt(g.spread / prev.spread, prev.cx, prev.cy);
+  pw.cam.x -= (g.cx - prev.cx) / pw.cam.scale; pw.cam.y -= (g.cy - prev.cy) / pw.cam.scale;
+  prev = g;
+});
+// iOS Safari: stop the page itself zooming on a pinch.
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 function zoomAt(f: number, px: number, py: number): void {
   const r = host.getBoundingClientRect(), wx = pw.cam.x + (px - r.left) / pw.cam.scale, wy = pw.cam.y + (py - r.top) / pw.cam.scale;
   pw.cam.scale = Math.min(30, Math.max(1, pw.cam.scale * f));
@@ -63,4 +80,4 @@ pw.app.ticker.add(() => {
   if (playing) sim.run(dt * 5);
   pw.draw(sim, t);
 });
-setTimeout(() => { (window as unknown as { __frameReady: boolean }).__frameReady = true; }, 300);
+setTimeout(() => { Object.assign(window, { __frameReady: true, __cam: () => ({ ...pw.cam }) }); }, 300);
