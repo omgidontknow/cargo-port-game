@@ -1138,3 +1138,6 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **Status**: collect = "the crane needs it now" (export the crane is waiting on), else "on top" / "under N boxes"; drop = the box's due-out label. The box number and "its truck is at TPn" are dropped (the row already says it).
 - **Wait colour**: amber from 3 min, red from 10 min: INVENTED thresholds for emphasis only, not scored.
 - **Why**: rows wrapped on a desktop and moved about; the player could not see at a glance which jobs feed a crane.
+
+## 2026-12-29 · Orders lists: full plate, or the icon alone (owner)
+- **What**: a vehicle badge in the orders lists shows the full plate (or "Tn (STSn)") when it fits on the row; if not, only its icon (never a word cut short). `fitBadges` measures after each panel redraw and on resize, and only toggles a class, so it never redraws text or clears a selection.

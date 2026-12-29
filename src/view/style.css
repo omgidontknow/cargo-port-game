@@ -192,6 +192,9 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .qlist .q .qwho { white-space: nowrap; font-size: .92em; min-width: 0; flex: 0 1 auto; margin-left: auto; display: inline-flex; overflow: hidden; }
 .qlist .q .qwho .vb { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .vb .vt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Orders lists: the full plate or crane when there is room; squeezed, the text gives way first, down to the icon. */
+.qlist .q .qwho .vb { flex-shrink: 1; } .qlist .q .qwho .vb .vic { flex: none; }
+.qlist .q .qwho .vb.ico { padding: 1px 7px; } .qlist .q .qwho .vb.ico .vt { display: none; }
 .qlist .q .qbtns { display: flex; margin-left: auto; flex: none; }
 .qlist .q .qwho + .qbtns { margin-left: 0; }
 /* Two machines side by side: the narrow column puts each order's buttons on a line of their own, under its text. */
