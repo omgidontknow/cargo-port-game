@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#103, #105** (done 2026-12-29, owner "do 103 and 105"): the block plan's stacks have no outline (a highlight is a 2 px inner ring that takes no room), so each box is wider and the grid shorter. The reach stacker's orders drop the "Now" / "Queued" labels: the move under way heads the list, lit and edged in blue, with a lock where a queued order has its drag handle, its stage (travel, approach stack…) and the vehicle it serves. Smoke checks both.
+
 - **#102, #95** (done 2026-12-29, owner "build #102 and #95"): who has a TP job reads the same whichever reach stacker is selected: "✓ RS1 has it" when queued, "▶ RS1 on it" while under way, "▶ RS1 carrying it" once the box is lifted off and still its job's box. Once a move is past the vehicle, the next vehicle at that TP is a new job and gets no tag (checked: TP2's untagged row in the #95 screenshot was the next tractor's box). Test: tags identical for RS1 and RS2 selected through a whole Act I · 3b run. Also: TP job rows slightly shorter, green tag brighter.
 
 - **#68** (done 2026-12-29, owner "Do 68"): the dev menu keeps only dev tools, in groups: start from a saved state, send trucks, cranes and tractors, berth supervisor, debug (step one tick, +1 min, bot autoplay, overlays, copy state). Removed: its pause and speed buttons and Plain English (all in the top bar), and the cash/reputation stubs.

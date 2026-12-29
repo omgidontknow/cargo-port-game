@@ -171,7 +171,7 @@ table.tx td { white-space: normal; }
 .q .qt:hover { color: #fff; }
 /* The box a picked queued order moves: bright yellow outline (the from/to stacks get a yellow edge). */
 i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px rgba(240,228,66,.8); z-index: 1; }
-.plan .stk.qstk { border-color: #f0e442; }
+.plan .stk.qstk { box-shadow: 0 0 0 2px #f0e442 inset; }
 .q .qm { min-width: 26px; min-height: 28px; padding: 0 4px; border: 0; border-left: 1px solid #4d6577; border-radius: 0; background: transparent; color: #9fc3dc; font-size: 10px; }
 .q .qm:hover:not([disabled]) { background: rgba(86,180,233,.16); color: #fff; }
 .q .qm[disabled] { color: #3d4a54; cursor: default; }
@@ -203,6 +203,15 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .qlist .qdrop { height: 0; border-top: 3px solid #56b4e9; border-radius: 2px; margin: 1px 0; }
 .qlist.qno { outline: 1px dashed #ef9a94; outline-offset: 2px; border-radius: 4px; }
 .qlist .qempty { padding: 4px 0; }
+/* #105 (owner): the move under way heads the queue, set apart (bright edge, lit background), with a lock in the
+   drag handle's place; no Now / Queued labels. */
+.qlist .q.qnow { background: #1f4a63; border-color: #56b4e9; box-shadow: inset 3px 0 0 #56b4e9; padding-right: 6px; }
+.qlist .q.qnow .qt { font-weight: 700; color: #fff; }
+.qlist .q.qnow .qst { color: #b9d7ea; font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; margin-left: 6px; }
+.qlist .q .qlock { flex: none; width: 9px; height: 7px; border-radius: 1.5px; background: #b9d7ea; position: relative; margin: 4px 5px 0 3px; align-self: center; }
+.qlist .q .qlock::before { content: ''; position: absolute; left: 1.5px; top: -5px; width: 3px; height: 4px; border: 1.5px solid #b9d7ea; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.qlist .qstate { padding: 4px 2px; color: var(--dim); }
+
 .qghost { position: fixed; z-index: 50; pointer-events: none; padding: 4px 8px; opacity: .92; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
 .dragfx { margin: 6px 0 2px; font-size: 12.5px; color: #f3c766; }
 /* Rows that act like buttons but keep their text selectable (role="button" divs). */
@@ -216,8 +225,9 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .plan .rl small { font-size: 9px; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
 .plan .bayhead .rl { font-size: 9px; font-weight: 400; text-transform: uppercase; letter-spacing: .04em; flex-direction: row; }
 .plan .bayhead span { text-align: center; color: var(--dim); font-size: 11px; }
-.plan .stk { display: flex; flex-direction: column; gap: 1px; padding: 3px; min-height: 0; height: auto; background: #1b242b; border: 1px solid #2c3842; }
-.plan .stk.src { border-color: #f0e442; box-shadow: 0 0 0 1px #f0e442 inset; }
+/* #103 (owner): no outline round each stack, to save space; a highlight is an inner ring that takes no room. */
+.plan .stk { display: flex; flex-direction: column; gap: 1px; padding: 1px; min-height: 0; height: auto; background: #1b242b; border: 0; }
+.plan .stk.src { box-shadow: 0 0 0 2px #f0e442 inset; }
 i.b, i.e { display: block; height: 12px; border-radius: 2px; font-style: normal; font-size: 9px; line-height: 12px; text-align: center; color: #111; }
 i.e { background: transparent; border: 1px dashed #2f3a43; }
 i.b.imp { background: #56b4e9; } i.b.exp { background: #e69f00; }
@@ -232,9 +242,9 @@ i.b.plan.oth { border-style: dotted; border-width: 2px; border-color: #cc79a7; }
 i.b.plan.imp { background: rgba(86,180,233,.16); border-color: #56b4e9; }
 i.b.plan.exp { background: rgba(230,159,0,.16); border-color: #e69f00; color: #f3c766; }
 i.b.lv { opacity: .4; }
-.plan .stk.good { border-color: #4caf7a; box-shadow: 0 0 0 1px #4caf7a inset; }
-.plan .stk.risky { border-color: #e0a030; box-shadow: 0 0 0 1px #e0a030 inset; }
-.plan .stk.focus { border-color: #d55e00; box-shadow: 0 0 0 2px #d55e00 inset; }
+.plan .stk.good { box-shadow: 0 0 0 2px #4caf7a inset; }
+.plan .stk.risky { box-shadow: 0 0 0 2px #e0a030 inset; }
+.plan .stk.focus { box-shadow: 0 0 0 2px #d55e00 inset; }
 .okc { color: #6fd39a; } .riskc { color: #f0b84a; }
 .traces { display: grid; gap: 4px; }
 .traces .trace { text-align: left; line-height: 1.4; font-size: 12px; }
@@ -262,7 +272,7 @@ ul.wif .wifr b.bad { color: #ff8a80; } ul.wif .wifr b.ok { color: #7fd99a; }
 @media (max-width: 900px) {
   .lanes { grid-template-columns: 1fr 1fr; }
   .reasons button, .decide button { min-height: 40px; }
-  .plan .stk { padding: 2px; }
+  .plan .stk { padding: 1px; }
   i.b, i.e { height: 14px; }
 }
 @media (max-width: 900px) {

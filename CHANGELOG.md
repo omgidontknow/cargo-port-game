@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard: no outline round each stack, so the block plan is more compact (#103). Orders lists lose the "Now" / "Queued" labels; the move under way heads the list, set apart, with a lock and its vehicle (#105).
 - Yard: a TP job's tag says which machine has it, the same whichever reach stacker you select ("✓ RS1 has it", "▶ RS1 on it", "▶ RS1 carrying it") (#102, #95). TP job rows are slightly shorter and the green tag brighter; a job a machine already has fades, but its tag stays bright.
 - Map labels restyled to match the new look (#6): bold system font with a soft dark glow instead of a hard outline, and a little larger when zoomed out. The apron's slab joints now look the same at every zoom.
 - The site plan has the new look (#6, branch only): drawn in WebGL with shadows, detailed cranes, ship, boxes and vehicles, and light that follows the clock (floodlights at night, dusk from 19:00, day from 07:00). Labels, rings, badges, highlights, taps and drags work as before. The schematic view is unchanged. Without WebGL (or with `?gl=0`) the old map is drawn.

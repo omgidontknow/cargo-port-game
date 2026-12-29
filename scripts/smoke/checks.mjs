@@ -122,6 +122,10 @@ export const checks = {
       if (!(await page.$('.jobs .jobst'))) fails.push(`${sc}: no tag after ordering a drop`);
       // Two machines: the picked one is busy, so the drop is queued and its badge shows in the orders list.
       if (sc === 'yard-two-stint' && !(await page.$('.qlist .qwho .vb'))) fails.push(`${sc}: no vehicle badge in the orders list`);
+      // #105: the move under way heads its list with a lock and no drag handle; no Now / Queued labels.
+      if (await page.$('.qlist .q.qnow .qh')) fails.push(`${sc}: the move under way has a drag handle`);
+      if ((await page.$$('.qlist .q.qnow')).length && !(await page.$('.qlist .q.qnow:first-child .qlock'))) fails.push(`${sc}: the move under way is not first with a lock`);
+      if (await page.$('.nowcard .orow')) fails.push(`${sc}: Now / Queued labels still shown`);
       await page.$eval('.jobs', (e) => e.scrollIntoView());
       await shot(sc);
     }
@@ -141,7 +145,7 @@ export const checks = {
       await wait(150);
     }
     const q = (sel) => page.$$eval(sel, (e) => e.map((x) => x.textContent));
-    const before = await q('.rscol.on .qlist .q .qt');
+    const before = await q('.rscol.on .qlist .q[data-i] .qt');
     if (before.length < 2) return [`only ${before.length} order(s) queued`];
     const drag = async (from, to) => {
       await page.locator(from).first().scrollIntoViewIfNeeded();
@@ -151,12 +155,12 @@ export const checks = {
       await page.mouse.move(c.x + c.width / 2, c.y + 3, { steps: 8 });
       await wait(150); await page.mouse.up(); await wait(600);
     };
-    await drag('.rscol.on .qlist .q:last-child .qh', '.rscol.on .qlist .q:first-child');
-    const after = await q('.rscol.on .qlist .q .qt');
+    await drag('.rscol.on .qlist .q[data-i]:last-child .qh', '.rscol.on .qlist .q[data-i]');
+    const after = await q('.rscol.on .qlist .q[data-i] .qt');
     if (after[0]?.replace(/^\d+\. /, '') !== before[before.length - 1].replace(/^\d+\. /, '')) fails.push(`reorder: expected the last order first, got ${JSON.stringify(after)}`);
-    const otherBefore = (await q('.rscol:not(.on) .qlist .q .qt')).length;
-    await drag('.rscol.on .qlist .q:first-child .qh', '.rscol:not(.on) .qlist');
-    if ((await q('.rscol:not(.on) .qlist .q .qt')).length !== otherBefore + 1) fails.push('give: the order did not move to the other machine');
+    const otherBefore = (await q('.rscol:not(.on) .qlist .q[data-i] .qt')).length;
+    await drag('.rscol.on .qlist .q[data-i] .qh', '.rscol:not(.on) .qlist');
+    if ((await q('.rscol:not(.on) .qlist .q[data-i] .qt')).length !== otherBefore + 1) fails.push('give: the order did not move to the other machine');
     await shot('3b');
     return fails;
   },
