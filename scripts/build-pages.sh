@@ -16,6 +16,8 @@ cp -r "$OUT/main/." "$OUT/" && rm -rf "$OUT/main"
 LIST=""
 for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin | grep -v -e '^origin/main$' -e '^origin/HEAD$' -e '^origin$'); do
   b="${ref#origin/}"; slug="$(echo "$b" | tr '/' '-')"
+  # A branch already merged into main (its tip is in main's history) adds nothing: no preview build (owner, 2026-12-29).
+  if git merge-base --is-ancestor "$ref" origin/main; then echo "skip $b: merged into main"; continue; fi
   if build "$ref" "$OUT/preview/$slug" "$b@$(git rev-parse --short "$ref")"; then
     LIST="$LIST<li><a href=\"./$slug/?dev=1\">$b</a> <small>$(git log -1 --format='%cs %s' "$ref" | sed 's/</\&lt;/g')</small></li>"
   else
