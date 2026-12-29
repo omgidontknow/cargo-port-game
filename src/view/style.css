@@ -147,9 +147,30 @@ table.tx td { white-space: normal; }
 .yq i.b.fl { display: inline-block; width: 18px; height: 14px; line-height: 14px; font-size: 11px; font-weight: 700; text-align: center; }
 .jobs .job.empty { border: 1px dashed #2c3842; border-radius: 4px; padding: 4px 8px; display: flex; align-items: center; gap: 4px; color: var(--dim); }
 /* Rows keep one height (two lines on a phone) whether a TP is empty or busy, so nothing below moves. */
-.jobs .job { display: flex; align-items: center; }
-.jobs .job { box-sizing: border-box; min-height: calc(2.8em + 10px); }
-@media (max-width: 900px) { .jobs .job { min-height: calc(4.2em + 10px); } }
+/* #91 + #92: fixed columns shared by every row (subgrid), each as wide as its widest entry; one line on a desktop,
+   two fixed lines on a phone. Only the status is cut short (full text on hover); the wait and the tag never are. */
+.jobs { grid-template-columns: auto auto auto auto minmax(0, max-content) auto minmax(0, 1fr) auto; column-gap: 8px; }
+.jobs .job { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; white-space: nowrap; box-sizing: border-box; min-height: calc(2.8em + 10px); }
+.jobs .job.empty { display: grid; }
+.jobs .job.empty .dim { grid-column: 2 / -1; }
+.jobs .job .jk { margin-right: 0; justify-self: stretch; text-align: center; }
+.jobs .job .jb { color: var(--dim); }
+.jobs .job .js { color: var(--dim); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.jobs .job .js.hot, .jobs .job .jw.hot { color: #ff8a8a; }
+.jobs .job .js.amb, .jobs .job .jw.amb { color: #f0c96a; }
+.jobs .job .jw { color: var(--dim); }
+.jobs .job .jg { grid-column: 8; justify-self: end; }
+.jobs .job .jg .jobst { margin-left: 0; }
+.vb { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 1px 8px 1px 6px; border-radius: 10px; background: #3a4650; color: #10161b; white-space: nowrap; line-height: 1.5; }
+.vb.trk { background: #3a4650; color: #cfd8de; }
+.vb:not(.trk):not([style]) { color: #cfd8de; }
+.vb .vic { flex: none; }
+@media (max-width: 900px) {
+  .jobs { grid-template-columns: auto auto auto minmax(0, 1fr) auto; row-gap: 4px; }
+  .jobs .job { grid-template-rows: auto auto; row-gap: 2px; min-height: calc(4.2em + 10px); }
+  .jobs .job .jtp { grid-area: 1 / 1; } .jobs .job .jv { grid-area: 1 / 2; } .jobs .job .jk { grid-area: 1 / 3; } .jobs .job .jb { grid-area: 1 / 4 / 2 / 6; }
+  .jobs .job .js { grid-area: 2 / 1 / 3 / 3; } .jobs .job .jw { grid-area: 2 / 3; } .jobs .job .jg { grid-area: 2 / 4 / 3 / 6; justify-self: end; }
+}
 .q { display: inline-flex; align-items: center; gap: 4px; background: #2b3a47; border: 1px solid #4d6577; border-radius: 4px; color: #e6edf2; padding: 0 0 0 6px; margin: 2px 2px 2px 0; font-size: 12px; }
 .q .qx { min-width: 28px; min-height: 28px; padding: 0 6px; border: 0; border-left: 1px solid #4d6577; border-radius: 0 3px 3px 0; background: transparent; color: #ef9a94; font-size: 13px; }
 .q .qx:hover { background: rgba(239,91,82,.18); color: #fff; }
@@ -167,12 +188,15 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 /* #87, #92: a reach stacker's queue, one order a row (no wrapping), draggable by its handle. */
 .qlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .qlist .q { display: flex; margin: 0; min-width: 0; }
-.qlist .q .qt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
-.qlist .q .qwho { white-space: nowrap; color: var(--dim); font-size: .92em; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.qlist .q .qt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: none; }
+.qlist .q .qwho { white-space: nowrap; font-size: .92em; min-width: 0; flex: 0 1 auto; margin-left: auto; display: inline-flex; overflow: hidden; }
+.qlist .q .qwho .vb { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.vb .vt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .qlist .q .qbtns { display: flex; margin-left: auto; flex: none; }
+.qlist .q .qwho + .qbtns { margin-left: 0; }
 /* Two machines side by side: the narrow column puts each order's buttons on a line of their own, under its text. */
-.rscol .qlist .q .qt { flex: 1 1 0; }
-.rscol .qlist .q .qwho { flex: 0 1 auto; max-width: 45%; }
+.rscol .qlist .q .qt { flex: none; }
+.rscol .qlist .q .qwho { flex: 0 1 auto; }
 @media (max-width: 900px) {
   .rscol .qlist .q { flex-wrap: wrap; }
   .rscol .qlist .q .qbtns { flex: 1 0 100%; justify-content: flex-end; border-top: 1px solid #4d6577; }

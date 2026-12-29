@@ -6,6 +6,7 @@ import { buriedDue, dueOut, nextLoads, SOON_LOADS } from '../sim/due';
 import { formatContainerNumber as fmt } from '../sim/iso6346';
 import type { Highlights } from './world';
 import { term, mins, hhmm, plainLine } from './fmt';
+import { CRANE_TINT } from './cranes';
 // =====================================================================================================
 // Yard operator console (reach stacker)
 // =====================================================================================================
@@ -53,11 +54,24 @@ export function yardJobs(sim: Sim, rsId: number): Job[] {
 const spotKey = (s: Spot) => `${s.bay}-${s.row}`;
 const posOf = (s: Spot) => `A-${String(s.bay + 1).padStart(2, '0')}-${s.row + 1}`;
 
-function boxText(sim: Sim, id: string): string {
-  const c = sim.containers.get(id);
-  if (!c) return fmt(id);
-  const d = dueOut(sim, c);
-  return `${fmt(id)} <span class="dim">${c.flow === 'IMP' ? 'import' : `export ${c.wclass}`} · <span class="due-${d.k}">${d.label}</span></span>`;
+const ICON_CRANE = '<svg class="vic" viewBox="0 0 24 16" width="18" height="12" aria-hidden="true"><path d="M8 15V5M15 15V5M6 5h14M1 5h7M2 5v2" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M8 5l4-3.5L15 5" stroke="currentColor" stroke-width="1.4" fill="none"/><rect x="3.2" y="7" width="4" height="2.6" fill="currentColor"/></svg>';
+const ICON_ROAD = '<svg class="vic" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 1.5L1.5 14.5M11 1.5l3.5 13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 2.5v2M8 7v2.2M8 11.8v2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+/**
+ * #91: who is waiting at a TP, as a lozenge: a terminal tractor shows the crane it feeds (crane icon, that crane's
+ * colour, as on the lanes), a road truck its number plate (road icon, grey). `short` (the orders lists): the truck's
+ * plate is cut to its first part.
+ */
+export function vehicleBadge(sim: Sim, c: NonNullable<ReturnType<Sim['clientAt']>>, short = false): string {
+  if (c.kind === 'truck') {
+    const plate = short ? c.k.plate.split(' ')[0] : c.k.plate;
+    return `<span class="vb trk" title="Road truck ${c.k.plate}, from outside the terminal">${ICON_ROAD}<span class="vt">${plate}</span></span>`;
+  }
+  const t = c.t, box = t.load ? sim.containers.get(t.load) : undefined;
+  const wi = t.wi >= 0 ? sim.wis[t.wi] : box && box.boundWi >= 0 ? sim.wis[box.boundWi] : undefined;
+  const cr = wi ? sim.cranes[wi.crane] : t.fixedTo >= 0 ? sim.cranes[t.fixedTo] : undefined;
+  if (!cr) return `<span class="vb" title="Terminal tractor ${t.name}, working the ship">${ICON_CRANE}<span class="vt">${t.name}</span></span>`;
+  return `<span class="vb" style="background:${CRANE_TINT[cr.id % CRANE_TINT.length]}" title="Terminal tractor ${t.name}, feeding ${cr.name}">${ICON_CRANE}<span class="vt">${t.name} (${cr.name})</span></span>`;
 }
 
 export function orderText(sim: Sim, o: RsOrder): string {
@@ -212,14 +226,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       const past = !!m.current && ((m.current.k === 'take' && m.phase >= 1) || (m.current.k === 'give' && m.phase >= 2));
       const all = [...(m.program && m.current && !past ? [{ o: m.current, now: true }] : []), ...m.orders.map((o) => ({ o, now: false }))];
       const h = all.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand) || (o.k === 'shift' && o.for === j.stand));
-      if (h) return h.now ? `▶ ${m.name} doing it now` : `✓ ${m.name} has it`;
+      if (h) return h.now ? `▶ ${m.name} now` : `✓ ${m.name} has it`;
     }
     return null;
   };
   const covered = (j: Job): string | null => {
     const hit = tpOrders.find(({ o }) => (o.k === 'take' && j.kind === 'drop' && o.stand === j.stand) || (o.k === 'give' && j.kind === 'collect' && o.stand === j.stand));
     const who = mates.length ? `${r.name} ` : '';
-    if (hit) return hit.now ? `▶ ${who}doing it now` : `✓ ${who}ordered (${hit.o.k === 'take' ? `→ ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`})`;
+    if (hit) return hit.now ? `▶ ${who}now` : `✓ ${who}ordered|${hit.o.k === 'take' ? `to ${posOf(hit.o.to)}` : `from ${posOf((hit.o as { from: Spot }).from)}`}`;
     const other = mateHas(j);
     if (other) return other;
     if (j.kind === 'collect') {
@@ -228,16 +242,16 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
         const at = { bay: c.loc.bay, row: c.loc.row };
         // A queued move that lifts this very box (not onto this vehicle) takes it away: say so.
         const away = proj.leave.get(c.id);
-        if (away !== undefined) return `⚠ ${landsWith(away.by, away.n)} takes this box to another stack`;
+        if (away !== undefined) return `⚠ moved away|${landsWith(away.by, away.n)} takes this box to another stack`;
         const stack = sim.yard.stacks[at.bay][at.row];
         if (stack[stack.length - 1] === c.id) {
           const landing = (proj.st.get(spotKey(at)) ?? []).some((x) => x.plan >= 0);
-          return landing ? '⚠ a queued move lands a box on top of it' : null;
+          return landing ? '⚠ box lands on it|a queued move lands a box on top of it' : null;
         }
         const above = heightAfterQueue(sim, rsId, at) - 1 - c.loc.tier;
         const digs = zoneOrders.filter(({ o }) => o.k === 'shift' && spotKey(o.from) === spotKey(at)).length;
-        if (digs && above <= 0) return '◐ on top once dug out: tap its stack to hand it over';
-        if (digs) return `◐ digging ordered: ${above} more to move`;
+        if (digs && above <= 0) return '◐ then tap its stack|on top once dug out: tap its stack to hand it over';
+        if (digs) return `◐ digging: ${above} more|digging ordered: ${above} more to move`;
       }
     }
     return null;
@@ -256,13 +270,37 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const tagged = jobs.map((j) => ({ j, cov: covered(j) }));
   // One fixed row per transfer point, in TP order, so the panel below never jumps as vehicles come and go.
   const flowOf = (j: Job): string => (sim.containers.get(j.box)?.flow === 'IMP' ? 'imp' : 'exp');
-  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => `<div role="button" tabindex="0" class="job selrow k-${j.kind === 'drop' ? 'drop' : 'collect'} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}"><span class="jt">
-      <b>${j.name}</b> <span class="jk">${j.kind === 'drop' ? '↓ drop' : '↑ collect'}</span> <span title="${j.truck ? 'Road truck from outside' : 'Terminal tractor working the ship'}">${j.truck ? '🚚' : '🚜'}</span>${j.vehicle} · <i class="b ${flowOf(j)} fl" title="${flowOf(j) === 'imp' ? 'import' : 'export'}"></i>${boxText(sim, j.box)}
-      <span class="dim">· ${j.ready ? `waiting ${mins(sim.t - j.since)}` : 'on the way'}</span>${cov ? ` <span class="jobst ${cov.startsWith('◐') ? 'part' : cov.startsWith('⚠') ? 'warn2' : ''}">${cov}</span>` : ''}</span></div>`;
+  // #91 + #92: one row per job in fixed columns (TP · vehicle · drop/collect · box · status · wait · tag), one line on
+  // a desktop and two fixed lines on a phone; only the status is cut short (full text on hover), never the wait or tag.
+  const statusOf = (j: Job): { text: string; cls: string } => {
+    const c = sim.containers.get(j.box);
+    if (!c) return { text: '', cls: '' };
+    if (j.kind === 'collect') {
+      if (c.flow !== 'IMP' && c.boundWi >= 0) return { text: 'the crane needs it now', cls: 'hot' };
+      if (c.loc.k !== 'yard') return { text: 'on the move', cls: '' };
+      const above = sim.yard.stacks[c.loc.bay][c.loc.row].length - 1 - c.loc.tier;
+      return above > 0 ? { text: `under ${above} box${above > 1 ? 'es' : ''}`, cls: 'amb' } : { text: 'on top', cls: '' };
+    }
+    const d = dueOut(sim, c);
+    return { text: d.label, cls: d.k === 'now' ? 'hot' : '' };
+  };
+  const jobRow = ({ j, cov }: { j: Job; cov: string | null }) => {
+    const c = sim.containers.get(j.box), cl = sim.clientAt(j.stand);
+    const st = statusOf(j), wait = j.ready ? sim.t - j.since : -1;
+    const [tag, tagTip] = (cov ?? '').split('|');
+    const kind = c ? (c.flow === 'IMP' ? 'import' : `export ${c.wclass}`) : '';
+    return `<div role="button" tabindex="0" class="job selrow k-${j.kind === 'drop' ? 'drop' : 'collect'} ${j.stand === ui.job ? 'on' : ''} ${j.ready ? '' : 'arriving'} ${cov && (cov.startsWith('✓') || cov.startsWith('▶')) ? 'done' : ''}" data-action="yard.job:${j.stand}" title="${fmt(j.box)}">`
+      + `<b class="jtp">${j.name}</b><span class="jv">${cl ? vehicleBadge(sim, cl) : j.vehicle}</span>`
+      + `<span class="jk">${j.kind === 'drop' ? '↓ drop' : '↑ collect'}</span>`
+      + `<span class="jb"><i class="b ${flowOf(j)} fl"></i>${kind}</span>`
+      + `<span class="js ${st.cls}" title="${st.text}">${st.text}</span>`
+      + `<span class="jw ${wait >= 600 ? 'hot' : wait >= 180 ? 'amb' : ''}">${wait >= 0 ? mins(wait) : 'on the way'}</span>`
+      + `<span class="jg">${tag ? `<span class="jobst ${cov!.startsWith('◐') ? 'part' : cov!.startsWith('⚠') ? 'warn2' : ''}" title="${tagTip ?? tag}">${tag}</span>` : ''}</span></div>`;
+  };
   const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);
-    return here.length ? here.map(jobRow).join('') : `<div class="job empty"><b>${st.name}</b> <span class="dim">· empty</span></div>`;
+    return here.length ? here.map(jobRow).join('') : `<div class="job empty"><b class="jtp">${st.name}</b><span class="dim">empty</span></div>`;
   }).join('');
 
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
@@ -320,7 +358,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const who = (o: RsOrder) => {
     const st = sim.rsFor(o);
     const c = st >= 0 ? sim.clientAt(st) : null;
-    return c ? ` <span class="qwho" title="${c.kind === 'tractor' ? 'Terminal tractor working the ship' : 'Road truck from outside'}">${c.kind === 'tractor' ? '🚜' : '🚚'}${sim.clientName(c)}</span>` : '';
+    return c ? ` <span class="qwho">${vehicleBadge(sim, c, true)}</span>` : '';
   };
   // #87: a machine's queue, one order a row (owner #92: no wrapping), draggable to a new place or to the other
   // machine you drive. The machine being given orders has the buttons (the keyboard and phone way to do the same).
@@ -383,7 +421,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
     <h3 class="jobsh"><span>Jobs at your ${term('TP', 'transfer points')}</span><span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span></h3>
-    ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. 🚚 = a road truck from outside; 🚜 = a terminal tractor working the ship. The small square is the box: blue import, orange export. Every minute they wait counts against you.')}
+    ${plainLine(ui.plain, 'Vehicles waiting for you. "drop" = lift their box off and put it in a stack. "collect" = find their box and put it on their trailer. A crane badge in the crane\'s colour = a terminal tractor feeding that crane; a grey road badge = a road truck from outside. The small square is the box: blue import, orange export. Every minute they wait counts against you.')}
     <div class="jobs">${jobRows}</div>
     ${ordersHtml}
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>

@@ -1131,3 +1131,10 @@ The owner dropped it (QUAY_EVENTS_PLAN §2, BACKLOG #60). The scripted late box 
 - **What**: every machine in the zone counts for the planned boxes, stack heights (slot hints, "full"), housekeeping digs and job tags; the other machine's planned boxes are dotted pink. Each queue's buttons name their machine (`yard.up:<rs>_<i>`), so either list can be edited; picking a machine only decides where new orders (taps on stacks and jobs) go. Key labels shortened.
 - **Why**: in a shared block the other machine's moves change your stacks too; showing only the picked machine's plan let the player stack onto a box the other machine was about to land on, and made them switch machines just to tidy a queue.
 - **Order of the two queues in the projection**: yours first, then the other machine's (the real order between machines depends on who gets there first): SIMPLIFIED, shown only as "planned".
+
+## 2026-12-29 · TP job rows: fixed columns and who is waiting (#91, #92; owner)
+- **What**: each TP job row is TP · vehicle badge · drop/collect · box (import / export class) · status · wait · tag, in columns shared by all rows (CSS subgrid, each as wide as its widest entry). One line on a desktop; two fixed lines on a phone. Only the status is cut short (full text on hover); the wait and tag never are. Tags are short ("▶ RS2 now", "✓ ordered", "◐ digging: 2 more") with the full text on hover.
+- **Vehicle badge**: tractor = crane icon, "Tn (STSn)" in that crane's lane colour (the crane of its current work instruction, else the crane it is fixed to); road truck = road icon, grey, plate. Same badge in the orders lists (plate shortened).
+- **Status**: collect = "the crane needs it now" (export the crane is waiting on), else "on top" / "under N boxes"; drop = the box's due-out label. The box number and "its truck is at TPn" are dropped (the row already says it).
+- **Wait colour**: amber from 3 min, red from 10 min: INVENTED thresholds for emphasis only, not scored.
+- **Why**: rows wrapped on a desktop and moved about; the player could not see at a glance which jobs feed a crane.
