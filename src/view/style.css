@@ -124,8 +124,8 @@ table.tx td { white-space: normal; }
 .jobs .job.done.f-imp, .jobs .job.done.f-exp { border-left-style: solid; }
 .jobs .job.f-imp.on, .jobs .job.f-exp.on { background-color: #24445a; background-image: none; }
 /* Drop vs collect at a glance (owner, BACKLOG #24): what the vehicle needs from you; the box's flow is the small square. */
-.jobs .job.k-drop { border-left: 4px solid #009e73; background: linear-gradient(90deg, rgba(0,158,115,.13), rgba(0,158,115,0) 60%), #1f2830; }
-.jobs .job.k-collect { border-left: 4px solid #f0e442; background: linear-gradient(90deg, rgba(240,228,66,.10), rgba(240,228,66,0) 60%), #1f2830; }
+.jobs .job.k-drop { border-left: 4px solid #009e73; } /* owner 2026-12-30: no colour wash (the lozenge says drop/collect) */
+.jobs .job.k-collect { border-left: 4px solid #f0e442; }
 .jobs .job.k-drop.on, .jobs .job.k-collect.on { background-color: #24445a; background-image: none; }
 .jobs .job .jk { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 0 5px; border-radius: 3px; margin-right: 2px; }
 .jobs .job.k-drop .jk { background: #009e73; color: #08130f; }
@@ -147,6 +147,8 @@ table.tx td { white-space: normal; }
 .jobs .job.empty .dim { grid-column: 2 / -1; }
 .jobs .job .jk { margin-right: 0; justify-self: stretch; text-align: center; }
 .jobs .job .jb { color: var(--dim); }
+/* Owner 2026-12-30: a job nobody has yet reads a little brighter than the rest. */
+.jobs .job:not(.done):not(.empty) .jb, .jobs .job:not(.done):not(.empty) .js:not(.hot):not(.amb), .jobs .job:not(.done):not(.empty) .jw:not(.hot):not(.amb) { color: #b8c6d0; }
 .jobs .job .js { color: var(--dim); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .jobs .job .js.hot, .jobs .job .jw.hot { color: #ff8a8a; }
 .jobs .job .js.amb, .jobs .job .jw.amb { color: #f0c96a; }
