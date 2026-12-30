@@ -228,4 +228,6 @@ export interface Truck {
   dryRun: boolean;
   served: boolean;
   waitReason: string | null;
+  /** #107: called forward from the holding area by the player (goes to the next free TP, whatever the rule). */
+  called?: boolean;
 }

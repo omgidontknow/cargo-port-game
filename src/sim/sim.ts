@@ -42,6 +42,10 @@ export type Command =
   | { type: 'RS_CANCEL'; rs: number; index?: number } // drop a queued order (by position; without: the last one)
   | { type: 'RS_MOVE'; rs: number; index: number; by: number } // move a queued order up (-1) or down (+1) the queue
   | { type: 'RS_PLACE'; rs: number; index: number; to: number; at: number } // #87: queued order to place `at` in machine `to`'s queue (itself: a reorder)
+  /** #107: when trucks leave the holding area for a TP: 'first' (any free TP, first come) or 'ship' (wait while ship tractors need the TPs). */
+  | { type: 'TRUCK_RULE'; rule: 'first' | 'ship' }
+  /** #107: call a truck in the holding area forward now (it takes the next free TP). */
+  | { type: 'TRUCK_CALL'; truck: number }
   /** FIX with `value`: the clerk types the number from the image (C3). Without: corrected for you (bots, old saves). */
   | { type: 'GATE'; truck: number; action: GateAction | 'FIX'; reason?: GateReason; value?: string }
   /** Dev/testing: send trucks now, optionally with a given problem. A command, so replays stay deterministic. */
@@ -454,6 +458,8 @@ export class Sim {
   leaving: { stand: number; veh: number }[] = [];
   /** Yard queue (A-033): laden tractors that left the crane before a transfer point was free, in order. */
   yardQueue: number[] = [];
+  /** #107: the holding area's release rule (the player's; 'first' = as before, so older runs are unchanged). */
+  truckRule: 'first' | 'ship' = 'first';
   /** Last time anything progressed (for the stall detector). */
   lastProgressT = 0;
   landside: Landside | null = null;

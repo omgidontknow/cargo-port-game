@@ -1,0 +1,130 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1418;color:#d9e2ea;font:13px Inter,system-ui,sans-serif}
+.top{display:flex;align-items:center;gap:14px;padding:8px 14px;background:#161d23;border-bottom:1px solid #26313a;flex-wrap:wrap}
+.top b{font-size:14px}.dim{color:#8796a3}.amb{color:#f0c96a}.hot{color:#ff8a8a}.ok{color:#5fd39a}
+.pill{border:1px solid #33414c;border-radius:12px;padding:2px 10px;font-size:12px;background:#1f2830}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:12px;padding:12px 14px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}
+.tp{grid-template-columns:34px auto auto 1fr;row-gap:3px}.tp>:nth-child(4){grid-area:2/1/3/4}.tp>:nth-child(5){grid-area:1/4;justify-self:end}.tp>:nth-child(6){grid-area:2/4;justify-self:end}
+.tag{white-space:nowrap}.trs{grid-template-columns:repeat(3,minmax(0,1fr))}.m h3{flex-wrap:wrap}}
+.card{background:#161d23;border:1px solid #26313a;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9fb0bd;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+h2 .n{background:#2b3a47;color:#cfe3f1;border-radius:9px;padding:0 7px;font-size:11px;letter-spacing:0}
+h2 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+.step{color:#56b4e9;font-weight:800}
+.vb{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#3a4650;color:#cfd8de;white-space:nowrap}
+.vb.t{background:#b9a3e3;color:#10161b}
+.jk{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:0 5px;border-radius:3px}
+.d{background:#009e73;color:#08130f}.c{background:#f0e442;color:#1a1800}
+.bx{display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:0}.imp{background:#56b4e9}.exp{background:#e69f00}
+.tag{font-size:11px;padding:0 6px;border-radius:3px;background:#2b8a57;color:#f0fff5;font-weight:600}
+.held{font-size:11px;padding:0 6px;border-radius:3px;background:#3a321f;color:#f0c96a}
+/* crane strip */
+.crane{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.next{display:flex;gap:4px;flex-wrap:wrap}
+.nx{font-size:11.5px;border:1px solid #33414c;border-radius:4px;padding:1px 6px;background:#1f2830}
+.nx.now{border-color:#56b4e9;background:#1f3a4f}
+.trs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.tr{border:1px solid #33414c;border-radius:6px;padding:5px 6px;background:#1f2830;font-size:11.5px;line-height:1.35}
+.tr b{display:block;font-size:12px}
+.tr.wait{border-color:#e0a030}
+.bar{height:4px;border-radius:2px;background:#26313a;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:#56b4e9}
+/* TP rows */
+.tp{display:grid;grid-template-columns:40px 110px 82px 1fr 56px auto;gap:8px;align-items:center;padding:5px 8px;border:1px solid #33414c;border-left:4px solid #009e73;border-radius:4px;margin-bottom:4px;background:#1f2830;min-height:32px}
+.tp.cl{border-left-color:#f0e442}.tp.e{border-left-color:#33414c;border-style:dashed}
+.tp .s{color:#b8c6d0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.inflow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 2px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #33414c;border-radius:12px;padding:1px 4px 1px 2px;background:#1f2830}
+.chip button{border:0;background:#2b3a47;color:#cfe3f1;border-radius:9px;font-size:11px;padding:1px 7px}
+.seg{display:inline-flex;border:1px solid #4d6577;border-radius:5px;overflow:hidden;font-size:11.5px}
+.seg span{padding:2px 8px}.seg .on{background:#2b3a47;color:#fff;font-weight:700;box-shadow:inset 0 -2px 0 #56b4e9}
+/* machines */
+.ms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.m{border:1px solid #33414c;border-radius:6px;padding:7px 8px;background:#1a2229}
+.m.on{border-color:#56b4e9;box-shadow:inset 0 0 0 1px #56b4e9}
+.m h3{margin:0 0 5px;font-size:13px;display:flex;gap:6px;align-items:center}
+.q{display:flex;align-items:center;gap:6px;border:1px solid #33414c;border-radius:4px;padding:3px 6px;margin-top:3px;background:#2b3a47;font-size:12px}
+.q.now{background:#183526;border-color:#3fbf7f;box-shadow:inset 3px 0 0 #3fbf7f;font-weight:700}
+.q .w{margin-left:auto}
+/* block plan */
+.plan{display:grid;grid-template-columns:38px repeat(16,minmax(0,1fr));gap:2px;font-size:10px}
+.plan .h{text-align:center;color:#8796a3}
+.plan .rl{color:#8796a3;display:flex;align-items:center}
+.st{display:flex;flex-direction:column-reverse;gap:1px;background:#1b242b;padding:1px;min-height:52px}
+.st i{height:12px;border-radius:2px;display:block;font-style:normal;text-align:center;font-weight:700;color:#1a1200;line-height:12px}
+.st i.e{background:#e69f00}.st i.m{background:#56b4e9}
+.st.busy{background:repeating-linear-gradient(135deg,#1b242b 0 5px,#2a2418 5px 8px)}
+.rsrow,.tprow{display:grid;grid-template-columns:38px repeat(16,minmax(0,1fr));gap:2px;font-size:10px;margin:3px 0}
+.rsm{grid-column:span 1;text-align:center;background:#d55e00;color:#fff;border-radius:3px;font-weight:700}
+.rsm.b{background:#8a4a1c}
+.tpm{text-align:center;border:1px solid #4d6577;border-radius:3px;color:#cfe3f1}
+.tpm.f{border-color:#009e73;background:#0f2a22}.tpm.k{border-color:#f0e442;background:#2a2810}
+.legend{font-size:11px;color:#8796a3;margin-top:6px;line-height:1.6}
+.due{display:grid;grid-template-columns:70px 1fr auto;gap:8px;padding:4px 0;border-top:1px solid #26313a;font-size:12px}
+.lbl{font-size:11px;color:#8796a3}
+</style></head><body>
+<div class="top"><b>Act I · 3b · Yard operator</b><span class="pill">02:47 · 34 min left</span><span class="pill">Speed ×5 ⏸</span>
+<span class="pill">Crane waits <b class="amb">4 min</b></span><span class="pill">Yard service <b>3.1</b> min</span><span class="pill">Turn time <b>21</b> min</span><span class="pill">Rehandles 9%</span>
+<span class="dim" style="margin-left:auto">☎ Radio: "Truck wave from 03:00, about 12 an hour" ▸</span></div>
+<div class="grid">
+<div>
+  <div class="card"><h2><span class="step">1</span> The ship <span class="r dim">MV Ardent Tern · STS1 · 31/96 moves · last box ~05:10</span></h2>
+    <div class="crane"><span class="vb t">STS1</span>
+      <div class="next"><span class="dim" style="font-size:11.5px">next moves:</span><span class="nx now">▶ load M · T4 at TP2</span><span class="nx">dsch → yard · T5</span><span class="nx">load H · <span class="amb">no box free on top</span></span><span class="nx">load M</span></div>
+      <span class="ok">working · 22/h</span></div>
+    <div class="trs">
+      <div class="tr"><b>T1</b>under crane<div class="bar"><i style="width:80%"></i></div></div>
+      <div class="tr"><b>T2</b>→ yard, import<br><span class="dim">TP1 in 1 min</span></div>
+      <div class="tr"><b>T3</b>at TP1 · drop</div>
+      <div class="tr wait"><b>T4</b>at TP2 · collect<br><span class="amb">waiting 1.1 min</span></div>
+      <div class="tr"><b>T5</b>→ crane, empty</div>
+    </div>
+  </div>
+  <div class="card"><h2><span class="step">2</span> Transfer points <span class="n">4</span><span class="r dim">jobs waiting for a machine</span></h2>
+    <div class="tp"><b>TP1</b><span class="vb t">T3 (STS1)</span><span class="jk d">↓ drop</span><span class="s"><i class="bx imp"></i>import · no truck booked</span><span>0.6 m</span><span></span></div>
+    <div class="tp cl"><b>TP2</b><span class="vb t">T4 (STS1)</span><span class="jk c">↑ collect</span><span class="s"><i class="bx exp"></i>export M · crane needs it now</span><span class="amb">1.1 m</span><span class="tag">✓ RS2 has it</span></div>
+    <div class="tp cl"><b>TP3</b><span class="vb">SD14 DFR</span><span class="jk c">↑ collect</span><span class="s"><i class="bx imp"></i>import · on top</span><span class="amb">4.0 m</span><span></span></div>
+    <div class="tp e"><b>TP4</b><span class="dim" style="grid-column:2/7">empty · kept for the ship (T2 due in 1 min)</span></div>
+    <div class="inflow"><span class="lbl">Yard queue</span><span class="dim">none</span>
+      <span class="lbl" style="margin-left:10px">Holding area</span>
+      <span class="chip"><span class="vb">TJ76 MJH</span><span class="hot">11m</span><button>call</button></span>
+      <span class="chip"><span class="vb">KX09 PLB</span><span class="amb">5m</span><button>call</button></span>
+      <span class="chip"><span class="vb">BN61 RRA</span>2m<button>call</button></span>
+      <span class="seg" style="margin-left:auto"><span class="on">Ship first</span><span>First come</span></span></div>
+  </div>
+  <div class="card"><h2><span class="step">3</span> Your machines <span class="r dim">tap a machine, then a job, then a stack</span></h2>
+    <div class="ms">
+      <div class="m on"><h3>RS1 <span class="dim">· bay 06 · your orders go here</span></h3>
+        <div class="q now">🔒 rehandle A-08-1 → A-08-3 <span class="w dim">approach</span></div>
+        <div class="q">⠿ 1. TP1 → A-06-1 <span class="w"><span class="vb t">T3</span></span></div>
+        <div class="q">⠿ 2. TP3 → … <span class="w"><span class="vb">SD14</span></span></div></div>
+      <div class="m"><h3>RS2 <span class="dim">· bay 12</span></h3>
+        <div class="q now">🔒 A-11-2 → TP2 <span class="w"><span class="vb t">T4</span></span></div>
+        <div class="dim" style="font-size:11.5px;margin-top:4px">no more orders</div></div>
+    </div>
+  </div>
+</div>
+<div>
+  <div class="card"><h2><span class="step">4</span> Block A <span class="r dim">where things are: machines, TPs, stacks</span></h2>
+    <div class="rsrow"><span class="lbl">RS</span><span></span><span></span><span></span><span></span><span></span><span class="rsm">RS1</span><span></span><span></span><span></span><span></span><span></span><span class="rsm b">RS2</span><span></span><span></span><span></span><span></span></div>
+    <div class="plan">
+      <span></span><span class="h">01</span><span class="h">02</span><span class="h">03</span><span class="h">04</span><span class="h">05</span><span class="h">06</span><span class="h">07</span><span class="h">08</span><span class="h">09</span><span class="h">10</span><span class="h">11</span><span class="h">12</span><span class="h">13</span><span class="h">14</span><span class="h">15</span><span class="h">16</span>
+      <span class="rl">Row 1</span>
+      <div class="st"><i class="m"></i><i class="e">H</i></div><div class="st"><i class="e">L</i><i class="e">M</i></div><div class="st"><i class="e">M</i><i class="e">H</i></div><div class="st"><i class="e">L</i><i class="e">H</i></div><div class="st"><i class="e">M</i></div><div class="st"><i class="m"></i><i class="m"></i><i class="e">M</i></div><div class="st"><i class="e">H</i><i class="e">L</i></div><div class="st"><i class="m"></i><i class="m"></i></div><div class="st"><i class="m"></i></div><div class="st"><i class="m"></i></div><div class="st busy"><i class="e">L</i><i class="e">M</i><i class="e">M</i></div><div class="st busy"><i class="m"></i><i class="e">L</i><i class="e">M</i></div><div class="st busy"><i class="m"></i><i class="e">M</i></div><div class="st"><i class="e">M</i></div><div class="st"></div><div class="st"><i class="m"></i></div>
+      <span class="rl">Row 2</span>
+      <div class="st"><i class="m"></i></div><div class="st"><i class="e">H</i><i class="e">M</i><i class="e">H</i><i class="e">H</i></div><div class="st"><i class="m"></i><i class="e">M</i></div><div class="st"><i class="m"></i><i class="e">M</i></div><div class="st"><i class="e">M</i><i class="e">M</i></div><div class="st"><i class="e">H</i></div><div class="st"><i class="e">L</i></div><div class="st"><i class="m"></i></div><div class="st"><i class="e">L</i></div><div class="st"><i class="e">H</i><i class="e">H</i></div><div class="st busy"><i class="e">M</i><i class="e">M</i></div><div class="st busy"><i class="e">L</i></div><div class="st busy"><i class="e">H</i></div><div class="st"><i class="m"></i></div><div class="st"><i class="m"></i></div><div class="st"><i class="e">L</i></div>
+    </div>
+    <div class="tprow"><span class="lbl">TPs</span><span></span><span class="tpm k" style="grid-column:span 2">TP3</span><span></span><span></span><span class="tpm f" style="grid-column:span 2">TP1</span><span></span><span></span><span class="tpm k" style="grid-column:span 2">TP2</span><span></span><span></span><span class="tpm" style="grid-column:span 2">TP4</span><span></span></div>
+    <div class="legend"><i class="bx imp"></i>import <i class="bx exp"></i>export (H/M/L) · <span style="background:repeating-linear-gradient(135deg,#1b242b 0 5px,#2a2418 5px 8px);padding:0 8px">  </span> bays RS1 can't enter while RS2 works there · TPs sit along the aisle, under the bays shown</div>
+  </div>
+  <div class="card"><h2><span class="step">5</span> Due out soon <span class="r dim">dig out while it's quiet</span></h2>
+    <div class="due"><b>A-10-2</b><span>export H · STS1 load in ~6 moves · <span class="amb">under 1 box</span></span><span class="dim">tap to dig</span></div>
+    <div class="due"><b>A-03-1</b><span>import · truck booked 03:00–04:00 · <span class="amb">under 1 box</span></span><span class="dim">tap to dig</span></div>
+  </div>
+  <div class="card"><h2><span class="step">6</span> What cost you time</h2>
+    <div class="due"><b>02:31</b><span>T2 waited 2.4 min at TP2: export M under a box you put there at 02:12</span><span></span></div>
+  </div>
+</div>
+</div></body></html>

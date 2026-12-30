@@ -126,6 +126,12 @@ export class CommandSystem {
       const [o] = r.orders.splice(c.index, 1);
       t.orders.splice(Math.max(0, Math.min(t.orders.length, Math.floor(c.at))), 0, o);
     }
+    if (c.type === 'TRUCK_RULE') this.truckRule = c.rule === 'ship' ? 'ship' : 'first';
+    if (c.type === 'TRUCK_CALL') {
+      const k = this.landside?.trucks.find((x) => x.id === c.truck);
+      if (!k || (k.state !== 'atHold' && k.state !== 'toHold' && k.state !== 'waitHold')) return this.reject('that truck is not waiting in the holding area');
+      k.called = true;
+    }
     if (c.type === 'GATE') {
       const err = this.landside ? this.landside.decide(c.truck, c.action, c.reason ?? null, 'player', c.value) : 'no gate';
       if (err) this.reject(err);

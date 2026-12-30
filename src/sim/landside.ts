@@ -371,6 +371,8 @@ export class Landside {
           this.goOut(k);
           break;
         }
+        // #107: under 'ship first' the truck waits here while ship tractors need the free TPs, unless called forward.
+        if (!k.called && sim.heldForShip()) { k.waitReason = 'in the holding area: held for the ship'; break; }
         const st = this.chooseTP(k);
         if (st >= 0) this.goStand(k, st, 'toTP');
         break;

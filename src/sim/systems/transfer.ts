@@ -217,6 +217,24 @@ export class TransferSystem {
     return t.leg === 'toYard' || t.leg === 'toQueue' || t.leg === 'inQueue' || t.leg === 'toPool' || t.leg === 'inPool';
   }
 
+  /**
+   * #107 'ship first': ship tractors that will want a yard transfer point soon and have none: empty load tractors on
+   * their way or waiting (yardWaiting), laden ones in the yard queue, and discharge tractors under the crane (the box
+   * lands on them next). Trucks in the holding area wait while these would take every free TP.
+   */
+  tractorsWantingTp(this: Sim): number {
+    let n = 0;
+    for (const t of this.tractors) {
+      if (t.stand >= 0 && this.layout.net.stands[t.stand].kind === 'yard') continue;
+      if (this.yardWaiting(t) || this.yardQueue.includes(t.id)) { n++; continue; }
+      if (t.leg === 'atCrane' && t.wi >= 0 && this.wis[t.wi].kind === 'DSCH') n++;
+    }
+    return n;
+  }
+  freeYardTps(this: Sim): number { return this.layout.net.stands.filter((s) => s.kind === 'yard' && this.standFree(s.id)).length; }
+  /** #107: a truck in the holding area waits for the ship now (rule 'ship', not called forward). */
+  heldForShip(this: Sim): boolean { return this.truckRule === 'ship' && this.freeYardTps() <= this.tractorsWantingTp(); }
+
   /** A load tractor with no box yet (P1). */
   boxless(this: Sim, t: Tractor): boolean { return this.yardWaiting(t) && this.wis[t.wi].container === null; }
 
