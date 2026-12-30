@@ -9,7 +9,9 @@ import type { Container, WeightClass } from './types';
  * - a box a vehicle is already waiting for, or being fetched for, is "now".
  */
 export type DueKind = 'now' | 'soon' | 'later' | 'unknown';
-export interface Due { k: DueKind; label: string }
+/** `stage` (trucks here now, #112): how close the truck is to its box, 0 = at a TP … 3 = queuing outside;
+ *  `since` = when it arrived. The housekeeping list puts the nearest truck first. */
+export interface Due { k: DueKind; label: string; stage?: number; since?: number }
 
 /** Load moves ahead that count as "soon" (INVENTED, A-032). */
 export const SOON_LOADS = 6;
@@ -54,10 +56,14 @@ export function dueOut(sim: Sim, c: Container, loads: Loads = nextLoads(sim)): D
     const ref = c.truckRef ?? -1;
     const k = ref >= 0 ? sim.landside?.truck(ref) : undefined;
     if (k) {
-      const where = k.state === 'atTP' || k.state === 'toTP' ? `its truck is at ${sim.layout.net.stands[k.stand]?.name ?? 'a TP'}`
-        : ['outside', 'toGateLine', 'atGateLine', 'toGate', 'atGate'].includes(k.state) ? 'its truck is queuing at the gate'
-        : k.state.includes('Trouble') ? 'its truck is at the trouble window' : 'its truck is in the terminal';
-      return { k: 'now', label: where };
+      const st = k.state;
+      const [stage, where] = st === 'atTP' || st === 'toTP' ? [0, `its truck is at ${sim.layout.net.stands[k.stand]?.name ?? 'a TP'}`]
+        : st === 'outside' || st === 'toGateLine' || st === 'atGateLine' || st === 'toGate' || st === 'atGate' ? [3, 'its truck is queuing at the gate']
+        : st.includes('Trouble') ? [2, 'its truck is at the trouble window']
+        : st === 'toHold' ? [1, 'its truck is driving to the holding area']
+        : st === 'atHold' || st === 'waitHold' ? [1, 'its truck is in the holding area']
+        : [1, 'its truck is in the terminal'];
+      return { k: 'now', label: where, stage, since: k.tArrive };
     }
     if (c.pickupSlot !== undefined) {
       const k = c.pickupSlot - sim.t <= SOON_TRUCK ? 'soon' : 'later';
@@ -102,5 +108,7 @@ export function buriedDue(sim: Sim, zone: number): { c: Container; bay: number; 
     }
   }
   const rank = (d: Due) => (d.k === 'now' ? 0 : 1);
-  return out.sort((a, b) => rank(a.due) - rank(b.due) || (a.c.pickupSlot ?? 0) - (b.c.pickupSlot ?? 0) || a.above - b.above || a.c.id.localeCompare(b.c.id));
+    // #112: trucks here now go nearest first (at a TP, holding, trouble window, at the gate), then first come.
+  return out.sort((a, b) => rank(a.due) - rank(b.due) || (a.due.stage ?? 9) - (b.due.stage ?? 9) || (a.due.since ?? 0) - (b.due.since ?? 0)
+    || (a.c.pickupSlot ?? 0) - (b.c.pickupSlot ?? 0) || a.above - b.above || a.c.id.localeCompare(b.c.id));
 }

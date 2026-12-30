@@ -625,7 +625,7 @@ function attach(g: GameLoop): void {
   renderer.bounds = L.bounds;
   renderer.setLayout(L);
   // "My area": the gate clerk's lanes, trouble window and holding area; or the yard block and its TPs.
-  renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 22]
+  renderer.focus = role === 'gate' && land ? [land.colX - 78, land.holdY - 22, land.colX + 34, land.fenceY + 36]
     : role === 'yard' ? [168, 60, 448, 152] : L.bounds;
   $('myAreaBtn').hidden = !role || role === 'quay';
   setInfo(null); renderInfo();

@@ -3,7 +3,7 @@ import { Vehicle } from '../traffic';
 import { boxFeet } from '../vessel';
 import type { Container, Tractor, WI } from '../types';
 import { TRUCK_ID0 } from '../landside';
-import { YARD_QUEUE_CAP } from './constants';
+import { YARD_QUEUE_CAP, REHANDLE_M } from './constants';
 import type { Crane, Sim } from '../sim';
 
 export class TransferSystem {
@@ -253,7 +253,7 @@ export class TransferSystem {
 
   /**
    * P3: the best transfer point and fitting box together, among the given free stands. One score, lowest wins: boxes on
-   * top × 100, plus the reach stacker's carry from the stack to that stand (m), plus vehicles at that zone's stands × 30.
+   * top × REHANDLE_M (#109: a rehandle's time as laden carry, ~370 m), plus the reach stacker's carry from the stack to that stand (m), plus vehicles at that zone's stands × 30.
    */
   chooseTpBox(this: Sim, wi: WI, stands: number[]): { box: string; stand: number } | null {
     let best: { box: string; stand: number; score: number } | null = null;
@@ -266,7 +266,7 @@ export class TransferSystem {
       for (const id of stands) {
         const st = net.stands[id];
         if (st.zone !== zone) continue;
-        const score = blockers * 100 + Math.abs(st.x - bx) + this.rsBacklog(zone) * 30;
+        const score = blockers * REHANDLE_M + Math.abs(st.x - bx) + this.rsBacklog(zone) * 30;
         if (!best || score < best.score || (score === best.score && (c.id < best.box || (c.id === best.box && id < best.stand)))) best = { box: c.id, stand: id, score };
       }
     }

@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Yard: hover a queued RS order to read its whole text (#113).
+- Yard: housekeeping lists the box whose truck is nearest first (at a TP before holding before the gate) (#112).
+- Map: "n on the public road" counts only trucks waiting, at a fixed spot on the road (#111).
+- Map: the public road in comes from the left along the bottom, so the trucks queuing for the gate are visible (#110).
+- Yard: the crane's load box is taken from on top unless a buried one is much nearer: a rehandle now counts as ~370 m of carry, not 100 m (#109).
+- Yard: planned exports show this ship or next ship (#108).
 - Yard: the move under way is green (working) instead of orange (#106).
 - Yard: the green "you put it there" corner stays inside its box.
 - Yard: the move under way is drawn in the reach stackers' orange (as on the map), so it no longer looks like the selected machine's blue button; planned boxes look the same whichever machine planned them.

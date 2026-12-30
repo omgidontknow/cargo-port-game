@@ -359,3 +359,22 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - The Crane waits tile repeated the Vessel tile's "waiting N min". Now the Vessel tile keeps crane lost time (split by cause in its hover text), and the yard role's tile is **Yard service**: average minutes a vehicle waits at a TP per vehicle served, the crane minutes lost for a box still in the yard (the yard's share only), and vehicles at TPs now. Yard fill shows rehandles as a share of moves and reach stacker moves an hour instead of a raw count and % busy.
 - **Why**: each tile answers one question (is the ship going well; is the yard serving its vehicles; is the yard healthy), and the yard player sees figures they control.
 - **Alternatives**: keep Crane waits and drop the Vessel line (the quay player would lose it); a 30-minute window for the wait (needs a new sim sample; the stint average is view-only).
+
+## 2026-12-30 · A buried load box costs a rehandle's time, not 100 m (#109, owner: "give this issue a backlog # and then fix")
+- P3 scored each box on top of a load box as 100 m of carry. The owner's Act I·3b save showed a tractor at TP4 given a buried export M 6 m away (score 106) over a free one on top 106 m away (106): a tie, broken by container number. Now one box on top costs `REHANDLE_M`, derived from equipment.json (two manoeuvres, lock, unlock, two tiers of hoist each way, at laden speed): about 370 m.
+- **Why**: a rehandle takes the machine about 2.5 min; carrying a box 100 m takes about 40 s. The weight now follows the machine's own timings, so it moves if they are retuned.
+- **Alternatives**: a bigger round number (300 or 500; arbitrary); never pick a buried box while any fits on top (ignores a far-off box in a big yard).
+
+## 2026-12-30 · The public road in runs along the fence from the west (#110, owner: "Fix 110")
+- The road in was 52 m straight up from the south, so a queue of 29 trucks showed as 2 on the map and the rest were off it. It now enters from the west outside the fence (about 480 m) and turns north into the in-gate, on the site plan and the schematic. "On the public road" counts trucks queuing on that road as well as those still to arrive.
+- **Why**: the gate queue is a key pressure in the yard and gate Acts; the player should see it grow.
+- **Alternatives**: a counter only (no picture of the queue); a bent road inside the map's south margin (shorter, fewer trucks shown). Trucks reach the gate about a minute later from arrival; booking times are unaffected.
+
+## 2026-12-30 · The public-road count is trucks waiting, at a fixed spot (#111, owner playtest)
+- A truck on the road in counts once it first stops in the gate queue (and stays counted until it reaches the gate line); trucks not yet able to get onto the road count too. A truck still driving in does not. The marker sits 90 m short of the gate on the road, not on a truck.
+- **Why**: the owner saw the count include trucks driving in, and the label jump from truck to truck; a count is not one vehicle's.
+- **Alternative**: a speed threshold each tick (flickers in stop-and-go queues), so membership is sticky once stopped.
+
+## 2026-12-30 · Housekeeping goes nearest truck first (#112, owner playtest)
+- Among boxes whose truck is already here, the list orders by how soon the truck reaches its box: at a TP, holding (or driving to it), trouble window, queuing at the gate; then by arrival. Booking slot and boxes on top only break ties after that.
+- **Why**: the truck at a TP is the next one the machine will serve; digging out a box for a truck still outside first wastes the wait of the one at the TP.

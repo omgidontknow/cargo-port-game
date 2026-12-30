@@ -335,8 +335,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
         if (sl && sl.plan >= 0) {
           const pc = id ? sim.containers.get(id) : undefined;
           const ptxt = !pc ? '' : pc.flow === 'IMP' ? '' : pc.wclass;
-          tips.push(`${pc ? fmt(pc.id) : 'a box'}: planned, lands with ${landsWith(sl.by, sl.plan)}`);
-          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : 'exp'} ${qmove && id && id === qmove.id ? 'qs' : ''}">${ptxt}</i>`);
+          tips.push(`${pc ? fmt(pc.id) : 'a box'}${pc && pc.flow !== 'IMP' ? (pc.outCall === thisShip ? ' (export, this ship)' : ' (export, next ship)') : ''}: planned, lands with ${landsWith(sl.by, sl.plan)}`);
+          tiers.push(`<i class="b plan ${!pc ? '' : pc.flow === 'IMP' ? 'imp' : pc.outCall === thisShip ? 'exp' : 'exp nx'} ${qmove && id && id === qmove.id ? 'qs' : ''}">${ptxt}</i>`);
           continue;
         }
         if (!sl) { tiers.push('<i class="e"></i>'); continue; }
@@ -369,7 +369,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const who = (o: RsOrder) => {
     const st = sim.rsFor(o);
     const c = st >= 0 ? sim.clientAt(st) : null;
-    return c ? ` <span class="qwho">${vehicleBadge(sim, c)}</span>` : '';
+    if (!c) return '';
+    const vb = vehicleBadge(sim, c);
+    return ` <span class="qwho" title="${vb.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}">${vb}</span>`;
   };
   // #87: a machine's queue, one order a row (owner #92: no wrapping), draggable to a new place or to the other
   // machine you drive. The machine being given orders has the buttons (the keyboard and phone way to do the same).
@@ -377,6 +379,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const multiRs = watch === undefined && sim.rs.length > 1 && !!sim.scenario.stint?.rsAll;
   // #105 (owner): the move under way heads the list, set apart, with a lock where a queued order has its drag handle
   // (it can't be moved or cancelled once started) and the vehicle it serves; no "Now" / "Queued" labels.
+  // #113 (owner): hovering a row shows its whole text, however much the row cuts off.
+  const plain = (h: string) => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;');
+  const tip = (h: string, controls: boolean) => `title="${plain(h)}${controls ? '&#10;Tap to show this move on the block plan' : ''}"`;
   const nowItem = (m: RS, controls: boolean): string => {
     if (!m.program) {
       const w = m === r ? waitingN : 0;
@@ -386,8 +391,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     if (!m.current) return '<li class="qstate"><span class="warn">backing off to make room</span></li>';
     const lbl = m.program.current?.label ?? '', why = m.program.current?.waitReason;
     return `<li class="q qnow ${controls && ui.qsel === m.current ? 'on' : ''}"><i class="qlock" aria-hidden="true" title="Under way: it cannot be moved or cancelled"></i>`
-      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${m.id}_-1" title="Show this move on the block plan"` : ''}>${orderText(sim, m.current)}</span>`
-      + `<span class="qst">${lbl}${why ? ` <span class="warn">(${why})</span>` : ''}</span>${who(m.current)}</li>`;
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${m.id}_-1"` : ''} ${tip(`${orderText(sim, m.current)} · ${lbl}${why ? ` (${why})` : ''}${who(m.current)}`, controls)}>${orderText(sim, m.current)}</span>`
+      + `<span class="qst" ${tip(`${lbl}${why ? ` (${why})` : ''}`, false)}>${lbl}${why ? ` <span class="warn">(${why})</span>` : ''}</span>${who(m.current)}</li>`;
   };
   const queueList = (m: RS, controls: boolean) => {
     const n = m.orders.length, mv = watch === undefined && m.manual;
@@ -395,7 +400,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     const k = (i: number) => `${m.id}_${i}`; // #97: every button names its machine
     const rows = m.orders.map((o, i) => `<li class="q ${mv ? 'mv' : ''} ${controls && ui.qsel === o ? 'on' : ''} ${dragging && dragging.rs === m.id && dragging.i === i ? 'dragsrc' : ''}" data-rs="${m.id}" data-i="${i}">`
       + (mv ? '<span class="qh" aria-hidden="true" title="Drag to reorder, or to the other machine">⠿</span>' : '')
-      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}" title="Show this move on the block plan"` : ''}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}"` : ''} ${tip(`${i + 1}. ${orderText(sim, o)}${who(o)}`, controls)}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
       + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${k(i)}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${k(i)}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
         + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${k(i)}_${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
         + `<button class="qx" data-action="yard.cancel:${k(i)}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
@@ -445,7 +450,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     ${ordersHtml}
     <h3>Block plan <span class="dim">(row 1 = next to the aisle; boxes bottom to top)</span> <button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button></h3>
     <div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>
-    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i> planned <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
+    <div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i><i class="b plan exp">H</i><i class="b plan exp nx">H</i> planned (import, this ship, next ship) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>
     <h3>Due out soon <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h3>
     ${plainLine(ui.plain, 'Boxes that leave soon but have other boxes on top. Digging them out now, while it is quiet, saves a vehicle waiting later. Tap a line to start: then tap where the top box should go.')}
     ${!loads.length ? '' : loads.by ? loads.by.filter((b) => b.k.length).map((b) => `<div class="loads"><span class="dim">${b.crane}'s next loads:</span> ${b.k.slice(0, 8).map((w, i) => `<i class="lw ${i < Math.ceil(SOON_LOADS / loads.by!.length) ? 'soon' : ''}">${w}</i>`).join('')}</div>`).join('')

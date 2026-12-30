@@ -59,11 +59,14 @@ export class Radio {
   private streakMoves: number[] = [];
   private lastMoves: number[] = [];
   private lastWaitSum = 0;
+  /** #111: trucks on the public road that have stopped in the gate queue (they stay counted until they leave it). */
+  private queued = new Set<number>();
 
   constructor(private sim: Sim) {}
 
   step(): void {
     const sim = this.sim;
+    this.trackRoadQueue();
     if (sim.t >= this.nextSample) { this.nextSample += SAMPLE; this.sample(); }
     if (sim.t < this.nextEval) return;
     this.nextEval = sim.t + EVAL;
@@ -99,7 +102,7 @@ export class Radio {
     }
     const ls = sim.landside, land = sim.layout.land;
     if (ls && land) {
-      const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+      const outside = this.onRoad().length;
       if (outside > 0) out.push({ p: this.roadPos(), text: `${outside} on the public road`, level: outside >= 4 ? 'bad' : 'warn', kind: 'outside' });
       const wt = ls.trucks.filter((k) => k.state === 'waitTrouble').length;
       if (wt > 0) out.push({ p: { x: land.colX, y: land.troubleY }, text: `window full, ${wt} waiting`, level: wt >= 3 ? 'bad' : 'warn', kind: 'trouble' });
@@ -161,10 +164,29 @@ export class Radio {
   }
   private cranePos(cr: Crane): Vec { return { x: cr.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
   private tpSince(stand: number): number { const t0 = this.waitSince.get(`tp${stand}`); return t0 === undefined ? 0 : this.sim.t - t0; }
+  /** #111: a truck on the road in joins the queue the first time it stops; one still driving in is not counted. */
+  private trackRoadQueue(): void {
+    const sim = this.sim, land = sim.layout.land, ls = sim.landside;
+    if (!ls || !land) return;
+    const still = new Set<number>();
+    for (const k of ls.trucks) {
+      if (k.state !== 'toGateLine' || !k.veh || sim.traffic.currentLink(k.veh) !== land.spawnLink) continue;
+      if (this.queued.has(k.id) || k.veh.v < 0.3) still.add(k.id);
+    }
+    this.queued = still;
+  }
+  /** Trucks waiting on the public road, outside the fence: stopped in the queue on the road in, or not yet able to
+   *  get onto it (#111: those still driving in are not waiting). */
+  private onRoad() {
+    const ls = this.sim.landside;
+    if (!ls || !this.sim.layout.land) return [];
+    return ls.trucks.filter((k) => k.state === 'outside' || this.queued.has(k.id));
+  }
+  /** Where the public-road marker goes: a fixed point on the road in, just short of the gate (#111: not on a truck). */
   private roadPos(): Vec {
     const sim = this.sim, land = sim.layout.land!;
     const l = sim.layout.net.links[land.spawnLink];
-    return l.line.at(Math.min(8, l.line.length)).p;
+    return l.line.at(Math.max(0, l.line.length - 90)).p;
   }
   private clock(s: number): string { const m = Math.floor(s / 60), x = Math.floor(s % 60); return `${m}:${String(x).padStart(2, '0')}`; }
 
@@ -273,7 +295,7 @@ export class Radio {
   private landside(): void {
     const sim = this.sim, ls = sim.landside, land = sim.layout.land;
     if (!ls || !land) return;
-    const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+    const outside = this.onRoad().length;
     const o = this.held('outside', outside >= 1);
     this.episode('outside1', o >= 20, 300, () => this.say('Gate', `Queue's backed onto the public road: ${outside} truck${outside > 1 ? 's' : ''} outside the fence.`, 'warn', this.roadPos()));
     this.episode('outside4', outside >= 4, 300, () => this.say('Gate', `${outside} trucks on the public road now. Police will be on to us.`, 'bad', this.roadPos()));
@@ -307,7 +329,7 @@ export class Radio {
     const sim = this.sim, ls = sim.landside;
     const QUEUE = new Set(['outside', 'toGateLine', 'atGateLine', 'toGate']);
     const queue = ls ? ls.trucks.filter((k) => QUEUE.has(k.state)).length : 0;
-    const outside = ls ? ls.trucks.filter((k) => k.state === 'outside').length : 0;
+    const outside = ls ? this.onRoad().length : 0;
     const recent = ls ? ls.done.filter((k) => k.tOut >= 0 && k.tGate >= 0 && !k.refused && sim.t - k.tOut <= 1800) : [];
     const turn = recent.length ? recent.reduce((a, k) => a + (k.tOut - k.tGate), 0) / recent.length / 60 : -1;
     const waitSum = sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard;

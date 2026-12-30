@@ -124,3 +124,49 @@ describe('#102, #95 who has a TP job reads the same whichever machine is selecte
     expect(onIt + has).toBeGreaterThan(20); // tags were shown and compared, not only empty rows
   }, 180000);
 });
+
+describe('#108 planned exports say this ship or next ship', () => {
+  it('a queued move of a next-ship export shows striped; a this-ship export plain', async () => {
+    const { yardConsoleHtml } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    const r = s.rs[1], bays = s.yard.baysInZone(r.zone);
+    const ship = s.calls.find((c) => c.status !== 'gone');
+    const top = (bay: number, row: number) => { const st = s.yard.stacks[bay][row]; return st.length ? s.containers.get(st[st.length - 1]) : undefined; };
+    // Run on (the machines on auto) until an export for the next ship is on top somewhere: since #110 the first
+    // export trucks reach the yard after the stint starts.
+    const hasNx = () => bays.some((b) => [0, 1, 2].some((w) => { const c = top(b, w); return !!c && c.flow !== 'IMP' && c.outCall !== ship?.id; }));
+    const t0 = s.t;
+    while (!hasNx() && s.t < t0 + 3 * 3600) s.step();
+    for (const m of s.rs) m.manual = true;
+    const ui = { rs: 0, job: null, src: null, plain: false, slots: false, focus: null, qsel: null };
+    const seen = { nx: false, ts: false };
+    for (const want of ['nx', 'ts'] as const) {
+      let from = -1, row = -1;
+      for (const b of bays) for (let w = 0; w < s.yard.g.rows; w++) {
+        const c = top(b, w);
+        if (from < 0 && c && c.flow !== 'IMP' && ((c.outCall === ship?.id) === (want === 'ts'))) { from = b; row = w; }
+      }
+      if (from < 0) continue;
+      const to = bays.find((x) => x !== from && s.yard.stacks[x][2].length < s.yard.maxTiers[2] - 1)!;
+      r.orders.length = 0;
+      r.orders.push({ k: 'shift', from: { bay: from, row }, to: { bay: to, row: 2 } });
+      const html = yardConsoleHtml(s, ui as never, {} as never);
+      if (want === 'nx') expect(html).toMatch(/class="b plan exp nx /);
+      else expect(html).toMatch(/class="b plan exp (?!nx)/);
+      expect(html).toContain(want === 'nx' ? '(export, next ship): planned' : '(export, this ship): planned');
+      seen[want] = true;
+    }
+    expect(seen.nx && seen.ts).toBe(true);
+  });
+  it('#113 hovering a queued order shows its whole text', async () => {
+    const { yardConsoleHtml } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    for (const m of s.rs) m.manual = true;
+    const r = s.rs[0];
+    r.orders.push({ k: 'shift', from: { bay: 0, row: 0 }, to: { bay: 3, row: 2 } }, { k: 'shift', from: { bay: 1, row: 0 }, to: { bay: 4, row: 2 } });
+    const html = yardConsoleHtml(s, { rs: 0, job: null, src: null, plain: false, slots: false, focus: null, qsel: null } as never, {} as never);
+    expect(html).toMatch(/title="2\. rehandle A-02-1 → A-05-3[^"]*"/);
+  });
+});

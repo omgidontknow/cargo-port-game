@@ -12,6 +12,7 @@
  * under a canvas rotation; p/bounds/rect/inv speak screen (turned) units. (An earlier L shape, folded to fit a
  * phone, put the gate beside the yard instead of past it; retired by the owner, decisions.md.)
  */
+import { corner } from '../sim/geometry';
 import type { Layout } from '../sim/layout';
 import { Polyline, type Vec } from '../sim/geometry';
 
@@ -58,7 +59,17 @@ export class Diagram {
     const custom: Record<string, () => Vec[]> = {
       // Quarter turn from the in-gate row (heading east) up into the trouble window (heading north).
       gateApron: () => arc(400.9 + dx, 244, 5.1, Math.PI / 2, 0),
-      pubIn: () => [v(327 + dx, FY + 11 + 19.8), v(327 + dx, FY + 11), ...arc(338 + dx, FY + 11, 11, Math.PI, 1.5 * Math.PI).slice(1), v(352.9 + dx, FY)],
+      // #110: the road in comes from the west along the bottom (as on the site plan), then up into the in-gate row.
+      pubIn: () => {
+        const tail = [v(316 + dx, FY + 30.8), ...arc(316 + dx, FY + 19.8, 11, Math.PI / 2, 0).slice(1), v(327 + dx, FY + 11), ...arc(338 + dx, FY + 11, 11, Math.PI, 1.5 * Math.PI).slice(1), v(352.9 + dx, FY)];
+        // Starts as far west as the road's true length needs (the schematic keeps every road at its real length).
+        const L0 = new Polyline(tail).length, link = L.land ? L.net.links[L.land.spawnLink] : null;
+        // The rest runs west along the fence to x -40, then turns down off the bottom (towards the motorway), so the
+        // shape stays compact enough to show big on a tall screen.
+        const yR = FY + 30.8, XW = -40, r = 10, run = [...corner(v(XW, yR + r), v(XW, yR), v(XW + r, yR), 8), ...tail];
+        const lead = Math.max(0, (link?.line.length ?? L0) - new Polyline(run).length);
+        return [v(XW, yR + r + lead), ...run];
+      },
       pubOut: () => [v(36, 186), v(20, 186), ...arc(20, 196, 10, -Math.PI / 2, -Math.PI).slice(1), v(10, 269.3)],
     };
     for (const l of L.net.links) {

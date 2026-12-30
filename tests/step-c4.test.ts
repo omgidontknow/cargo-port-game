@@ -267,7 +267,9 @@ describe('Lashing hold (QUAY_EVENTS_PLAN §1, Act I · 4)', () => {
     }
   });
   it('the forecast shows the hold as a band on the waiting crane', () => {
-    const s = createSim(sc, 1);
+    // Seed 2: on seed 1 (since #110's longer road in) the crane reaches the held bay only after the hold ends, so
+    // there is rightly no band to show.
+    const s = createSim(sc, 2);
     while (s.workFrom < 0) s.step();
     const pos = [...s.workByPos().keys()].sort((a, b) => a - b);
     s.dispatch({ type: 'PLAN_SPLIT', groups: [pos.slice(0, 2), pos.slice(2)] }); s.step();

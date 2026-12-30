@@ -2,6 +2,18 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#113** (done 2026-12-30, owner playtest): hovering a reach stacker's queued or current order shows its whole text (order, status, vehicle), however much the row cuts off.
+
+- **#112** (done 2026-12-30, owner playtest): the housekeeping list put a box whose truck was at TP3 behind one whose truck had just passed the gate (sorted by booking slot, then box number). Boxes with a truck here now go nearest truck first: at a TP, then in or driving to the holding area, then the trouble window, then queuing at the gate; first come within each. "In the terminal" now says "driving to the holding area" or "in the holding area".
+
+- **#111** (done 2026-12-30, owner playtest of #110): "n on the public road" counted trucks still driving in, and its label rode on the last truck, jumping. It now counts only trucks waiting (stopped in the gate queue on the road in, and those not yet able to get onto it) and sits at one fixed spot on the road, just short of the gate.
+
+- **#110** (done 2026-12-30, owner "Fix 110"): the public road in now comes from the west along the outside of the fence and turns north into the in-gate (site plan and schematic), so the truck queue lies along the bottom of the map: about 20 trucks show where 2 did. "On the public road" now counts the trucks queuing on it, and its marker sits at the back of the queue.
+
+- **#109** (done 2026-12-30, owner's Act I·3b save, "give this issue a backlog # and then fix"): the crane's load box was a buried export M at A-03-3 while M boxes sat on top along the block. P3 counted one box on top as 100 m of carry; now a rehandle's time as laden carry from the machine timings (~370 m). Test `tests/b109-box-choice.test.ts` replays the owner's save. A-071.
+
+- **#108** (done 2026-12-30, owner "do 108"): planned exports in the yard block grid show this ship (dashed orange) or next ship (dashed with the next-ship stripes); the hover text says which, and the legend shows all three planned kinds.
+
 - **#106** (done 2026-12-30, owner "fix 106"): the move under way in the orders list is green (working, as the "who has it" tag) instead of orange, which read as a problem.
 
 - **#104** (done 2026-12-29, owner "Do 104"): the Crane waits tile duplicated the Vessel tile. Vessel keeps crane lost time (cause split on hover); the yard's tile is now **Yard service** (minutes a vehicle waits at a TP per vehicle served, crane minutes lost for a box still in the yard, vehicles at TPs now); Yard fill shows rehandles as a share of moves and reach stacker moves an hour. Sources and INVENTED colour marks in A-070.

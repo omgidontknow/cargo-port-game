@@ -279,11 +279,11 @@ export function drawSchematic(g: CanvasRenderingContext2D, sim: Sim, D: Diagram,
       // (x is screen down, -y is screen right), text upright.
       lab('In-gate', 349 + gx, 236, 3.4); lab('Trouble window', 440 + gx, 215, 3.4, 'center'); lab('Truck holding', 371 + gx, 150, 3.4, 'center');
       lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-      lab('← to the motorway', 14, 276, 3); lab('→ from the motorway', 336 + gx, 288, 3);
+      lab('← to the motorway', 14, 262, 3); lab('Public road · from the motorway →', 214, 300, 3);
     } else {
       lab('In-gate', 362 + gx, 240, 3.4, 'right'); lab('Trouble window', 366 + gx, 222, 3.4, 'right'); lab('Truck holding', 385 + gx, 165, 3.4, 'right');
       lab('Out road', 260, 182, 3); lab('Yard exit', 149, 140, 3, 'right'); lab('Out-gate (OCR)', pg.x, 180, 3, 'center');
-      lab('↓ to the motorway', 14, 276, 3); lab('↑ from the motorway', 331 + gx, 286, 3);
+      lab('↓ to the motorway', 14, 262, 3); lab('Public road · from the motorway →', 214, 300, 3);
     }
   }
   if (T) g.restore();
