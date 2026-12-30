@@ -250,7 +250,8 @@ function axisStation(net: Network, entry: number, p0: Vec, dir: Vec, nrm: Vec, o
  * and a holding area, then enter the yard road from the east. They leave the yard road west of the block, drive
  * south and west through the out-gate.
  *
- *   x=430 y=352..300   public road in (northbound; trucks queue here, outside the fence)
+ *   y=322 x=-45..430   public road in from the west, outside the fence, turning north at x=430 (#110; trucks queue here)
+ *   x=430 y=322..300   up to the gate
  *   x=430 y=300..252   in-gate: 2 lanes
  *   x=430 y=244..196   trouble window: 6 parking bays either side of a through lane
  *   y=196..184         REF: refused trucks turn west onto the out road
@@ -261,11 +262,15 @@ function axisStation(net: Network, entry: number, p0: Vec, dir: Vec, nrm: Vec, o
  */
 const OUT_Y = 186;
 const FENCE_Y = 296;
+/** #110: the public road in, outside the fence: from off the map in the west to the gate's column. */
+const IN_Y = FENCE_Y + 26, IN_X0 = -45;
 function buildLandside(net: Network, nTruckIn: number, nYardExit: number, COL_X: number, EXIT_X: number): LandsideGeom {
   const N = { x: 0, y: -1 }, E = { x: 1, y: 0 };
-  const nSpawn = net.node({ x: COL_X, y: 352 });
+  // #110: the public road in comes from the west along the outside of the fence and turns north into the gate, so the
+  // queue of trucks waiting for the gate lies along the bottom of the map where it can be seen (it was 52 m long).
+  const nSpawn = net.node({ x: IN_X0, y: IN_Y });
   const nGateLine = net.node({ x: COL_X, y: 300 });
-  const spawn = net.lane(nSpawn, nGateLine, [{ x: COL_X, y: 352 }, { x: COL_X, y: 300 }], 12, 'lane', 'pubIn', LANE_SPEED);
+  const spawn = net.lane(nSpawn, nGateLine, [{ x: IN_X0, y: IN_Y }, ...corner({ x: COL_X - 20, y: IN_Y }, { x: COL_X, y: IN_Y }, { x: COL_X, y: IN_Y - 20 }, 12), { x: COL_X, y: 300 }], 12, 'lane', 'pubIn', LANE_SPEED);
   const gate = axisStation(net, nGateLine, { x: COL_X, y: 300 }, N, E, [-6.5, 6.5], 12, 'gate', 'ingate', ['Gate 1', 'Gate 2']);
   const nTr = net.node({ x: COL_X, y: 244 });
   net.lane(gate.exit, nTr, [gate.exitPt, { x: COL_X, y: 244 }], 8, 'lane', 'gateApron', LANE_SPEED);

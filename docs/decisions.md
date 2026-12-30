@@ -364,3 +364,8 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - P3 scored each box on top of a load box as 100 m of carry. The owner's Act I·3b save showed a tractor at TP4 given a buried export M 6 m away (score 106) over a free one on top 106 m away (106): a tie, broken by container number. Now one box on top costs `REHANDLE_M`, derived from equipment.json (two manoeuvres, lock, unlock, two tiers of hoist each way, at laden speed): about 370 m.
 - **Why**: a rehandle takes the machine about 2.5 min; carrying a box 100 m takes about 40 s. The weight now follows the machine's own timings, so it moves if they are retuned.
 - **Alternatives**: a bigger round number (300 or 500; arbitrary); never pick a buried box while any fits on top (ignores a far-off box in a big yard).
+
+## 2026-12-30 · The public road in runs along the fence from the west (#110, owner: "Fix 110")
+- The road in was 52 m straight up from the south, so a queue of 29 trucks showed as 2 on the map and the rest were off it. It now enters from the west outside the fence (about 480 m) and turns north into the in-gate, on the site plan and the schematic. "On the public road" counts trucks queuing on that road as well as those still to arrive.
+- **Why**: the gate queue is a key pressure in the yard and gate Acts; the player should see it grow.
+- **Alternatives**: a counter only (no picture of the queue); a bent road inside the map's south margin (shorter, fewer trucks shown). Trucks reach the gate about a minute later from arrival; booking times are unaffected.

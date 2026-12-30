@@ -39,12 +39,13 @@ describe('#109 the yard picks an on-top box over a buried one nearby', () => {
     expect(REHANDLE_M).toBeLessThan(450);
   });
 
-  it('the owner\'s save: no buried pick while a fitting box is on top within a rehandle\'s worth', () => {
+  it('the owner\'s night (scenario and seed from their save, good bot): no buried pick while a fitting box is on top within a rehandle\'s worth', () => {
+    // The save itself replayed the bug exactly until #110 (the longer road in) changed the game it replays into; its
+    // commands no longer fit, so the good bot plays the same scenario and seed instead.
     const save = JSON.parse(readFileSync(new URL('./fixtures/save-109-a03.json', import.meta.url), 'utf8'));
-    const g = new GameLoop(save.scenario, save.seed); const picks = watch(g);
-    const cmds = [...save.commands].sort((a: any, b: any) => a.tick - b.tick); let i = 0;
-    while (g.sim.tick < save.tick) { while (i < cmds.length && cmds[i].tick === g.sim.tick) g.command(cmds[i++].cmd); g.sim.step(); }
-    expect(picks.length).toBeGreaterThan(20);
+    const g = new GameLoop(save.scenario, save.seed); const picks = watch(g); const bot = makeBot('good', save.seed); const s = g.sim;
+    while (!s.stintEnded) { bot.step(s, (c) => g.command(c)); s.step(); }
+    expect(picks.length).toBeGreaterThan(10);
     expect(picks.filter(bad)).toEqual([]);
   }, 120000);
 

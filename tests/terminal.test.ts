@@ -17,12 +17,12 @@ const CASES: [LayoutOptions, string][] = [
   [{"zones":4,"tractors":12,"landside":false,"cranes":3}, 'e52bd616'],
   [{"zones":4,"tractors":10,"landside":false,"cranes":3}, 'e52bd616'],
   [{"zones":4,"tractors":10,"landside":false,"cranes":2}, '1565fca0'],
-  [{"zones":2,"tractors":1,"landside":true,"cranes":1}, '563418b0'],
-  [{"zones":2,"tractors":5,"landside":true,"cranes":1}, '563418b0'],
-  [{"zones":4,"tractors":8,"landside":true,"cranes":2}, 'ade2966e'],
-  [{"zones":4,"tractors":12,"landside":true,"cranes":3}, '668b2748'],
+  [{"zones":2,"tractors":1,"landside":true,"cranes":1}, '0bec261a'],
+  [{"zones":2,"tractors":5,"landside":true,"cranes":1}, '0bec261a'],
+  [{"zones":4,"tractors":8,"landside":true,"cranes":2}, '00af2233'],
+  [{"zones":4,"tractors":12,"landside":true,"cranes":3}, 'e77e3444'],
   [{"zones":2,"tractors":8}, '3bee42e7'],
-  [{"zones":2,"tractors":6,"landside":true}, '563418b0'],
+  [{"zones":2,"tractors":6,"landside":true}, '0bec261a'],
 ];
 
 describe('terminal from data (D1)', () => {

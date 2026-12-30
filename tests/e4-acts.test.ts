@@ -61,8 +61,9 @@ test("a crane that worked the berth's last ship can hand its bays on the next on
     const untouched = call.bays.map((b) => b.pos).filter((p) => sim.cranePositions(veteran!, veteran!.seqIdx).includes(p));
     expect(untouched.some((p) => sim.movable(veteran!, p))).toBe(true);
   });
-  // So a gang sent to a parked crane at berth 2 takes bays: more than one crane works her.
-  toEnd(sim);
+  // So a gang sent to a parked crane at berth 2 takes bays: more than one crane works her. (Run until she is done,
+  // not to the stint's end: without a seat the stint follows berth 1's first ship, which can finish first, #110.)
+  while (call.status === 'working' && sim.t < 10 * 3600) { sim.step(); if (sim.tick % 1200 === 0) expect(checkInvariants(sim)).toEqual([]); }
   const by = new Set(sim.wis.filter((w) => w.call === call.id && w.status === 'DONE').map((w) => w.crane));
   expect(by.size).toBeGreaterThan(1);
 });

@@ -602,7 +602,7 @@ export class WorldRenderer {
     this.label(g, 'Trouble window', x - 62, L.troubleY - 10, lf);
     this.label(g, 'Truck holding', x - 44, L.holdY + 1, lf);
     this.label(g, 'Out-gate (OCR)', L.outGateX - 10, L.outY - 8, lf);
-    this.label(g, 'Public road', x + 4, L.fenceY + 14, lf);
+    this.label(g, 'Public road · from the motorway →', 8, L.fenceY + 36, lf);
     this.label(g, 'to the motorway', -44, L.outY - 4, lf);
     if (this.cam.scale >= 3.2) { const sf = this.f(2.2); this.label(g, 'Gate 1', x - 12, L.gateY + 16.5, sf); this.label(g, 'Gate 2', x + 2, L.gateY + 16.5, sf); }
   }

@@ -99,7 +99,7 @@ export class Radio {
     }
     const ls = sim.landside, land = sim.layout.land;
     if (ls && land) {
-      const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+      const outside = this.onRoad().length;
       if (outside > 0) out.push({ p: this.roadPos(), text: `${outside} on the public road`, level: outside >= 4 ? 'bad' : 'warn', kind: 'outside' });
       const wt = ls.trucks.filter((k) => k.state === 'waitTrouble').length;
       if (wt > 0) out.push({ p: { x: land.colX, y: land.troubleY }, text: `window full, ${wt} waiting`, level: wt >= 3 ? 'bad' : 'warn', kind: 'trouble' });
@@ -161,10 +161,19 @@ export class Radio {
   }
   private cranePos(cr: Crane): Vec { return { x: cr.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
   private tpSince(stand: number): number { const t0 = this.waitSince.get(`tp${stand}`); return t0 === undefined ? 0 : this.sim.t - t0; }
+  /** #110: trucks on the public road, outside the fence: still to arrive, or queuing on the road in. */
+  private onRoad() {
+    const sim = this.sim, land = sim.layout.land, ls = sim.landside;
+    if (!ls || !land) return [];
+    return ls.trucks.filter((k) => k.state === 'outside' || (k.state === 'toGateLine' && !!k.veh && sim.traffic.currentLink(k.veh) === land.spawnLink));
+  }
+  /** Where the public-road marker goes: the back of the queue on the road in, or near the gate when it is empty. */
   private roadPos(): Vec {
     const sim = this.sim, land = sim.layout.land!;
     const l = sim.layout.net.links[land.spawnLink];
-    return l.line.at(Math.min(8, l.line.length)).p;
+    let tail: Vec | null = null, best = Infinity;
+    for (const k of this.onRoad()) if (k.veh) { const s0 = k.veh.s; if (s0 < best) { best = s0; tail = sim.traffic.pose(k.veh, 2).front; } }
+    return tail ?? l.line.at(Math.max(0, l.line.length - 30)).p;
   }
   private clock(s: number): string { const m = Math.floor(s / 60), x = Math.floor(s % 60); return `${m}:${String(x).padStart(2, '0')}`; }
 
@@ -273,7 +282,7 @@ export class Radio {
   private landside(): void {
     const sim = this.sim, ls = sim.landside, land = sim.layout.land;
     if (!ls || !land) return;
-    const outside = ls.trucks.filter((k) => k.state === 'outside').length;
+    const outside = this.onRoad().length;
     const o = this.held('outside', outside >= 1);
     this.episode('outside1', o >= 20, 300, () => this.say('Gate', `Queue's backed onto the public road: ${outside} truck${outside > 1 ? 's' : ''} outside the fence.`, 'warn', this.roadPos()));
     this.episode('outside4', outside >= 4, 300, () => this.say('Gate', `${outside} trucks on the public road now. Police will be on to us.`, 'bad', this.roadPos()));
@@ -307,7 +316,7 @@ export class Radio {
     const sim = this.sim, ls = sim.landside;
     const QUEUE = new Set(['outside', 'toGateLine', 'atGateLine', 'toGate']);
     const queue = ls ? ls.trucks.filter((k) => QUEUE.has(k.state)).length : 0;
-    const outside = ls ? ls.trucks.filter((k) => k.state === 'outside').length : 0;
+    const outside = ls ? this.onRoad().length : 0;
     const recent = ls ? ls.done.filter((k) => k.tOut >= 0 && k.tGate >= 0 && !k.refused && sim.t - k.tOut <= 1800) : [];
     const turn = recent.length ? recent.reduce((a, k) => a + (k.tOut - k.tGate), 0) / recent.length / 60 : -1;
     const waitSum = sim.kpi.craneWaitTractor + sim.kpi.craneWaitYard;
