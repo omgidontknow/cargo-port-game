@@ -159,4 +159,14 @@ describe('#108 planned exports say this ship or next ship', () => {
     }
     expect(seen.nx && seen.ts).toBe(true);
   });
+  it('#113 hovering a queued order shows its whole text', async () => {
+    const { yardConsoleHtml } = await import('../src/view/consoles');
+    const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+    while (!s.stintActive) s.step();
+    for (const m of s.rs) m.manual = true;
+    const r = s.rs[0];
+    r.orders.push({ k: 'shift', from: { bay: 0, row: 0 }, to: { bay: 3, row: 2 } }, { k: 'shift', from: { bay: 1, row: 0 }, to: { bay: 4, row: 2 } });
+    const html = yardConsoleHtml(s, { rs: 0, job: null, src: null, plain: false, slots: false, focus: null, qsel: null } as never, {} as never);
+    expect(html).toMatch(/title="2\. rehandle A-02-1 → A-05-3[^"]*"/);
+  });
 });

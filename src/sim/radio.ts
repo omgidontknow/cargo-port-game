@@ -59,11 +59,14 @@ export class Radio {
   private streakMoves: number[] = [];
   private lastMoves: number[] = [];
   private lastWaitSum = 0;
+  /** #111: trucks on the public road that have stopped in the gate queue (they stay counted until they leave it). */
+  private queued = new Set<number>();
 
   constructor(private sim: Sim) {}
 
   step(): void {
     const sim = this.sim;
+    this.trackRoadQueue();
     if (sim.t >= this.nextSample) { this.nextSample += SAMPLE; this.sample(); }
     if (sim.t < this.nextEval) return;
     this.nextEval = sim.t + EVAL;
@@ -161,19 +164,29 @@ export class Radio {
   }
   private cranePos(cr: Crane): Vec { return { x: cr.x, y: (this.sim.layout.laneY.railSea + this.sim.layout.laneY.railLand) / 2 }; }
   private tpSince(stand: number): number { const t0 = this.waitSince.get(`tp${stand}`); return t0 === undefined ? 0 : this.sim.t - t0; }
-  /** #110: trucks on the public road, outside the fence: still to arrive, or queuing on the road in. */
-  private onRoad() {
+  /** #111: a truck on the road in joins the queue the first time it stops; one still driving in is not counted. */
+  private trackRoadQueue(): void {
     const sim = this.sim, land = sim.layout.land, ls = sim.landside;
-    if (!ls || !land) return [];
-    return ls.trucks.filter((k) => k.state === 'outside' || (k.state === 'toGateLine' && !!k.veh && sim.traffic.currentLink(k.veh) === land.spawnLink));
+    if (!ls || !land) return;
+    const still = new Set<number>();
+    for (const k of ls.trucks) {
+      if (k.state !== 'toGateLine' || !k.veh || sim.traffic.currentLink(k.veh) !== land.spawnLink) continue;
+      if (this.queued.has(k.id) || k.veh.v < 0.3) still.add(k.id);
+    }
+    this.queued = still;
   }
-  /** Where the public-road marker goes: the back of the queue on the road in, or near the gate when it is empty. */
+  /** Trucks waiting on the public road, outside the fence: stopped in the queue on the road in, or not yet able to
+   *  get onto it (#111: those still driving in are not waiting). */
+  private onRoad() {
+    const ls = this.sim.landside;
+    if (!ls || !this.sim.layout.land) return [];
+    return ls.trucks.filter((k) => k.state === 'outside' || this.queued.has(k.id));
+  }
+  /** Where the public-road marker goes: a fixed point on the road in, just short of the gate (#111: not on a truck). */
   private roadPos(): Vec {
     const sim = this.sim, land = sim.layout.land!;
     const l = sim.layout.net.links[land.spawnLink];
-    let tail: Vec | null = null, best = Infinity;
-    for (const k of this.onRoad()) if (k.veh) { const s0 = k.veh.s; if (s0 < best) { best = s0; tail = sim.traffic.pose(k.veh, 2).front; } }
-    return tail ?? l.line.at(Math.max(0, l.line.length - 30)).p;
+    return l.line.at(Math.max(0, l.line.length - 90)).p;
   }
   private clock(s: number): string { const m = Math.floor(s / 60), x = Math.floor(s % 60); return `${m}:${String(x).padStart(2, '0')}`; }
 

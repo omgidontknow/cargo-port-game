@@ -369,3 +369,12 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - The road in was 52 m straight up from the south, so a queue of 29 trucks showed as 2 on the map and the rest were off it. It now enters from the west outside the fence (about 480 m) and turns north into the in-gate, on the site plan and the schematic. "On the public road" counts trucks queuing on that road as well as those still to arrive.
 - **Why**: the gate queue is a key pressure in the yard and gate Acts; the player should see it grow.
 - **Alternatives**: a counter only (no picture of the queue); a bent road inside the map's south margin (shorter, fewer trucks shown). Trucks reach the gate about a minute later from arrival; booking times are unaffected.
+
+## 2026-12-30 · The public-road count is trucks waiting, at a fixed spot (#111, owner playtest)
+- A truck on the road in counts once it first stops in the gate queue (and stays counted until it reaches the gate line); trucks not yet able to get onto the road count too. A truck still driving in does not. The marker sits 90 m short of the gate on the road, not on a truck.
+- **Why**: the owner saw the count include trucks driving in, and the label jump from truck to truck; a count is not one vehicle's.
+- **Alternative**: a speed threshold each tick (flickers in stop-and-go queues), so membership is sticky once stopped.
+
+## 2026-12-30 · Housekeeping goes nearest truck first (#112, owner playtest)
+- Among boxes whose truck is already here, the list orders by how soon the truck reaches its box: at a TP, holding (or driving to it), trouble window, queuing at the gate; then by arrival. Booking slot and boxes on top only break ties after that.
+- **Why**: the truck at a TP is the next one the machine will serve; digging out a box for a truck still outside first wastes the wait of the one at the TP.

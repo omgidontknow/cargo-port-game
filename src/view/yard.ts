@@ -369,7 +369,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const who = (o: RsOrder) => {
     const st = sim.rsFor(o);
     const c = st >= 0 ? sim.clientAt(st) : null;
-    return c ? ` <span class="qwho">${vehicleBadge(sim, c)}</span>` : '';
+    if (!c) return '';
+    const vb = vehicleBadge(sim, c);
+    return ` <span class="qwho" title="${vb.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;')}">${vb}</span>`;
   };
   // #87: a machine's queue, one order a row (owner #92: no wrapping), draggable to a new place or to the other
   // machine you drive. The machine being given orders has the buttons (the keyboard and phone way to do the same).
@@ -377,6 +379,9 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const multiRs = watch === undefined && sim.rs.length > 1 && !!sim.scenario.stint?.rsAll;
   // #105 (owner): the move under way heads the list, set apart, with a lock where a queued order has its drag handle
   // (it can't be moved or cancelled once started) and the vehicle it serves; no "Now" / "Queued" labels.
+  // #113 (owner): hovering a row shows its whole text, however much the row cuts off.
+  const plain = (h: string) => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().replace(/"/g, '&quot;');
+  const tip = (h: string, controls: boolean) => `title="${plain(h)}${controls ? '&#10;Tap to show this move on the block plan' : ''}"`;
   const nowItem = (m: RS, controls: boolean): string => {
     if (!m.program) {
       const w = m === r ? waitingN : 0;
@@ -386,8 +391,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     if (!m.current) return '<li class="qstate"><span class="warn">backing off to make room</span></li>';
     const lbl = m.program.current?.label ?? '', why = m.program.current?.waitReason;
     return `<li class="q qnow ${controls && ui.qsel === m.current ? 'on' : ''}"><i class="qlock" aria-hidden="true" title="Under way: it cannot be moved or cancelled"></i>`
-      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${m.id}_-1" title="Show this move on the block plan"` : ''}>${orderText(sim, m.current)}</span>`
-      + `<span class="qst">${lbl}${why ? ` <span class="warn">(${why})</span>` : ''}</span>${who(m.current)}</li>`;
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${m.id}_-1"` : ''} ${tip(`${orderText(sim, m.current)} · ${lbl}${why ? ` (${why})` : ''}${who(m.current)}`, controls)}>${orderText(sim, m.current)}</span>`
+      + `<span class="qst" ${tip(`${lbl}${why ? ` (${why})` : ''}`, false)}>${lbl}${why ? ` <span class="warn">(${why})</span>` : ''}</span>${who(m.current)}</li>`;
   };
   const queueList = (m: RS, controls: boolean) => {
     const n = m.orders.length, mv = watch === undefined && m.manual;
@@ -395,7 +400,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     const k = (i: number) => `${m.id}_${i}`; // #97: every button names its machine
     const rows = m.orders.map((o, i) => `<li class="q ${mv ? 'mv' : ''} ${controls && ui.qsel === o ? 'on' : ''} ${dragging && dragging.rs === m.id && dragging.i === i ? 'dragsrc' : ''}" data-rs="${m.id}" data-i="${i}">`
       + (mv ? '<span class="qh" aria-hidden="true" title="Drag to reorder, or to the other machine">⠿</span>' : '')
-      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}" title="Show this move on the block plan"` : ''}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
+      + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}"` : ''} ${tip(`${i + 1}. ${orderText(sim, o)}${who(o)}`, controls)}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
       + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${k(i)}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${k(i)}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
         + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${k(i)}_${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
         + `<button class="qx" data-action="yard.cancel:${k(i)}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
