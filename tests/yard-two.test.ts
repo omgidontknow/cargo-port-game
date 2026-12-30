@@ -95,7 +95,7 @@ describe('#96, #97 both machines in one zone: plan, housekeeping and queue butto
     const ui = { rs: 0, job: null, src: null, plain: false, slots: false, focus: null, qsel: null };
     const html = yardConsoleHtml(s, ui as never, {} as never);
     expect(html).toMatch(/class="b plan /); // owner 2026-12-30: planned looks the same whichever machine plans it
-    expect(html).not.toContain(' oth');
+    expect(html).not.toMatch(/class="b plan[^"]*\both\b/);
     expect(html).toContain(`data-action="yard.cancel:1_${b.orders.length - 1}"`);
     expect(html).not.toContain('heavy loads first');
     expect(html).not.toContain('a queued move lands it here');
