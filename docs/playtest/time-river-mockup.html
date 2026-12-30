@@ -1,0 +1,194 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#0d1216;color:#d9e2ea;font:13px Inter,system-ui,sans-serif}
+.top{display:grid;grid-template-columns:auto 1fr 1fr auto;gap:18px;align-items:center;padding:12px 18px;background:#121a20;border-bottom:1px solid #222c34}
+.t1 b{font-size:15px} .dim{color:#8796a3}
+.k{display:flex;gap:12px;align-items:baseline}
+.k .v{font-size:30px;font-weight:800} .k .u{color:#9fb0bd}
+.k.c .v{color:#ff8a8a} .k.t .v{color:#e8d3a8;font-size:22px}
+.pill{border:1px solid #33414c;border-radius:12px;padding:2px 10px;font-size:12px}
+.river{width:100%;display:block}
+.river text{font-family:Inter,system-ui,sans-serif}
+.tick{font-size:11px;fill:#6f8090;text-anchor:middle} .tick.now{fill:#56b4e9;font-weight:800}
+.ln{font-size:14px;font-weight:800;fill:#e6edf2} .ln.crane{fill:#8fd0ff;font-size:16px} .ln.trk{fill:#e8d3a8} .ln.tp{font-size:11.5px;fill:#b8c6d0}
+.ls{font-size:10.5px;fill:#7d8f9c} .grp{font-size:10px;fill:#7d8f9c;letter-spacing:.08em}
+.bt{font-size:11.5px;font-weight:700;fill:#e6edf2} .bt.dim{fill:#7d8f9c;font-weight:500} .bt.w{fill:#fff} .bt.r{fill:#ffb3b3} .bt.g{fill:#9fe0b9}
+.bs{font-size:10px;fill:#b8c6d0}
+.tt{font-size:10px;font-weight:700;fill:#10161b} .tt.l{fill:#e6edf2} .tt.hot{fill:#ff8a8a} .tt.amb{fill:#f0c96a}
+.tp2{font-size:11.5px;font-weight:700;fill:#e6edf2}
+.ghost{font-size:10.5px;fill:#ffffff;font-weight:600}
+.foot{display:flex;gap:10px;padding:8px 18px;font-size:12px;color:#8796a3;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid #6b5d45;border-radius:5px;overflow:hidden}.seg span{padding:2px 9px}.seg .on{background:#3a321f;color:#fff;font-weight:700}
+</style></head><body>
+<div class="top"><div class="t1"><b>Act I · 3b</b><br><span class="dim">02:47 · 34 min left</span></div>
+<div class="k c"><span class="v">1.6</span><span class="u">min crane idle<br>forecast, next 15 min</span></div>
+<div class="k t"><span class="v">21 min</span><span class="u">truck turn time · 3 holding<br><span class="seg"><span class="on">Ship first</span><span>First come</span></span></span></div>
+<div><span class="pill">×5 ⏸</span></div></div>
+<svg viewBox="0 0 1270 700" xmlns="http://www.w3.org/2000/svg" class="river">
+<defs>
+<pattern id="past" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#0d1216"/><rect width="1.5" height="6" fill="#151c22"/></pattern>
+<pattern id="free" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#13201a"/><rect width="2" height="8" fill="#1f3a2c"/></pattern>
+<pattern id="idle" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#3a1414"/><rect width="3" height="8" fill="#5a1d1d"/></pattern>
+<marker id="dep" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" fill="#ff8a8a"/></marker>
+<marker id="depg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5fd39a"/></marker>
+</defs>
+<rect x="170" y="40" width="216.0" height="640" fill="url(#past)"/>
+<line x1="170.0" y1="44" x2="170.0" y2="676" stroke="#1c252d"/>
+<text x="170.0" y="36" class="tick">-4 </text>
+<line x1="278.0" y1="44" x2="278.0" y2="676" stroke="#1c252d"/>
+<text x="278.0" y="36" class="tick">-2 </text>
+<line x1="386.0" y1="44" x2="386.0" y2="676" stroke="#1c252d"/>
+<text x="386.0" y="36" class="tick now"> </text>
+<line x1="494.0" y1="44" x2="494.0" y2="676" stroke="#1c252d"/>
+<text x="494.0" y="36" class="tick">+2 </text>
+<line x1="602.0" y1="44" x2="602.0" y2="676" stroke="#1c252d"/>
+<text x="602.0" y="36" class="tick">+4 </text>
+<line x1="710.0" y1="44" x2="710.0" y2="676" stroke="#1c252d"/>
+<text x="710.0" y="36" class="tick">+6 </text>
+<line x1="818.0" y1="44" x2="818.0" y2="676" stroke="#1c252d"/>
+<text x="818.0" y="36" class="tick">+8 </text>
+<line x1="926.0" y1="44" x2="926.0" y2="676" stroke="#1c252d"/>
+<text x="926.0" y="36" class="tick">+10 </text>
+<line x1="1034.0" y1="44" x2="1034.0" y2="676" stroke="#1c252d"/>
+<text x="1034.0" y="36" class="tick">+12 </text>
+<line x1="1142.0" y1="44" x2="1142.0" y2="676" stroke="#1c252d"/>
+<text x="1142.0" y="36" class="tick">+14 </text>
+<line x1="1250.0" y1="44" x2="1250.0" y2="676" stroke="#1c252d"/>
+<text x="1250.0" y="36" class="tick">+16 </text>
+<text x="386.0" y="36" class="tick now">NOW 02:47</text>
+<text x="16" y="106.0" class="ln crane">STS1</text>
+<text x="16" y="122.0" class="ls">the ship · 22/h</text>
+<rect x="170" y="70" width="1080" height="64" fill="#ffffff05"/>
+<text x="16" y="205.0" class="ln rs">RS1</text>
+<text x="16" y="221.0" class="ls">you · bay 10</text>
+<rect x="170" y="178" width="1080" height="46" fill="#ffffff05"/>
+<text x="16" y="263.0" class="ln rs">RS2</text>
+<text x="16" y="279.0" class="ls">you · bay 14</text>
+<rect x="170" y="236" width="1080" height="46" fill="#ffffff05"/>
+<text x="16" y="328.0" class="ln tp">TP1</text>
+<rect x="170" y="312" width="1080" height="24" fill="#ffffff05"/>
+<text x="16" y="356.0" class="ln tp">TP2</text>
+<rect x="170" y="340" width="1080" height="24" fill="#ffffff05"/>
+<text x="16" y="384.0" class="ln tp">TP3</text>
+<rect x="170" y="368" width="1080" height="24" fill="#ffffff05"/>
+<text x="16" y="412.0" class="ln tp">TP4</text>
+<rect x="170" y="396" width="1080" height="24" fill="#ffffff05"/>
+<text x="16" y="474" class="ln trk">TRUCKS</text>
+<text x="16" y="490" class="ls">gate → holding → TP → out</text>
+<text x="16" y="300" class="grp">TRANSFER POINTS</text>
+<rect x="171.0" y="78" width="79.0" height="48" rx="4" fill="#24323d" stroke="none" stroke-width="1.5"  opacity="0.8"/>
+<text x="177.0" y="106.0" class="bt dim">done</text>
+<rect x="252.0" y="78" width="73.60000000000002" height="48" rx="4" fill="#24323d" stroke="none" stroke-width="1.5"  opacity="0.8"/>
+<text x="258.0" y="106.0" class="bt dim">done</text>
+<rect x="327.6" y="78" width="73.59999999999997" height="48" rx="4" fill="#24323d" stroke="none" stroke-width="1.5"  opacity="0.8"/>
+<text x="333.6" y="106.0" class="bt dim">done</text>
+<rect x="403.2" y="78" width="79.0" height="48" rx="4" fill="#1f6b4a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="409.2" y="100.0" class="bt w">① Load M</text>
+<text x="409.2" y="114.0" class="bs">T4 at TP2</text>
+<rect x="484.2" y="78" width="73.59999999999997" height="48" rx="4" fill="url(#idle)" stroke="#ff6b6b" stroke-width="1.5"  opacity="1"/>
+<text x="490.2" y="100.0" class="bt r">idle 1.4</text>
+<text x="490.2" y="114.0" class="bs">box buried</text>
+<rect x="559.8" y="78" width="79.0" height="48" rx="4" fill="#2a4a3a" stroke="#e0a030" stroke-width="1.5"  opacity="1"/>
+<text x="565.8" y="100.0" class="bt">② Load H</text>
+<text x="565.8" y="114.0" class="bs">T1 · TP4</text>
+<rect x="640.8" y="78" width="73.60000000000002" height="48" rx="4" fill="#22364a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="646.8" y="100.0" class="bt">③ Dsch</text>
+<text x="646.8" y="114.0" class="bs">T2 → TP4</text>
+<rect x="716.4" y="78" width="79.0" height="48" rx="4" fill="#2a4a3a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="722.4" y="100.0" class="bt">④ Load M</text>
+<text x="722.4" y="114.0" class="bs">T5</text>
+<rect x="797.4" y="78" width="73.60000000000002" height="48" rx="4" fill="#22364a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="803.4" y="100.0" class="bt">⑤ Dsch</text>
+<text x="803.4" y="114.0" class="bs">T3</text>
+<rect x="873.0" y="78" width="41.200000000000045" height="48" rx="4" fill="url(#idle)" stroke="#ff6b6b" stroke-width="1.5"  opacity="1"/>
+<text x="875.0" y="106.0" class="bt r" font-size="10">no T</text>
+<rect x="916.2" y="78" width="79.0" height="48" rx="4" fill="#2a4a3a" stroke="#e0a030" stroke-width="1.5"  opacity="1"/>
+<text x="922.2" y="100.0" class="bt">⑥ Load L</text>
+<text x="922.2" y="114.0" class="bs">under 2</text>
+<rect x="997.2" y="78" width="79.0" height="48" rx="4" fill="#22364a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="1003.2" y="106.0" class="bt">⑦ Dsch</text>
+<rect x="1078.2" y="78" width="79.0" height="48" rx="4" fill="#2a4a3a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="1084.2" y="106.0" class="bt">⑧ Load M</text>
+<rect x="1159.2" y="78" width="79.0" height="48" rx="4" fill="#22364a" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="1165.2" y="106.0" class="bt">⑨ Dsch</text>
+<rect x="192.6" y="183" width="106.00000000000003" height="36" rx="4" fill="#24323d" stroke="none" stroke-width="1.5"  opacity="0.8"/>
+<text x="198.6" y="205.0" class="bt dim">TP1 → A-06</text>
+<rect x="300.6" y="183" width="149.2" height="36" rx="4" fill="#183526" stroke="#3fbf7f" stroke-width="1.5"  opacity="1"/>
+<text x="306.6" y="199.0" class="bt">dig A-10-2 → A-09</text>
+<text x="306.6" y="213.0" class="bs">for ② · 🔒 now</text>
+<rect x="451.8" y="183" width="105.99999999999994" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="457.8" y="199.0" class="bt">A-10-1 → TP4</text>
+<text x="457.8" y="213.0" class="bs">② box · T1</text>
+<rect x="559.8" y="183" width="73.60000000000002" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="565.8" y="199.0" class="bt">TP1 → A-06</text>
+<text x="565.8" y="213.0" class="bs">T3 drop</text>
+<rect x="635.4" y="183" width="106.0" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="641.4" y="199.0" class="bt">TP3 → A-03</text>
+<text x="641.4" y="213.0" class="bs">SD14 collect</text>
+<rect x="743.4" y="183" width="84.39999999999998" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="749.4" y="199.0" class="bt">TP4 → A-11</text>
+<text x="749.4" y="213.0" class="bs">③ import</text>
+<rect x="171.0" y="241" width="95.19999999999999" height="36" rx="4" fill="#24323d" stroke="none" stroke-width="1.5"  opacity="0.8"/>
+<text x="177.0" y="263.0" class="bt dim">A-12 → TP2</text>
+<rect x="268.2" y="241" width="149.2" height="36" rx="4" fill="#183526" stroke="#3fbf7f" stroke-width="1.5"  opacity="1"/>
+<text x="274.2" y="257.0" class="bt">A-14-1 → TP2</text>
+<text x="274.2" y="271.0" class="bs">① box · 🔒 now</text>
+<rect x="419.4" y="241" width="268.0" height="36" rx="4" fill="url(#free)" stroke="#3fbf7f" stroke-width="1.5" stroke-dasharray="5 4" opacity="1"/>
+<text x="425.4" y="257.0" class="bt g">free 5 min</text>
+<text x="425.4" y="271.0" class="bs">drag a job here</text>
+<rect x="689.4" y="241" width="84.39999999999998" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="695.4" y="257.0" class="bt">A-08-1 → TP2</text>
+<text x="695.4" y="271.0" class="bs">④ box · T5</text>
+<rect x="797.4" y="241" width="95.20000000000005" height="36" rx="4" fill="#2b3a47" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="803.4" y="257.0" class="bt">TP2 → A-15</text>
+<text x="803.4" y="271.0" class="bs">⑤ import</text>
+<rect x="419.4" y="241" width="84.40000000000003" height="36" rx="4" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 3" opacity="1"/>
+<text x="424.4" y="235" class="ghost">dragging "A-10-1 → TP4" here: crane idle 1.4 → 0.2 min</text>
+<path d="M558.8,183 C558.8,150 558.8,150 558.8,126" stroke="#ff8a8a" stroke-width="2" fill="none" marker-end="url(#dep)"/>
+<path d="M418.4,241 C418.4,150 402.2,150 407.6,126" stroke="#5fd39a" stroke-width="2" fill="none" marker-end="url(#depg)"/>
+<rect x="333.0" y="315" width="149.2" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="339.0" y="328.0" class="tt">T3 drop · waits for RS1</text>
+<rect x="570.6" y="315" width="84.39999999999998" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="576.6" y="328.0" class="tt">T5</text>
+<rect x="311.4" y="343" width="127.60000000000002" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="317.4" y="356.0" class="tt">T4 ① collect</text>
+<rect x="441.0" y="343" width="224.79999999999995" height="18" rx="4" fill="none" stroke="#9aa7b1" stroke-width="1.5" stroke-dasharray="4 3" opacity="1"/>
+<text x="447.0" y="356.0" class="tt l">KX09 · if called</text>
+<rect x="689.4" y="343" width="73.60000000000002" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="695.4" y="356.0" class="tt">T5 ④</text>
+<rect x="171.0" y="371" width="473.20000000000005" height="18" rx="4" fill="#3a4650" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="177.0" y="384.0" class="tt l">SD14 DFR collect · 4 min so far</text>
+<rect x="657.0" y="371" width="106.0" height="18" rx="4" fill="#3a4650" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="663.0" y="384.0" class="tt l">TJ76</text>
+<rect x="441.0" y="399" width="106.0" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="447.0" y="412.0" class="tt">T1 ② collect</text>
+<rect x="581.4" y="399" width="170.80000000000007" height="18" rx="4" fill="#b9a3e3" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="587.4" y="412.0" class="tt">T2 ③ drop</text>
+<text x="174.0" y="506" class="ls">grey: driving · amber: in holding (Ship first) · white: at a TP, being served · ⟶ tap a truck to call it forward</text>
+<text x="16" y="527" class="tp2">SD14 DFR</text><text x="100" y="527" class="ls">collect</text>
+<rect x="171.0" y="516" width="473.20000000000005" height="16" rx="4" fill="#3a321f" stroke="none" stroke-width="1.5"  opacity="1"/>
+<rect x="646.2" y="516" width="95.19999999999993" height="16" rx="4" fill="#c9d4dc" stroke="none" stroke-width="1.5"  opacity="1"/>
+<rect x="741.4" y="514" width="3" height="20" fill="#5fd39a"/>
+<text x="16" y="557" class="tp2">TJ76 MJH</text><text x="100" y="557" class="ls">drop</text>
+<rect x="171.0" y="546" width="484.0" height="16" rx="4" fill="#3a321f" stroke="#e0a030" stroke-width="1.5"  opacity="1"/>
+<text x="392.0" y="558" class="tt hot">held 11 min</text>
+<rect x="657.0" y="546" width="95.20000000000005" height="16" rx="4" fill="#c9d4dc" stroke="none" stroke-width="1.5"  opacity="1"/>
+<rect x="752.2" y="544" width="3" height="20" fill="#5fd39a"/>
+<rect x="1196" y="544" width="50" height="20" rx="10" fill="#3a321f" stroke="#e0a030"/><text x="1221" y="558" class="tt" text-anchor="middle" fill="#f0d78a">call</text>
+<text x="16" y="587" class="tp2">KX09 PLB</text><text x="100" y="587" class="ls">collect</text>
+<rect x="171.0" y="576" width="646.0" height="16" rx="4" fill="#3a321f" stroke="#e0a030" stroke-width="1.5"  opacity="1"/>
+<text x="392.0" y="588" class="tt amb">held 5 min</text>
+<rect x="819.0" y="576" width="84.39999999999998" height="16" rx="4" fill="#c9d4dc" stroke="none" stroke-width="1.5"  opacity="1"/>
+<rect x="903.4" y="574" width="3" height="20" fill="#5fd39a"/>
+<rect x="1196" y="574" width="50" height="20" rx="10" fill="#3a321f" stroke="#e0a030"/><text x="1221" y="588" class="tt" text-anchor="middle" fill="#f0d78a">call</text>
+<text x="16" y="617" class="tp2">BN61 RRA</text><text x="100" y="617" class="ls">collect</text>
+<rect x="289.8" y="606" width="635.2" height="16" rx="4" fill="#3a321f" stroke="none" stroke-width="1.5"  opacity="1"/>
+<text x="392.0" y="618" class="tt ">held 2 min</text>
+<rect x="927.0" y="606" width="84.39999999999998" height="16" rx="4" fill="#c9d4dc" stroke="none" stroke-width="1.5"  opacity="1"/>
+<rect x="1011.4" y="604" width="3" height="20" fill="#5fd39a"/>
+<rect x="1196" y="604" width="50" height="20" rx="10" fill="#3a321f" stroke="#e0a030"/><text x="1221" y="618" class="tt" text-anchor="middle" fill="#f0d78a">call</text>
+<rect x="548.0" y="634" width="702.0" height="20" rx="4" fill="none" stroke="#6b5d45" stroke-dasharray="5 4"/><text x="556.0" y="648" class="tt l" fill="#c9b48a">03:00 truck wave · about 12 an hour · Ship first holds them while tractors need TPs</text>
+<line x1="386.0" y1="40" x2="386.0" y2="676" stroke="#56b4e9" stroke-width="2"/>
+<text x="170" y="692" class="ls">Everything right of NOW is the forecast: it moves as the sim runs. Drag a bar to reorder a machine; red gaps on the crane lane are what you are trying to remove.</text>
+</svg>
+</body></html>
