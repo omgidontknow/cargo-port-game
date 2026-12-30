@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#108** (done 2026-12-30, owner "do 108"): planned exports in the yard block grid show this ship (dashed orange) or next ship (dashed with the next-ship stripes); the hover text says which, and the legend shows all three planned kinds.
+
 - **#106** (done 2026-12-30, owner "fix 106"): the move under way in the orders list is green (working, as the "who has it" tag) instead of orange, which read as a problem.
 
 - **#104** (done 2026-12-29, owner "Do 104"): the Crane waits tile duplicated the Vessel tile. Vessel keeps crane lost time (cause split on hover); the yard's tile is now **Yard service** (minutes a vehicle waits at a TP per vehicle served, crane minutes lost for a box still in the yard, vehicles at TPs now); Yard fill shows rehandles as a share of moves and reach stacker moves an hour. Sources and INVENTED colour marks in A-070.

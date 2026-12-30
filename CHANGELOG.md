@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard: planned exports show this ship or next ship (#108).
 - Yard: the move under way is green (working) instead of orange (#106).
 - Yard: the green "you put it there" corner stays inside its box.
 - Yard: the move under way is drawn in the reach stackers' orange (as on the map), so it no longer looks like the selected machine's blue button; planned boxes look the same whichever machine planned them.

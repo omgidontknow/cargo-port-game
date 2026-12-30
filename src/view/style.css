@@ -245,6 +245,8 @@ i.b.mine::before { content: ''; position: absolute; top: 0; left: 0; border-top:
 i.b.plan { background: transparent; border: 1px dashed #8d9aa5; color: var(--text); line-height: 10px; }
 i.b.plan.imp { background: rgba(86,180,233,.16); border-color: #56b4e9; }
 i.b.plan.exp { background: rgba(230,159,0,.16); border-color: #e69f00; color: #f3c766; }
+/* #108: a planned export for the next ship keeps the next-ship stripes, faint, inside the dashed edge. */
+i.b.plan.exp.nx { background: repeating-linear-gradient(135deg, rgba(246,212,138,.45) 0 3px, rgba(185,133,42,.12) 3px 5px); border-color: #c9a35a; color: #f6d48a; }
 i.b.lv { opacity: .4; }
 .plan .stk.good { box-shadow: 0 0 0 2px #4caf7a inset; }
 .plan .stk.risky { box-shadow: 0 0 0 2px #e0a030 inset; }
