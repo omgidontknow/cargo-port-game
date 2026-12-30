@@ -3,6 +3,18 @@ import EQ from '../../data/equipment.json';
 import type { RailConfig } from '../quay/rail';
 
 export const V = <T>(x: { value: T }) => x.value;
+import EQ_RS from '../../data/equipment.json';
+/**
+ * #109: what one box on top costs the reach stacker, as metres of laden carry (P3): a rehandle is a pick and a place
+ * (two manoeuvres, lock and unlock, about two tiers of hoist each way) at laden speed. With equipment.json that is
+ * about 370 m; it was 100, so a buried box 6 m away tied with a free one 106 m away (owner's playtest, 2026-12-30).
+ * SIMPLIFIED (A-071).
+ */
+export const REHANDLE_M = (() => {
+  const E = EQ_RS.reachStacker;
+  const s = 2 * V(E.maneuverSeconds) + V(E.lockSeconds) + V(E.unlockSeconds) + (4 * 2.59) / V(E.hoistSpeedLaden);
+  return Math.round(s * V(E.speedLaden));
+})();
 export const DT = V(EQ.sim.tickSeconds);
 /** Smoothed average: a fifth of the way to each new sample. */
 export const ewma = (avg: number, x: number) => avg + 0.2 * (x - avg);

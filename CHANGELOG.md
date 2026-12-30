@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard: the crane's load box is taken from on top unless a buried one is much nearer: a rehandle now counts as ~370 m of carry, not 100 m (#109).
 - Yard: planned exports show this ship or next ship (#108).
 - Yard: the move under way is green (working) instead of orange (#106).
 - Yard: the green "you put it there" corner stays inside its box.

@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#109** (done 2026-12-30, owner's Act I·3b save, "give this issue a backlog # and then fix"): the crane's load box was a buried export M at A-03-3 while M boxes sat on top along the block. P3 counted one box on top as 100 m of carry; now a rehandle's time as laden carry from the machine timings (~370 m). Test `tests/b109-box-choice.test.ts` replays the owner's save. A-071.
+
 - **#108** (done 2026-12-30, owner "do 108"): planned exports in the yard block grid show this ship (dashed orange) or next ship (dashed with the next-ship stripes); the hover text says which, and the legend shows all three planned kinds.
 
 - **#106** (done 2026-12-30, owner "fix 106"): the move under way in the orders list is green (working, as the "who has it" tag) instead of orange, which read as a problem.

@@ -359,3 +359,8 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - The Crane waits tile repeated the Vessel tile's "waiting N min". Now the Vessel tile keeps crane lost time (split by cause in its hover text), and the yard role's tile is **Yard service**: average minutes a vehicle waits at a TP per vehicle served, the crane minutes lost for a box still in the yard (the yard's share only), and vehicles at TPs now. Yard fill shows rehandles as a share of moves and reach stacker moves an hour instead of a raw count and % busy.
 - **Why**: each tile answers one question (is the ship going well; is the yard serving its vehicles; is the yard healthy), and the yard player sees figures they control.
 - **Alternatives**: keep Crane waits and drop the Vessel line (the quay player would lose it); a 30-minute window for the wait (needs a new sim sample; the stint average is view-only).
+
+## 2026-12-30 · A buried load box costs a rehandle's time, not 100 m (#109, owner: "give this issue a backlog # and then fix")
+- P3 scored each box on top of a load box as 100 m of carry. The owner's Act I·3b save showed a tractor at TP4 given a buried export M 6 m away (score 106) over a free one on top 106 m away (106): a tie, broken by container number. Now one box on top costs `REHANDLE_M`, derived from equipment.json (two manoeuvres, lock, unlock, two tiers of hoist each way, at laden speed): about 370 m.
+- **Why**: a rehandle takes the machine about 2.5 min; carrying a box 100 m takes about 40 s. The weight now follows the machine's own timings, so it moves if they are retuned.
+- **Alternatives**: a bigger round number (300 or 500; arbitrary); never pick a buried box while any fits on top (ignores a far-off box in a big yard).
