@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#106** (done 2026-12-30, owner "fix 106"): the move under way in the orders list is green (working, as the "who has it" tag) instead of orange, which read as a problem.
+
 - **#104** (done 2026-12-29, owner "Do 104"): the Crane waits tile duplicated the Vessel tile. Vessel keeps crane lost time (cause split on hover); the yard's tile is now **Yard service** (minutes a vehicle waits at a TP per vehicle served, crane minutes lost for a box still in the yard, vehicles at TPs now); Yard fill shows rehandles as a share of moves and reach stacker moves an hour. Sources and INVENTED colour marks in A-070.
 
 - **#103, #105** (done 2026-12-29, owner "do 103 and 105"): the block plan's stacks have no outline (a highlight is a 2 px inner ring that takes no room), so each box is wider and the grid shorter. The reach stacker's orders drop the "Now" / "Queued" labels: the move under way heads the list, lit and edged in blue, with a lock where a queued order has its drag handle, its stage (travel, approach stack…) and the vehicle it serves. Smoke checks both.

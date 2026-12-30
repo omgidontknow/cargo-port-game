@@ -207,12 +207,12 @@ i.b.qs { outline: 2px solid #f0e442; outline-offset: -1px; box-shadow: 0 0 6px r
 .qlist .qempty { padding: 4px 0; }
 /* #105 (owner): the move under way heads the queue, set apart (bright edge, lit background), with a lock in the
    drag handle's place; no Now / Queued labels. */
-/* Owner 2026-12-30: in the reach stacker's own orange (as on the map), not the selected machine's blue. */
-.qlist .q.qnow { background: #3a2a1c; border-color: #e07a2e; box-shadow: inset 3px 0 0 #e07a2e; padding-right: 6px; }
+/* Owner 2026-12-30 (#106): green for working (as the "who has it" tag), not the selected machine's blue, nor orange (reads as a problem). */
+.qlist .q.qnow { background: #183526; border-color: #3fbf7f; box-shadow: inset 3px 0 0 #3fbf7f; padding-right: 6px; }
 .qlist .q.qnow .qt { font-weight: 700; color: #fff; }
-.qlist .q.qnow .qst { color: #e8c7a8; font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; margin-left: 6px; }
-.qlist .q .qlock { flex: none; width: 9px; height: 7px; border-radius: 1.5px; background: #f0b27a; position: relative; margin: 4px 5px 0 3px; align-self: center; }
-.qlist .q .qlock::before { content: ''; position: absolute; left: 1.5px; top: -5px; width: 3px; height: 4px; border: 1.5px solid #f0b27a; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.qlist .q.qnow .qst { color: #b6e6c9; font-size: .92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; margin-left: 6px; }
+.qlist .q .qlock { flex: none; width: 9px; height: 7px; border-radius: 1.5px; background: #9fe0b9; position: relative; margin: 4px 5px 0 3px; align-self: center; }
+.qlist .q .qlock::before { content: ''; position: absolute; left: 1.5px; top: -5px; width: 3px; height: 4px; border: 1.5px solid #9fe0b9; border-bottom: 0; border-radius: 3px 3px 0 0; }
 .qlist .qstate { padding: 4px 2px; color: var(--dim); }
 
 .qghost { position: fixed; z-index: 50; pointer-events: none; padding: 4px 8px; opacity: .92; box-shadow: 0 4px 14px rgba(0,0,0,.5); }

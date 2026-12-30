@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard: the move under way is green (working) instead of orange (#106).
 - Yard: the green "you put it there" corner stays inside its box.
 - Yard: the move under way is drawn in the reach stackers' orange (as on the map), so it no longer looks like the selected machine's blue button; planned boxes look the same whichever machine planned them.
 - Yard: TP job rows lose the green/yellow colour wash (the drop / collect lozenge already says it); text on jobs nobody has yet is a little brighter.
