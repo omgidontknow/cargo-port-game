@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>M7 schematic</title><style>
+body{margin:0;background:#0b1014;color:#d9e2ea;font:13px Inter,system-ui,sans-serif}
+.bar{display:flex;gap:12px;align-items:center;padding:8px 14px;background:#121a20;border-bottom:1px solid #222c34;font-size:12.5px}
+.bar b{font-size:14px} .pill{border:1px solid #33414c;border-radius:12px;padding:1px 10px} .dim{color:#8796a3}
+.stage{position:relative;margin:0 auto;background:radial-gradient(ellipse at 20% 0%,#132233 0,#0e1418 55%)}
+.lines{position:absolute;left:0;top:0} .tok{font:800 12px Inter;fill:#111;text-anchor:middle}
+.ll{font:800 13px Inter;letter-spacing:.06em} .ll.amb{fill:#ffc16b} .ll.blu{fill:#9fd4f5} .lt{font:600 12px Inter;fill:#8796a3}
+.dash{animation:mv 1.6s linear infinite}.dash.slow{animation-duration:2.6s}@keyframes mv{to{stroke-dashoffset:-50}}
+.st{position:absolute;background:#141b21ee;border:1px solid #2a3640;border-radius:12px;padding:9px 11px;box-shadow:0 6px 20px #0008}
+.st.hero{border-color:#ffb34788;box-shadow:0 0 26px #ffb34730,0 6px 20px #0008}
+.st.valve{border-color:#7fbfe6aa} .st.yard{border-color:#d55e0077} .st.mini{padding:7px 9px}
+.hd{display:flex;align-items:baseline;gap:8px;margin-bottom:4px} .hd b{font-size:13.5px;letter-spacing:.02em} .hd span{margin-left:auto;color:#8796a3;font-size:11.5px}
+.kp{display:flex;gap:10px;align-items:center} .kp .big{font-size:40px;line-height:1;color:#fff} .kp span{color:#a9b6c0;font-size:12px;line-height:1.35}
+.kp.sm b{font-size:20px} em{font-style:normal} .ok{color:#7fe0a8} .warn{color:#ffb347!important}
+.lbl{font-size:10.5px;letter-spacing:.1em;color:#8796a3;text-transform:uppercase;margin:8px 0 4px}
+.loads{display:flex;gap:4px} .ld{width:26px;height:26px;display:grid;place-items:center;border-radius:5px;font-size:12.5px;color:#111}
+.ld.h{background:#e69f00}.ld.m{background:#d9a54a}.ld.l{background:#c9b07a}.ld.d{background:#56b4e9}.ld.on{outline:2px solid #fff;outline-offset:1px}
+.note{font-size:11.5px;color:#a9b6c0;margin-top:6px}
+.tpc{position:absolute;width:148px}
+.tp{background:#141b21f2;border:1px solid #2a3640;border-radius:10px;padding:7px 9px 8px;box-shadow:0 6px 18px #0008}
+.tp .w{font-size:11.5px}.who{font-weight:700;font-size:12.5px;margin:2px 0}.who.truck::before{content:"⛟ ";color:#cfd8de}.who.tractor{color:#f0e442}.who.tractor::before{content:"⚑ "}
+.act{display:inline-block;font-size:11px;font-weight:800;color:#111;background:var(--c);border-radius:4px;padding:1px 6px;margin-bottom:5px}
+button{font:700 11.5px Inter,system-ui;color:#d9e2ea;background:#1d262d;border:1px solid #3a4853;border-radius:6px;padding:3px 8px;margin-right:4px;cursor:pointer}
+button.on{background:#183526;border-color:#3fbf7f;color:#c9f5dc}
+.seg{display:flex;margin:4px 0 6px}.seg button{flex:1;margin:0;border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.cta{width:100%;background:#1d3442;border-color:#7fbfe6;color:#dff2ff;padding:6px}
+.rsrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rsn{font-weight:800;margin:2px 0 3px}.rsn em{color:#8796a3;font-weight:600;font-size:11.5px;margin-left:4px}
+.q{display:flex;gap:6px;border:1px solid #33414c;border-radius:4px;padding:3px 7px;margin-top:3px;background:#1d262d;font-size:12px;white-space:nowrap;overflow:hidden}
+.q span{margin-left:auto;color:#8796a3}.q.now{background:#183526;border-color:#3fbf7f;box-shadow:inset 3px 0 0 #3fbf7f;font-weight:700}
+.hk{display:flex;gap:6px;flex-wrap:wrap}.hk span{border:1px solid #ff6b6b66;background:#2a1416;border-radius:4px;padding:2px 7px;font-size:11.5px}
+.legend{display:flex;gap:16px;padding:8px 16px;color:#a9b6c0;font-size:12px}.sw{display:inline-block;width:22px;height:7px;border-radius:4px;margin-right:6px;vertical-align:middle}
+
+.tpc.ph{width:152px}.st.yard.ph .rsrow{grid-template-columns:1fr}.bar{flex-wrap:wrap;font-size:12px}.legend{flex-wrap:wrap;gap:8px}
+.kp .big{font-size:34px}</style></head><body>
+<div class="bar"><b>Act I · 3b</b><span class="pill">01:22 · 10 min left</span><span class="pill">×5 ⏸</span><span class="dim">M7 · components as stations, flows as lines; every station carries its own figures and controls</span></div>
+<div class="stage" style="width:390px;height:1790px"><svg class="lines" viewBox="0 0 390 1790" width="390" height="1790" xmlns="http://www.w3.org/2000/svg">
+<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter></defs>
+<path d="M200,236 L44.0,236.0 Q20,236 20.0,260.0 L20.0,736.0 Q20,760 44.0,760.0 L346.0,760.0 Q370,760 370.0,736.0 L370.0,260.0 Q370,236 346.0,236.0 L190,236" stroke="#ffb347" stroke-width="26" fill="none" opacity=".18" filter="url(#glow)"/>
+<path d="M200,236 L44.0,236.0 Q20,236 20.0,260.0 L20.0,736.0 Q20,760 44.0,760.0 L346.0,760.0 Q370,760 370.0,736.0 L370.0,260.0 Q370,236 346.0,236.0 L190,236" stroke="#f0a33a" stroke-width="14" fill="none" stroke-linejoin="round"/>
+<path d="M200,236 L44.0,236.0 Q20,236 20.0,260.0 L20.0,736.0 Q20,760 44.0,760.0 L346.0,760.0 Q370,760 370.0,736.0 L370.0,260.0 Q370,236 346.0,236.0 L190,236" stroke="#fff3d6" stroke-width="2" fill="none" stroke-dasharray="3 22" class="dash"/>
+<path d="M366,1590 L349.9,1573.9 Q340,1564 340.0,1550.0 L340.0,1534.0 Q340,1520 349.9,1510.1 L366,1494" stroke="#6f9bb8" stroke-width="5" fill="none" stroke-dasharray="6 5"/>
+<path d="M388,1746 L377.0,1746.0 Q366,1746 366.0,1726.0 L366.0,810.0 Q366,790 346.0,790.0 L60.0,790.0 Q40,790 40.0,810.0 L40.0,1280.0 Q40,1300 23.0,1300.0 L6,1300" stroke="#7fbfe6" stroke-width="9" fill="none" stroke-linejoin="round" opacity=".9"/>
+<path d="M388,1746 L377.0,1746.0 Q366,1746 366.0,1726.0 L366.0,810.0 Q366,790 346.0,790.0 L60.0,790.0 Q40,790 40.0,810.0 L40.0,1280.0 Q40,1300 23.0,1300.0 L6,1300" stroke="#eaf7ff" stroke-width="1.6" fill="none" stroke-dasharray="2 20" class="dash slow"/>
+<path d="M200,204 L200,224" stroke="#ffb347" stroke-width="3"/>
+<circle cx="200" cy="236" r="9" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="20" cy="330" r="9" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="370" cy="330" r="9" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="366" cy="1670" r="8" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="366" cy="1410" r="8" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="40" cy="1300" r="8" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<circle cx="340" cy="1542" r="6" fill="#0e1418" stroke="#fff" stroke-width="4"/>
+<rect x="60" y="753" width="24" height="44" rx="12" fill="#0e1418" stroke="#fff" stroke-width="3.5"/>
+<path d="M72,797 L72,880" stroke="#d55e00" stroke-width="2.5" stroke-dasharray="4 4" opacity=".75"/>
+<rect x="142" y="753" width="24" height="44" rx="12" fill="#0e1418" stroke="#fff" stroke-width="3.5"/>
+<path d="M154,797 L154,880" stroke="#d55e00" stroke-width="2.5" stroke-dasharray="4 4" opacity=".75"/>
+<rect x="224" y="753" width="24" height="44" rx="12" fill="#0e1418" stroke="#fff" stroke-width="3.5"/>
+<path d="M236,797 L236,880" stroke="#d55e00" stroke-width="2.5" stroke-dasharray="4 4" opacity=".75"/>
+<rect x="306" y="753" width="24" height="44" rx="12" fill="#0e1418" stroke="#fff" stroke-width="3.5"/>
+<path d="M318,797 L318,880" stroke="#d55e00" stroke-width="2.5" stroke-dasharray="4 4" opacity=".75"/>
+<g><rect x="95" y="226" width="30" height="20" rx="6" fill="#e69f00" stroke="#f0e442" stroke-width="2"/><text x="110" y="241" class="tok">T1</text></g>
+<g><rect x="285" y="226" width="30" height="20" rx="6" fill="#59636c" stroke="#f0e442" stroke-width="2"/><text x="300" y="241" class="tok">T4</text></g>
+<g><rect x="5" y="550" width="30" height="20" rx="6" fill="#e69f00" stroke="#f0e442" stroke-width="2"/><text x="20" y="565" class="tok">T2</text></g>
+<rect x="344" y="1738" width="16" height="16" rx="4" fill="#8a96a0" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="324" y="1738" width="16" height="16" rx="4" fill="#56b4e9" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="304" y="1738" width="16" height="16" rx="4" fill="#56b4e9" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="284" y="1738" width="16" height="16" rx="4" fill="#8a96a0" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="264" y="1738" width="16" height="16" rx="4" fill="#56b4e9" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="244" y="1738" width="16" height="16" rx="4" fill="#56b4e9" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="224" y="1738" width="16" height="16" rx="4" fill="#8a96a0" stroke="#f4f7f9" stroke-width="1.5"/>
+<rect x="204" y="1738" width="16" height="16" rx="4" fill="#56b4e9" stroke="#f4f7f9" stroke-width="1.5"/>
+<text x="388" y="1780" class="lt" text-anchor="end">+5 more on the public road</text>
+<text x="195" y="264" class="ll amb" text-anchor="middle" style="font-size:11px">CRANE FEED · 5 tractors · 23 trips/h</text>
+<text x="200" y="814" class="ll blu" text-anchor="middle" style="font-size:11px">TRUCKS · 9 served/h of 25 booked</text>
+<text x="8" y="1322" class="lt">to the motorway</text>
+</svg><div class="st hero" style="left:14px;top:10px;width:340px"><div class="hd"><b>STS1</b><span>MV Ardent Tern · 20 / 96</span></div><div class="kp"><b class="big">24</b><span>moves/h<br><em class="ok">waited 0 % this hour</em></span></div><div class="lbl">next for the crane</div><div class="loads"><b class="ld h on">H</b><b class="ld h">H</b><b class="ld m">M</b><b class="ld d">↓</b><b class="ld m">M</b><b class="ld h">H</b><b class="ld l">L</b></div><div class="note">Next H on top: A-11-2, 106 m from TP4</div></div><div class="st " style="left:34px;top:290px;width:120px"><div class="hd"><b>Tractor pool</b></div><div class="kp sm"><b>1</b><span>parked<br>T2 next</span></div></div><div class="st " style="left:214px;top:290px;width:120px"><div class="hd"><b>Yard queue</b></div><div class="kp sm"><b>0/4</b><span>none waiting for a TP</span></div></div><div class="st yard ph" style="left:40px;top:880px;width:296px"><div class="hd"><b>Block A</b><span>fill 41 % · rehandles 6 %</span></div><div class="rsrow"><div class="rs"><div class="rsn">RS1 <em>18 moves/h</em></div><div class="q now">TP4 → A-14-1 <span>approach</span></div><div class="q">1. A-03-2 → TP2</div><div class="q">2. rehandle A-08-1 → A-09-3</div></div><div class="rs"><div class="rsn">RS2 <em>16 moves/h</em></div><div class="q now">A-11-2 → TP1 <span>lift</span></div><div class="q">1. TP3 → A-06-2</div></div></div><div class="lbl">dig out first</div><div class="hk"><span>A-06-1 · truck at TP3</span><span>A-01-1 · truck in holding</span></div></div><div class="st " style="left:130px;top:1262px;width:140px"><div class="hd"><b>Out-gate</b></div><div class="kp sm"><b>8/h</b><span>out · OCR ok</span></div></div><div class="st valve" style="left:14px;top:1360px;width:316px"><div class="hd"><b>Holding</b><span>4 / 4</span></div><div class="seg"><button class="on">Ship first</button><button>First come</button></div><button class="cta">Call forward next truck ▸</button><div class="note">holding while 2 tractors want a TP</div></div><div class="st mini" style="left:130px;top:1502px;width:180px"><div class="hd"><b>Trouble window</b></div><div class="note">1 truck: seal mismatch · 6 min</div></div><div class="st " style="left:14px;top:1620px;width:316px"><div class="hd"><b>In-gate</b><span>2 lanes</span></div><div class="kp sm"><b class="warn">13</b><span>waiting · turn 47 min</span></div></div><div class="tpc ph" style="left:36px;top:392px"><div class="tp"><div class="hd"><b>TP4</b><span class="w ">1.9 min</span></div><div class="who truck">WR45 NYK</div><div class="act" style="--c:#f0e442">↑ collect</div><button class="on">RS1 on it</button></div></div><div class="tpc ph" style="left:202px;top:392px"><div class="tp"><div class="hd"><b>TP3</b><span class="w ">0.6 min</span></div><div class="who tractor">T3 · STS1</div><div class="act" style="--c:#009e73">↓ drop</div><button>RS1</button><button>RS2</button></div></div><div class="tpc ph" style="left:36px;top:542px"><div class="tp"><div class="hd"><b>TP2</b><span class="w warn">4.0 min</span></div><div class="who truck">ST17 RMG</div><div class="act" style="--c:#f0e442">↑ collect</div><button>RS1</button><button>RS2</button></div></div><div class="tpc ph" style="left:202px;top:542px"><div class="tp"><div class="hd"><b>TP1</b><span class="w warn">0.4 min</span></div><div class="who tractor">T5 · STS1</div><div class="act" style="--c:#009e73">↓ drop</div><button class="on">RS2 on it</button></div></div></div>
+<div class="legend"><span><i class="sw" style="background:#f0a33a;box-shadow:0 0 6px #ffb347"></i>crane feed (tractors)</span><span><i class="sw" style="background:#7fbfe6"></i>road trucks</span><span><i class="sw" style="background:repeating-linear-gradient(90deg,#d55e00 0 4px,transparent 4px 8px)"></i>TP ↔ reach stacker</span><span class="dim">white capsules: transfer points, where the two flows meet</span></div>
+</body></html>
