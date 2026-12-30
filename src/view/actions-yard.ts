@@ -64,6 +64,9 @@ export function registerYardActions({ send, sendChecked, renderPanel, renderInfo
   // #87: give a queued order to the other machine (the button: end of its queue), or drop it at a place (a drag).
   actions.on('yard.give', (a) => { const [m, i, t] = (a.s ?? '').split('_').map(Number); if ([m, i, t].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs: m, index: i, to: t, at: game.sim.rs[t]?.orders.length ?? 0 }); });
   actions.on('yard.place', (a) => { const [rs, i, t, at] = (a.s ?? '').split('-').map(Number); if ([rs, i, t, at].every(Number.isFinite)) sendChecked({ type: 'RS_PLACE', rs, index: i, to: t, at }); });
+  // #107 (M7 stations view): the holding area's release rule, and calling one truck forward.
+  actions.on('hold.rule', (a) => { if (a.s === 'ship' || a.s === 'first') send({ type: 'TRUCK_RULE', rule: a.s }); });
+  actions.on('hold.call', (a) => { if (a.n !== undefined) sendChecked({ type: 'TRUCK_CALL', truck: a.n }); });
   actions.on('yard.slots', () => { yardUi.slots = !yardUi.slots; renderPanel(true); });
   actions.on('yard.trace', (a) => {
     const tr = game.sim.traces[a.n ?? -1];

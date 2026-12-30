@@ -533,3 +533,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 
 ## A-071 Load box choice: a rehandle as metres of carry (#109)
 - **SIMPLIFIED**: when the yard picks a box for a load (YARD_RULES P3), each box on top of it costs `REHANDLE_M`: the time of one pick and place (two manoeuvres, lock, unlock, about two tiers of hoist each way) times laden travel speed, from equipment.json (about 370 m). Real terminal systems weigh rehandles against travel in their own cost models; the exact weighting here is ours.
+
+## A-072 Truck holding area rule and call-forward (#107, M7 stations view)
+- **REAL**: terminals park admitted trucks in a buffer inside the gate until the yard is ready for them, and ship work usually comes first (TTI 167830-1; National Academies ch. 10, as cited in BACKLOG #107).
+- **SIMPLIFIED**: two rules only. Ship first: a truck in the holding area waits while the ship's tractors that will soon want a TP (laden ones in the yard queue, empty load tractors on their way, discharge tractors under the crane) would take every free TP. First come: the next free TP. The default is First come (as before), so older runs do not change. Call forward sends one truck to the next free TP whatever the rule.
+- **INVENTED**: the stations view's figures are rolling windows chosen for display (crane moves/h and wait % over the last 15 min; trucks out over the last hour).

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard Acts: optional **Stations view** (button in the top bar, or S): the terminal as stations on two lines (crane feed and road trucks), with each station's figures and controls on it: TP jobs on the TP cards, the block plan, orders and dig-out list in Block A, and the holding area's rule (Ship first / First come) and Call forward (M7, #107).
 - Yard: hover a queued RS order to read its whole text (#113).
 - Yard: housekeeping lists the box whose truck is nearest first (at a TP before holding before the gate) (#112).
 - Map: "n on the public road" counts only trucks waiting, at a fixed spot on the road (#111).

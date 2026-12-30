@@ -158,7 +158,10 @@ export function yardRs(sim: Sim, ui: YardUi): number {
   return sim.rs[ui.rs] ? ui.rs : base;
 }
 
-export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number): string {
+/** M7 stations view: the console's parts, so the view can place each at its station (same HTML, same actions). */
+export interface YardPieces { tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
+
+export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number, pieces?: Partial<YardPieces>): string {
   // Watch view: any reach stacker, read only, and the map's highlights left alone.
   const rsId = watch ?? yardRs(sim, ui);
   if (watch !== undefined) hl = {} as Highlights;
@@ -362,6 +365,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
+  if (pieces) pieces.tps = tps.map((st) => { const here = tagged.filter(({ j }) => j.stand === st.id); return { name: st.name, stand: st.id, busy: here.length > 0, html: here.map(jobRow).join('') }; });
   const head = '<span class="rl">Bay</span>' + bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
   // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
   const waitingN = jobs.filter((j) => j.ready).length;
@@ -441,6 +445,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     : `<h3>${r.name} ${term('Orders', 'orders')}</h3>
     ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. The top one, with a lock, is under way and cannot be changed. Tap one to see it on the block plan; drag one by its handle to change the order.')}
     ${nowCard}${dragFx}`;
+  const loadsHtml = !loads.length ? '' : loads.by ? loads.by.filter((b) => b.k.length).map((b) => `<div class="loads"><span class="dim">${b.crane}'s next loads:</span> ${b.k.slice(0, 8).map((w, i) => `<i class="lw ${i < Math.ceil(SOON_LOADS / loads.by!.length) ? 'soon' : ''}">${w}</i>`).join('')}</div>`).join('')
+      : `<div class="loads"><span class="dim">Crane's next loads:</span> ${loads.slice(0, 10).map((w, i) => `<i class="lw ${i < SOON_LOADS ? 'soon' : ''}">${w}</i>`).join('')}</div>`;
+  const duesHtml = `<div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<div role="button" tabindex="0" class="due selrow ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span>${digState(b)}</div>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>`;
+  const planHtml = `<div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="grid">${cells.join('')}</div></div>`;
+  const legendHtml = `<div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i><i class="b plan exp">H</i><i class="b plan exp nx">H</i> planned (import, this ship, next ship) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>`;
+  const slotsBtn = `<button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button>`;
+  const yqHtml = `<span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span>`;
+  if (pieces) Object.assign(pieces, { orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
   const out = `
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}

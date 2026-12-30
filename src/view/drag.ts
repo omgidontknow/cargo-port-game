@@ -3,7 +3,7 @@
  * lane (step B, and planning the split in Act I · 4), and a reach stacker's queued order to a new place (#87).
  * Moved out of main.ts (tidy 2026-12-29), unchanged. A drop sends the same named action as the buttons do.
  */
-import { actions, atFoc, game, laneUi, planUi, yardUi, $ } from './state';
+import { actions, atFoc, game, laneUi, planUi, yardUi } from './state';
 import type { YardUi } from './consoles';
 import { canPlanFor, dropAt } from './lanes';
 import { planDropAt, planWanted, type PlanUi } from './plan';
@@ -101,8 +101,8 @@ function qDragEnd(drop: boolean): void {
   renderPanel(true);
 }
 function wireQueueDrag(): void {
-  $('panel').addEventListener('pointerdown', (e) => {
-    const li = (e.target as HTMLElement).closest<HTMLElement>('#pc .qlist .q.mv');
+  addEventListener('pointerdown', (e) => {
+    const li = (e.target as HTMLElement).closest?.<HTMLElement>(':is(#pc, #stations) .qlist .q.mv');
     if (!li || e.button > 0 || (e.target as HTMLElement).closest('button')) return;
     qDrag = { rs: Number(li.dataset.rs), i: Number(li.dataset.i), x0: e.clientX, y0: e.clientY, on: false, ghost: null, id: e.pointerId };
   });
@@ -112,7 +112,7 @@ function wireQueueDrag(): void {
     if (!d.on) {
       if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return;
       d.on = true;
-      const src = document.querySelector<HTMLElement>(`#pc .qlist .q[data-rs="${d.rs}"][data-i="${d.i}"]`);
+      const src = document.querySelector<HTMLElement>(`:is(#pc, #stations) .qlist .q[data-rs="${d.rs}"][data-i="${d.i}"]`);
       const g = document.createElement('div');
       g.className = 'q qghost'; g.textContent = src?.querySelector('.qt')?.textContent ?? '';
       document.body.appendChild(g); d.ghost = g;
@@ -122,7 +122,7 @@ function wireQueueDrag(): void {
     d.ghost!.style.left = `${e.clientX + 10}px`; d.ghost!.style.top = `${e.clientY - 14}px`;
     // Which list, and which place in it: before the row under the pointer (after it past its middle); else the end.
     const el = document.elementFromPoint(e.clientX, e.clientY);
-    const list = el?.closest<HTMLElement>('#pc .rscol, #pc .nowcard')?.querySelector<HTMLElement>('.qlist');
+    const list = el?.closest<HTMLElement>(':is(#pc, #stations) :is(.rscol, .nowcard)')?.querySelector<HTMLElement>('.qlist');
     let next: YardUi['drag'] = null;
     if (list) {
       const to = Number(list.dataset.rsq);

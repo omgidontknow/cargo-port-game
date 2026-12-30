@@ -378,3 +378,9 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 ## 2026-12-30 · Housekeeping goes nearest truck first (#112, owner playtest)
 - Among boxes whose truck is already here, the list orders by how soon the truck reaches its box: at a TP, holding (or driving to it), trouble window, queuing at the gate; then by arrival. Booking slot and boxes on top only break ties after that.
 - **Why**: the truck at a TP is the next one the machine will serve; digging out a box for a truck still outside first wastes the wait of the one at the TP.
+
+## 2026-12-30 · The M7 stations view is an optional view in the yard Acts, built from the yard console's own parts
+- **Decision**: a "Stations view" toggle (top bar, key S, remembered) in yard Acts with trucks. When on, it takes the place of the map and the console. `yardConsoleHtml` hands its parts (TP job rows, block plan, orders, dig-out list, traces) to `src/view/stations.ts`, which places each at its station; every tap is the same named action as in the console, so nothing about giving orders changes. The holding area's rule (#107) and Call forward live on the Holding card (actions `hold.rule`, `hold.call` → `TRUCK_RULE`, `TRUCK_CALL`).
+- **Why**: the owner asked for M7 v2 "as an optional view" on the holding-area branch. Reusing the console's HTML keeps one source for job tags, slot hints and queue editing.
+- **Alternatives**: a fourth map mode drawn on the canvas (loses selectable text and the console's controls); a separate page (no shared state).
+- **Layout**: one CSS grid, every card a direct child (so a redraw replaces only the cards that changed); the two lines are SVG rounded rectangles behind the cards, so they follow the layout on any screen. On a phone the same grid stacks to two columns.

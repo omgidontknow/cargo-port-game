@@ -132,6 +132,38 @@ export const checks = {
     return fails;
   },
 
+  /** M7 stations view (optional, yard Acts): toggles on, shows every station, orders a drop from a TP card, sets the
+   *  holding rule; toggles back off so later checks see the normal console. */
+  async stations({ page, base, shot }) {
+    const fails = [];
+    await open(page, base, 'yard-two-stint');
+    await page.click('#stationsBtn').catch(() => fails.push('no Stations view button'));
+    await page.waitForSelector('body.stations #stations .sv-blk', { timeout: 10000 }).catch(() => fails.push('stations view did not open'));
+    if (await page.$eval('#mapArea', (e) => e.offsetParent !== null).catch(() => false)) fails.push('the map still shows under the stations view');
+    for (const k of ['sv-sts', 'sv-pool', 'sv-yq', 'sv-hold', 'sv-trb', 'sv-gate', 'sv-out', 'sv-caps']) if (!(await page.$(`#stations .${k}`))) fails.push(`no .${k} station`);
+    if ((await page.$$('#stations .sv-tp')).length !== 4) fails.push('not 4 TP cards');
+    await speed(page, 30);
+    await page.waitForFunction(() => document.querySelectorAll('#stations .sv-tp .job.k-drop').length >= 1, null, { timeout: 60000 }).catch(() => fails.push('no drop job on a TP card within 60 s'));
+    await pause(page);
+    const before = await page.$$eval('#stations .qlist .q', (e) => e.length);
+    await page.evaluate(() => document.querySelector('#stations .sv-tp .job.k-drop:not(.done)')?.click());
+    await wait(150);
+    await page.evaluate(() => { const st = [...document.querySelectorAll('#stations .plan .stk:not(.full)')]; st[st.length - 1]?.click(); });
+    await wait(300);
+    const after = await page.$$eval('#stations .qlist .q', (e) => e.length);
+    if (after <= before && !(await page.$('#stations .sv-tp .jobst'))) fails.push('ordering a drop from a TP card did nothing');
+    await page.click('#stations [data-action="hold.rule:ship"]');
+    await wait(300);
+    if (!(await page.$('#stations [data-action="hold.rule:ship"].on'))) fails.push('Ship first did not switch on');
+    // The station dots sit on the line, outside their card on purpose: leave them out of the overflow test.
+    const over = await page.$$eval('#stations .sv-card', (e) => { document.body.classList.add('nodots'); const o = e.filter((x) => x.scrollWidth > x.clientWidth + 2).map((x) => x.className); document.body.classList.remove('nodots'); return o; });
+    if (over.length) fails.push(`cards overflow sideways: ${over.join(', ')}`);
+    await shot('stations');
+    await page.click('#stationsBtn');
+    await page.waitForSelector('body:not(.stations) #mapArea', { timeout: 5000 }).catch(() => fails.push('stations view did not close'));
+    return fails;
+  },
+
   /** #87: drag an order to reorder it, and onto the other machine (Act I · 3b). */
   async drag({ page, base, shot }) {
     const fails = [];

@@ -13,7 +13,8 @@ export type ActionId =
   | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief' | 'debrief.whatif'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.fixApply' | 'gate.fixCancel' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
-  | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.slots' | 'yard.trace' | 'yard.dig' | 'yard.cancel' | 'yard.up' | 'yard.down' | 'yard.qsel' | 'yard.rs' | 'yard.give' | 'yard.place';
+  | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.slots' | 'yard.trace' | 'yard.dig' | 'yard.cancel' | 'yard.up' | 'yard.down' | 'yard.qsel' | 'yard.rs' | 'yard.give' | 'yard.place'
+  | 'view.stations' | 'hold.rule' | 'hold.call';
 
 export interface ActionArgs {
   /** Numeric argument: speed, zoom factor, etc. */
@@ -60,7 +61,7 @@ export const KEY_BINDINGS: Record<string, string> = {
   ' ': 'time.togglePause',
   '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:30', '4': 'time.speed:300',
   '.': 'time.step', ',': 'time.minute',
-  '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit', '9': 'view.all', v: 'view.mode', V: 'view.mode',
+  '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit', '9': 'view.all', v: 'view.mode', V: 'view.mode', s: 'view.stations', S: 'view.stations',
   ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',
   '`': 'dev.toggleMenu',
   a: 'gate.admit', f: 'gate.fix', Escape: 'yard.clear',

@@ -15,6 +15,7 @@
       <select id="scenario" title="Scenario: picking one starts it"></select>
       <span class="clock" id="clock">00:00:00</span>
       <button id="mapBtn" data-action="ui.map" title="Show or hide the map">Map: on</button>
+      <button id="stationsBtn" data-action="view.stations" hidden title="Stations view: the terminal as a diagram of stations and the flows between them, with each station's figures and controls on it (S)">Stations view: off</button>
     </div>
     <div id="barR">
       <span id="hud"></span>
@@ -40,6 +41,7 @@
       <div id="dev" hidden></div>
     </div></div>
     <aside id="panel"></aside>
+    <div id="stations" class="stv"></div>
   </main>
   <div id="tip" hidden></div>
   <div id="modal" hidden><div class="sheet" id="sheet"></div></div>

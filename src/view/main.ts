@@ -15,6 +15,8 @@ import { bindDom } from '../input/bindings';
 import { COLORS, VehPose } from './world';
 import { inspectHtml, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
+import { stationsHtml } from './stations';
+import type { YardPieces } from './yard';
 import { pulseHtml } from './pulse';
 import { Frame, incoming, laneNeeds, lanesHtml, lanesWanted, planWith, stripFrame } from './lanes';
 import { berthHead, mgrHtml } from './gangs';
@@ -79,6 +81,25 @@ actions.on('ui.map', () => {
   const off = document.body.classList.toggle('mapOff');
   $('mapBtn').textContent = `Map: ${off ? 'off' : 'on'}`;
   if (!off) requestAnimationFrame(() => renderer.clamp());
+});
+// M7 stations view (owner): optional in the yard Acts, remembered. It takes the place of the map and the console.
+const STATIONS_KEY = 'so.stations';
+let stationsPref = (() => { try { return localStorage.getItem(STATIONS_KEY) === '1'; } catch { return false; } })();
+const stationsOn = () => stationsPref && !!game && game.sim.scenario.stint?.role === 'yard' && !!game.sim.landside;
+function syncStations(): void {
+  const can = !!game && game.sim.scenario.stint?.role === 'yard' && !!game.sim.landside;
+  $('stationsBtn').hidden = !can;
+  $('stationsBtn').textContent = `Stations view: ${stationsOn() ? 'on' : 'off'}`;
+  $('stationsBtn').setAttribute('aria-pressed', String(stationsOn()));
+  document.body.classList.toggle('stations', stationsOn());
+  if (!stationsOn()) { $('stations').replaceChildren(); stationsCache = ''; }
+}
+let stationsCache = '';
+actions.on('view.stations', () => {
+  stationsPref = !stationsPref;
+  try { localStorage.setItem(STATIONS_KEY, stationsPref ? '1' : '0'); } catch { /* blocked */ }
+  syncStations(); renderPanel(true);
+  if (!stationsOn()) requestAnimationFrame(() => renderer.clamp());
 });
 // Terminal bar over the map: open on desktop, folded to chips on a phone until tapped.
 let pulseOpen = !window.matchMedia('(max-width: 900px)').matches;
@@ -614,6 +635,7 @@ function attach(g: GameLoop): void {
   $('banner').hidden = true;
   const role = g.sim.scenario.stint?.role;
   document.body.dataset.role = role ?? '';
+  syncStations();
   document.body.classList.toggle('cranes', (!role || role === 'quay') && g.sim.cranes.length > 1);
   // Guided first shift (D6): plain-English helper on for this shift (the player's own setting is not changed).
   if (g.sim.scenario.stint?.guided) { gateUi.plain = yardUi.plain = true; syncPlainBtn(); }
@@ -814,7 +836,15 @@ function renderPanel(force = false): void {
   const hud = sim.scenario.stint ? stintHud() : '';
   if (hud !== hudHtml && !held($('hud'))) { $('hud').innerHTML = hud; hudHtml = hud; }
   if (role === 'gate') c += gateConsoleHtml(sim, gateUi, renderer.hl);
-  else if (role === 'yard') { yardUi.paused = game.paused; c += yardConsoleHtml(sim, yardUi, renderer.hl); }
+  else if (role === 'yard') {
+    yardUi.paused = game.paused;
+    const pcs: Partial<YardPieces> = {};
+    const yc = yardConsoleHtml(sim, yardUi, renderer.hl, undefined, stationsOn() ? pcs : undefined);
+    if (stationsOn()) {
+      const sh = stationsHtml(sim, pcs as YardPieces), el = $('stations');
+      if (force || sh !== stationsCache) { patchChildren(el, sh, force); stationsCache = sh; fitBadges(el); }
+    } else c += yc;
+  }
   else if (laneUi.watch && sim.rs.length) {
     const rs = Math.min(watch.rs, sim.rs.length - 1);
     c += `<div class="wtabs"><span class="dim">Watch · yard:</span>${sim.rs.map((r, i) => `<button class="small ${i === rs ? 'on' : ''}" data-action="view.watchRs:${i}">${r.name}</button>`).join('')}</div>`;
