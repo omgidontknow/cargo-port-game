@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Yard: the move under way is drawn in the reach stackers' orange (as on the map), so it no longer looks like the selected machine's blue button; planned boxes look the same whichever machine planned them.
 - Yard: TP job rows lose the green/yellow colour wash (the drop / collect lozenge already says it); text on jobs nobody has yet is a little brighter.
 - Terminal bar: the Crane waits tile is now **Yard service** (wait at TPs per vehicle, crane time lost to the yard, vehicles at TPs), so it no longer repeats the Vessel tile; Yard fill shows rehandles as a share of moves and reach stacker moves an hour (#104).
 - Yard: no outline round each stack, so the block plan is more compact (#103). Orders lists lose the "Now" / "Queued" labels; the move under way heads the list, set apart, with a lock and its vehicle (#105).
