@@ -15,3 +15,17 @@ test('stations view: the out-gate card counts trucks that left in the last hour'
   const m = /sv-out[\s\S]*?<b>(\d+)<\/b>/.exec(html);
   expect(Number(m?.[1])).toBeGreaterThanOrEqual(n);
 });
+
+// Owner playtest (2026-12-31): after the ship sailed the crane card still named her; it should say when the next is due.
+test('stations view: the crane card does not name a ship that has sailed, and says when the next is due', () => {
+  const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
+  const call = s.calls[s.activeCall]!;
+  const pieces = { digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' };
+  expect(stationsHtml(s, pieces)).toContain(call.name);
+  call.status = 'gone';
+  s.berths[call.berth ?? 0].pending = { id: call.id + 1, arriveAt: s.t + 3600 };
+  const html = stationsHtml(s, pieces);
+  const sts = /sv-sts[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? '';
+  expect(sts).not.toContain(call.name);
+  expect(sts).toMatch(/No ship alongside[\s\S]*next ship due \d\d:\d\d/);
+});

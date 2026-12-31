@@ -93,6 +93,10 @@ function syncStations(): void {
   $('stationsBtn').setAttribute('aria-pressed', String(stationsOn()));
   document.body.classList.toggle('stations', stationsOn());
   if (!stationsOn()) { $('stations').replaceChildren(); stationsCache = ''; }
+  // The map area is hidden in the stations view: its overlays the stations view needs (dev menu, the supervisor's
+  // call pill, toasts) move out to the main area while it is on, and back after.
+  const host = stationsOn() ? document.querySelector('main')! : $('mapArea');
+  for (const id of ['dev', 'callPill', 'toast']) { const el = $(id); if (el.parentElement !== host) host.append(el); }
 }
 let stationsCache = '';
 actions.on('view.stations', () => {

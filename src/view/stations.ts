@@ -8,7 +8,8 @@
 import { spark, rateAt } from './pulse';
 import { YARD_QUEUE_CAP, type Sim } from '../sim/sim';
 import type { YardPieces, DigItem } from './yard';
-import { term, mins } from './fmt';
+import { term, mins, hhmm } from './fmt';
+import { nextShip } from './lanes';
 import { CRANE_TINT } from './cranes';
 
 // Owner: only trucks parked in the holding area are listed there (they are the ones a call forward can move); a truck
@@ -38,6 +39,12 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const cr = sim.quayCranes.filter((c) => c.seq.length);
   const call = sim.calls[sim.activeCall];
   const shipName = call?.name ?? '';
+  // Owner: once the ship has sailed, the crane card says so and when the next one is due (her announced ETA, or the
+  // berth's next arrival in the endless Acts), not the name of the ship that left.
+  const shipIn = !!call && call.status !== 'gone' && call.status !== 'departing';
+  const nx = nextShip(sim), pend = sim.berths[call?.berth ?? 0]?.pending;
+  const nextAt = nx ? nx.at : pend ? pend.arriveAt : -1;
+  const nextTxt = nx ? `next: ${nx.name.replace(/^MV /, '')} ${nx.anchored ? 'at anchor' : `due ${hhmm(nx.at)}`}` : nextAt >= 0 ? `next ship due ${hhmm(nextAt)}` : 'no more ships this shift';
   // Same count as the Vessel tile: the ship's tractor moves (call.moves of the planned ones). Restows (box off the deck
   // to the apron and back, no tractor) are counted apart, so 96 / 96 does not read as 96 / 104 while they are done.
   const done = call?.moves ?? 0, total = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
@@ -89,7 +96,9 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // Two or more cranes on the ship: one line each (moves done and rate since it started), the total above.
   const perCrane = cr.length > 1 ? `<div class="sv-crl">${cr.map((c) => { const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0; return `<span><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i><b>${c.name}</b> ${c.stats.moves}/${c.seq.length}${hrs > 0.2 ? ` · ${Math.round(c.stats.moves / hrs)}/h` : ''}</span>`; }).join('')}</div>` : '';
   out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-kp"><b class="nm">${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span>`
-    + `<span class="ship dim">${shipName}${total ? `<br>${done} / ${total} moves${restows ? ` · ${restows} ${term('Restow', 'restow')} move${restows > 1 ? 's' : ''} left` : ''}` : ''}</span></div>`
+    + (shipIn
+      ? `<span class="ship dim">${shipName}${call!.status === 'approaching' ? ' · coming in' : ''}${total ? `<br>${done} / ${total} moves${restows ? ` · ${restows} ${term('Restow', 'restow')} move${restows > 1 ? 's' : ''} left` : ''}` : ''}</span></div>`
+      : `<span class="ship dim">${call?.status === 'departing' ? `${shipName} sailing` : 'No ship alongside'}<br><span class="${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${nextTxt}</span></span></div>`)
     + sp(spark(last.map((_, i) => rateAt(hs, off + i)), 30), 'Crane moves an hour, last 30 minutes') + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).

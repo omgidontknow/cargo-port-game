@@ -175,6 +175,13 @@ export const checks = {
     // The station dots sit on the line, outside their card on purpose: leave them out of the overflow test.
     const over = await page.$$eval('#stations .sv-card', (e) => { document.body.classList.add('nodots'); const o = e.filter((x) => x.scrollWidth > x.clientWidth + 2).map((x) => x.className); document.body.classList.remove('nodots'); return o; });
     if (over.length) fails.push(`cards overflow sideways: ${over.join(', ')}`);
+    // Owner: the dev menu opens in the stations view too (it lives in the hidden map area otherwise).
+    if (await page.$eval('#devBtn', (b) => !b.hidden).catch(() => false)) {
+      await page.click('#devBtn');
+      const shown = await page.waitForSelector('#dev h4', { state: 'visible', timeout: 3000 }).then(() => true, () => false);
+      if (!shown) fails.push('the dev menu does not open in the stations view');
+      else await page.click('#devBtn');
+    }
     await shot('stations');
     await page.click('#stationsBtn');
     await page.waitForSelector('body:not(.stations) #mapArea', { timeout: 5000 }).catch(() => fails.push('stations view did not close'));

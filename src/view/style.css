@@ -968,3 +968,10 @@ i.b.plan.exp.nx { background: linear-gradient(#0e1418, #0e1418) center / 58% 100
 .sv-sp .spark .sw { stroke: rgba(242,177,52,.35); stroke-dasharray: 2 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .sv-sts .sv-sp .spark polyline { stroke: #e3b26a; }
 .sv-blk .sv-ord { margin: 0 0 14px; }
+body.stations main { position: relative; }
+body.stations #dev { z-index: 30; }
+body.stations #callPill, body.stations #toast { z-index: 30; }
+/* Owner: TP stations are their jobs on the line, no card round them; the name sits close under the tractor line. */
+.sv-tp { background: none; border: none; box-shadow: none; padding: 0 11px; margin-top: 10px; }
+.sv-tp .sv-hd { margin-bottom: 4px; }
+.sv-tp.idle { opacity: .75; }
