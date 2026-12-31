@@ -815,7 +815,7 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-pool { grid-area: pool; align-self: center; } .sv-yq { grid-area: yq; align-self: center; }
 /* Owner: a TP card never changes size as its job's status changes: every card in the row is as tall as the tallest,
    each job row has three fixed lines (vehicle · kind · box / status / wait and who has it), text cut with … */
-.sv-tp { align-self: stretch; min-height: 132px; } .sv-tp.idle { opacity: .7; }
+.sv-tp { align-self: stretch; min-height: auto; } .sv-tp.idle { opacity: .7; }
 .sv-tp .jobs { display: flex; flex-direction: column; gap: 4px; }
 .sv-tp .jobs .job { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: 22px 19px 22px; column-gap: 8px; align-items: center; white-space: nowrap; min-height: 0; height: auto; padding: 5px 7px; overflow: hidden; }
 .sv-tp .jobs .job .jtp { display: none; }
