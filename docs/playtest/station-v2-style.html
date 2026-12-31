@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- M8 · Stations view v2: unified art style. Style sheet (tokens and parts). Static mockup, not the game. -->
+<html lang="en"><head><meta charset="utf-8"><title>M8 · Stations v2 · style sheet</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1500px; padding: 28px 32px 40px; }
+h1 { font: 700 22px/1.2 var(--ui); margin: 0 0 4px; } .lede { color: var(--t2); margin: 0 0 22px; max-width: 980px; font-size: 13.5px; line-height: 1.5; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.tile { background: var(--s1); border-radius: var(--r-card); padding: 16px 18px; }
+.tile h2 { font: 700 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); margin: 0 0 12px; }
+.sw { display: grid; grid-template-columns: 34px 1fr auto; gap: 6px 10px; align-items: center; font-size: 12.5px; margin-bottom: 7px; }
+.sw i { width: 34px; height: 22px; border-radius: 6px; display: block; } .sw code { color: var(--t3); font: 11.5px/1 var(--mono); }
+.sw small { grid-column: 2 / -1; color: var(--t3); margin-top: -4px; font-size: 11.5px; }
+.ty div { display: flex; align-items: baseline; gap: 12px; margin-bottom: 9px; } .ty code { color: var(--t3); font: 11px var(--mono); min-width: 120px; }
+.rule { font-size: 12.5px; color: var(--t2); line-height: 1.5; margin: 0; padding-left: 16px; } .rule li { margin-bottom: 4px; } .rule b { color: var(--t1); }
+.demo { display: flex; flex-direction: column; gap: 8px; }
+.radii { display: flex; gap: 12px; align-items: end; } .radii div { background: var(--s2); border: 1px solid var(--hair); display: grid; place-items: center; font-size: 11px; color: var(--t3); }
+.line-demo { position: relative; height: 70px; } .line-demo svg { width: 100%; height: 70px; }
+</style></head>
+<body>
+<h1>M8 · Stations view v2: one art style</h1>
+<p class="lede">The stations view mixes three looks: its own cards and lines, the console's rows, and the KPI tiles. v2 is one set of tokens and one set of parts for all of it (and, later, the console and tiles too). Colour carries meaning only: <b>amber is the quay side and exports, blue is the land side and imports</b>, the same as the boxes in the plan. Status colours are only ever text, dots and sparklines, never fills, so they can't be mistaken for a flow or a box. Badges stay as they are (owner, 2026-12-31).</p>
+
+<div class="grid">
+  <div class="tile"><h2>Surfaces and text</h2>
+    <div class="sw"><i style="background:var(--s0);border:1px solid var(--hair)"></i>Page<code>#0d1317</code></div>
+    <div class="sw"><i style="background:var(--s1);border:1px solid var(--hair)"></i>Station (cards that hold controls)<code>#131a20</code></div>
+    <div class="sw"><i style="background:var(--s2)"></i>Row (a job, an order, a truck)<code>#1a232b</code></div>
+    <div class="sw"><i style="background:var(--s3)"></i>Selected row<code>#21384a</code></div>
+    <div class="sw"><i style="background:var(--hair)"></i>Hairline (1 px, the only border)<code>#25313b</code></div>
+    <div class="sw"><i style="background:var(--t1)"></i>Text 1 · figures, names<code>#e4ebf0</code></div>
+    <div class="sw"><i style="background:var(--t2)"></i>Text 2 · sentences<code>#a9b7c2</code></div>
+    <div class="sw"><i style="background:var(--t3)"></i>Text 3 · labels, units<code>#71818e</code></div>
+  </div>
+  <div class="tile"><h2>Meaning colours (Okabe–Ito, colour-blind safe)</h2>
+    <div class="sw"><i style="background:var(--quay)"></i>Quay: crane-feed line, exports, the crane<code>#e69f00</code><small>Line body is the 45 % tone <span style="color:var(--quay-dim)">■</span>; full tone for boxes and the crane's figure.</small></div>
+    <div class="sw"><i style="background:var(--land)"></i>Land: truck line, imports, the gate<code>#56b4e9</code><small>Line body 45 % <span style="color:var(--land-dim)">■</span>.</small></div>
+    <div class="sw"><i style="background:var(--rs)"></i>Reach stackers: the plan's RS chips<code>#d55e00</code><small>As today. The "RS on it" tag stays green (badges unchanged).</small></div>
+    <div class="sw"><i style="background:var(--good)"></i>Status good (text, dots, sparklines only)<code>#3fbf8f</code></div>
+    <div class="sw"><i style="background:var(--warn)"></i>Status warn<code>#f0e442</code></div>
+    <div class="sw"><i style="background:var(--bad)"></i>Status bad, dig-outs<code>#ff7a6b</code></div>
+  </div>
+  <div class="tile"><h2>Type: one family, four sizes</h2>
+    <div class="ty">
+      <div><code>Label 11 / 700 caps</code><span class="lbl">Holding area</span></div>
+      <div><code>Body 12.5 / 500</code><span style="font-size:12.5px;color:var(--t2)">each truck takes the next free TP</span></div>
+      <div><code>Title 14 / 700</code><span style="font:700 14px var(--ui)">TP3</span></div>
+      <div><code>Figure 30 / 700 tab.</code><span class="fig">17</span><span class="unit">moves/h</span></div>
+      <div><code>Hero 44 / 700 tab.</code><span class="fig hero">17</span></div>
+    </div>
+    <ul class="rule"><li>Figures always tabular, with a unit in Text 3.</li><li>No size between these. Today there are ten (10 to 40 px).</li></ul>
+  </div>
+
+  <div class="tile"><h2>Shapes</h2>
+    <div class="radii"><div style="width:90px;height:56px;border-radius:12px">12 station</div><div style="width:90px;height:40px;border-radius:6px">6 row</div><div style="width:70px;height:22px;border-radius:999px">pill</div><div style="width:60px;height:18px;border-radius:3px">3 tag</div></div>
+    <ul class="rule" style="margin-top:12px"><li><b>Pills</b> are things that move: vehicles and plates (badges unchanged).</li><li><b>Tags</b> (3 px) are what happens: drop, collect, RS on it. Their colours are the game's badges, unchanged.</li><li><b>Rows</b> are one job, order or truck: identity · tag · text · right tag.</li><li>No shadows, no glows. Depth is the surface step.</li></ul>
+  </div>
+  <div class="tile"><h2>The row, everywhere</h2>
+    <div class="demo">
+      <div class="row k-drop"><span class="vb cr">T1 (STS1)</span><span class="tag act">↓ drop</span><span class="rt tag rs">✓ RS1</span><span class="l2"><i class="bx imp"></i>import: no truck booked yet</span><span class="l3">2.6 min</span></div>
+      <div class="row k-coll"><span class="vb rd">VT44 TMJ</span><span class="tag act">↑ collect</span><span class="l2"><i class="bx imp"></i>import: <a class="dig">A-08-1 · under 1</a></span><span class="l3">2.4 min</span></div>
+      <div class="row trk"><span class="vb rd plate">WR45 NYK</span><a class="dig">A-13-3 · under 1</a><button class="mini rt">Call ▸</button></div>
+    </div>
+    <ul class="rule" style="margin-top:10px"><li>Same row for TP jobs, RS orders, Holding, gate and trouble lists.</li><li>Edge colour = what the job is (drop grey, collect land blue); state = dashed edge when done.</li></ul>
+  </div>
+  <div class="tile"><h2>Lines and stations</h2>
+    <div class="line-demo"><svg viewBox="0 0 420 70" preserveAspectRatio="none"><path d="M10 60 V28 a18 18 0 0 1 18 -18 H392 a18 18 0 0 1 18 18 V60" fill="none" stroke="#7a5a1f" stroke-width="8"/><path d="M10 60 V28 a18 18 0 0 1 18 -18 H392 a18 18 0 0 1 18 18 V60" fill="none" stroke="#f6e2b8" stroke-width="1.6" stroke-dasharray="2 23" opacity=".7"/><rect x="120" y="0" width="26" height="20" rx="10" fill="#0d1317" stroke="#9aa7b0" stroke-width="2"/><text x="133" y="14" font-size="9" fill="#cfd8de" text-anchor="middle" font-weight="700">TP4</text><circle cx="300" cy="10" r="6" fill="#0d1317" stroke="#e4ebf0" stroke-width="2.5"/></svg></div>
+    <ul class="rule"><li>Line body 8 px at 45 % tone; dots run at the flow rate.</li><li>Stations sit <b>on</b> the line: a station with controls is a surface card; a TP is just its title and rows.</li><li>One station marker (ring) per connection; TP markers over their bay.</li></ul>
+  </div>
+</div>
+</body></html>

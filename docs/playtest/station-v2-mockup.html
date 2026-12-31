@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<!-- M8 · Stations view v2: the view redrawn in the unified style (station-v2.css). Static mockup with figures from
+     a seed-1 run of Act I · 3b; the block plan is drawn by the script below, not the game. -->
+<html lang="en"><head><meta charset="utf-8"><title>M8 · Stations v2</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1600px; }
+.top { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 18px; border-bottom: 1px solid var(--hair); }
+.top b { font: 700 14px var(--ui); } .top .clk { font: 700 15px var(--ui); font-variant-numeric: tabular-nums; } .top .sp { margin-left: auto; display: flex; gap: 6px; }
+.top button { font: 600 12.5px var(--ui); color: var(--t2); background: var(--s1); border: 1px solid var(--hair); border-radius: 6px; padding: 4px 10px; } .top button.on { background: var(--s3); color: var(--t1); }
+.stage { position: relative; display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)) 290px; grid-template-rows: auto auto 46px auto auto auto;
+  grid-template-areas: ". sts sts sts . ." "pool tp0 tp1 tp2 tp3 yq" ". caps caps caps caps ." "out blk blk blk blk hold" "out blk blk blk blk trb" "out blk blk blk blk gate"; gap: 14px 16px; padding: 16px 26px 30px; }
+.card { position: relative; z-index: 1; background: var(--s1); border-radius: var(--r-card); padding: 12px 14px; align-self: start; }
+.hd { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; } .hd .lbl { color: var(--t2); } .hd .r { color: var(--t3); font-size: 12px; }
+.kp { display: flex; align-items: baseline; gap: 6px; } .kp .s { color: var(--t2); font-size: 12px; margin-left: 6px; line-height: 1.3; }
+.line { position: relative; z-index: 0; pointer-events: none; } .line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.line rect { fill: none; } .q .body { stroke: var(--quay-dim); stroke-width: 8; } .l .body { stroke: var(--land-dim); stroke-width: 7; }
+.q .dash { stroke: #f6e2b8; stroke-width: 1.6; stroke-dasharray: 2 23; opacity: .75; } .l .dash { stroke: #cfe6f5; stroke-width: 1.5; stroke-dasharray: 2 23; opacity: .65; }
+.q { grid-column: 1 / 7; grid-row: 2 / 4; margin: -4px 298px 22px 178px; } .l { grid-column: 1 / 7; grid-row: 3 / 7; margin: 24px 298px 0 178px; } .l svg { clip-path: inset(-30px -30px 59px -30px); height: calc(100% + 60px); }
+.ll { position: absolute; top: 0; transform: translate(-50%, -50%); background: var(--s0); padding: 3px 10px; border-radius: 999px; font: 700 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.q .ll { left: 62%; color: var(--quay); box-shadow: inset 0 0 0 1.5px var(--quay-dim); } .l .ll { left: 0; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); color: var(--land); box-shadow: inset 0 0 0 1.5px var(--land-dim); }
+.ll em { font-style: normal; color: var(--t1); }
+.ring { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--s0); border: 2.5px solid var(--t1); z-index: 2; }
+.sts { grid-area: sts; justify-self: start; width: 560px; } .sts .kp .s, .sts .kp > span:last-child { white-space: nowrap; } .sts .fig.hero { margin-right: 2px; }
+.loads { display: flex; gap: 3px; margin-top: 10px; align-items: center; } .loads .lbl { margin-right: 6px; }
+.ld { width: 20px; height: 18px; border-radius: 3px; display: grid; place-items: center; font: 700 10.5px var(--ui); background: var(--quay); color: #2a1a00; } .ld.later { background: var(--quay-dim); color: #f6e2b8; }
+.note { color: var(--t3); font-size: 12px; margin-top: 8px; }
+.tp { grid-area: auto; align-self: stretch; padding: 0 11px; margin-top: 10px; } .tp .hd { margin-bottom: 6px; } .tp .hd b { font: 700 14px var(--ui); }
+.tp .row .l3 { display: flex; justify-content: space-between; }
+.pool { grid-area: pool; margin-top: 28px; } .yq { grid-area: yq; margin-top: 28px; }
+.caps { grid-area: caps; position: relative; z-index: 2; }
+.cap { position: absolute; top: -4px; width: 28px; height: 50px; border-radius: 14px; background: var(--s0); border: 2.5px solid #8e9ba5; display: grid; place-items: center; transform: translateX(-50%); }
+.cap span { font: 700 10px var(--ui); writing-mode: vertical-rl; transform: rotate(180deg); color: var(--t2); } .cap.on { border-color: var(--t1); } .cap.on span { color: var(--t1); }
+.blk { grid-area: blk; background: transparent; padding: 0 12px; margin-top: -8px; }
+.ords { display: grid; column-gap: 0; margin-bottom: 16px; }
+.ord { background: var(--s1); border-radius: var(--r-card); padding: 10px 12px; } .ord .hd { margin-bottom: 6px; } .ord.on { box-shadow: inset 0 0 0 1.5px var(--land); }
+.ord .row { margin-top: 6px; } .rsc { display: inline-block; font: 700 11px/17px var(--ui); padding: 0 6px; border-radius: 3px; background: var(--rs); color: #1a0b00; }
+.plan { display: grid; grid-template-columns: 33px repeat(16, minmax(0, 1fr)); gap: 3px; }
+.plan .bh { font: 600 11px var(--ui); color: var(--t3); text-align: center; } .plan .rl { font: 700 10px var(--ui); color: var(--t3); text-align: right; padding-right: 6px; align-self: center; line-height: 1.2; }
+.stk { height: 52px; border-radius: 4px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--hair); display: flex; flex-direction: column-reverse; padding: 3px; gap: 2px; }
+.stk.good { box-shadow: inset 0 0 0 1px #2f6e57; } .stk i { height: 10px; border-radius: 2px; font: 700 8px/10px var(--ui); text-align: center; font-style: normal; }
+.stk i.imp { background: var(--land); color: #08202e; } .stk i.exp { background: var(--quay); color: #2a1a00; } .stk i.nx { background: linear-gradient(var(--quay), var(--quay)) center / 58% 100% no-repeat, repeating-linear-gradient(135deg, var(--quay) 0 3px, var(--quay-dim) 3px 5px); color: #2a1a00; }
+.stk i.due { box-shadow: inset -3px 0 0 var(--bad); }
+.aisle .rsch { justify-self: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; color: var(--t3); font-size: 12px; } .legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.hold { grid-area: hold; } .trb { grid-area: trb; } .gate { grid-area: gate; } .out { grid-area: out; margin-top: 10px; }
+.hold .seg { margin: 2px 0 6px; } .warnt { color: var(--warn); font-size: 12px; } .sub { color: var(--t3); font-size: 12px; margin-top: 8px; }
+.trk .vb { flex: none; }
+</style></head>
+<body>
+<div class="top"><b>Stack Overflow</b><span style="color:var(--t3)">Coldharbour</span><span class="clk">00:34</span><span style="color:var(--t3)">Act I · 3b Yard operator: two reach stackers</span>
+  <div class="sp"><button>▶ Play</button><button>×1</button><button>×5</button><button class="on">×30</button><button>Stations view: on</button></div></div>
+
+<div class="stage">
+  <div class="line q"><svg><rect width="100%" height="100%" rx="28" class="body"/><rect width="100%" height="100%" rx="28" class="dash"/></svg><span class="ll">Tractors · <em>5 working · 17 boxes/h</em></span></div>
+  <div class="line l"><svg><rect width="100%" height="100%" rx="28" class="body"/><rect width="100%" height="100%" rx="28" class="dash"/></svg><span class="ll">Trucks · <em>6/h</em></span></div>
+
+  <div class="card sts">
+    <div class="kp"><span class="lbl" style="color:var(--t1);margin-right:8px">STS1</span><span class="fig hero">17</span><span class="unit">moves/h</span><span class="s"><span style="color:var(--good)">waited 0 %</span> · 15 min</span>
+      <span style="margin-left:auto;text-align:right;color:var(--t3);font-size:12px;line-height:1.35">MV Ardent Tern<br><b style="color:var(--t2)">4 / 96</b> moves · 8 restow</span></div>
+    <svg class="spark" viewBox="0 0 84 20" preserveAspectRatio="none"><polyline stroke="#e69f00" points="40,15 46,12 52,11 58,10 64,9 70,9 76,8 84,8"/></svg>
+    <div class="loads"><span class="lbl">Next loads</span><span class="ld">H</span><span class="ld">H</span><span class="ld">H</span><span class="ld">H</span><span class="ld">M</span><span class="ld">M</span><span class="ld later">M</span><span class="ld later">M</span><span class="ld later">M</span><span class="ld later">L</span></div>
+    <div class="note">Nothing the crane needs is buried</div>
+  </div>
+
+  <div class="card pool"><div class="hd"><span class="lbl">Tractor pool</span></div><div class="kp"><span class="fig">0</span><span class="unit">parked</span></div></div>
+  <div class="card yq"><div class="hd"><span class="lbl">Yard queue</span><span class="r">cap 4</span></div><div class="kp"><span class="fig" style="color:var(--t1)">0</span><span class="unit">waiting for a TP</span></div><div class="sub"><b style="color:var(--t1)">1</b> on the way from the crane · 0 without a TP</div></div>
+
+  <div class="tp" style="grid-area:tp0"><div class="hd"><b>TP4</b></div><div class="row on"><span class="vb cr">T1 (STS1)</span><span class="tag act">↓ drop</span><span class="rt tag rs">✓ RS1</span><span class="l2"><i class="bx imp"></i>import: no truck booked yet</span><span class="l3">2.6 min</span></div></div>
+  <div class="tp" style="grid-area:tp1"><div class="hd"><b>TP3</b></div><div class="row"><span class="vb cr">T3 (STS1)</span><span class="tag act">↓ drop</span><span class="l2"><i class="bx imp"></i>import: no truck booked yet</span><span class="l3">on the way</span></div></div>
+  <div class="tp" style="grid-area:tp2"><div class="hd"><b>TP2</b></div><div class="row k-coll"><span class="vb rd">VT44 TMJ</span><span class="tag act">↑ collect</span><span class="l2"><i class="bx imp"></i>import: <a class="dig">A-08-1 · under 1</a></span><span class="l3">2.4 min</span></div></div>
+  <div class="tp" style="grid-area:tp3"><div class="hd"><b>TP1</b></div><div class="row"><span class="vb cr">T2 (STS1)</span><span class="tag act">↓ drop</span><span class="rt tag rs">▶ RS2</span><span class="l2"><i class="bx imp"></i>import: no truck booked yet</span><span class="l3">2.1 min</span></div></div>
+
+  <div class="caps" id="caps"></div>
+
+  <div class="blk">
+    <div class="ords" id="ords">
+      <div class="ord"><div class="hd"><span class="lbl" style="color:var(--t1)"><span class="rsc">RS2</span></span><span class="r">tap to give orders</span></div><div style="color:var(--t3)">No orders.</div></div>
+      <div class="ord on"><div class="hd"><span class="lbl" style="color:var(--t1)"><span class="rsc">RS1</span></span><span class="r">your orders go here</span></div><div style="color:var(--t2)">idle · <span style="color:var(--warn)">3 vehicles waiting for your orders</span></div></div>
+    </div>
+    <div class="hd" style="margin-bottom:6px"><span class="lbl" style="color:var(--t2)">Block plan · A</span></div>
+    <div class="plan" id="plan"></div>
+    <div class="legend"><span><i style="background:var(--land)"></i>import</span><span><i style="background:var(--quay)"></i>export, this ship</span><span><i style="background:repeating-linear-gradient(135deg,var(--quay) 0 3px,var(--quay-dim) 3px 5px)"></i>export, next ship</span><span><i style="background:var(--land);box-shadow:inset -3px 0 0 var(--bad)"></i>due</span><span><i style="background:var(--s1);box-shadow:inset 0 0 0 1px #2f6e57"></i>good slot</span></div>
+  </div>
+
+  <div class="card hold"><div class="hd"><span class="lbl">Holding area</span><span class="r">4 / 4</span></div>
+    <div class="seg"><button>Ship first</button><button class="on">First come</button></div>
+    <div style="color:var(--t3);font-size:12px">each truck takes the next free TP</div>
+    <div class="row trk"><span class="vb rd plate">PS72 DBD</span><span></span></div>
+    <div class="row trk"><span class="vb rd plate">RD88 HPA</span><span></span></div>
+    <div class="row trk"><span class="vb rd plate">NW68 WJJ</span><span></span></div>
+    <div class="row trk"><span class="vb rd plate">WR45 NYK</span><a class="dig">A-13-3 · under 1</a></div>
+  </div>
+  <div class="card trb"><div class="hd"><span class="lbl">Trouble window</span><span class="r">1</span></div><div class="row trk"><span class="vb rd plate">TS54 MPY</span><span style="color:var(--t2)">at the window</span></div></div>
+  <div class="card gate"><div class="hd"><span class="lbl">In-gate</span><span class="r">0 at the lanes</span></div>
+    <div class="kp"><span class="fig" style="color:var(--good)">1</span><span class="unit">waiting to come in</span></div>
+    <svg class="spark" viewBox="0 0 84 20" preserveAspectRatio="none" style="margin-top:6px"><polyline stroke="#56b4e9" points="0,16 10,15 20,15 30,14 40,15 50,13 60,10 66,9 72,13 84,14"/></svg>
+    <div class="row trk"><span class="vb rd plate">ST17 RMG</span><span style="color:var(--t2);white-space:nowrap">no room · <a class="dig">A-03-2</a></span></div>
+    <div class="lbl" style="margin-top:10px">Booked, not here yet</div>
+    <div style="margin-top:6px"><a class="dig">A-08-1 · under 2</a> <span style="color:var(--t3)">· 00:00–01:00</span></div>
+    <div style="margin-top:4px"><a class="dig">A-06-1 · under 2</a> <span style="color:var(--t3)">· 00:00–01:00</span></div>
+  </div>
+  <div class="card out"><div class="hd"><span class="lbl">Out-gate</span></div><div class="kp"><span class="fig">6</span><span class="unit">out in the last hour</span></div><div class="sub" style="margin-top:4px">turn time <b style="color:var(--t1)">14 min</b></div>
+    <svg class="spark" viewBox="0 0 84 20" preserveAspectRatio="none" style="margin-top:6px"><polyline stroke="#3fbf8f" points="50,12 60,11 70,11 84,10"/></svg></div>
+</div>
+
+<script>
+// Block plan, 3 rows × 16 bays (figures loosely from the seed-1 screenshot), TP markers and RS queues on the same columns.
+const rows = [
+  ['eHe', 'eMe eL', 'eHe eM', 'eHe eL', 'eM', 'i i eM', 'eH eL', 'i i eH', 'i', 'i', 'eL eM eM', 'eM eL', 'eM', 'eM', '', 'i'],
+  ['i', 'eH eM eH eH', 'iD eM', 'i eM', 'eM eM', 'eH', 'eL', 'i', 'nL', 'eH eH', 'eM eM', 'eL', 'eH', 'iD', 'i', 'eL'],
+  ['i i', 'i i', 'eM eL', 'eH', 'eL', 'eM', 'i', '', 'eL eM', 'eH', 'eM eM', '', 'iD iD', 'eL', 'iD', 'eM'],
+];
+const plan = document.getElementById('plan'); let h = '<span></span>';
+for (let b = 1; b <= 16; b++) h += `<span class="bh">${String(b).padStart(2, '0')}</span>`;
+h += '<span class="rl">AISLE</span>'; for (let b = 1; b <= 16; b++) h += b === 7 ? '<span class="rsch" style="justify-self:center"><span class="rsc">RS2</span></span>' : b === 9 ? '<span style="justify-self:center"><span class="rsc" style="box-shadow:0 0 0 2px var(--land)">RS1</span></span>' : '<span></span>';
+rows.forEach((r, ri) => { h += `<span class="rl">ROW<br>${ri + 1}</span>`; r.forEach((s, bi) => {
+  const boxes = s.split(' ').filter(Boolean).map((x) => x[0] === 'i' ? `<i class="imp ${x.includes('D') ? 'due' : ''}"></i>` : x[0] === 'n' ? `<i class="nx">${x[1]}</i>` : `<i class="exp">${x[1]}</i>`);
+  h += `<span class="stk ${boxes.length < 2 && (bi % 5 === 3) ? 'good' : ''}">${boxes.join('')}</span>`; }); });
+plan.innerHTML = h;
+// TP markers over bays 2, 6, 10, 14 (0-based 1, 5, 9, 13); RS queues between TP4–TP3 and TP2–TP1.
+const caps = document.getElementById('caps'), cols = [1, 5, 9, 13], names = ['TP4', 'TP3', 'TP2', 'TP1'];
+const blk = document.querySelector('.blk'), w = blk.clientWidth - 24 - 33, bw = (w - 3 * 15) / 16 + 3;
+caps.innerHTML = cols.map((c, i) => `<i class="cap ${i !== 1 ? 'on' : ''}" style="left:${12 + 33 + 3 + (c + .5) * bw}px"><span>${names[i]}</span></i>`).join('');
+document.getElementById('ords').style.gridTemplateColumns = `${33 + 3 + (cols[0] + .5) * bw}px ${(cols[1] - cols[0]) * bw}px ${(cols[2] - cols[1]) * bw}px ${(cols[3] - cols[2]) * bw}px 1fr`;
+const o = document.querySelectorAll('.ord'); o[0].style.gridColumn = '2'; o[1].style.gridColumn = '4';
+// Station rings where cards meet the lines.
+const st = document.querySelector('.stage'), sr = st.getBoundingClientRect();
+const ring = (el, side) => { const r = el.getBoundingClientRect(), d = document.createElement('i'); d.className = 'ring';
+  const x = side === 'b' ? r.left + r.width / 2 : side === 'r' ? r.right + 8 : r.left - 8, y = side === 'b' ? r.bottom + 6 : r.top + r.height / 2;
+  d.style.left = `${x - sr.left - 7}px`; d.style.top = `${y - sr.top - 7}px`; st.append(d); };
+ring(document.querySelector('.sts'), 'b'); ring(document.querySelector('.pool'), 'r'); ring(document.querySelector('.yq'), 'l'); ring(document.querySelector('.out'), 'r');
+['.hold', '.trb', '.gate'].forEach((s) => ring(document.querySelector(s), 'l'));
+</script>
+</body></html>

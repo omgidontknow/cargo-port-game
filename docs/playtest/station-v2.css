@@ -1,0 +1,33 @@
+/* M8 · Stations view v2 tokens and parts (mockup only). */
+:root {
+  --ui: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+  --s0: #0d1317; --s1: #131a20; --s2: #1a232b; --s3: #21384a; --hair: #25313b;
+  --t1: #e4ebf0; --t2: #a9b7c2; --t3: #71818e;
+  --quay: #e69f00; --quay-dim: #7a5a1f; --land: #56b4e9; --land-dim: #335f7a; --rs: #d55e00;
+  --good: #3fbf8f; --warn: #f0e442; --bad: #ff7a6b;
+  --r-card: 12px; --r-row: 6px; --r-tag: 3px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--s0); color: var(--t1); font: 500 12.5px/1.4 var(--ui); }
+.lbl { font: 700 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); }
+.fig { font: 700 30px/1 var(--ui); font-variant-numeric: tabular-nums; color: var(--t1); } .fig.hero { font-size: 44px; }
+.unit { color: var(--t3); font-size: 12.5px; margin-left: 4px; }
+.vb { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+.vb.cr { background: #cdb4f0; color: #1b1230; } .vb.rd { background: #3a4650; color: #cfd8de; } .vb.plate { width: 84px; justify-content: center; }
+.tag { display: inline-block; font: 700 10.5px/17px var(--ui); letter-spacing: .05em; text-transform: uppercase; padding: 0 6px; border-radius: var(--r-tag); white-space: nowrap; }
+/* Badges are the game's, unchanged (owner 2026-12-31): drop grey, collect yellow, the RS tag green. */
+.tag.act { background: #cfd8de; color: #10161b; } .k-coll .tag.act { background: #f0e442; color: #1b1a05; }
+.tag.rs { background: #2b8a57; color: #f0fff5; text-transform: none; font-size: 11px; letter-spacing: 0; }
+.bx { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; } .bx.imp { background: var(--land); } .bx.exp { background: var(--quay); }
+.dig { color: var(--bad); font-weight: 700; text-decoration: none; cursor: pointer; } .dig.ok { color: var(--good); }
+.row { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 7px; row-gap: 2px; align-items: center; background: var(--s2); border-radius: var(--r-row); padding: 6px 8px 6px 10px; position: relative; }
+.row::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: #8c9aa5; }
+.row.k-coll::before { background: var(--land); } .row.k-exp::before { background: var(--quay); } .row.trk::before { display: none; }
+.row.done { background: transparent; box-shadow: inset 0 0 0 1px dashed var(--hair); } .row.done > * { opacity: .55; }
+.row.on { background: var(--s3); }
+.row .rt { grid-column: 4; justify-self: end; } .row .l2 { grid-column: 1 / -1; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .row .l3 { grid-column: 1 / -1; color: var(--t3); }
+.row.trk { grid-template-columns: auto 1fr auto; background: transparent; padding: 3px 0; } .row.trk .rt { grid-column: 3; }
+button.mini { font: 600 12px var(--ui); color: var(--t1); background: var(--s2); border: 1px solid var(--hair); border-radius: var(--r-row); padding: 2px 9px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--s0); border-radius: var(--r-row); padding: 2px; gap: 2px; }
+.seg button { font: 600 12.5px var(--ui); color: var(--t2); background: transparent; border: 0; border-radius: 5px; padding: 5px 0; } .seg button.on { background: var(--s3); color: var(--t1); }
+.spark { display: block; width: 100%; height: 18px; } .spark polyline { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
