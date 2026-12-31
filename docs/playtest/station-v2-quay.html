@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<!-- M9 · Stations view v2 in the quay roles. Static mockup (not the game): Act I · 5 quay controller at 01:30 with
+     STS1 broken down, and Act I · 7 shift manager. Figures are plausible, not from a run. -->
+<html lang="en"><head><meta charset="utf-8"><title>M9 · Stations v2 · quay roles</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1600px; }
+.top { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 18px; border-bottom: 1px solid var(--hair); }
+.top b { font: 700 14px var(--ui); } .top .clk { font: 700 15px var(--ui); font-variant-numeric: tabular-nums; }
+.cap-h { font: 700 18px var(--ui); margin: 26px 26px 2px; } .cap-p { color: var(--t3); margin: 0 26px 6px; font-size: 13px; max-width: 1200px; }
+.stage { position: relative; padding: 14px 26px 30px; }
+.card { position: relative; z-index: 1; background: var(--s1); border-radius: var(--r-card); padding: 12px 14px; }
+.hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; } .hd .lbl { color: var(--t2); } .hd .r { margin-left: auto; color: var(--t3); font-size: 12px; }
+.kp { display: flex; align-items: baseline; gap: 6px; } .sub { color: var(--t3); font-size: 12px; margin-top: 6px; } .sub b { color: var(--t1); }
+.ring { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--s0); border: 2.5px solid var(--t1); z-index: 2; }
+/* Ship: hull outline, bay strip W→E, the rail with cranes over their bays. */
+.ship { padding: 12px 16px 0; }
+.shiphd { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+.shiphd .nm { font: 700 14px var(--ui); } .shiphd .win { margin-left: auto; text-align: right; }
+.bays { display: grid; gap: 4px; position: relative; }
+.bay { height: 58px; border-radius: 4px 4px 2px 2px; background: var(--s2); position: relative; overflow: hidden; padding: 4px 6px; }
+.bay .id { font: 700 12px var(--ui); color: var(--t1); } .bay .n { font-size: 11px; color: var(--t3); }
+.bay .done { position: absolute; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(135deg, #2a3540 0 3px, #222c35 3px 6px); }
+.bay .hold { position: absolute; left: 6px; right: 6px; bottom: 5px; height: 4px; border-radius: 2px; background: var(--land-dim); }
+.bay.now { box-shadow: inset 0 0 0 2px var(--quay); }
+.bay.late { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.rail { position: relative; height: 54px; margin: 0 -16px; }
+.rail::before { content: ''; position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: #3a4650; border-radius: 2px; }
+.crn { position: absolute; top: 2px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.crn .pill { font: 700 11px/1 var(--ui); padding: 6px 10px; border-radius: 999px; background: var(--s0); border: 2.5px solid var(--t1); color: var(--t1); white-space: nowrap; }
+.crn.brk .pill { border-color: var(--bad); color: var(--bad); } .crn.mnt .pill { border-color: #6c7a86; color: var(--t3); border-style: dashed; }
+.crn small { font-size: 11px; color: var(--t3); white-space: nowrap; }
+/* Split lanes: one per crane, timeline 00:25 → 05:45; bays as blocks; window and shift lines. */
+.lanes { position: relative; }
+.axis { position: relative; height: 18px; margin-left: 120px; color: var(--t3); font-size: 11px; }
+.axis span { position: absolute; transform: translateX(-50%); }
+.lane { display: grid; grid-template-columns: 120px 1fr; align-items: center; margin-top: 6px; }
+.lane .who { display: flex; flex-direction: column; gap: 1px; } .lane .who b { font: 700 13px var(--ui); } .lane .who span { font-size: 11.5px; color: var(--t3); }
+.track { position: relative; height: 34px; background: var(--s0); border-radius: 6px; }
+.blk { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; background: #33270e; box-shadow: inset 0 0 0 1px #6b4f1a; color: #f5c35c; font: 700 11px/26px var(--ui); text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; }
+.blk.done { background: repeating-linear-gradient(135deg, #2a3540 0 3px, #222c35 3px 6px); box-shadow: none; color: var(--t3); }
+.blk.fc { background: transparent; box-shadow: inset 0 0 0 1.5px dashed #6b4f1a; color: #c9a25a; border: 1.5px dashed #6b4f1a; }
+.blk.brk { background: repeating-linear-gradient(135deg, rgba(255,122,107,.35) 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px var(--bad); color: #ffb3a8; }
+.blk.mnt { background: repeating-linear-gradient(135deg, #2a3540 0 3px, transparent 3px 7px); box-shadow: inset 0 0 0 1px #3c4a55; color: var(--t3); }
+.vl { position: absolute; top: -4px; bottom: -4px; width: 0; }
+.vl.now { border-left: 2px solid var(--t1); } .vl.win { border-left: 2px solid var(--bad); } .vl.sh { border-left: 1.5px dotted #8c9aa5; }
+.end { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 10px; height: 10px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--s0); }
+.end.lt { background: var(--bad); }
+.lanekey { display: flex; gap: 16px; margin: 10px 0 0 120px; color: var(--t3); font-size: 12px; } .lanekey i { display: inline-block; width: 14px; height: 0; vertical-align: 3px; margin-right: 5px; }
+/* Calls */
+.call { background: var(--s2); border-radius: var(--r-row); padding: 10px 12px; margin-top: 8px; border-left: 3px solid var(--bad); }
+.call .from { font-size: 11.5px; color: var(--t3); } .call .q { margin: 3px 0 8px; color: var(--t1); line-height: 1.4; }
+.opt { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; background: var(--s1); border-radius: 6px; padding: 7px 10px; margin-top: 6px; border: 1px solid var(--hair); }
+.opt b { font-size: 12.5px; } .opt .pv { color: var(--t3); font-size: 12px; grid-column: 1; } .opt .fx { grid-row: 1 / 3; grid-column: 2; text-align: right; font-size: 12px; }
+.opt.def { border-style: dashed; } .opt .tm { color: var(--t3); font-size: 11.5px; }
+.callq { color: var(--t3); font-size: 12px; margin-top: 10px; }
+.callq div { padding: 4px 0; border-top: 1px solid var(--hair); }
+/* Lines */
+.ln { position: absolute; pointer-events: none; z-index: 0; }
+.ln rect { fill: none; } .ln .q { stroke: var(--quay-dim); stroke-width: 8; } .ln .qd { stroke: #f6e2b8; stroke-width: 1.6; stroke-dasharray: 2 23; opacity: .75; }
+.ln .l { stroke: var(--land-dim); stroke-width: 6; } .ln .ld { stroke: #cfe6f5; stroke-width: 1.4; stroke-dasharray: 2 23; opacity: .6; }
+.ll { position: absolute; transform: translate(-50%, -50%); background: var(--s0); padding: 3px 10px; border-radius: 999px; font: 700 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; z-index: 2; }
+.ll.q { color: var(--quay); box-shadow: inset 0 0 0 1.5px var(--quay-dim); } .ll.l { color: var(--land); box-shadow: inset 0 0 0 1.5px var(--land-dim); } .ll em { font-style: normal; color: var(--t1); }
+.ctx { opacity: .8; } .tiny { font-size: 11px; color: var(--t3); }
+.btn { font: 600 12px var(--ui); color: var(--t1); background: var(--s2); border: 1px solid var(--hair); border-radius: 6px; padding: 4px 10px; }
+.btn.pri { background: var(--s3); border-color: var(--land-dim); }
+.gang { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; background: var(--s2); font-weight: 700; font-size: 12px; }
+.gang i { width: 18px; height: 18px; border-radius: 50%; background: #2b8a57; display: grid; place-items: center; font: 700 10px var(--ui); color: #f0fff5; font-style: normal; }
+.gang.off i { background: #3a4650; color: var(--t3); }
+.note2 { color: var(--t3); font-size: 12px; line-height: 1.45; }
+.ann { position: absolute; z-index: 5; background: #f0e442; color: #1b1a05; font: 700 11.5px/1.3 var(--ui); padding: 4px 8px; border-radius: 4px; max-width: 220px; }
+.ann::before { content: attr(data-n); display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #1b1a05; color: #f0e442; margin-right: 6px; font-size: 10px; }
+</style></head>
+<body>
+
+<div class="top"><b>Stack Overflow</b><span style="color:var(--t3)">Coldharbour</span><span class="clk">01:30</span><span style="color:var(--t3)">Act I · 5 Quay controller: night shift</span><span style="margin-left:auto;color:var(--t3)">Stations view: on</span></div>
+
+<p class="cap-h">1 · Quay controller (Acts I · 4 to 6)</p>
+<p class="cap-p">The ship is the main station: her bays west to east, the cranes on the rail over the bays they're working. Under it, the split: one lane per crane on a time line, the bays you drag, each crane's last box against the window. The amber tractor line runs from the cranes to the yard, which shrinks to one station (it isn't your job here, but a slow yard is your problem). The truck line is a thin strip at the bottom, for context only. Calls come in on the right with what each answer does.</p>
+
+<div class="stage" id="q">
+  <div style="display:grid;grid-template-columns:1fr 360px;gap:16px;align-items:start">
+    <div>
+      <div class="card ship" id="ship">
+        <div class="shiphd"><span class="lbl" style="color:var(--t2)">Berth 1</span><span class="nm">MV Ardent Tern</span><span class="tiny">170 m feeder · Tidewater · alongside 00:10</span>
+          <span class="win"><span class="fig" style="font-size:30px;color:var(--bad)">05:24</span><span class="unit">last box, forecast</span><br><span style="color:var(--t3);font-size:12px">window <b style="color:var(--t1)">05:15</b> · <b style="color:var(--bad)">9 min late</b> · 61 / 180 moves</span></span></div>
+        <div class="tiny" style="display:flex;justify-content:space-between;margin-bottom:4px"><span>W · bow</span><span>stern · E</span></div>
+        <div class="bays" id="bays"></div>
+        <div class="rail" id="rail"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px" id="split">
+        <div class="hd"><span class="lbl">Crane split</span><span style="color:var(--t3);font-size:12px">drag a bay between lanes; while you drag, the lanes show the new last box</span><span class="r"><button class="btn">Feed first: STS2</button> <button class="btn">Call STS3 now</button></span></div>
+        <div class="lanes" id="lanes"></div>
+        <div class="lanekey"><span><i style="border-top:2px solid var(--t1)"></i>now</span><span><i style="border-top:1.5px dotted #8c9aa5"></i>shift change 04:00</span><span><i style="border-top:2px solid var(--bad)"></i>window 05:15</span><span><i style="height:10px;width:10px;border-radius:50%;background:var(--good)"></i>last box in time</span><span><i style="height:10px;width:10px;border-radius:50%;background:var(--bad)"></i>late</span><span><i style="height:10px;border:1.5px dashed #6b4f1a;width:14px"></i>forecast</span></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:200px 200px 1fr;gap:16px;margin-top:34px;position:relative" id="yardrow">
+        <div class="card" id="pool"><div class="hd"><span class="lbl">Tractors</span><span class="r">12</span></div><div class="kp"><span class="fig">9</span><span class="unit">working</span></div><div class="seg" style="margin-top:8px"><button class="on">Pooled</button><button>Fixed</button></div><div class="sub">3 parked</div></div>
+        <div class="card" id="yq"><div class="hd"><span class="lbl">Yard queue</span><span class="r">cap 4</span></div><div class="kp"><span class="fig">1</span><span class="unit">waiting</span></div><div class="sub"><b>2</b> on the way</div></div>
+        <div class="card" id="yard"><div class="hd"><span class="lbl">Yard</span><span class="r">4 reach stackers · not yours tonight</span></div>
+          <div style="display:flex;gap:28px"><div class="kp"><span class="fig" style="color:var(--warn)">3.1</span><span class="unit">min wait at a TP</span></div><div class="kp"><span class="fig">55</span><span class="unit">% full</span></div><div class="kp"><span class="fig" style="font-size:22px">0</span><span class="unit">crane min lost to the yard</span></div></div>
+          <svg class="spark" viewBox="0 0 84 20" preserveAspectRatio="none" style="margin-top:8px"><polyline stroke="#f0e442" points="0,14 10,13 20,14 30,12 40,11 50,9 60,10 70,7 84,6"/></svg></div>
+      </div>
+      <div class="card ctx" style="margin-top:44px;display:flex;gap:30px;align-items:baseline;padding:8px 14px" id="land"><span class="lbl">Land side</span><span class="tiny">context, run by the gate and yard</span><span>gate queue <b>0</b></span><span>turn time <b>8 min</b></span><span>trucks <b>8/h</b></span></div>
+    </div>
+
+    <div class="card" id="calls"><div class="hd"><span class="lbl">Calls</span><span class="r">1 waiting · clock paused</span></div>
+      <div class="call"><div class="from">01:10 · Berth supervisor</div>
+        <div class="q"><b>STS1 has broken down</b> (spreader hydraulics). Engineers say about 02:00, maybe 02:20. Its gang is standing by. Bays 10 and 14 are next on its lane.</div>
+        <div class="opt"><b>Move bay 14 to STS2</b><span class="fx" style="color:var(--good)">05:11<br><span class="tm">in time</span></span><span class="pv">STS2 finishes 05:11; STS1 has less to catch up</span></div>
+        <div class="opt"><b>Call STS3 off maintenance now</b><span class="fx" style="color:var(--good)">04:52<br><span class="tm">−32 min</span></span><span class="pv">job left unfinished: may break again (1 in 5)</span></div>
+        <div class="opt def"><b>Wait for the repair</b> <span class="tm">· default in 4 min</span><span class="fx" style="color:var(--bad)">05:24<br><span class="tm">9 min late</span></span><span class="pv">nothing changes</span></div>
+      </div>
+      <div class="callq"><div>00:25 · gangs on, split sent ✓</div><div>00:58 · late export box: waited for it ✓</div></div>
+      <div class="hd" style="margin-top:16px"><span class="lbl">Labour</span><span class="r">budget 40 gang-h</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="gang"><i>1</i>STS1 · standing</span><span class="gang"><i>2</i>STS2</span><span class="gang off"><i>3</i>STS3 · paid, idle</span></div>
+      <div class="sub">forecast <b>31 gang-h</b>, overtime from 04:00 ×1.5</div>
+    </div>
+  </div>
+  <svg class="ln" id="qline"></svg>
+</div>
+
+<div class="top" style="margin-top:20px"><b>Stack Overflow</b><span style="color:var(--t3)">Coldharbour</span><span class="clk">01:40</span><span style="color:var(--t3)">Act I · 7 Shift manager: gangs are short</span><span style="margin-left:auto;color:var(--t3)">Stations view: on</span></div>
+<p class="cap-h">2 · Shift manager (Acts I · 7 and 8)</p>
+<p class="cap-p">Two berths, each a ship station with its own cranes and a compact split (read-only: the berth supervisors run them; "Step in" makes one yours). Between them, what you share out: the gangs, the cranes on the shared rail, and the two tractor fleets. The gang row is the main control: drag a gang to a crane, or call one out.</p>
+
+<div class="stage" id="m">
+  <div class="card" style="margin-bottom:14px" id="gangs"><div class="hd"><span class="lbl">Gangs</span><span class="r">3 ordered · none for the 04:00 shift</span></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="gang"><i>A</i>on STS1</span><span class="gang"><i>B</i>on STS2</span><span class="gang"><i>C</i>on STS3</span><span class="gang off"><i>–</i>STS4 parked: no gang</span>
+      <span style="margin-left:auto;display:flex;gap:8px"><button class="btn">Send a gang… <span class="tiny">~15 min walk</span></button><button class="btn pri">Call out overtime gang <span class="tiny">~45 min · 4 h min ×1.5</span></button></span>
+    </div></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 330px;gap:16px;align-items:start">
+    <div class="card" id="b1"><div class="shiphd"><span class="lbl" style="color:var(--t2)">Berth 1</span><span class="nm">MV Saltholm Trader</span>
+      <span class="win"><span class="fig" style="font-size:26px;color:var(--good)">03:41</span><span class="unit">last box</span><br><span class="tiny">window <b style="color:var(--t1)">04:00</b> · 19 min spare · 2 cranes</span></span></div>
+      <div class="bays" id="b1bays"></div><div class="rail" id="b1rail" style="margin:0 -14px"></div>
+      <div class="tiny" style="display:flex;justify-content:space-between"><span>STS1 61/h · STS2 58/h</span><span>tractors <b style="color:var(--t1)">8</b> · <button class="btn" style="padding:1px 8px">Lend 2 →</button></span></div>
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn">Step in</button><span class="tiny" style="align-self:center">supervisor: on plan</span></div></div>
+    <div class="card" id="b2"><div class="shiphd"><span class="lbl" style="color:var(--t2)">Berth 2</span><span class="nm">MV Halsey Point</span>
+      <span class="win"><span class="fig" style="font-size:26px;color:var(--bad)">04:35</span><span class="unit">last box</span><br><span class="tiny">window <b style="color:var(--t1)">03:50</b> · <b style="color:var(--bad)">45 min late</b> · 1 crane</span></span></div>
+      <div class="bays" id="b2bays"></div><div class="rail" id="b2rail" style="margin:0 -14px"></div>
+      <div class="tiny" style="display:flex;justify-content:space-between"><span>STS3 57/h · STS4 idle (no gang)</span><span>tractors <b style="color:var(--t1)">8</b></span></div>
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="btn">Step in</button><span class="tiny" style="align-self:center;color:var(--warn)">supervisor: running late</span></div></div>
+    <div class="card"><div class="hd"><span class="lbl">Calls</span><span class="r">1 waiting</span></div>
+      <div class="call"><div class="from">01:38 · Berth 2 supervisor</div><div class="q"><b>Halsey Point is running 45 min late</b> and STS4 stands idle without a gang.</div>
+        <div class="opt"><b>Move gang B: STS2 → STS4</b><span class="fx">B1 <span style="color:var(--bad)">04:06</span><br>B2 <span style="color:var(--good)">03:48</span></span><span class="pv">both near their windows</span></div>
+        <div class="opt"><b>Call out an overtime gang for STS4</b><span class="fx">B1 <span style="color:var(--good)">03:41</span><br>B2 <span style="color:var(--good)">03:46</span></span><span class="pv">+£1,240 (4 h ×1.5), starts ~02:25</span></div>
+        <div class="opt def"><b>Leave it</b> <span class="tm">· default</span><span class="fx">B2 <span style="color:var(--bad)">04:35</span></span><span class="pv">nothing changes</span></div></div>
+      <div class="sub">labour <b>14 gang-h</b> of 28 · overtime 0</div></div>
+  </div>
+  <div class="card ctx" style="margin-top:16px;display:flex;gap:30px;align-items:baseline;padding:8px 14px"><span class="lbl">Yard and land side</span><span class="tiny">context</span><span>yard wait <b>2.4 min</b></span><span>yard full <b>52 %</b></span><span>gate queue <b>1</b></span><span>turn time <b>11 min</b></span></div>
+</div>
+
+<script>
+// Act I · 5 ship: 10 bays, done share, which crane, hold mark.
+const bays = [['02', 14, 14, 1], ['05·07', 28, 28, 1], ['10', 14, 0, 1], ['14', 14, 0, 1], ['18', 14, 14, 2], ['22', 14, 5, 2], ['25·27', 28, 0, 2], ['30', 14, 0, 2], ['33·35', 28, 0, 2], ['38', 12, 0, 2]];
+const B = document.getElementById('bays'); B.style.gridTemplateColumns = bays.map((b) => `${b[1]}fr`).join(' ');
+B.innerHTML = bays.map(([id, n, d, c], i) => `<div class="bay ${i === 5 ? 'now' : ''} ${i === 2 ? 'late' : ''}"><div class="done" style="height:${(d / n) * 100}%"></div><div class="id" style="position:relative">${id}</div><div class="n" style="position:relative">${n - d} left</div>${i < 4 ? '<div class="hold"></div>' : ''}</div>`).join('');
+const pos = (i) => { const e = B.children[i], r = e.getBoundingClientRect(), s = document.getElementById('ship').getBoundingClientRect(); return r.left - s.left + r.width / 2; };
+document.getElementById('rail').innerHTML = [
+  [2, 'brk', 'STS1 ✕', 'broken down · ~02:00'], [5, '', 'STS2 · 58/h', 'bay 22 · 9 left'], [8.6, 'mnt', 'STS3', 'maintenance ~02:25']]
+  .map(([i, k, t, s]) => `<div class="crn ${k}" style="left:${typeof i === 'number' && i % 1 ? (pos(8) + pos(9)) / 2 : pos(i)}px"><span class="pill">${t}</span><small>${s}</small></div>`).join('');
+// Lanes 00:25 → 05:45 (320 min).
+const L = document.getElementById('lanes'), t0 = 25, span = 320, x = (m) => `${((m - t0) / span) * 100}%`;
+const ticks = [60, 120, 180, 240, 300].map((m) => `<span style="left:${x(m)}">0${Math.floor(m / 60)}:00</span>`).join('');
+const lane = (who, sub, blocks, end, late) => `<div class="lane"><div class="who"><b>${who}</b><span>${sub}</span></div><div class="track">${blocks.map(([a, b, t, k]) => `<div class="blk ${k || ''}" style="left:${x(a)};width:calc(${x(b)} - ${x(a)})">${t}</div>`).join('')}
+  <div class="vl now" style="left:${x(90)}"></div><div class="vl sh" style="left:${x(240)}"></div><div class="vl win" style="left:${x(315)}"></div><div class="end ${late ? 'lt' : ''}" style="left:${x(end)}"></div></div></div>`;
+L.innerHTML = `<div class="axis">${ticks}<span style="left:${x(90)};color:var(--t1);font-weight:700">01:30</span><span style="left:${x(315)};color:var(--bad)">05:15</span></div>` +
+  lane('STS1', 'broken down', [[25, 52, '02', 'done'], [52, 70, '05·07', 'done'], [70, 120, 'repair ~02:00', 'brk'], [120, 160, '10', 'fc'], [160, 200, '14', 'fc']], 200) +
+  lane('STS2', '58 moves/h', [[25, 55, '18', 'done'], [55, 98, '22'], [98, 165, '25·27', 'fc'], [165, 205, '30', 'fc'], [205, 290, '33·35', 'fc'], [290, 324, '38', 'fc']], 324, true) +
+  lane('STS3', 'maintenance', [[25, 145, 'maintenance ~02:25', 'mnt']], 145);
+// Act I · 7 ships.
+const mk = (id, list) => { const e = document.getElementById(id); e.style.gridTemplateColumns = list.map((b) => `${b[1]}fr`).join(' ');
+  e.innerHTML = list.map(([n, t, d]) => `<div class="bay" style="height:46px"><div class="done" style="height:${(d / t) * 100}%"></div><div class="id" style="position:relative">${n}</div><div class="n" style="position:relative">${t - d} left</div></div>`).join(''); };
+mk('b1bays', [['02', 12, 12], ['06', 14, 10], ['10', 14, 4], ['14', 14, 8], ['18', 12, 2], ['22', 12, 0], ['26', 12, 0], ['30', 14, 0], ['34', 16, 0]]);
+mk('b2bays', [['03', 12, 12], ['07', 12, 8], ['11', 14, 0], ['15', 14, 0], ['19', 14, 0], ['23', 12, 0], ['27', 12, 0], ['31', 10, 0]]);
+const at = (bid, card, i) => { const e = document.getElementById(bid).children[i], r = e.getBoundingClientRect(), s = document.getElementById(card).getBoundingClientRect(); return r.left - s.left + r.width / 2; };
+document.getElementById('b1rail').innerHTML = `<div class="crn" style="left:${at('b1bays', 'b1', 2)}px"><span class="pill">STS1</span></div><div class="crn" style="left:${at('b1bays', 'b1', 4)}px"><span class="pill">STS2</span></div>`;
+document.getElementById('b2rail').innerHTML = `<div class="crn" style="left:${at('b2bays', 'b2', 1)}px"><span class="pill">STS3</span></div><div class="crn mnt" style="left:${at('b2bays', 'b2', 5)}px"><span class="pill">STS4 · no gang</span></div>`;
+// Tractor line: from the crane rail down to the yard row, round, back up (one loop), with its label; rings on cards.
+const st = document.getElementById('q'), sr = st.getBoundingClientRect(), R = (id) => document.getElementById(id).getBoundingClientRect();
+const sh = R('ship'), sp = R('split'), yr = R('yardrow');
+const lx = sh.left - sr.left - 12, rx = sh.right - sr.left + 12, ty = sh.bottom - sr.top - 30, by = yr.top - sr.top;
+const svg = document.getElementById('qline'); svg.setAttribute('style', `left:${lx - 10}px;top:${ty - 10}px;width:${rx - lx + 20}px;height:${by - ty + 20}px`);
+svg.innerHTML = `<rect x="10" y="10" width="${rx - lx}" height="${by - ty}" rx="26" class="q"/><rect x="10" y="10" width="${rx - lx}" height="${by - ty}" rx="26" class="qd"/>`;
+const lab = document.createElement('span'); lab.className = 'll q'; lab.innerHTML = 'Tractors · crane ↔ yard · <em>9 working · 52 boxes/h</em>'; lab.style.left = `${lx}px`; lab.style.top = `${(ty + by) / 2 + 40}px`; lab.style.transform = 'translate(-50%, -50%) rotate(-90deg)'; st.append(lab);
+const ring = (id, side) => { const r = R(id), d = document.createElement('i'); d.className = 'ring'; const y = side === 'b' ? r.bottom - sr.top : r.top - sr.top; d.style.left = `${r.left - sr.left + r.width / 2 - 7}px`; d.style.top = `${(side === 'b' ? by : by) - 7}px`; st.append(d); };
+['pool', 'yq', 'yard'].forEach((id) => ring(id));
+</script>
+</body></html>
