@@ -58,9 +58,9 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     if (d.st === 'done') return ['✓', 'ordered', 'every move it needs is ordered: on top once they are done'];
     if (d.st === 'part') return ['◐', `${d.queued} ordered · ${d.left} more`, `${d.queued} move${d.queued > 1 ? 's' : ''} ordered, ${d.left} more needed: tap, then tap where the top box goes`];
     if (d.st === 'warn') return ['⚠', 'a box lands on it', 'a queued move puts a box on top of it'];
-    return ['⛏', `under ${d.above}`, `${d.above} box${d.above > 1 ? 'es' : ''} on top: tap, then tap where the top box goes`];
+    return ['', `under ${d.above}`, `${d.above} box${d.above > 1 ? 'es' : ''} on top: tap, then tap where the top box goes`];
   };
-  const digBtn = (d: DigItem, why = '') => { const [ic, txt, tip] = digTxt(d); return `<button class="dig ${d.k} st-${d.st} ${d.on ? 'on' : ''}" data-action="yard.dig:${d.bay}-${d.row}" title="Dig out ${d.pos} (${d.label}): ${tip}">${ic} ${d.pos} <span>· ${txt}</span>${why ? ` <span class="dim">· ${why}</span>` : ''}</button>`; };
+  const digBtn = (d: DigItem, why = '') => { const [ic, txt, tip] = digTxt(d); return `<button class="dig ${d.k} st-${d.st} ${d.on ? 'on' : ''}" data-action="yard.dig:${d.bay}-${d.row}" title="Dig out ${d.pos} (${d.label}): ${tip}">${ic ? `${ic} ` : ''}${d.pos} <span>· ${txt}</span>${why ? ` <span class="dim">· ${why}</span>` : ''}</button>`; };
   const digsOf = (id: number) => (digFor.get(id) ?? []).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('');
   /** A truck's dig-outs inside its own row (one line on a desktop). */
   const digsIn = (id: number) => (digFor.get(id) ?? []).map((d) => `<span class="sv-dig in">${digBtn(d)}</span>`).join('');
