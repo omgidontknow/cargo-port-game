@@ -961,3 +961,10 @@ i.b.plan.exp.nx { background: linear-gradient(#0e1418, #0e1418) center / 58% 100
 /* One space between "import:" and its status. */
 .sv-tp .jobs .job .jb { margin-right: -4px; }
 .sv-dig .dig.soon { background: none; border: none; }
+/* Sparklines on the station cards (owner): the KPI tiles' style, full card width. */
+.sv-sp { margin-top: 6px; height: 18px; }
+.sv-sp .spark { display: block; width: 100%; height: 18px; }
+.sv-sp .spark polyline { fill: none; stroke: #8fb8d4; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sv-sp .spark .sw { stroke: rgba(242,177,52,.35); stroke-dasharray: 2 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sv-sts .sv-sp .spark polyline { stroke: #e3b26a; }
+.sv-blk .sv-ord { margin: 0 0 14px; }

@@ -5,6 +5,7 @@
  * on the TP cards, the block plan, orders and dig-out list in Block A, the holding rule (#107) at Holding.
  * Read-only HTML over sim state; every tap is a named action (the yard console's own, plus hold.rule / hold.call).
  */
+import { spark, rateAt } from './pulse';
 import { YARD_QUEUE_CAP, type Sim } from '../sim/sim';
 import type { YardPieces, DigItem } from './yard';
 import { term, mins } from './fmt';
@@ -66,6 +67,9 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   /** A truck's dig-outs inside its own row (one line on a desktop). */
   const digsIn = (id: number) => (digFor.get(id) ?? []).map((d) => `<span class="sv-dig in">${digBtn(d)}</span>`).join('');
   const out: string[] = [];
+  // Sparklines (owner): the last 30 one-minute health samples, as on the KPI tiles (same scales and amber lines).
+  const last = hs.slice(-30), off = hs.length - last.length;
+  const sp = (svg: string, tip: string) => `<div class="sv-sp" title="${tip}">${svg}</div>`;
   // Owner: the dots run at the line's flow rate (crane moves an hour; trucks out an hour) and stop when nothing moves.
   // The rate is rounded to steps so the line is not redrawn (and its dots restarted) on every small change.
   const flow = (perH: number, ref: number, base: number) => {
@@ -86,7 +90,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const perCrane = cr.length > 1 ? `<div class="sv-crl">${cr.map((c) => { const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0; return `<span><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i><b>${c.name}</b> ${c.stats.moves}/${c.seq.length}${hrs > 0.2 ? ` · ${Math.round(c.stats.moves / hrs)}/h` : ''}</span>`; }).join('')}</div>` : '';
   out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-kp"><b class="nm">${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span>`
     + `<span class="ship dim">${shipName}${total ? `<br>${done} / ${total} moves${restows ? ` · ${restows} ${term('Restow', 'restow')} move${restows > 1 ? 's' : ''} left` : ''}` : ''}</span></div>`
-    + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
+    + sp(spark(last.map((_, i) => rateAt(hs, off + i)), 30), 'Crane moves an hour, last 30 minutes') + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));
@@ -117,8 +121,9 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   out.push(`<div class="sv-caps" aria-hidden="true" style="--n:${n}">${p.tps.map((tp) => `<i class="cap ${tp.busy ? 'on' : ''}" data-col="${nearBay(sim.layout.net.stands[tp.stand].x)}" style="--c:${nearBay(sim.layout.net.stands[tp.stand].x)}"><span>${tp.name}</span></i>`).join('')}</div>`);
 
   // Block A: the plan you tap, the machines' orders and what to dig out.
-  out.push(`<div class="sv-card sv-blk"><div class="sv-hd"><b>Block plan</b></div>`
-    + `<div class="sv-planw">${p.plan}${p.legend}<div class="sv-ord">${p.orders}</div></div>`
+  // Owner: the reach stackers' order queues first, then the block plan under them.
+  out.push(`<div class="sv-card sv-blk"><div class="sv-ord">${p.orders}</div><div class="sv-hd"><b>Block plan</b></div>`
+    + `<div class="sv-planw">${p.plan}${p.legend}</div>`
     + `<h4>What cost you time</h4>${p.traces}</div>`);
 
   // Landside: holding (the #107 rule), trouble window, in-gate with the queue on the road, out-gate.
@@ -131,11 +136,11 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + `<div class="seg" role="group" aria-label="When trucks leave the holding area"><button class="${sim.truckRule === 'ship' ? 'on' : ''}" data-action="hold.rule:ship" aria-pressed="${sim.truckRule === 'ship'}" title="Trucks wait here while the ship's tractors need the free TPs">Ship first</button><button class="${sim.truckRule === 'first' ? 'on' : ''}" data-action="hold.rule:first" aria-pressed="${sim.truckRule === 'first'}" title="Each truck takes the next free TP, first come first served">First come</button></div>`
     + `<div class="note ${held ? 'warn' : ''}">${sim.truckRule === 'ship' ? (held ? `holding trucks: ${sim.tractorsWantingTp()} tractor${sim.tractorsWantingTp() === 1 ? '' : 's'} want the ${sim.freeYardTps()} free TP${sim.freeYardTps() === 1 ? '' : 's'}` : 'trucks may go: a TP is spare') : 'each truck takes the next free TP'}</div>${holdRows}</div>`);
   out.push(`<div class="sv-card sv-trb mini"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('Trouble', 'Trouble window')}</b><span class="dim">${trouble.length}</span></div>${trouble.length ? trouble.map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'atTrouble' ? 'at the window' : 'waiting'}</span></div>${digsOf(k.id)}`).join('') : '<div class="note dim">nobody</div>'}</div>`);
-  out.push(`<div class="sv-card sv-gate"><i class="sv-dot l"></i><div class="sv-hd"><b>In-gate</b><span class="dim">${atGate.length} at the lanes</span></div><div class="sv-kp sm"><b class="${lvl(road.length, 6, 12)}">${road.length}</b><span>waiting to come in${h && h.outside ? `<br>${h.outside} still on the public road` : ''}</span></div>`
+  out.push(`<div class="sv-card sv-gate"><i class="sv-dot l"></i><div class="sv-hd"><b>In-gate</b><span class="dim">${atGate.length} at the lanes</span></div><div class="sv-kp sm"><b class="${lvl(road.length, 6, 12)}">${road.length}</b><span>waiting to come in${h && h.outside ? `<br>${h.outside} still on the public road` : ''}</span></div>${sp(spark(last.map((x) => x.queue), 8, 3), 'Trucks waiting to come in, last 30 minutes')}`
     + trucks.filter((k) => k.state === 'waitHold' || ((ROAD_STATES.has(k.state) || k.state === 'toGate' || k.state === 'atGate') && digFor.has(k.id)))
       .map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'waitHold' ? 'no room in holding' : ROAD_STATES.has(k.state) ? 'queuing' : 'at the gate'}</span>${digsIn(k.id)}</div>`).join('')
     + (notHere.length ? `<div class="sv-digs"><span class="lbl">booked, not here yet</span>${notHere.map((d) => `<div class="sv-dig">${digBtn(d, d.label.replace(/^truck /, ''))}</div>`).join('')}</div>` : '')
     + `<div class="sv-road">${road.slice(0, 14).map((k) => `<i class="${k.kind === 'PICK' ? 'pk' : 'dr'}" title="${k.plate}: ${k.kind === 'PICK' ? 'collecting an import' : 'bringing an export'}"></i>`).join('')}${road.length > 14 ? `<span class="dim">+${road.length - 14}</span>` : ''}</div></div>`);
-  out.push(`<div class="sv-card sv-out"><i class="sv-dot r"></i><div class="sv-hd"><b>Out-gate</b></div><div class="sv-kp sm"><b>${outHour}</b><span>out in the last hour${h && h.turn >= 0 ? `<br>turn ${mins(h.turn * 60)}` : ''}</span></div></div>`);
+  out.push(`<div class="sv-card sv-out"><i class="sv-dot r"></i><div class="sv-hd"><b>Out-gate</b></div><div class="sv-kp sm"><b>${outHour}</b><span>out in the last hour${h && h.turn >= 0 ? `<br>turn time ${mins(h.turn * 60)}` : ''}</span></div>${sp(spark(last.map((x) => x.turn), 60, 30), 'Turn time (in-gate to out-gate), minutes, last 30 minutes')}</div>`);
   return out.join('');
 }

@@ -34,7 +34,7 @@ interface Tile {
 const lvl = (v: number, warn: number, bad: number): Level => (v < 0 ? 'info' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'good');
 
 /** Sparkline of the last 30 samples; `warn` draws the amber line. */
-function spark(vals: number[], top: number, warn?: number): string {
+export function spark(vals: number[], top: number, warn?: number): string {
   const W = 84, H = 20, n = 30;
   const max = Math.max(top, ...vals);
   const pts: string[] = [];
@@ -54,7 +54,7 @@ const STATUS: Record<string, string> = {
 };
 
 /** Crane moves per hour over the 15 minutes before sample i (-1 when there's no such window). */
-function rateAt(hs: HealthSample[], i: number, win = 15): number {
+export function rateAt(hs: HealthSample[], i: number, win = 15): number {
   const j = i - win;
   if (j < 0) return -1;
   return ((hs[i].moves - hs[j].moves) * 60) / ((hs[i].t - hs[j].t) / 60);
