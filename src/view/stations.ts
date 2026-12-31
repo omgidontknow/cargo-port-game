@@ -83,7 +83,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const perCrane = cr.length > 1 ? `<div class="sv-crl">${cr.map((c) => { const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0; return `<span><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i><b>${c.name}</b> ${c.stats.moves}/${c.seq.length}${hrs > 0.2 ? ` · ${Math.round(c.stats.moves / hrs)}/h` : ''}</span>`; }).join('')}</div>` : '';
   out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-hd"><b>${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><span class="dim">${shipName}${total ? ` · ${done} / ${total}` : ''}</span></div>`
     + `<div class="sv-kp"><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span></div>`
-    + `${perCrane}${p.loads}<div class="sv-digs crane"><span class="lbl">dig out for the crane${forCrane.length > 2 ? ` · +${forCrane.length - 2} more` : ''}</span>${forCrane.length ? forCrane.slice(0, 2).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('') : '<div class="dim sv-none">nothing the crane needs is buried</div>'}</div></div>`);
+    + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));
@@ -103,7 +103,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   out.push(`<div class="sv-caps" aria-hidden="true" style="--n:${n}">${p.tps.map((tp) => `<i class="cap ${tp.busy ? 'on' : ''}" data-col="${nearBay(sim.layout.net.stands[tp.stand].x)}" style="--c:${nearBay(sim.layout.net.stands[tp.stand].x)}"><span>${tp.name}</span></i>`).join('')}</div>`);
 
   // Block A: the plan you tap, the machines' orders and what to dig out.
-  out.push(`<div class="sv-card sv-blk"><div class="sv-hd"><b>Block plan</b><span class="dim">tap a TP job, then a stack · tap a stack to move its top box</span></div>`
+  out.push(`<div class="sv-card sv-blk"><div class="sv-hd"><b>Block plan</b></div>`
     + `<div class="sv-planw">${p.plan}${p.legend}<div class="sv-ord">${p.orders}</div></div>`
     + `<h4>What cost you time</h4>${p.traces}</div>`);
 
