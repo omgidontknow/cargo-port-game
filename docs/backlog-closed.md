@@ -2,6 +2,8 @@
 
 Moved from `BACKLOG.md` (2026-12-29). Most recent first.
 
+- **#114** (done 2026-12-31, owner "build 114", branch `claude/holding-area-107`): number plates in the stations view's truck lists (Holding, trouble window, gate) are one width, so the text after them lines up; the smoke check `stations` fails if they differ.
+
 - **#113** (done 2026-12-30, owner playtest): hovering a reach stacker's queued or current order shows its whole text (order, status, vehicle), however much the row cuts off.
 
 - **#112** (done 2026-12-30, owner playtest): the housekeeping list put a box whose truck was at TP3 behind one whose truck had just passed the gate (sorted by booking slot, then box number). Boxes with a truck here now go nearest truck first: at a TP, then in or driving to the holding area, then the trouble window, then queuing at the gate; first come within each. "In the terminal" now says "driving to the holding area" or "in the holding area".

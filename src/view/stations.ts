@@ -8,7 +8,6 @@
 import { YARD_QUEUE_CAP, type Sim } from '../sim/sim';
 import type { YardPieces, DigItem } from './yard';
 import { term, mins } from './fmt';
-import { tickerHtml } from './radio';
 import { CRANE_TINT } from './cranes';
 
 // Owner: only trucks parked in the holding area are listed there (they are the ones a call forward can move); a truck
@@ -100,7 +99,8 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // two said the same thing). The dig button sits inside the job row; a tap on it digs, a tap elsewhere picks the job.
   const tpCard = (tp: YardPieces['tps'][number]) => {
     const ds = trucks.filter((k) => k.stand === tp.stand && (k.state === 'atTP' || k.state === 'toTP')).flatMap((k) => digFor.get(k.id) ?? []);
-    let html = tp.html || '<div class="dim">empty</div>';
+    // "import: no truck booked yet": the box kind reads as the label of the status after it (owner).
+    let html = (tp.html || '<div class="dim">empty</div>').replace(/(<span class="jb"><i [^>]*><\/i>[^<]+)<\/span>/g, '$1:</span>');
     if (ds.length) {
       const swapped = html.replace(/<span class="js[^"]*" title="under [^"]*">under [^<]*<\/span>/, `<span class="js jdig">${digBtn(ds[0])}</span>`);
       return { html: swapped, rest: (swapped === html ? ds : ds.slice(1)).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('') };
@@ -136,6 +136,5 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + (notHere.length ? `<div class="sv-digs"><span class="lbl">booked, not here yet</span>${notHere.map((d) => `<div class="sv-dig">${digBtn(d, d.label.replace(/^truck /, ''))}</div>`).join('')}</div>` : '')
     + `<div class="sv-road">${road.slice(0, 14).map((k) => `<i class="${k.kind === 'PICK' ? 'pk' : 'dr'}" title="${k.plate}: ${k.kind === 'PICK' ? 'collecting an import' : 'bringing an export'}"></i>`).join('')}${road.length > 14 ? `<span class="dim">+${road.length - 14}</span>` : ''}</div></div>`);
   out.push(`<div class="sv-card sv-out"><i class="sv-dot r"></i><div class="sv-hd"><b>Out-gate</b></div><div class="sv-kp sm"><b>${outHour}</b><span>out in the last hour${h && h.turn >= 0 ? `<br>turn ${mins(h.turn * 60)}` : ''}</span></div></div>`);
-  out.push(`<div class="sv-radio">${tickerHtml(sim)}</div>`);
   return out.join('');
 }

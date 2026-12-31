@@ -946,3 +946,18 @@ i.b.plan.exp.nx { background: linear-gradient(#0e1418, #0e1418) center / 58% 100
 /* Owner: the crane's name sits on the rate line; the ship and progress at its right (no heading line). */
 .sv-sts .sv-kp .nm { font-size: 14px; color: #e6edf2; align-self: center; }
 .sv-sts .sv-kp .ship { margin-left: auto; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #114: number plates in the stations view's truck lists are one width (UK plates fit), so the text after them lines up. */
+.sv-trk .vb.trk { width: 84px; box-sizing: border-box; justify-content: center; padding: 1px 4px; overflow: hidden; }
+/* Owner: dig-outs are colour-coded text, not boxes (still a tap target). Red = needed, amber = partly ordered,
+   green = digging or all ordered. */
+.sv-dig .dig, .sv-tp .jobs .job .js.jdig .dig { border: none; background: none; padding: 0; border-radius: 0; color: #ff8a8a; font-weight: 700; cursor: pointer; }
+.sv-dig .dig span, .sv-tp .jobs .job .js.jdig .dig span { color: #ff8a8a; font-weight: 500; }
+.sv-dig .dig.soon, .sv-dig .dig.soon span { color: #ff9ecb; }
+.sv-dig .dig.st-part, .sv-dig .dig.st-part span, .sv-tp .jobs .job .js.jdig .dig.st-part, .sv-tp .jobs .job .js.jdig .dig.st-part span { color: #ffc56b; background: none; }
+.sv-dig .dig.st-now, .sv-dig .dig.st-now span, .sv-dig .dig.st-done, .sv-dig .dig.st-done span,
+.sv-tp .jobs .job .js.jdig .dig.st-now, .sv-tp .jobs .job .js.jdig .dig.st-now span, .sv-tp .jobs .job .js.jdig .dig.st-done, .sv-tp .jobs .job .js.jdig .dig.st-done span { color: #7fe0a8; background: none; }
+.sv-dig .dig:hover, .sv-tp .jobs .job .js.jdig .dig:hover { text-decoration: underline; }
+.sv-dig .dig.on { outline: none; text-decoration: underline; text-decoration-thickness: 2px; }
+/* One space between "import:" and its status. */
+.sv-tp .jobs .job .jb { margin-right: -4px; }
+.sv-dig .dig.soon { background: none; border: none; }
