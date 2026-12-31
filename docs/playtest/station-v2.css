@@ -19,8 +19,8 @@ body { margin: 0; background: var(--s0); color: var(--t1); font: 500 12.5px/1.4 
 /* What happens is neutral (outline, Text 2): the row's edge already says drop (grey) or collect (land blue).
    The RS tag uses the RS chip colour from the plan: filled while it works (▶), outlined once it has the box (✓). */
 .tag.act { background: transparent; color: var(--t2); box-shadow: inset 0 0 0 1px #3c4a55; }
-.tag.rs { background: var(--rs); color: #1a0b00; text-transform: none; font-size: 11px; letter-spacing: 0; }
-.tag.rs.done { background: transparent; color: #ff9a4d; box-shadow: inset 0 0 0 1px var(--rs); }
+.tag.rs { background: #2b8a57; color: #f0fff5; text-transform: none; font-size: 11px; letter-spacing: 0; } /* owner: stays green, a positive action */
+.tag.rs.done { background: transparent; color: #6fdca0; box-shadow: inset 0 0 0 1px #2b8a57; }
 .bx { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: 0; } .bx.imp { background: var(--land); } .bx.exp { background: var(--quay); }
 .dig { color: var(--bad); font-weight: 700; text-decoration: none; cursor: pointer; } .dig.ok { color: var(--good); }
 .row { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 7px; row-gap: 2px; align-items: center; background: var(--s2); border-radius: var(--r-row); padding: 6px 8px 6px 10px; position: relative; }

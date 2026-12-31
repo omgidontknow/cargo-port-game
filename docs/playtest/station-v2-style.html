@@ -19,7 +19,7 @@ h1 { font: 700 22px/1.2 var(--ui); margin: 0 0 4px; } .lede { color: var(--t2); 
 </style></head>
 <body>
 <h1>M8 · Stations view v2: one art style</h1>
-<p class="lede">The stations view mixes three looks: its own cards and lines, the console's rows, and the KPI tiles. v2 is one set of tokens and one set of parts for all of it (and, later, the console and tiles too). Colour carries meaning only: <b>amber is the quay side and exports, blue is the land side and imports</b>, the same as the boxes in the plan. Status colours are only ever text, dots and sparklines, never fills, so they can't be mistaken for a flow or a box. Badges follow the same rule: a tractor is amber like its line, a truck blue like its line, an RS the orange of its chip.</p>
+<p class="lede">The stations view mixes three looks: its own cards and lines, the console's rows, and the KPI tiles. v2 is one set of tokens and one set of parts for all of it (and, later, the console and tiles too). Colour carries meaning only: <b>amber is the quay side and exports, blue is the land side and imports</b>, the same as the boxes in the plan. Status colours are only ever text, dots and sparklines, never fills, so they can't be mistaken for a flow or a box. Badges follow the same rule: a tractor is amber like its line, a truck blue like its line, the RS tag stays green (a positive action).</p>
 
 <div class="grid">
   <div class="tile"><h2>Surfaces and text</h2>
@@ -35,7 +35,7 @@ h1 { font: 700 22px/1.2 var(--ui); margin: 0 0 4px; } .lede { color: var(--t2); 
   <div class="tile"><h2>Meaning colours (Okabe–Ito, colour-blind safe)</h2>
     <div class="sw"><i style="background:var(--quay)"></i>Quay: crane-feed line, exports, the crane<code>#e69f00</code><small>Line body is the 45 % tone <span style="color:var(--quay-dim)">■</span>; full tone for boxes and the crane's figure.</small></div>
     <div class="sw"><i style="background:var(--land)"></i>Land: truck line, imports, the gate<code>#56b4e9</code><small>Line body 45 % <span style="color:var(--land-dim)">■</span>.</small></div>
-    <div class="sw"><i style="background:var(--rs)"></i>Reach stackers: the plan's RS chips<code>#d55e00</code><small>Also the "RS on it" tag (was green, which also meant "good").</small></div>
+    <div class="sw"><i style="background:var(--rs)"></i>Reach stackers: the plan's RS chips<code>#d55e00</code><small>The "RS on it" tag stays green: a positive action (owner).</small></div>
     <div class="sw"><i style="background:var(--good)"></i>Status good (text, dots, sparklines only)<code>#3fbf8f</code></div>
     <div class="sw"><i style="background:var(--warn)"></i>Status warn<code>#f0e442</code></div>
     <div class="sw"><i style="background:var(--bad)"></i>Status bad, dig-outs<code>#ff7a6b</code></div>
@@ -59,7 +59,7 @@ h1 { font: 700 22px/1.2 var(--ui); margin: 0 0 4px; } .lede { color: var(--t2); 
       <span>tractor</span><span><span class="vb" style="background:#cdb4f0;color:#1b1230">T1 (STS1)</span> → <span class="vb cr">T1 (STS1)</span></span>
       <span>truck</span><span><span class="vb" style="background:#3a4650;color:#cfd8de">VT44 TMJ</span> → <span class="vb rd">VT44 TMJ</span></span>
       <span>job</span><span><span class="tag" style="background:#cfd8de;color:#10161b">↓ drop</span> <span class="tag" style="background:#f0e442;color:#1b1a05">↑ collect</span> → <span class="tag act">↓ drop</span> <span class="tag act">↑ collect</span></span>
-      <span>RS</span><span><span class="tag" style="background:#2b8a57;color:#f0fff5;text-transform:none;font-size:11px;letter-spacing:0">▶ RS2</span> <span class="tag" style="background:#2b8a57;color:#f0fff5;text-transform:none;font-size:11px;letter-spacing:0">✓ RS1</span> → <span class="tag rs">▶ RS2</span> <span class="tag rs done">✓ RS1</span></span>
+      <span>RS</span><span><span class="tag" style="background:#2b8a57;color:#f0fff5;text-transform:none;font-size:11px;letter-spacing:0">▶ RS2</span> <span class="tag" style="background:#2b8a57;color:#f0fff5;text-transform:none;font-size:11px;letter-spacing:0">✓ RS1</span> → <span class="tag rs">▶ RS2</span> <span class="tag rs done">✓ RS1</span> (green kept)</span>
     </div>
   </div>
   <div class="tile"><h2>The row, everywhere</h2>
