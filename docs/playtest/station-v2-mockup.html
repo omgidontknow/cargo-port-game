@@ -123,7 +123,7 @@ const rows = [
 const plan = document.getElementById('plan'); let h = '<span></span>';
 const LIFT = 8; // the selected collect job (TP2, VT44 TMJ) wants A-08-1
 for (let b = 1; b <= 16; b++) h += `<span class="bh ${b === LIFT ? 'hi' : ''}">${String(b).padStart(2, '0')}</span>`;
-h += '<span class="rl">AISLE</span>'; for (let b = 1; b <= 16; b++) h += b === LIFT ? '<span class="liftcall">▲ lift · VT44</span>' : b === 7 ? '<span class="rsch" style="justify-self:center"><span class="rsc">RS2</span></span>' : b === 9 ? '<span style="justify-self:center"><span class="rsc" style="box-shadow:0 0 0 2px var(--land)">RS1</span></span>' : '<span></span>';
+h += '<span class="rl">AISLE</span>'; for (let b = 1; b <= 16; b++) h += b === 7 ? '<span class="rsch" style="justify-self:center"><span class="rsc">RS2</span></span>' : b === 9 ? '<span style="justify-self:center"><span class="rsc" style="box-shadow:0 0 0 2px var(--land)">RS1</span></span>' : '<span></span>';
 rows.forEach((r, ri) => { h += `<span class="rl">ROW<br>${ri + 1}</span>`; r.forEach((s, bi) => {
   const xs = s.split(' ').filter(Boolean), t = xs.findIndex((x) => x.includes('T'));
   const boxes = xs.map((x, k) => { const m = k === t ? ' tgt' : t >= 0 && k > t ? ' dig' : '';
