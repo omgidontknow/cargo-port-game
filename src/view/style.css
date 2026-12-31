@@ -943,3 +943,6 @@ body.nodots .sv-dot { display: none; }
    the sides, keeps "next ship" readable at a glance. */
 i.b.exp.nx { background: linear-gradient(#f6d48a, #f6d48a) center / 58% 100% no-repeat, repeating-linear-gradient(135deg, #f6d48a 0 3px, #b9852a 3px 5px); color: #1a1200; }
 i.b.plan.exp.nx { background: linear-gradient(#0e1418, #0e1418) center / 58% 100% no-repeat, repeating-linear-gradient(135deg, rgba(246,212,138,.45) 0 3px, rgba(185,133,42,.12) 3px 5px); }
+/* Owner: the crane's name sits on the rate line; the ship and progress at its right (no heading line). */
+.sv-sts .sv-kp .nm { font-size: 14px; color: #e6edf2; align-self: center; }
+.sv-sts .sv-kp .ship { margin-left: auto; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
