@@ -63,13 +63,20 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   /** A truck's dig-outs inside its own row (one line on a desktop). */
   const digsIn = (id: number) => (digFor.get(id) ?? []).map((d) => `<span class="sv-dig in">${digBtn(d)}</span>`).join('');
   const out: string[] = [];
+  // Owner: the dots run at the line's flow rate (crane moves an hour; trucks out an hour) and stop when nothing moves.
+  // The rate is rounded to steps so the line is not redrawn (and its dots restarted) on every small change.
+  const flow = (perH: number, ref: number, base: number) => {
+    if (perH <= 0) return 'style="--dur:0s" data-flow="0"';
+    const step = Math.max(1, Math.round(perH / 5) * 5);
+    return `style="--dur:${Math.min(12, Math.max(0.5, (base * ref) / step)).toFixed(2)}s" data-flow="${step}"`;
+  };
 
   // The lines (behind the cards): an amber loop and a blue line open at the bottom (in at the right, out at the left).
   // Every crane move is one tractor trip (a box to or from the yard), so the crane's rate is the loop's.
-  out.push(`<div class="sv-line amb" aria-hidden="true"><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
+  out.push(`<div class="sv-line amb" aria-hidden="true" ${flow(rate, 30, 1.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
     + `<span class="sv-ll" title="The terminal tractors carrying boxes between the ship's crane${cr.length > 1 ? 's' : ''} and the yard, and how many boxes they move an hour">Tractors<span class="wide"> · crane ↔ yard</span> · ${sim.tractors.length - pool.length} working${rate >= 0 ? ` · ${Math.round(rate)} boxes/h` : ''}</span></div>`);
-  out.push(`<div class="sv-line blu" aria-hidden="true"><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
-    + `<span class="sv-ll">Trucks</span></div>`);
+  out.push(`<div class="sv-line blu" aria-hidden="true" ${flow(outHour, 20, 2.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
+    + `<span class="sv-ll" title="Road trucks through the terminal, and how many left in the last hour">Trucks · ${outHour}/h</span></div>`);
 
   // Ship-to-shore crane: the station everything feeds (pillars: the crane first).
   // Two or more cranes on the ship: one line each (moves done and rate since it started), the total above.
@@ -78,7 +85,12 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + `<div class="sv-kp"><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span></div>`
     + `${perCrane}${p.loads}<div class="sv-digs crane"><span class="lbl">dig out for the crane${forCrane.length > 2 ? ` · +${forCrane.length - 2} more` : ''}</span>${forCrane.length ? forCrane.slice(0, 2).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('') : '<div class="dim sv-none">nothing the crane needs is buried</div>'}</div></div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
-  out.push(`<div class="sv-card sv-yq"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('YardQueue', 'Yard queue')}</b></div><div class="sv-kp sm"><b class="${sim.yardQueue.length ? 'warn' : ''}">${sim.yardQueue.length}/${YARD_QUEUE_CAP}</b><span>${sim.yardQueue.length ? 'tractors waiting for a TP' : 'none waiting for a TP'}</span></div></div>`);
+  // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
+  const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));
+  const noTp = toYard.filter((t) => !(t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard')).length;
+  out.push(`<div class="sv-card sv-yq"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('YardQueue', 'Yard queue')}</b></div><div class="sv-kp sm"><b class="${sim.yardQueue.length ? 'warn' : ''}">${sim.yardQueue.length}/${YARD_QUEUE_CAP}</b><span>${sim.yardQueue.length ? 'tractors waiting for a TP' : 'none waiting for a TP'}</span></div>`
+    + `<div class="sv-exp" title="Tractors on their way from the crane to the yard: with a box and a TP booked, with a box and no TP yet (they will queue here unless one frees), or empty and sent for a box">`
+    + `<b>${toYard.length}</b> on the way from the crane${toYard.length ? ` · <span class="${noTp ? 'warn' : ''}">${noTp} without a TP</span>` : ''}</div></div>`);
 
   // Transfer points: the job cards (the console's own rows and actions) and the interchange capsules on the lines.
   const atTp = (stand: number) => trucks.filter((k) => k.stand === stand && (k.state === 'atTP' || k.state === 'toTP')).map((k) => digsOf(k.id)).join('');

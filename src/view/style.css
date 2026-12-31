@@ -788,13 +788,13 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-line rect { fill: none; }
 .sv-line.amb { grid-column: 1 / 7; grid-row: 2 / 4; margin: -7px 298px 27px 178px; }
 .sv-line.amb .body { stroke: var(--amb); stroke-width: 13; filter: drop-shadow(0 0 8px #ffb34788); }
-.sv-line.amb .dash { stroke: #fff3d6; stroke-width: 2; stroke-dasharray: 3 22; animation: svmv 1.6s linear infinite; }
+.sv-line.amb .dash { stroke: #fff3d6; stroke-width: 2; stroke-dasharray: 3 22; animation: svmv var(--dur, 1.6s) linear infinite; }
 .sv-line.blu { grid-column: 1 / 7; grid-row: 3 / 7; margin: 33px 298px -40px 178px; }
 .sv-line.blu svg { clip-path: inset(-30px -30px 59px -30px); }
 .sv-line.blu svg { height: calc(100% + 60px); }
 .sv-line.blu .body { stroke: var(--blu); stroke-width: 9; }
 /* Trucks run against the drawing direction: in at the bottom right, up, left along the TPs, down to the out-gate. */
-.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 20; animation: svmv 2.6s linear infinite reverse; }
+.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 20; animation: svmv var(--dur, 2.6s) linear infinite reverse; }
 @keyframes svmv { to { stroke-dashoffset: -50; } }
 @media (prefers-reduced-motion: reduce) { .sv-line .dash { animation: none; } }
 .sv-ll { position: absolute; z-index: 1; left: 50%; transform: translate(-50%, -50%); top: 0; background: var(--bg); padding: 4px 11px; border: 2px solid currentColor; border-radius: 999px; font-weight: 800; letter-spacing: .05em; font-size: 12px; line-height: 1.2; text-transform: uppercase; white-space: nowrap; pointer-events: auto; }
@@ -904,3 +904,6 @@ body.nodots .sv-dot { display: none; }
 .sv-trk .sv-dig.in .dig { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .sv-trk .vb, .sv-trk .end { flex: none; }
 .sv-hold .sv-trk { gap: 6px; }
+/* No flow: the dots stand still (and dim) rather than moving. */
+.sv-line[data-flow="0"] .dash { animation: none; opacity: .35; }
+.sv-yq .sv-exp { margin-top: 6px; font-size: 12px; color: var(--dim); } .sv-yq .sv-exp b { color: var(--fg, #e6edf2); }
