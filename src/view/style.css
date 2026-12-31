@@ -793,7 +793,8 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-line.blu svg { clip-path: inset(-30px -30px 59px -30px); }
 .sv-line.blu svg { height: calc(100% + 60px); }
 .sv-line.blu .body { stroke: var(--blu); stroke-width: 9; }
-.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 20; animation: svmv 2.6s linear infinite; }
+/* Trucks run against the drawing direction: in at the bottom right, up, left along the TPs, down to the out-gate. */
+.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 20; animation: svmv 2.6s linear infinite reverse; }
 @keyframes svmv { to { stroke-dashoffset: -50; } }
 @media (prefers-reduced-motion: reduce) { .sv-line .dash { animation: none; } }
 .sv-ll { position: absolute; z-index: 1; left: 50%; transform: translate(-50%, -50%); top: 0; background: var(--bg); padding: 4px 11px; border: 2px solid currentColor; border-radius: 999px; font-weight: 800; letter-spacing: .05em; font-size: 12px; line-height: 1.2; text-transform: uppercase; white-space: nowrap; pointer-events: auto; }
@@ -842,7 +843,7 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-hold .seg { display: flex; margin: 4px 0 6px; } .sv-hold .seg button { flex: 1; margin: 0; border-radius: 0; }
 .sv-hold .seg button:first-child { border-radius: 6px 0 0 6px; } .sv-hold .seg button:last-child { border-radius: 0 6px 6px 0; }
 .sv-hold .note, .sv-trb .note { font-size: 12.5px; color: #a9b6c0; margin: 3px 0; } .sv-hold .note.warn { color: #ffb347; }
-.sv-trk { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12.5px; } .sv-trk button, .sv-trk .ok { margin-left: auto; white-space: nowrap; }
+.sv-trk { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12.5px; } .sv-trk button, .sv-trk .ok { white-space: nowrap; }
 .sv-road { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; align-items: center; }
 .sv-road i { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid #f4f7f9; background: #56b4e9; }
 .sv-road i.dr { background: #e69f00; }
@@ -872,7 +873,6 @@ body.nodots .sv-dot { display: none; }
 .plan .aisle .rsat.mine { outline: 2px solid #56b4e9; outline-offset: 1px; }
 .sv-crl { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12.5px; color: #a9b6c0; }
 .sv-crl i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
-.plan .aisle .tpat { justify-self: center; white-space: nowrap; font-size: 10px; font-weight: 800; color: #e6edf2; border: 2px solid #fff; border-radius: 999px; padding: 0 5px; background: #0e1418; }
 /* Owner: room between the crane-feed line and the cards inside the loop. */
 .sv-tp { margin-top: 24px; }
 @media (max-width: 900px) { .sv-tp { margin-top: 0; } .sv-pool, .sv-yq { margin-top: 22px; } }
@@ -886,3 +886,21 @@ body.nodots .sv-dot { display: none; }
 .sv-digs { margin-top: 8px; } .sv-digs .lbl { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .sv-digs .sv-dig { margin-left: 0; }
 .sv-tp .sv-dig { margin-left: 0; }
+/* Owner: the crane card keeps one height: heading and next loads on one line each, room for two dig-outs always. */
+.sv-sts .sv-hd { flex-wrap: nowrap; } .sv-sts .sv-hd .dim { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-sts .loads { white-space: nowrap; overflow: hidden; }
+.sv-sts .sv-digs.crane { height: 74px; overflow: hidden; }
+.sv-sts .sv-digs.crane .sv-dig { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; height: 26px; }
+.sv-sts .sv-none { font-size: 12px; margin-top: 4px; }
+.sv-dig .dig.st-now, .sv-dig .dig.st-done { border-color: #3fbf7f; background: #183526; color: #c9f5dc; } .sv-dig .dig.st-now span, .sv-dig .dig.st-done span { color: #9fe8c0; }
+.sv-dig .dig.st-part { border-color: #ffb34799; background: #2e2412; color: #ffe2b0; } .sv-dig .dig.st-part span { color: #ffc56b; }
+.sv-dig .dig.st-warn { border-color: #ff6b6b; }
+/* Truck rows: plate, dig-out, call on one line (desktop); the call or tick sits at the right. */
+.sv-trk { white-space: nowrap; } .sv-trk .end { margin-left: auto; }
+.sv-trk .sv-dig.in { margin: 0; display: inline-flex; }
+@media (max-width: 900px) { .sv-trk { flex-wrap: wrap; white-space: normal; } }
+/* A long dig-out label shortens rather than pushing the row out of its card. */
+.sv-trk .sv-dig.in { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.sv-trk .sv-dig.in .dig { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sv-trk .vb, .sv-trk .end { flex: none; }
+.sv-hold .sv-trk { gap: 6px; }

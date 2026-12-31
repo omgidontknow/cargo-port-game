@@ -159,7 +159,8 @@ export function yardRs(sim: Sim, ui: YardUi): number {
 }
 
 /** M7 stations view: the console's parts, so the view can place each at its station (same HTML, same actions). */
-export interface DigItem { bay: number; row: number; pos: string; above: number; truck: number; imp: boolean; k: string; label: string; state: string; on: boolean }
+/** A dig-out job for the stations view: where, how deep, whose truck, and how far the digging has got (one control). */
+export interface DigItem { bay: number; row: number; pos: string; above: number; truck: number; imp: boolean; k: string; label: string; st: 'none' | 'now' | 'done' | 'part' | 'warn'; queued: number; left: number; on: boolean }
 export interface YardPieces { digs: DigItem[]; tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
 
 export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number, pieces?: Partial<YardPieces>): string {
@@ -451,9 +452,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const duesHtml = `<div class="dues">${buried.length ? buried.slice(0, 6).map((b) => `<div role="button" tabindex="0" class="due selrow ${b.due.k} ${ui.src && ui.src.bay === b.bay && ui.src.row === b.row ? 'on' : ''}" data-action="yard.dig:${b.bay}-${b.row}"><b>${posOf(b)}</b> ${fmt(b.c.id)} <span class="dim">${b.c.flow === 'IMP' ? 'import' : `export ${b.c.wclass}`}</span> · <span class="due-${b.due.k}">${b.due.label}</span> · <span class="warn">under ${b.above} box${b.above > 1 ? 'es' : ''}</span>${digState(b)}</div>`).join('') : '<div class="dim">Nothing due soon is buried. Well kept.</div>'}</div>`;
   // Stations view: the aisle beside row 1, with each machine of the zone at the bay it is at (it drives along there).
   const nearBay = (x: number) => bays.reduce((best, b, i) => (Math.abs(sim.yard.bayX(b) - x) < Math.abs(sim.yard.bayX(bays[best]) - x) ? i : best), 0);
-  const tpAt = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone)
-    .map((st) => `<span class="tpat" style="grid-column:${nearBay(st.x) + 2};grid-row:2" title="${st.name} stands here, beside bay ${String(sim.yard.bayNo(bays[nearBay(st.x)])).padStart(2, '0')}">${st.name}</span>`).join('');
-  const aisle = '<span class="rl">Aisle</span>' + tpAt + zone.map((m) => {
+  const aisle = '<span class="rl">Aisle</span>' + zone.map((m) => {
     const lbl = m.program?.current?.label ?? (m.orders.length ? 'starting' : 'idle');
     return `<span class="rsat ${m === r ? 'mine' : ''} ${m.load ? 'laden' : ''}" style="grid-column:${nearBay(m.x) + 2};grid-row:1" title="${m.name}: ${lbl}${m.load ? `, carrying ${fmt(m.load)}` : ''}">${m.name}</span>`;
   }).join('');
@@ -461,7 +460,14 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const legendHtml = `<div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i><i class="b plan exp">H</i><i class="b plan exp nx">H</i> planned (import, this ship, next ship) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>`;
   const slotsBtn = `<button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button>`;
   const yqHtml = `<span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span>`;
-  const digs: DigItem[] = buried.slice(0, 8).map((b) => ({ bay: b.bay, row: b.row, pos: posOf(b), above: b.above, truck: b.c.truckRef ?? -1, imp: b.c.flow === 'IMP', k: b.due.k, label: b.due.label, state: digState(b), on: !!ui.src && ui.src.bay === b.bay && ui.src.row === b.row }));
+  // The same reading as digState, as data: digging under way, all moves ordered, some ordered, or a box landing on it.
+  const digs: DigItem[] = buried.slice(0, 8).map((b) => {
+    const at = { bay: b.bay, row: b.row };
+    const q = zoneOrders.filter(({ o }) => (o.k === 'shift' || o.k === 'give') && spotKey(o.from) === spotKey(at));
+    const left = heightAfterQueue(sim, rsId, at) - 1 - b.tier;
+    const st: DigItem['st'] = q.length && left <= 0 ? (q.some((d) => d.now) ? 'now' : 'done') : q.length ? (q.some((d) => d.now) ? 'now' : 'part') : left > b.above ? 'warn' : 'none';
+    return { bay: b.bay, row: b.row, pos: posOf(b), above: b.above, truck: b.c.truckRef ?? -1, imp: b.c.flow === 'IMP', k: b.due.k, label: b.due.label, st, queued: q.length, left: Math.max(0, left), on: !!ui.src && ui.src.bay === b.bay && ui.src.row === b.row };
+  });
   if (pieces) Object.assign(pieces, { digs, orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
   const out = `
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>

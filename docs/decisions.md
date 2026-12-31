@@ -384,3 +384,8 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - **Why**: the owner asked for M7 v2 "as an optional view" on the holding-area branch. Reusing the console's HTML keeps one source for job tags, slot hints and queue editing.
 - **Alternatives**: a fourth map mode drawn on the canvas (loses selectable text and the console's controls); a separate page (no shared state).
 - **Layout**: one CSS grid, every card a direct child (so a redraw replaces only the cards that changed); the two lines are SVG rounded rectangles behind the cards, so they follow the layout on any screen. On a phone the same grid stacks to two columns.
+
+## 2026-12-31 · Rule (owner): the TP markers on the lines sit over the bay each TP stands by
+- **Decision**: in the stations view, each TP marker on the crane-feed and truck lines is drawn over the block plan's column for the bay its TP stands beside (the nearest bay to the stand's x), so the markers read as positions along the block. TP cards above follow the same left-to-right order. The block plan and the markers share one width (no side column beside the plan), and the smoke check `stations` fails if a marker is more than 3 px off its bay column, on desktop or phone.
+- **Why**: travel distance informs the player's choices (owner); an evenly spaced row of markers hid it. The smaller TP chips in the plan's aisle row were dropped once the markers lined up (owner).
+- **Alternatives**: evenly spaced markers (simpler, but wrong about distance); TP chips in the plan only (the lines lose the link to the yard).

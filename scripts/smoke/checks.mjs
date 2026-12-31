@@ -153,6 +153,18 @@ export const checks = {
     await wait(300);
     const after = await page.$$eval('#stations .qlist .q', (e) => e.length);
     if (after <= before && !(await page.$('#stations .sv-tp .jobst'))) fails.push('ordering a drop from a TP card did nothing');
+    // Owner rule (2026-12-31): each TP marker on the lines sits over the bay column its TP stands by in the block plan.
+    const off = await page.$$eval('#stations .sv-caps .cap', (caps) => {
+      const cols = [...document.querySelectorAll('#stations .plan .bayhead span:not(.rl)')];
+      return caps.map((c) => {
+        const col = cols[Number(c.dataset.col)];
+        if (!col) return `${c.textContent}: no bay column`;
+        const a = c.getBoundingClientRect(), b = col.getBoundingClientRect();
+        const d = Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2);
+        return d > 3 ? `${c.textContent}: ${Math.round(d)} px off its bay column` : '';
+      }).filter(Boolean);
+    });
+    if (off.length) fails.push(`TP markers not over their bays: ${off.join(', ')}`);
     await page.click('#stations [data-action="hold.rule:ship"]');
     await wait(300);
     if (!(await page.$('#stations [data-action="hold.rule:ship"].on'))) fails.push('Ship first did not switch on');
