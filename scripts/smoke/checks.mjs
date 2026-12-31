@@ -169,6 +169,13 @@ export const checks = {
       }).filter(Boolean);
     });
     if (off.length) fails.push(`TP markers not over their bays: ${off.join(', ')}`);
+    // v2: selecting a collect job whose box is in the yard marks its stack and its bay, and dims the rest.
+    const lift = await page.evaluate(() => { const j = document.querySelector('#stations .sv-tp .job.k-collect:not(.done)'); if (!j) return 'none'; j.click(); return 'clicked'; });
+    if (lift === 'clicked') {
+      await wait(300);
+      const ok = await page.evaluate(() => !document.querySelector('#stations .plan i.b.want') || (!!document.querySelector('#stations .plan.sel .stk.lift i.b.want') && !!document.querySelector('#stations .plan .bayhead span.hi')));
+      if (!ok) fails.push('the box to lift is not marked (stack, bay) in the block plan');
+    }
     await page.click('#stations [data-action="hold.rule:ship"]');
     await wait(300);
     if (!(await page.$('#stations [data-action="hold.rule:ship"].on'))) fails.push('Ship first did not switch on');

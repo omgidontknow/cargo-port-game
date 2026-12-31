@@ -998,3 +998,66 @@ body.stations #callPill, body.stations #toast { z-index: 30; }
   .sv-tp .jobs .job .jg { order: 8; flex: 0 1 auto; margin-left: auto; }
 }
 .sv-tp .jobs .job { column-gap: 6px; }
+
+/* ── Stations view v2 (M8): one art style. Tokens, then parts; everything scoped to the stations view. ── */
+#stations { --s0: #0d1317; --s1: #131a20; --s2: #1a232b; --s3: #21384a; --hair: #25313b;
+  --t1: #e4ebf0; --t2: #a9b7c2; --t3: #71818e; --quay: #e69f00; --quay-dim: #7a5a1f; --land: #56b4e9; --land-dim: #335f7a;
+  --good: #3fbf8f; --warn2: #f0e442; --bad2: #ff7a6b; background: var(--s0); color: var(--t1); font-size: 12.5px; }
+body.stations main { background: #0d1317; }
+#stations .sv-card { background: var(--s1); border: 0; box-shadow: none; border-radius: 12px; }
+#stations .sv-tp, #stations .sv-blk { background: transparent; }
+#stations .sv-hd b { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--t2); }
+#stations .sv-hd b .term { color: inherit; }
+#stations .sv-tp .sv-hd b { font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--t1); }
+#stations .sv-hd .dim, #stations .dim { color: var(--t3); }
+#stations .sv-kp b { font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--t1); }
+#stations .sv-kp .big { font-size: 44px; } #stations .sv-kp .nm { font-size: 11px; letter-spacing: .1em; color: var(--t1); }
+#stations .sv-kp span { color: var(--t3); }
+#stations .sv-kp b.ok, #stations .ok, #stations em.ok { color: var(--good); }
+#stations .warn, #stations .sv-kp b.warn { color: var(--warn2); }
+#stations .sv-exp, #stations .note { color: var(--t3); } #stations .sv-exp b { color: var(--t1); }
+#stations .ship b, #stations .sv-out b { color: var(--t2); }
+/* Lines: 45 % tone bodies, quiet dots; labels as pills on the page colour. */
+#stations .sv-line.amb .body { stroke: var(--quay-dim); stroke-width: 8; } #stations .sv-line.blu .body { stroke: var(--land-dim); stroke-width: 7; }
+#stations .sv-line.amb .dash { stroke: #f6e2b8; stroke-width: 1.6; opacity: .75; } #stations .sv-line.blu .dash { stroke: #cfe6f5; stroke-width: 1.5; opacity: .65; }
+#stations .sv-ll { background: var(--s0); border: 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; padding: 3px 10px; }
+#stations .sv-line.amb .sv-ll { color: var(--quay); box-shadow: inset 0 0 0 1.5px var(--quay-dim); }
+#stations .sv-line.blu .sv-ll { color: var(--land); box-shadow: inset 0 0 0 1.5px var(--land-dim); padding: 3px 8px; }
+#stations .sv-dot { width: 14px; height: 14px; background: var(--s0); border: 2.5px solid var(--t1); }
+#stations .sv-caps .cap { background: var(--s0); border: 2.5px solid #8e9ba5; } #stations .sv-caps .cap span { color: var(--t2); }
+#stations .sv-caps .cap.on { border-color: var(--t1); } #stations .sv-caps .cap.on span { color: var(--t1); }
+/* The row: TP jobs on a row surface with a 3 px edge (drop grey, collect land blue); selected = blue-grey surface. */
+#stations .jobs .job { background: var(--s2); border: 0; border-left: 3px solid #8c9aa5; border-radius: 6px; box-shadow: none; }
+#stations .jobs .job.k-collect { border-left-color: var(--land); }
+#stations .jobs .job.on { background: var(--s3); box-shadow: none; outline: 0; }
+#stations .jobs .job.done { background: transparent; border-left-style: dashed; box-shadow: inset 0 0 0 1px var(--hair); }
+/* Badges: vehicles in their line's colour (tractor quay amber, truck land blue); drop/collect neutral outlines;
+   the RS tag stays green (owner: a positive action). */
+#stations .vb:not(.trk) { background: #33270e !important; color: #f5c35c; box-shadow: inset 0 0 0 1px #6b4f1a; }
+#stations .vb.trk { background: #142b3a; color: #a6d6f3; box-shadow: inset 0 0 0 1px #2d5670; }
+#stations .jobs .job .jk, #stations .jobs .job.k-drop .jk { background: transparent; color: var(--t2); box-shadow: inset 0 0 0 1px #3c4a55; border-radius: 3px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .05em; font-weight: 700; }
+#stations .jobs .job.k-drop { border-left-color: #8c9aa5; }
+/* Orders: RS cards as stations; the one you drive ringed in land blue. */
+#stations .rscol .card.nowcard { background: var(--s1); border: 0; border-radius: 12px; box-shadow: none; }
+#stations .rscol.on .card.nowcard { box-shadow: inset 0 0 0 1.5px var(--land); }
+#stations .rsp { background: transparent; border: 0; color: var(--t3); }
+#stations .rsp b { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 3px; background: #d55e00; color: #1a0b00; }
+#stations .rscol .rsp.on { background: transparent; box-shadow: none; }
+#stations .rscol .rsp { padding: 0 2px 6px; }
+#stations .plan .aisle .rsat { box-shadow: none; border-radius: 3px; } #stations .plan .aisle .rsat.mine { box-shadow: 0 0 0 2px var(--land); }
+/* Holding: segmented rule switch. */
+#stations .seg { background: var(--s0); border-radius: 6px; padding: 2px; gap: 2px; border: 0; }
+#stations .seg button { background: transparent; border: 0; color: var(--t2); border-radius: 5px; }
+#stations .seg button.on { background: var(--s3); color: var(--t1); }
+/* Block plan on the page colour; stacks as quiet cells. */
+#stations .plan .bayhead span { color: var(--t3); } #stations .plan .rl { color: var(--t3); }
+#stations .plan .stk { background: var(--s1); }
+/* The box to lift (selected collect job): bay lit, everything else dimmed, the box ringed white, boxes on top hatched red. */
+#stations .plan.sel .stk:not(.lift) i.b { opacity: .45; }
+#stations .plan .bayhead span.hi { color: var(--t1); font-weight: 700; box-shadow: inset 0 -2px 0 var(--land); }
+#stations .plan .stk.lift { background: var(--s3); outline: 2px solid var(--t1); outline-offset: 0; position: relative; z-index: 1; }
+#stations .plan i.e { border-color: #232d35; }
+#stations .plan i.b.want { outline: 0; position: relative; z-index: 1; box-shadow: 0 0 0 2px var(--s3), 0 0 0 4px #fff; }
+#stations .plan i.b.want:empty::after { content: '▲'; font-size: 9px; color: #08202e; font-style: normal; }
+#stations .plan i.b.dig { background-image: repeating-linear-gradient(135deg, rgba(255,122,107,.95) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--bad2); }
+

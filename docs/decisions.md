@@ -2,6 +2,12 @@
 
 Append-only. Newest at the bottom. Format: date · decision · why · alternatives considered. Add new entries at the bottom of this file.
 
+
+## 2026-12-31 · Stations view v2: one art style (M8)
+- **Choice:** the stations view uses one set of tokens (surfaces #0d1317/#131a20/#1a232b/#21384a, text #e4ebf0/#a9b7c2/#71818e), one type scale (11 label caps, 12.5 body, 14 title, 30 figure, 44 hero) and one row part. Amber means quay side and exports, blue land side and imports, the same as boxes; vehicles take their line's colour. Status colours (good, warn, bad) are text, dots and sparklines only. The RS tag stays green (owner: a positive action).
+- **Box to lift:** selecting a collect job lights its bay number, dims every other box, rings the box white and hatches the boxes on top of it red. No callout (owner).
+- **Why:** the view mixed its own cards with console rows and KPI tiles; the old 2 px outline on the wanted box was hard to see (owner).
+- **Scope:** CSS scoped to `#stations`; the normal console is unchanged until the owner asks to carry the style over. Mockup: docs/playtest/station-v2-*.
 ## Archive
 Older entries are in `docs/decisions/` (one file per period; titles below, search the file for the full entry):
 <details><summary>2026-12-10 to 2026-12-23: 162 entries (<code>docs/decisions/2026-12-10_to_23.md</code>)</summary>

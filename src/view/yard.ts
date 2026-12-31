@@ -334,6 +334,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       const fut = proj.st.get(`${bay}-${row}`);
       const coming = fut ? fut.filter((x) => x.plan >= 0) : [];
       const show: Slot[] = st.length + coming.length <= max ? [...st.map((id) => ({ id, plan: -1 })), ...coming] : fut!;
+      // The box the selected collect job wants: its stack is marked, and the boxes on top of it (to dig off first).
+      const liftHere = !!wantedSpot && wantedSpot.bay === bay && wantedSpot.row === row;
       for (let t = max - 1; t >= 0; t--) {
         const sl = show[t];
         const id = sl?.id;
@@ -357,18 +359,18 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
         const dc = !flag ? '' : d?.k === 'now' ? 'dn' : d?.k === 'soon' ? 'ds' : '';
         const txt = !c ? '' : c.flow === 'IMP' ? (c.pickupSlot !== undefined ? String(Math.floor(c.pickupSlot / 3600) % 24).padStart(2, '0') : '') : c.wclass;
         if (c && d && d.k !== 'unknown') tips.push(`${fmt(c.id)}: ${d.label}`);
-        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''} ${dc} ${lv !== undefined ? 'lv' : ''} ${qmove && id === qmove.id ? 'qs' : ''}">${txt}</i>` : '<i class="e"></i>');
+        tiers.push(c ? `<i class="b ${cls} ${want ? 'want' : ''} ${mine ? 'mine' : ''} ${dc} ${lv !== undefined ? 'lv' : ''} ${qmove && id === qmove.id ? 'qs' : ''} ${liftHere && t > wantedSpot!.tier ? 'dig' : ''}">${txt}</i>` : '<i class="e"></i>');
       }
       const s = { bay, row };
       const isSrc = ui.src && spotKey(ui.src) === spotKey(s);
       const full = heightAfterQueue(sim, rsId, s) >= max;
       const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
       const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
-      cells.push(`<button class="stk ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
+      cells.push(`<button class="stk ${liftHere ? 'lift' : ''} ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
   if (pieces) pieces.tps = tps.map((st) => { const here = tagged.filter(({ j }) => j.stand === st.id); return { name: st.name, stand: st.id, busy: here.length > 0, html: here.map(jobRow).join('') }; });
-  const head = '<span class="rl">Bay</span>' + bays.map((b) => `<span>${String(b + 1).padStart(2, '0')}</span>`).join('');
+  const head = '<span class="rl">Bay</span>' + bays.map((b) => `<span class="${wantedSpot && wantedSpot.bay === b ? 'hi' : ''}">${String(b + 1).padStart(2, '0')}</span>`).join('');
   // Idle with vehicles waiting is the player's call, not a stall: say so, and say when time is stopped.
   const waitingN = jobs.filter((j) => j.ready).length;
   // #87: who an order serves: the vehicle at its TP (a tractor feeds the crane; a truck is landside).
@@ -456,7 +458,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     const lbl = m.program?.current?.label ?? (m.orders.length ? 'starting' : 'idle');
     return `<span class="rsat ${m === r ? 'mine' : ''} ${m.load ? 'laden' : ''}" style="grid-column:${nearBay(m.x) + 2};grid-row:1" title="${m.name}: ${lbl}${m.load ? `, carrying ${fmt(m.load)}` : ''}">${m.name}</span>`;
   }).join('');
-  const planHtml = `<div class="plan" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="aisle">${aisle}</div><div class="grid">${cells.join('')}</div></div>`;
+  const planHtml = `<div class="plan ${wantedSpot ? 'sel' : ''}" style="--bays:${bays.length}"><div class="bayhead">${head}</div><div class="aisle">${aisle}</div><div class="grid">${cells.join('')}</div></div>`;
   const legendHtml = `<div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i><i class="b plan exp">H</i><i class="b plan exp nx">H</i> planned (import, this ship, next ship) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>`;
   const slotsBtn = `<button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button>`;
   const yqHtml = `<span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span>`;
