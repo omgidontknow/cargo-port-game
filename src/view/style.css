@@ -825,14 +825,14 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-tp .jobs .job .jg .jobst { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Caps over the plan's bay columns: the block card's border + padding (12px), the row-label column (30px + 3px gap),
    then column c of n (3px gaps), less the orders column beside the plan (--ordw). */
-.sv-caps { grid-area: caps; z-index: 2; position: relative; height: 56px; --ordw: 284px; }
+.sv-caps { grid-area: caps; z-index: 2; position: relative; height: 56px; --ordw: 0px; }
 .sv-caps .cap { position: absolute; top: 1px; --pw: calc(100% - 24px - 33px - var(--ordw));
   left: calc(12px + 33px + (var(--c) + .5) * (var(--pw) + 3px) / var(--n) - 1.5px); transform: translateX(-50%);
   width: 32px; height: 54px; border-radius: 16px; background: #0e1418; border: 4px solid #fff; display: grid; place-items: center; font-style: normal; }
 .sv-caps .cap span { font-size: 10px; font-weight: 800; writing-mode: vertical-rl; transform: rotate(180deg); color: #cfd8de; }
 .sv-caps .cap.on { box-shadow: 0 0 12px #ffffff66; }
 .sv-blk { grid-area: blk; border-color: #d55e0077; }
-.sv-blkg { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; }
+.sv-blkg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .sv-blk h4 { margin: 12px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
 .sv-blk .sv-ord h3 { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
 .sv-blk .sv-ord { margin-top: 12px; }
@@ -877,3 +877,12 @@ body.nodots .sv-dot { display: none; }
 .sv-tp { margin-top: 24px; }
 @media (max-width: 900px) { .sv-tp { margin-top: 0; } .sv-pool, .sv-yq { margin-top: 22px; } }
 @media (max-width: 900px) { .sv-ll .wide { display: none; } .sv-line.amb .sv-ll { left: 50%; } }
+/* Dig-out jobs at the station where the box's truck is (owner): one button per box, position and depth only. */
+.sv-dig { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 0 10px; font-size: 12px; }
+.sv-dig .dig { font-size: 12px; padding: 2px 8px; border-color: #ff6b6b88; background: #2a1416; color: #ffd6d6; font-weight: 700; white-space: nowrap; }
+.sv-dig .dig.soon { border-color: #ff9ecb88; background: #2a1622; }
+.sv-dig .dig span { font-weight: 500; color: #ffb3b3; } .sv-dig .dig.on { outline: 2px solid #f0e442; outline-offset: 1px; }
+.sv-dig .jobst { font-size: 11.5px; }
+.sv-digs { margin-top: 8px; } .sv-digs .lbl { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.sv-digs .sv-dig { margin-left: 0; }
+.sv-tp .sv-dig { margin-left: 0; }

@@ -142,6 +142,7 @@ export const checks = {
     if (await page.$eval('#mapArea', (e) => e.offsetParent !== null).catch(() => false)) fails.push('the map still shows under the stations view');
     for (const k of ['sv-sts', 'sv-pool', 'sv-yq', 'sv-hold', 'sv-trb', 'sv-gate', 'sv-out', 'sv-caps']) if (!(await page.$(`#stations .${k}`))) fails.push(`no .${k} station`);
     if ((await page.$$('#stations .sv-tp')).length !== 4) fails.push('not 4 TP cards');
+    if (await page.$('#stations .dues')) fails.push('the dig-out list is still a panel (it belongs at the trucks\' stations)');
     await speed(page, 30);
     await page.waitForFunction(() => document.querySelectorAll('#stations .sv-tp .job.k-drop').length >= 1, null, { timeout: 60000 }).catch(() => fails.push('no drop job on a TP card within 60 s'));
     await pause(page);

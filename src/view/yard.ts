@@ -159,7 +159,8 @@ export function yardRs(sim: Sim, ui: YardUi): number {
 }
 
 /** M7 stations view: the console's parts, so the view can place each at its station (same HTML, same actions). */
-export interface YardPieces { tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
+export interface DigItem { bay: number; row: number; pos: string; above: number; truck: number; imp: boolean; k: string; label: string; state: string; on: boolean }
+export interface YardPieces { digs: DigItem[]; tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
 
 export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number, pieces?: Partial<YardPieces>): string {
   // Watch view: any reach stacker, read only, and the map's highlights left alone.
@@ -460,7 +461,8 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const legendHtml = `<div class="dim legendline"><i class="b imp"></i> import <i class="b exp">H</i> export, this ship <i class="b exp nx">H</i> export, next ship <i class="b imp">01</i> import, truck booked 01:00–02:00 <i class="b imp ds"></i> due soon <i class="b imp dn"></i> due now <i class="b imp mine"></i> you put it there <i class="b plan imp"></i><i class="b plan exp">H</i><i class="b plan exp nx">H</i> planned (import, this ship, next ship) <i class="b imp lv"></i> leaving <i class="b want"></i> box wanted${showSlots ? ' · <span class="okc">green</span> = good slot, <span class="riskc">amber</span> = would bury a box' : ''}</div>`;
   const slotsBtn = `<button class="small" data-action="yard.slots">${ui.slots ? 'Slot hints: on' : 'Slot hints: off'}</button>`;
   const yqHtml = `<span class="yq ${sim.yardQueue.length ? 'on' : ''}">${term('YardQueue', 'Yard queue')} ${sim.yardQueue.length}/${YARD_QUEUE_CAP}${sim.yardQueue.map((id, i) => { const t = sim.tractors[id]; const c = t.load ? sim.containers.get(t.load) : undefined; return ` <span class="yqt"><i class="b ${c?.flow === 'IMP' ? 'imp' : 'exp'} fl">↓</i>${t.name}${i === 0 ? ' <span class="dim">next</span>' : ''}</span>`; }).join('')}</span>`;
-  if (pieces) Object.assign(pieces, { orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
+  const digs: DigItem[] = buried.slice(0, 8).map((b) => ({ bay: b.bay, row: b.row, pos: posOf(b), above: b.above, truck: b.c.truckRef ?? -1, imp: b.c.flow === 'IMP', k: b.due.k, label: b.due.label, state: digState(b), on: !!ui.src && ui.src.bay === b.bay && ui.src.row === b.row }));
+  if (pieces) Object.assign(pieces, { digs, orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
   const out = `
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}
