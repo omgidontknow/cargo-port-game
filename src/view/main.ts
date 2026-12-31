@@ -86,6 +86,19 @@ actions.on('ui.map', () => {
 const STATIONS_KEY = 'so.stations';
 let stationsPref = (() => { try { return localStorage.getItem(STATIONS_KEY) === '1'; } catch { return false; } })();
 const stationsOn = () => stationsPref && !!game && game.sim.scenario.stint?.role === 'yard' && !!game.sim.landside;
+/** A redrawn line's dots start where a never-redrawn one would be (wall-clock phase; view only), so they never jump. */
+function phaseDots(root: HTMLElement): void {
+  // A whole number of 25 px dash periods round the loop, so there is no seam where the outline starts.
+  for (const d of root.querySelectorAll<SVGGeometryElement>('.sv-line .dash')) {
+    const len = d.getTotalLength?.() ?? 0;
+    if (len > 0) d.setAttribute('pathLength', String(Math.max(25, Math.round(len / 25) * 25)));
+  }
+  for (const d of root.querySelectorAll<SVGElement>('.sv-line .dash:not([data-ph])')) {
+    const dur = parseFloat(getComputedStyle(d).animationDuration) || 0;
+    if (dur > 0) d.style.animationDelay = `${-((performance.now() / 1000) % dur)}s`;
+    d.dataset.ph = '1';
+  }
+}
 function syncStations(): void {
   const can = !!game && game.sim.scenario.stint?.role === 'yard' && !!game.sim.landside;
   $('stationsBtn').hidden = !can;
@@ -824,7 +837,7 @@ function renderManager(el: HTMLElement): void {
 }
 
 wireDrags({ renderLanes, renderPanel });
-window.addEventListener('resize', () => { const pc = document.getElementById('pc'); if (pc) fitBadges(pc); });
+window.addEventListener('resize', () => { const pc = document.getElementById('pc'); if (pc) fitBadges(pc); const st = document.getElementById('stations'); if (st && stationsOn()) phaseDots(st); });
 
 /** The panel has an interactive console (re-rendered only when it changes) and an info section. */
 function renderPanel(force = false): void {
@@ -846,7 +859,7 @@ function renderPanel(force = false): void {
     const yc = yardConsoleHtml(sim, yardUi, renderer.hl, undefined, stationsOn() ? pcs : undefined);
     if (stationsOn()) {
       const sh = stationsHtml(sim, pcs as YardPieces), el = $('stations');
-      if (force || sh !== stationsCache) { patchChildren(el, sh, force); stationsCache = sh; fitBadges(el); }
+      if (force || sh !== stationsCache) { patchChildren(el, sh, force); stationsCache = sh; fitBadges(el); phaseDots(el); }
     } else c += yc;
   }
   else if (laneUi.watch && sim.rs.length) {

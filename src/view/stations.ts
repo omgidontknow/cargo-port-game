@@ -87,10 +87,12 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
 
   // The lines (behind the cards): an amber loop and a blue line open at the bottom (in at the right, out at the left).
   // Every crane move is one tractor trip (a box to or from the yard), so the crane's rate is the loop's.
-  out.push(`<div class="sv-line amb" aria-hidden="true" ${flow(rate, 30, 1.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
-    + `<span class="sv-ll" title="The terminal tractors carrying boxes between the ship's crane${cr.length > 1 ? 's' : ''} and the yard, and how many boxes they move an hour">Tractors<span class="wide"> · crane ↔ yard</span> · ${sim.tractors.length - pool.length} working${rate >= 0 ? ` · ${Math.round(rate)} boxes/h` : ''}</span></div>`);
-  out.push(`<div class="sv-line blu" aria-hidden="true" ${flow(outHour, 20, 2.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
-    + `<span class="sv-ll" title="Road trucks through the terminal, and how many left in the last hour">Trucks · ${outHour}/h</span></div>`);
+  out.push(`<div class="sv-line amb" aria-hidden="true" ${flow(rate, 30, 1.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg></div>`);
+  // Owner: the dots must flow, not jump back. The label lives in its own element (same place as the line), so a new
+  // figure in it does not redraw the line and restart its dots; main.ts also starts new dots in phase (#stations).
+  out.push(`<div class="sv-line amb lbl" aria-hidden="true"><span class="sv-ll" title="The terminal tractors carrying boxes between the ship's crane${cr.length > 1 ? 's' : ''} and the yard, and how many boxes they move an hour">Tractors<span class="wide"> · crane ↔ yard</span> · ${sim.tractors.length - pool.length} working${rate >= 0 ? ` · ${Math.round(rate)} boxes/h` : ''}</span></div>`);
+  out.push(`<div class="sv-line blu" aria-hidden="true" ${flow(outHour, 20, 2.6)}><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg></div>`);
+  out.push(`<div class="sv-line blu lbl" aria-hidden="true"><span class="sv-ll" title="Road trucks through the terminal, and how many left in the last hour">Trucks · ${outHour}/h</span></div>`);
 
   // Ship-to-shore crane: the station everything feeds (pillars: the crane first).
   // Two or more cranes on the ship: one line each (moves done and rate since it started), the total above.

@@ -795,7 +795,7 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-line.blu svg { height: calc(100% + 60px); }
 .sv-line.blu .body { stroke: #4d7d9c; stroke-width: 8; }
 /* Trucks run against the drawing direction: in at the bottom right, up, left along the TPs, down to the out-gate. */
-.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 20; animation: svmv var(--dur, 2.6s) linear infinite reverse; }
+.sv-line.blu .dash { stroke: #eaf7ff; stroke-width: 1.6; stroke-dasharray: 2 23; animation: svmv var(--dur, 2.6s) linear infinite reverse; } /* period 25: the 50 px loop is two whole periods */
 @keyframes svmv { to { stroke-dashoffset: -50; } }
 @media (prefers-reduced-motion: reduce) { .sv-line .dash { animation: none; } }
 .sv-ll { position: absolute; z-index: 1; left: 50%; transform: translate(-50%, -50%); top: 0; background: var(--bg); padding: 4px 11px; border: 2px solid currentColor; border-radius: 999px; font-weight: 800; letter-spacing: .05em; font-size: 12px; line-height: 1.2; text-transform: uppercase; white-space: nowrap; pointer-events: auto; }
@@ -975,3 +975,5 @@ body.stations #callPill, body.stations #toast { z-index: 30; }
 .sv-tp { background: none; border: none; box-shadow: none; padding: 0 11px; margin-top: 10px; }
 .sv-tp .sv-hd { margin-bottom: 4px; }
 .sv-tp.idle { opacity: .75; }
+/* Line labels: their own element over the line (no svg), above it. */
+.sv-line.lbl { z-index: 0; }
