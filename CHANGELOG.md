@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Stations view: line labels as pills; reach stackers and TPs shown in the aisle row of the block plan; TP markers over the bay each TP stands by; TP cards a fixed size in TP order; more room under the crane-feed line; several cranes listed one a line.
 - Yard Acts: optional **Stations view** (button in the top bar, or S): the terminal as stations on two lines (crane feed and road trucks), with each station's figures and controls on it: TP jobs on the TP cards, the block plan, orders and dig-out list in Block A, and the holding area's rule (Ship first / First come) and Call forward (M7, #107).
 - Yard: hover a queued RS order to read its whole text (#113).
 - Yard: housekeeping lists the box whose truck is nearest first (at a TP before holding before the gate) (#112).

@@ -9,6 +9,7 @@ import { YARD_QUEUE_CAP, type Sim } from '../sim/sim';
 import type { YardPieces } from './yard';
 import { term, mins } from './fmt';
 import { tickerHtml } from './radio';
+import { CRANE_TINT } from './cranes';
 
 const HOLD_STATES = new Set(['waitHold', 'toHold', 'atHold']);
 const TROUBLE_STATES = new Set(['waitTrouble', 'toTrouble', 'atTrouble']);
@@ -16,6 +17,8 @@ const ROAD_STATES = new Set(['outside', 'toGateLine', 'atGateLine']);
 
 /** The whole view: one grid, each card a direct child (so a redraw replaces only the cards that changed). */
 export function stationsHtml(sim: Sim, p: YardPieces): string {
+  // TP cards left to right in the order the TPs stand along the block (as the caps and the plan show them).
+  p = { ...p, tps: [...p.tps].sort((a, b) => sim.layout.net.stands[a.stand].x - sim.layout.net.stands[b.stand].x) };
   const land = sim.landside;
   const hs = sim.radio.health, h = hs[hs.length - 1];
   const win = hs.slice(-15);
@@ -38,21 +41,33 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const out: string[] = [];
 
   // The lines (behind the cards): an amber loop and a blue line open at the bottom (in at the right, out at the left).
+  // Every crane move is one tractor trip (a box to or from the yard), so the crane's rate is the loop's.
   out.push(`<div class="sv-line amb" aria-hidden="true"><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
-    + `<span class="sv-ll">Crane feed · ${sim.tractors.length} tractors</span></div>`);
+    + `<span class="sv-ll" title="The terminal tractors carrying boxes between the ship's crane${cr.length > 1 ? 's' : ''} and the yard, and how many boxes they move an hour">Tractors<span class="wide"> · crane ↔ yard</span> · ${sim.tractors.length - pool.length} working${rate >= 0 ? ` · ${Math.round(rate)} boxes/h` : ''}</span></div>`);
   out.push(`<div class="sv-line blu" aria-hidden="true"><svg><rect width="100%" height="100%" rx="30" class="body"/><rect width="100%" height="100%" rx="30" class="dash"/></svg>`
     + `<span class="sv-ll">Trucks</span></div>`);
 
   // Ship-to-shore crane: the station everything feeds (pillars: the crane first).
-  out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-hd"><b>${cr.map((c) => c.name).join(' · ') || 'STS'}</b><span class="dim">${shipName}${total ? ` · ${done} / ${total}` : ''}</span></div>`
+  // Two or more cranes on the ship: one line each (moves done and rate since it started), the total above.
+  const perCrane = cr.length > 1 ? `<div class="sv-crl">${cr.map((c) => { const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0; return `<span><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i><b>${c.name}</b> ${c.stats.moves}/${c.seq.length}${hrs > 0.2 ? ` · ${Math.round(c.stats.moves / hrs)}/h` : ''}</span>`; }).join('')}</div>` : '';
+  out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-hd"><b>${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><span class="dim">${shipName}${total ? ` · ${done} / ${total}` : ''}</span></div>`
     + `<div class="sv-kp"><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span></div>`
-    + `${p.loads}</div>`);
+    + `${perCrane}${p.loads}</div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   out.push(`<div class="sv-card sv-yq"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('YardQueue', 'Yard queue')}</b></div><div class="sv-kp sm"><b class="${sim.yardQueue.length ? 'warn' : ''}">${sim.yardQueue.length}/${YARD_QUEUE_CAP}</b><span>${sim.yardQueue.length ? 'tractors waiting for a TP' : 'none waiting for a TP'}</span></div></div>`);
 
   // Transfer points: the job cards (the console's own rows and actions) and the interchange capsules on the lines.
   p.tps.forEach((tp, i) => out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${tp.html || '<div class="dim">empty</div>'}</div></div>`));
-  out.push(`<div class="sv-caps" aria-hidden="true">${p.tps.map((tp) => `<i class="cap ${tp.busy ? 'on' : ''}"><span>${tp.name}</span></i>`).join('')}</div>`);
+  // The interchanges sit over the bay each TP stands by, lined up with the block plan's columns below (owner:
+  // travel distance informs choices). `--f` = the bay column's centre as a share of the plan's width.
+  const zone = sim.rs[sim.scenario.stint?.rs ?? 0]?.zone ?? 0, bays = sim.yard.baysInZone(zone), n = bays.length;
+  const colOf = (x: number): number => {
+    const xs = bays.map((b) => sim.yard.bayX(b));
+    if (x <= xs[0]) return 0; if (x >= xs[n - 1]) return n - 1;
+    const i = xs.findIndex((v, k) => k < n - 1 && x >= v && x <= xs[k + 1]);
+    return i + (x - xs[i]) / (xs[i + 1] - xs[i]);
+  };
+  out.push(`<div class="sv-caps" aria-hidden="true" style="--n:${n}">${p.tps.map((tp) => `<i class="cap ${tp.busy ? 'on' : ''}" style="--c:${Math.round(colOf(sim.layout.net.stands[tp.stand].x))}"><span>${tp.name}</span></i>`).join('')}</div>`);
 
   // Block A: the plan you tap, the machines' orders and what to dig out.
   out.push(`<div class="sv-card sv-blk"><div class="sv-hd"><b>Block plan</b><span class="dim">tap a TP job, then a stack · tap a stack to move its top box</span>${p.slotsBtn}</div>`
