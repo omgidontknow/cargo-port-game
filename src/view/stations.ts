@@ -93,8 +93,18 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + `<b>${toYard.length}</b> on the way from the crane${toYard.length ? ` · <span class="${noTp ? 'warn' : ''}">${noTp} without a TP</span>` : ''}</div></div>`);
 
   // Transfer points: the job cards (the console's own rows and actions) and the interchange capsules on the lines.
-  const atTp = (stand: number) => trucks.filter((k) => k.stand === stand && (k.state === 'atTP' || k.state === 'toTP')).map((k) => digsOf(k.id)).join('');
-  p.tps.forEach((tp, i) => out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${tp.html || '<div class="dim">empty</div>'}</div>${atTp(tp.stand)}</div>`));
+  // A truck at a TP whose box is buried: its dig-out takes the place of the job's "under N box" status (owner: the
+  // two said the same thing). The dig button sits inside the job row; a tap on it digs, a tap elsewhere picks the job.
+  const tpCard = (tp: YardPieces['tps'][number]) => {
+    const ds = trucks.filter((k) => k.stand === tp.stand && (k.state === 'atTP' || k.state === 'toTP')).flatMap((k) => digFor.get(k.id) ?? []);
+    let html = tp.html || '<div class="dim">empty</div>';
+    if (ds.length) {
+      const swapped = html.replace(/<span class="js[^"]*" title="under [^"]*">under [^<]*<\/span>/, `<span class="js jdig">${digBtn(ds[0])}</span>`);
+      return { html: swapped, rest: (swapped === html ? ds : ds.slice(1)).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('') };
+    }
+    return { html, rest: '' };
+  };
+  p.tps.forEach((tp, i) => { const c = tpCard(tp); out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${c.html}</div>${c.rest}</div>`); });
   // The interchanges sit over the bay each TP stands by, lined up with the block plan's columns below (owner:
   // travel distance informs choices). `--c` = the bay column the TP stands by (the same rule as the reach stackers in the plan's aisle row).
   const zone = sim.rs[sim.scenario.stint?.rs ?? 0]?.zone ?? 0, bays = sim.yard.baysInZone(zone), n = bays.length;
