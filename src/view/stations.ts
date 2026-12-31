@@ -116,7 +116,9 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const tpCard = (tp: YardPieces['tps'][number]) => {
     const ds = trucks.filter((k) => k.stand === tp.stand && (k.state === 'atTP' || k.state === 'toTP')).flatMap((k) => digFor.get(k.id) ?? []);
     // "import: no truck booked yet": the box kind reads as the label of the status after it (owner).
-    let html = (tp.html || '<div class="dim">empty</div>').replace(/(<span class="jb"><i [^>]*><\/i>[^<]+)<\/span>/g, '$1:</span>');
+    let html = (tp.html || '<div class="dim">empty</div>').replace(/(<span class="jb"><i [^>]*><\/i>[^<]+)<\/span>/g, '$1:</span>')
+      // The tag at the top right says only who (✓ RS1, ▶ RS2): "has it" / "on it" is in its hover text.
+      .replace(/(<span class="jobst[^"]*"[^>]*>)([✓▶] RS\d+) (?:has it|on it)</g, '$1$2<');
     if (ds.length) {
       const swapped = html.replace(/<span class="js[^"]*" title="under [^"]*">under [^<]*<\/span>/, `<span class="js jdig">${digBtn(ds[0])}</span>`);
       return { html: swapped, rest: (swapped === html ? ds : ds.slice(1)).map((d) => `<div class="sv-dig">${digBtn(d)}</div>`).join('') };
@@ -133,7 +135,12 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
 
   // Block A: the plan you tap, the machines' orders and what to dig out.
   // Owner: the reach stackers' order queues first, then the block plan under them.
-  out.push(`<div class="sv-card sv-blk"><div class="sv-ord">${p.orders}</div><div class="sv-hd"><b>Block plan</b></div>`
+  // Owner: each reach stacker's queue spans the gap between its pair of TP markers (RS2 between TP4 and TP3, RS1
+  // between TP2 and TP1), so the queue sits over the TPs it serves. Only for the two-machine, four-TP layout.
+  const capCols = p.tps.map((tp) => nearBay(sim.layout.net.stands[tp.stand].x)).sort((a, b) => a - b);
+  const fit = sim.rs.filter((r) => r.zone === zone).length === 2 && capCols.length === 4;
+  const ordStyle = fit ? ` style="--n:${n};--a0:${capCols[0]};--b0:${capCols[1]};--a1:${capCols[2]};--b1:${capCols[3]}"` : '';
+  out.push(`<div class="sv-card sv-blk"><div class="sv-ord ${fit ? 'fit' : ''}"${ordStyle}>${p.orders}</div><div class="sv-hd"><b>Block plan</b></div>`
     + `<div class="sv-planw">${p.plan}${p.legend}</div>`
     + `<h4>What cost you time</h4>${p.traces}</div>`);
 
