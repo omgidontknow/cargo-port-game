@@ -30,7 +30,8 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const atGate = trucks.filter((k) => k.state === 'toGate' || k.state === 'atGate');
   const hold = trucks.filter((k) => HOLD_STATES.has(k.state));
   const trouble = trucks.filter((k) => TROUBLE_STATES.has(k.state));
-  const outHour = trucks.filter((k) => k.tOut > 0 && sim.t - k.tOut <= 3600).length;
+  // Trucks out of the gate move to land.done when they leave the site, so count there (and any still on the road out).
+  const outHour = [...(land?.done ?? []), ...trucks].filter((k) => k.tOut > 0 && sim.t - k.tOut <= 3600).length;
   const holdCap = sim.layout.net.stands.filter((s) => s.kind === 'hold').length;
   const pool = sim.tractors.filter((t) => t.leg === 'inPool' || t.leg === 'toPool');
   const cr = sim.quayCranes.filter((c) => c.seq.length);
