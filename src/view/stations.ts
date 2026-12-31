@@ -71,7 +71,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
 
   // Block A: the plan you tap, the machines' orders and what to dig out.
   out.push(`<div class="sv-card sv-blk"><div class="sv-hd"><b>Block plan</b><span class="dim">tap a TP job, then a stack · tap a stack to move its top box</span>${p.slotsBtn}</div>`
-    + `<div class="sv-blkg"><div class="sv-planw">${p.plan}${p.legend}<h4>Dig out first <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h4>${p.dues}</div><div class="sv-ord">${p.orders}</div></div>`
+    + `<div class="sv-blkg"><div class="sv-planw">${p.plan}${p.legend}<div class="sv-ord">${p.orders}</div></div><div class="sv-hk"><h4>Dig out first <span class="dim">· ${term('Housekeeping', 'housekeeping')}</span></h4>${p.dues}</div></div>`
     + `<h4>What cost you time</h4>${p.traces}</div>`);
 
   // Landside: holding (the #107 rule), trouble window, in-gate with the queue on the road, out-gate.
