@@ -909,3 +909,25 @@ body.nodots .sv-dot { display: none; }
 .sv-line[data-flow="0"] .dash { animation: none; opacity: .35; }
 .sv-yq .sv-exp { margin-top: 6px; font-size: 12px; color: var(--dim); } .sv-yq .sv-exp b { color: var(--fg, #e6edf2); }
 .sv-sts .sv-none { margin-top: 0; line-height: 26px; } .sv-sts .sv-digs.crane .sv-dig { margin-top: 0; }
+/* Owner 2026-12-31 spacing pass (desktop): a 3 px gap between the crane card and the tractor line, no glow over the
+   line; less room above the crane card and round the TP cards; the block plan sits on the page (no card) close under
+   the truck line. */
+.stv { padding-top: 14px; }
+.sv-sts.hero { box-shadow: none; }
+.sv-line.amb { margin-top: -4px; margin-bottom: 35px; }
+.sv-tp { margin-top: 18px; }
+.sv-caps { margin-top: -8px; }
+.sv-line.blu { margin-top: 25px; }
+.sv-blk { background: transparent; border: none; box-shadow: none; margin-top: -16px; padding-top: 0; }
+@media (max-width: 900px) { .sv-tp { margin-top: 0; } .sv-caps { margin-top: 0; } .sv-line.blu { margin-top: 30px; } .sv-line.amb { margin-bottom: 27px; margin-top: -6px; } .sv-blk { margin-top: 0; } }
+/* TP job: the box's kind and colour go on the status line (owner), as in "■ export H · next ship". Flex rows with
+   fixed heights, so the card keeps its size. */
+.sv-tp .jobs .job { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; }
+.sv-tp .jobs .job::before, .sv-tp .jobs .job::after { content: ''; flex-basis: 100%; height: 0; }
+.sv-tp .jobs .job::before { order: 3; } .sv-tp .jobs .job::after { order: 6; }
+.sv-tp .jobs .job .jv { order: 1; height: 22px; display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.sv-tp .jobs .job .jk { order: 2; flex: none; }
+.sv-tp .jobs .job .jb { order: 4; height: 19px; line-height: 19px; flex: none; overflow: visible; }
+.sv-tp .jobs .job .js { order: 5; height: 19px; line-height: 19px; flex: 1 1 0; }
+.sv-tp .jobs .job .jw { order: 7; height: 22px; line-height: 22px; flex: none; }
+.sv-tp .jobs .job .jg { order: 8; margin-left: auto; flex: 0 1 auto; }
