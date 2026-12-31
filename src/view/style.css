@@ -852,7 +852,7 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
 .sv-radio { grid-area: radio; z-index: 1; align-self: start; font-size: 12.5px; }
 .sv-radio:empty { display: none; }
 .sv-dot { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #0e1418; border: 4px solid #fff; box-sizing: border-box; }
-.sv-dot.bt { left: 50%; top: auto; bottom: -15px; transform: translate(-50%, 50%); }
+.sv-dot.bt { left: 50%; top: auto; bottom: -11px; transform: translate(-50%, 50%); }
 .sv-dot.r { right: -8px; top: 50%; transform: translate(50%, -50%); } .sv-dot.l { left: -8px; top: 50%; transform: translate(-50%, -50%); }
 @media (max-width: 900px) {
   body.stations #stations { overflow: visible; }
@@ -939,3 +939,7 @@ body.nodots .sv-dot { display: none; }
 .sv-tp .jobs .job .js.jdig .dig span { font-weight: 500; color: #ffb3b3; }
 .sv-tp .jobs .job .js.jdig .dig.st-now, .sv-tp .jobs .job .js.jdig .dig.st-done { border-color: #3fbf7f; background: #183526; color: #c9f5dc; }
 .sv-tp .jobs .job .js.jdig .dig.st-part { border-color: #ffb34799; background: #2e2412; color: #ffe2b0; }
+/* Owner: the class letter on a next-ship export was lost in the stripes; a plain band behind the letter, stripes at
+   the sides, keeps "next ship" readable at a glance. */
+i.b.exp.nx { background: linear-gradient(#f6d48a, #f6d48a) center / 58% 100% no-repeat, repeating-linear-gradient(135deg, #f6d48a 0 3px, #b9852a 3px 5px); color: #1a1200; }
+i.b.plan.exp.nx { background: linear-gradient(#0e1418, #0e1418) center / 58% 100% no-repeat, repeating-linear-gradient(135deg, rgba(246,212,138,.45) 0 3px, rgba(185,133,42,.12) 3px 5px); }
