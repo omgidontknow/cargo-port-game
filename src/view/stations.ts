@@ -108,11 +108,12 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const mine = (id: number) => sim.buriedFor(id);
   const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr"><span>her boxes in yard</span><b>${b.total}${of > 0 ? ` / ${of}` : ''}</b></div><div class="sv-shr"><span>with a box on top</span><b class="${b.buried ? 'warn' : 'ok'}">${b.buried}</b></div>`; };
   const stat = !call ? '' : call.status === 'approaching' ? 'coming in' : call.status === 'departing' ? 'sailing' : call.status === 'gone' ? 'sailed' : call.status === 'alongside' ? 'alongside' : 'working';
-  out.push(`<div class="sv-card sv-ship"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
+  out.push(`<div class="sv-card sv-ship cur"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
     + (shipIn || call?.status === 'departing'
       ? `<div class="sv-shn">${shipName}</div><div class="sv-shr"><span>moves</span><b>${done} / ${total}</b></div>${restows ? `<div class="sv-shr"><span>${term('Restow', 'restow')} moves left</span><b>${restows}</b></div>` : ''}${boxes(call!.id, 0)}`
       : '<div class="dim sv-none">No ship alongside</div>')
-    + `</div><div class="sv-shc nx"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
+    + '</div></div>');
+  out.push(`<div class="sv-card sv-ship nx"><div class="sv-shc"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
     + (more ? `<div class="sv-shn">${nxName}</div>${boxes(nextId, nxLoad)}` : '<div class="dim sv-none">No more ships this shift</div>')
     + '</div></div>');
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);

@@ -28,7 +28,7 @@ test('stations view: the crane and ship cards do not name a ship that has sailed
   const sts = /sv-sts[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? '';
   expect(sts).not.toContain(call.name);
   // Owner (2027-01-01): the ships have their own card: this ship (none now) and the next, with when she is due.
-  const ship = /sv-ship[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? '';
+  const ship = /sv-ship cur[\s\S]*?sv-pool/.exec(html)?.[0] ?? '';
   expect(ship).not.toContain(call.name);
   expect(ship).toMatch(/No ship alongside[\s\S]*Next ship[\s\S]*due \d\d:\d\d/);
   expect(ship).toMatch(/her boxes in yard/);
