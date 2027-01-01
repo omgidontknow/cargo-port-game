@@ -17,7 +17,7 @@ test('stations view: the out-gate card counts trucks that left in the last hour'
 });
 
 // Owner playtest (2026-12-31): after the ship sailed the crane card still named her; it should say when the next is due.
-test('stations view: the crane card does not name a ship that has sailed, and says when the next is due', () => {
+test('stations view: the crane and ship cards do not name a ship that has sailed, and says when the next is due', () => {
   const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
   const call = s.calls[s.activeCall]!;
   const pieces = { bays: s.yard.baysInZone(0), whole: false, digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' };
@@ -27,5 +27,9 @@ test('stations view: the crane card does not name a ship that has sailed, and sa
   const html = stationsHtml(s, pieces);
   const sts = /sv-sts[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? '';
   expect(sts).not.toContain(call.name);
-  expect(sts).toMatch(/No ship alongside[\s\S]*next ship due \d\d:\d\d/);
+  // Owner (2027-01-01): the ships have their own card: this ship (none now) and the next, with when she is due.
+  const ship = /sv-ship[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? '';
+  expect(ship).not.toContain(call.name);
+  expect(ship).toMatch(/No ship alongside[\s\S]*Next ship[\s\S]*due \d\d:\d\d/);
+  expect(ship).toMatch(/her boxes in yard/);
 });

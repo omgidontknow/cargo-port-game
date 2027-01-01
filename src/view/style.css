@@ -777,7 +777,7 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
   background: radial-gradient(ellipse at 20% 0%, #132233 0, var(--bg) 60%);
   grid-template-columns: 170px repeat(4, minmax(0, 1fr)) 290px;
   grid-template-areas:
-    ".    sts  sts  sts  .    radio"
+    ".    sts  sts  ship ship radio"
     "pool tp0  tp1  tp2  tp3  yq"
     ".    caps caps caps caps ."
     "out  blk  blk  blk  blk  hold"
@@ -858,10 +858,10 @@ body.stations #stations { display: grid; flex: 1; min-height: 0; overflow: auto;
   body.stations #stations { overflow: visible; }
   .stv { padding: 16px 14px 24px; gap: 12px; font-size: 13.5px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "radio radio" "sts sts" "pool yq" "tp0 tp1" "tp2 tp3" "caps caps" "blk blk" "hold hold" "trb trb" "gate gate" "out out"; }
-  .sv-line.amb { grid-column: 1 / 3; grid-row: 3 / 7; margin: -6px 0 27px 0; }
+    grid-template-areas: "radio radio" "sts sts" "ship ship" "pool yq" "tp0 tp1" "tp2 tp3" "caps caps" "blk blk" "hold hold" "trb trb" "gate gate" "out out"; }
+  .sv-line.amb { grid-column: 1 / 3; grid-row: 4 / 8; margin: -6px 0 27px 0; }
   .sv-line.blu .sv-ll { display: none; }
-  .sv-line.blu { grid-column: 1 / 3; grid-row: 6 / 12; margin: 30px 0 -40px 0; }
+  .sv-line.blu { grid-column: 1 / 3; grid-row: 7 / 13; margin: 30px 0 -40px 0; }
   .sv-sts { min-width: 0; justify-self: stretch; }
   .sv-blkg { grid-template-columns: 1fr; }
   .sv-dot { display: none; }
@@ -1078,3 +1078,12 @@ body.stations main { background: #0d1317; }
 .plan .stk.zs { box-shadow: -3px 0 0 -1px #71818e; }
 /* Owner (2027-01-01): a job queued for a machine but not yet being worked: green outline, no fill (▶ on it stays filled). */
 #stations .jobst.queued { background: transparent; color: #3fbf8f; box-shadow: inset 0 0 0 1.5px #3fbf8f; }
+/* Owner (2027-01-01): the ships' own card, this ship beside the next. */
+.sv-ship { grid-area: ship; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-self: start; }
+.sv-ship .sv-shc.nx { border-left: 1px solid #25313b; padding-left: 18px; }
+.sv-ship .sv-shn { font-size: 14px; font-weight: 700; color: #e4ebf0; margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-ship .sv-shr { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #a9b7c2; line-height: 1.7; }
+.sv-ship .sv-shr b { color: #e4ebf0; font-variant-numeric: tabular-nums; } .sv-ship .sv-shr b.warn { color: #f0e442; } .sv-ship .sv-shr b.ok { color: #3fbf8f; }
+.sv-ship .sv-hd .warn { color: #f0e442; }
+@media (max-width: 900px) { .sv-ship { grid-template-columns: 1fr 1fr; gap: 0 12px; } .sv-ship .sv-shc.nx { padding-left: 12px; } }
+.sv-ship .sv-shr b { white-space: nowrap; } .sv-ship .sv-shr span { min-width: 0; }

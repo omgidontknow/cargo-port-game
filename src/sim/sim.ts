@@ -1094,7 +1094,7 @@ export class Sim {
 }
 
 const LINES = ['Northwind Lines', 'Tidewater Feeders', 'Kestrel Shipping'];
-const VESSEL_NAMES = ['MV Ardent Tern', 'MV Saltholm Trader', 'MV Grey Plover', 'MV Brennmark', 'MV Coldwater Spirit', 'MV Northern Lark'];
+export const VESSEL_NAMES = ['MV Ardent Tern', 'MV Saltholm Trader', 'MV Grey Plover', 'MV Brennmark', 'MV Coldwater Spirit', 'MV Northern Lark'];
 
 for (const S of [ShipPlanSystem, CraneSystem, TractorSystem, TransferSystem, ReachStackerSystem, CommandSystem]) {
   for (const k of Object.getOwnPropertyNames(S.prototype)) if (k !== 'constructor') Object.defineProperty(Sim.prototype, k, Object.getOwnPropertyDescriptor(S.prototype, k)!);

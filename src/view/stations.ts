@@ -6,7 +6,7 @@
  * Read-only HTML over sim state; every tap is a named action (the yard console's own, plus hold.rule / hold.call).
  */
 import { spark, rateAt } from './pulse';
-import { YARD_QUEUE_CAP, type Sim } from '../sim/sim';
+import { YARD_QUEUE_CAP, VESSEL_NAMES, type Sim } from '../sim/sim';
 import type { YardPieces, DigItem } from './yard';
 import { term, mins, hhmm } from './fmt';
 import { nextShip } from './lanes';
@@ -44,7 +44,6 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const shipIn = !!call && call.status !== 'gone' && call.status !== 'departing';
   const nx = nextShip(sim), pend = sim.berths[call?.berth ?? 0]?.pending;
   const nextAt = nx ? nx.at : pend ? pend.arriveAt : -1;
-  const nextTxt = nx ? `next: ${nx.name.replace(/^MV /, '')} ${nx.anchored ? 'at anchor' : `due ${hhmm(nx.at)}`}` : nextAt >= 0 ? `next ship due ${hhmm(nextAt)}` : 'no more ships this shift';
   // Same count as the Vessel tile: the ship's tractor moves (call.moves of the planned ones). Restows (box off the deck
   // to the apron and back, no tractor) are counted apart, so 96 / 96 does not read as 96 / 104 while they are done.
   const done = call?.moves ?? 0, total = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
@@ -98,10 +97,24 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // Two or more cranes on the ship: one line each (moves done and rate since it started), the total above.
   const perCrane = cr.length > 1 ? `<div class="sv-crl">${cr.map((c) => { const hrs = c.stats.tFirst >= 0 ? (sim.t - c.stats.tFirst) / 3600 : 0; return `<span><i style="background:${CRANE_TINT[c.id % CRANE_TINT.length]}"></i><b>${c.name}</b> ${c.stats.moves}/${c.seq.length}${hrs > 0.2 ? ` · ${Math.round(c.stats.moves / hrs)}/h` : ''}</span>`; }).join('')}</div>` : '';
   out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-kp"><b class="nm">${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span>`
-    + (shipIn
-      ? `<span class="ship dim">${shipName}${call!.status === 'approaching' ? ' · coming in' : ''}${total ? `<br>${done} / ${total} moves${restows ? ` · ${restows} ${term('Restow', 'restow')} move${restows > 1 ? 's' : ''} left` : ''}` : ''}</span></div>`
-      : `<span class="ship dim">${call?.status === 'departing' ? `${shipName} sailing` : 'No ship alongside'}<br><span class="${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${nextTxt}</span></span></div>`)
+    + '</div>'
     + sp(spark(last.map((_, i) => rateAt(hs, off + i)), 30), 'Crane moves an hour, last 30 minutes') + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
+  // Owner (2027-01-01): the ships in their own card. This ship: where she is and how far her work has got; the
+  // next: when she comes, and how many of her export boxes are in the yard and how many have another box on top.
+  const sc = sim.scenario, nextId = pend && pend.id >= 0 ? pend.id : sim.calls.length;
+  const more = !!nx || !!pend || sim.calls.length < sc.calls;
+  const nxName = (nx?.name ?? (sim.calls[nextId]?.name || VESSEL_NAMES[nextId % VESSEL_NAMES.length]));
+  const nxLoad = sc.yardSeries?.sizes?.[nextId]?.[1] ?? sc.load;
+  const mine = (id: number) => sim.buriedFor(id);
+  const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr"><span>her boxes in yard</span><b>${b.total}${of > 0 ? ` / ${of}` : ''}</b></div><div class="sv-shr"><span>with a box on top</span><b class="${b.buried ? 'warn' : 'ok'}">${b.buried}</b></div>`; };
+  const stat = !call ? '' : call.status === 'approaching' ? 'coming in' : call.status === 'departing' ? 'sailing' : call.status === 'gone' ? 'sailed' : call.status === 'alongside' ? 'alongside' : 'working';
+  out.push(`<div class="sv-card sv-ship"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
+    + (shipIn || call?.status === 'departing'
+      ? `<div class="sv-shn">${shipName}</div><div class="sv-shr"><span>moves</span><b>${done} / ${total}</b></div>${restows ? `<div class="sv-shr"><span>${term('Restow', 'restow')} moves left</span><b>${restows}</b></div>` : ''}${boxes(call!.id, 0)}`
+      : '<div class="dim sv-none">No ship alongside</div>')
+    + `</div><div class="sv-shc nx"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
+    + (more ? `<div class="sv-shn">${nxName}</div>${boxes(nextId, nxLoad)}` : '<div class="dim sv-none">No more ships this shift</div>')
+    + '</div></div>');
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));
