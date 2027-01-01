@@ -1109,3 +1109,9 @@ body.stations main { background: #0d1317; }
     .sv-tp .jobs .job .jb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   }
 }
+/* Owner (2027-01-01): a TP job nobody has yet (no machine's order) stands out: a lighter card and bright text. The
+   picked one keeps its blue ring; jobs a machine has stay dim and dashed. */
+#stations .jobs .job:not(.done):not(.empty) { background: #2a3945; box-shadow: inset 0 0 0 1px #405261; }
+#stations .jobs .job:not(.done):not(.empty) .jb, #stations .jobs .job:not(.done):not(.empty) .js:not(.hot):not(.amb), #stations .jobs .job:not(.done):not(.empty) .jw:not(.hot):not(.amb) { color: #e4ebf0; }
+#stations .jobs .job:not(.done):not(.empty) .jk { color: #e4ebf0; box-shadow: inset 0 0 0 1px #6b7c89; }
+#stations .jobs .job.on:not(.done):not(.empty) { background: #21384a; box-shadow: inset 0 0 0 1.5px #56b4e9; }
