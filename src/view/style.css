@@ -1090,3 +1090,22 @@ body.stations main { background: #0d1317; }
 /* Owner (2027-01-01): the drop / collect lozenge starts the second line, before the box (import / export). */
 .sv-tp .jobs .job .jk { order: 4; align-self: center; }
 .sv-tp .jobs .job .js { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Owner (2027-01-01), desktop only (1400 px and up; narrower screens keep the flexible layout): the time waited sits on the first line, after
+   the vehicle; each TP card keeps one fixed height (there is never more than one job at a TP), so nothing moves as
+   vehicles come and go. Wide: [vehicle · waited ..... tag] [drop · box · status].
+   Narrow desktop cards: [vehicle · waited] [drop · box] [status ..... tag]. */
+@media (min-width: 1400px) {
+  .sv-tp .jobs .job .jw { order: 1; flex: none; height: 22px; line-height: 22px; }
+  .sv-tp .jobs { height: var(--tpjob, 53px); overflow: hidden; }
+  .sv-tp .jobs > .dim { line-height: 22px; }
+  @container (max-width: 215px) {
+    .sv-tp .jobs { --tpjob: 74px; }
+    .sv-tp .jobs .job::after { order: 5; }
+    .sv-tp .jobs .job .js { order: 6; }
+    .sv-tp .jobs .job .js { flex: 1 1 0; min-width: 0; }
+    .sv-tp .jobs .job .jg { order: 7; flex: 0 1 auto; max-width: 55%; margin-left: auto; }
+    .sv-tp .jobs .job .jv { flex: 0 1 auto; min-width: 0; overflow: hidden; max-width: calc(100% - 78px); }
+    .sv-tp .jobs .job .jw { max-width: 72px; overflow: hidden; text-overflow: ellipsis; }
+    .sv-tp .jobs .job .jb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
