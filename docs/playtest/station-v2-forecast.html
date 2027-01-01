@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!-- M10 · Stations view v2: the truck forecast strip at the top of the In-gate card. Static mockup (not the game):
+     Act I · 3b at 02:10. Figures are plausible, not from a run. Booked bars = the VBS bookings the sim already holds
+     (landside.booked: eta, drop-off / pick-up); hatched = expected but not booked yet (the Act's truck rate). -->
+<html lang="en"><head><meta charset="utf-8"><title>M10 · Stations v2 · truck forecast</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1100px; padding-bottom: 30px; }
+.cap-h { font: 700 18px var(--ui); margin: 24px 26px 2px; } .cap-p { color: var(--t3); margin: 0 26px 14px; font-size: 13px; max-width: 1000px; }
+.wrap { display: flex; gap: 40px; align-items: flex-start; padding: 0 26px; }
+.col { display: flex; flex-direction: column; gap: 8px; } .col > .lbl { margin-bottom: 2px; }
+.card { background: var(--s1); border-radius: var(--r-card); padding: 12px 14px; }
+.hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; } .hd .r { margin-left: auto; color: var(--t3); font-size: 12px; }
+.kp { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 4px; } .kp .fig { color: var(--good); } .kp span { color: var(--t2); }
+.road { display: flex; gap: 3px; margin: 6px 0 2px; } .road i { width: 7px; height: 7px; border-radius: 2px; background: var(--land); opacity: .8; } .road i.dr { background: var(--quay); }
+.digs .lbl { display: block; margin: 10px 0 4px; } .digs .d { font-size: 12.5px; } .digs .d b { color: #ff8fa3; }
+
+/* The forecast strip */
+.fc { margin: 2px 0 6px; }
+.fc .top { display: flex; gap: 8px; white-space: nowrap; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.fc .top .lbl { color: var(--t2); } .fc .top .tot { font-size: 12px; color: var(--t3); } .fc .top .tot b { color: var(--t1); }
+.bars { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; height: 64px; align-items: end; padding-top: 12px; }
+.bar { display: flex; flex-direction: column-reverse; gap: 1px; height: 100%; justify-content: flex-start; position: relative; border-radius: 3px; cursor: default; }
+.bar i { display: block; border-radius: 2px; flex: none; }
+.bar i.dr { background: var(--quay); } .bar i.pk { background: var(--land); }
+.bar i.ex { background: repeating-linear-gradient(135deg, #5c6b77 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px #5c6b77; }
+.bar i.nx { box-shadow: inset 0 0 0 1.5px #fff6; }
+.bar .n { position: absolute; top: -13px; left: 0; right: 0; text-align: center; font-size: 10.5px; font-weight: 700; color: var(--t2); font-variant-numeric: tabular-nums; }
+.bar.busy .n { color: var(--warn); } .bar.busy::after { content: ''; position: absolute; left: -2px; right: -2px; top: -1px; bottom: -3px; border-radius: 4px; box-shadow: 0 0 0 1px #f0e44266; pointer-events: none; }
+.bar.sel::after { content: ''; position: absolute; left: -2px; right: -2px; top: -1px; bottom: -3px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--t1); }
+.ticks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; font-size: 10.5px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.ticks span:first-child { color: var(--t1); font-weight: 700; }
+.firm { position: absolute; top: 4px; bottom: -4px; border-left: 1px dashed #71818e88; } .firm span { position: absolute; top: -12px; left: 3px; font-size: 10px; color: var(--t3); white-space: nowrap; }
+.ship { position: absolute; top: 4px; bottom: -4px; border-left: 2px solid var(--quay); } .ship span { display: none; position: absolute; top: -12px; left: 3px; font-size: 10px; color: var(--quay); font-weight: 700; white-space: nowrap; }
+.leg { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--t3); margin-top: 6px; }
+.leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.leg i.fl { width: 0; height: 11px; border-left: 1px dashed #9aa8b3; border-radius: 0; } .leg i.sh { width: 2px; height: 11px; background: var(--quay); border-radius: 0; }
+.leg i.dr { background: var(--quay); } .leg i.pk { background: var(--land); } .leg i.ex { background: repeating-linear-gradient(135deg, #5c6b77 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px #5c6b77; }
+.hint { font-size: 12px; color: var(--t2); background: var(--s2); border-radius: 6px; padding: 5px 8px; margin-top: 6px; } .hint b { color: var(--warn); }
+.tip { background: #0b1014; border: 1px solid #34424d; border-radius: 8px; padding: 9px 11px; width: 330px; white-space: nowrap; font-size: 12px; color: var(--t2); box-shadow: 0 8px 24px #000a; }
+.tip h5 { margin: 0 0 6px; font: 700 12.5px var(--ui); color: var(--t1); } .tip .r { display: flex; gap: 6px; align-items: center; margin: 3px 0; } .tip .r .vb { font-size: 11px; }
+.tip .r em { font-style: normal; color: var(--t3); margin-left: auto; } .tip .r em.bad { color: #ff8fa3; }
+.tip .more { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hair); color: var(--t3); }
+.notes { padding: 6px 26px 0; color: var(--t2); font-size: 13px; max-width: 1040px; } .notes li { margin: 4px 0; } .notes b { color: var(--t1); }
+</style></head><body>
+<div class="cap-h">M10 · Truck forecast on the In-gate card</div>
+<div class="cap-p">The next 3 hours in half-hour slots, at the top of the card. Solid = booked in the appointment system (firm); hatched = expected from the usual rate but not booked yet. Left: the card as it sits on a desktop (290 px). Middle: hovering (or tapping) a slot. Right: a phone, the card full width.</div>
+
+<div class="wrap">
+  <div class="col"><span class="lbl">Desktop · In-gate card</span>
+  <div class="card" style="width:290px">
+    <div class="hd"><span class="lbl">In-gate</span><span class="r">1 at the lanes</span></div>
+    <div class="fc">
+      <div class="top"><span class="lbl">Trucks · next 3 h</span><span class="tot"><b>9</b> booked · ~18 more</span></div>
+      <div class="bars">
+        <div class="firm" style="left:calc(50% + 2px)"></div>
+        <div class="ship" style="left:calc(33.3% + 1px)"><span>Saltholm Trader</span></div>
+        <div class="bar"><span class="n">4</span><i class="dr nx" style="height:14px"></i><i class="dr" style="height:7px"></i><i class="pk" style="height:7px"></i></div>
+        <div class="bar busy"><span class="n">6</span><i class="dr nx" style="height:21px"></i><i class="pk" style="height:14px"></i><i class="ex" style="height:7px"></i></div>
+        <div class="bar"><span class="n">4</span><i class="pk" style="height:7px"></i><i class="dr nx" style="height:7px"></i><i class="ex" style="height:14px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+        <div class="bar"><span class="n">~5</span><i class="ex" style="height:35px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+      </div>
+      <div class="ticks"><span>now</span><span>02:40</span><span>03:10</span><span>03:40</span><span>04:10</span><span>04:40</span></div>
+      <div class="leg"><span><i class="dr"></i>drop-off (export)</span><span><i class="pk"></i>pick-up (import)</span><span><i class="ex"></i>expected</span><span><i class="fl"></i>bookings end</span><span><i class="sh"></i>next ship</span></div>
+      <div class="hint">Busiest <b>02:40–03:10</b>: 6 trucks, 3 for the Saltholm Trader. 2 of its pick-ups are buried.</div>
+    </div>
+    <div class="kp"><span class="fig">0</span><span>waiting to come in</span></div>
+    <div class="road"><i></i><i class="dr"></i><i></i></div>
+    <div class="digs"><span class="lbl">booked, not here yet</span><div class="d"><b>A-02-3 · under 1</b> · booked 02:40–03:10</div></div>
+  </div></div>
+
+  <div class="col"><span class="lbl">Hover / tap a slot</span>
+  <div class="card" style="width:290px">
+    <div class="fc" style="margin:0">
+      <div class="bars">
+        <div class="bar"><span class="n">4</span><i class="dr nx" style="height:14px"></i><i class="dr" style="height:7px"></i><i class="pk" style="height:7px"></i></div>
+        <div class="bar busy sel"><span class="n">6</span><i class="dr nx" style="height:21px"></i><i class="pk" style="height:14px"></i><i class="ex" style="height:7px"></i></div>
+        <div class="bar"><span class="n">4</span><i class="pk" style="height:7px"></i><i class="dr nx" style="height:7px"></i><i class="ex" style="height:14px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+        <div class="bar"><span class="n">~5</span><i class="ex" style="height:35px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+      </div>
+      <div class="ticks"><span>now</span><span>02:40</span><span>03:10</span><span>03:40</span><span>04:10</span><span>04:40</span></div>
+    </div>
+  </div>
+  <div class="tip">
+    <h5>02:40–03:10 · 5 booked, ~1 more</h5>
+    <div class="r"><span class="vb rd">KT21 PLM</span> drop-off <em>export H · next ship</em></div>
+    <div class="r"><span class="vb rd">DW08 NXR</span> drop-off <em>export M · next ship</em></div>
+    <div class="r"><span class="vb rd">BP55 OKA</span> drop-off <em>export L · next ship</em></div>
+    <div class="r"><span class="vb rd">HJ62 TRE</span> pick-up <em class="bad">A-02-3 under 1</em></div>
+    <div class="r"><span class="vb rd">YN14 CUB</span> pick-up <em class="bad">A-11-2 under 2</em></div>
+    <div class="more">Tap a buried pick-up to dig it out now.</div>
+  </div></div>
+
+  <div class="col"><span class="lbl">Phone · full width</span>
+  <div class="card" style="width:362px">
+    <div class="hd"><span class="lbl">In-gate</span><span class="r">1 at the lanes</span></div>
+    <div class="fc">
+      <div class="top"><span class="lbl">Trucks · next 3 h</span><span class="tot"><b>9</b> booked · ~18 more</span></div>
+      <div class="bars">
+        <div class="firm" style="left:calc(50% + 2px)"></div>
+        <div class="ship" style="left:calc(33.3% + 1px)"><span>Saltholm Trader</span></div>
+        <div class="bar"><span class="n">4</span><i class="dr nx" style="height:14px"></i><i class="dr" style="height:7px"></i><i class="pk" style="height:7px"></i></div>
+        <div class="bar busy"><span class="n">6</span><i class="dr nx" style="height:21px"></i><i class="pk" style="height:14px"></i><i class="ex" style="height:7px"></i></div>
+        <div class="bar"><span class="n">4</span><i class="pk" style="height:7px"></i><i class="dr nx" style="height:7px"></i><i class="ex" style="height:14px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+        <div class="bar"><span class="n">~5</span><i class="ex" style="height:35px"></i></div>
+        <div class="bar"><span class="n">~4</span><i class="ex" style="height:28px"></i></div>
+      </div>
+      <div class="ticks"><span>now</span><span>02:40</span><span>03:10</span><span>03:40</span><span>04:10</span><span>04:40</span></div>
+      <div class="leg"><span><i class="dr"></i>drop-off</span><span><i class="pk"></i>pick-up</span><span><i class="ex"></i>expected</span><span><i class="fl"></i>bookings end</span><span><i class="sh"></i>next ship</span></div>
+    </div>
+    <div class="kp"><span class="fig">0</span><span>waiting to come in</span></div>
+  </div></div>
+</div>
+
+<ul class="notes">
+  <li><b>Firm vs expected:</b> bookings are made 20–90 min ahead in this Act, so the dashed line shows how far bookings reach (03:40 here); past it everything is an estimate from the Act's truck rate (and its waves, when an Act has them).</li>
+  <li><b>Next ship:</b> drop-offs for the next ship have a light outline, and her arrival is the amber line (Saltholm Trader, due 03:10), so you can see her boxes coming in before she does.</li>
+  <li><b>Busy slot:</b> the fullest slot gets a yellow ring and one line under the strip that names what to prepare (buried pick-ups, the next ship's boxes).</li>
+  <li><b>Realism:</b> booked slots = REAL (truck appointment systems, A-032). Expected = SIMPLIFIED (average rate). No new sim data needed for the booked part.</li>
+</ul>
+</body></html>
