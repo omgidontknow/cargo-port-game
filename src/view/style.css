@@ -1087,3 +1087,6 @@ body.stations main { background: #0d1317; }
 .sv-ship .sv-hd .warn { color: #f0e442; }
 @media (max-width: 900px) { .sv-ship { grid-template-columns: 1fr 1fr; gap: 0 12px; } .sv-ship .sv-shc.nx { padding-left: 12px; } }
 .sv-ship .sv-shr b { white-space: nowrap; } .sv-ship .sv-shr span { min-width: 0; }
+/* Owner (2027-01-01): the drop / collect lozenge starts the second line, before the box (import / export). */
+.sv-tp .jobs .job .jk { order: 4; align-self: center; }
+.sv-tp .jobs .job .js { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
