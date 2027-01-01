@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Time: a ×10 speed button (keys 1–5 now ×1, ×5, ×10, ×30, ×300): the long Acts start at ×10, and none of the buttons showed as on (owner playtest).
 - Yard: hover a queued RS order to read its whole text (#113).
 - Yard: housekeeping lists the box whose truck is nearest first (at a TP before holding before the gate) (#112).
 - Map: "n on the public road" counts only trucks waiting, at a fixed spot on the road (#111).
