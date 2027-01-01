@@ -162,6 +162,13 @@ export const checks = {
     await wait(300);
     const after = await page.$$eval('#stations .qlist .q', (e) => e.length);
     if (after <= before && !(await page.$('#stations .sv-tp .jobst'))) fails.push('ordering a drop from a TP card did nothing');
+    // Owner (2027-01-01): on desktop every TP card is one fixed height, busy or empty, so nothing moves.
+    if (await page.evaluate(() => innerWidth >= 1400)) {
+      const hs = await page.$$eval('#stations .sv-tp', (cs) => [...new Set(cs.map((c) => Math.round(c.getBoundingClientRect().height)))]);
+      const over = await page.$$eval('#stations .sv-tp .jobs', (js) => js.filter((j) => j.scrollHeight > j.clientHeight + 1).length);
+      if (hs.length > 1) fails.push(`TP cards differ in height: ${hs.join(', ')}`);
+      if (over) fails.push(`${over} TP job(s) taller than the card`);
+    }
     // Owner rule (2026-12-31): each TP marker on the lines sits over the bay column its TP stands by in the block plan.
     const off = await page.$$eval('#stations .sv-caps .cap', (caps) => {
       const cols = [...document.querySelectorAll('#stations .plan .bayhead span:not(.rl)')];
