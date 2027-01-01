@@ -1064,3 +1064,17 @@ body.stations main { background: #0d1317; }
 #stations .plan i.b.want:empty::after { content: '▲'; font-size: 9px; color: #08202e; font-style: normal; }
 #stations .plan i.b.dig { background-image: repeating-linear-gradient(135deg, rgba(255,122,107,.95) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--bad2); }
 
+
+/* 3c (owner, 2027-01-01): every machine's orders over its own bays, in the block plan's columns (wide screens);
+   two to a row on a phone. */
+.rscols.whole { grid-template-columns: 1fr 1fr; }
+@media (min-width: 901px) {
+  .rscols.whole { grid-template-columns: 30px repeat(var(--bays), minmax(0, 1fr)); column-gap: 3px; }
+  .rscols.whole > .rscol { grid-row: 1; grid-column: var(--c0) / var(--c1); min-width: 0; }
+}
+.variants { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; flex-wrap: wrap; }
+.variants .seg { display: inline-flex; } .variants .seg button { margin: 0; border-radius: 0; } .variants .seg button:first-child { border-radius: 6px 0 0 6px; } .variants .seg button:last-child { border-radius: 0 6px 6px 0; }
+.variants .seg button.on { background: #21384a; color: #e4ebf0; border-color: #56b4e9; }
+.plan .stk.zs { box-shadow: -3px 0 0 -1px #71818e; }
+/* Owner (2027-01-01): a job queued for a machine but not yet being worked: green outline, no fill (▶ on it stays filled). */
+#stations .jobst.queued { background: transparent; color: #3fbf8f; box-shadow: inset 0 0 0 1.5px #3fbf8f; }

@@ -543,3 +543,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - **REAL**: export boxes arrive by truck in the days before their ship (the receiving window) and wait in the yard; the yard keeps each ship's boxes accessible for loading, and a box under another ship's box costs a rehandle.
 - **SIMPLIFIED**: one berth, ships back to back (the next arrives as the last one leaves). Each new ship pre-stacks, at random, only the part of her load the trucks have not brought (it came before the shift); the first ship also pre-stacks half of the second ship's load. No receiving cut-off.
 - **INVENTED**: ship sizes (8 off / 8 on, then 12/12, then 18/18), four ships, 10 trucks an hour with 60 % bringing exports, a 6 h shift at ×10, and the "ready for each ship" grade (1.5 points per buried box, up to 20) measured when her first move starts.
+
+## A-074 Four reach stackers in one block (Act I · 3c)
+- **REAL**: terminals split a long block between machines so they don't collide, and a transfer point usually serves the machine working those bays.
+- **SIMPLIFIED**: two fixed layouts: each machine in its own quarter with one TP, or two machines sharing each half and its two TPs (the 3b rules: never the same or the next bay at once, no driving past one that is lifting). No machine crosses into another's bays. Four machines on 16 bays is more than a real block of this size would get; it is there to give the player a fleet to balance.
+- **INVENTED**: 8 tractors and 14 trucks an hour for 3c, chosen so four machines have work.

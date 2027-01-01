@@ -11,7 +11,7 @@ test('stations view: the out-gate card counts trucks that left in the last hour'
   while (!s.stintEnded && outLastHour() < 2) { bot.step(s, (c) => g.command(c)); s.step(); }
   const n = outLastHour();
   expect(n).toBeGreaterThanOrEqual(2);
-  const html = stationsHtml(s, { digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' });
+  const html = stationsHtml(s, { bays: s.yard.baysInZone(0), whole: false, digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' });
   const m = /sv-out[\s\S]*?<b>(\d+)<\/b>/.exec(html);
   expect(Number(m?.[1])).toBeGreaterThanOrEqual(n);
 });
@@ -20,7 +20,7 @@ test('stations view: the out-gate card counts trucks that left in the last hour'
 test('stations view: the crane card does not name a ship that has sailed, and says when the next is due', () => {
   const g = new GameLoop('yard-two-stint', 1); const s = g.sim;
   const call = s.calls[s.activeCall]!;
-  const pieces = { digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' };
+  const pieces = { bays: s.yard.baysInZone(0), whole: false, digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' };
   expect(stationsHtml(s, pieces)).toContain(call.name);
   call.status = 'gone';
   s.berths[call.berth ?? 0].pending = { id: call.id + 1, arriveAt: s.t + 3600 };

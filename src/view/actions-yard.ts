@@ -2,6 +2,7 @@
 import type { Command } from '../sim/sim';
 import { buriedDue } from '../sim/due';
 import { yardRs, yardTapStack } from './consoles';
+import { wholeBlock, rsForZone } from './yard';
 import { actions, game, info, renderer, setInfo, laneUi, yardUi } from './state';
 
 /** What the handlers send and redraw (main.ts owns sending and the render caches). */
@@ -15,12 +16,26 @@ export interface YardHooks {
 
 export function registerYardActions({ send, sendChecked, renderPanel, renderInfo, renderLanes }: YardHooks): void {
   const myRs = () => yardRs(game.sim, yardUi);
+  // 3c: the console shows every machine's bays, so a job, stack or dig-out in another zone picks that zone's machine
+  // (a stack picked to move from stays only if it is in the same zone).
+  const pickZone = (zone: number | undefined) => {
+    const sim = game.sim;
+    if (zone === undefined || zone < 0 || !wholeBlock(sim) || sim.rs[myRs()].zone === zone) return;
+    yardUi.rs = rsForZone(sim, myRs(), zone); yardUi.qsel = null;
+    if (yardUi.src && sim.yard.zoneOfBay(yardUi.src.bay) !== zone) yardUi.src = null;
+  };
   // #88: pick the reach stacker your orders go to (a shared zone), from the console or by tapping it on the map.
   actions.on('yard.rs', (a) => { if (a.n === undefined) return; yardUi.rs = a.n; yardUi.qsel = null; renderPanel(true); });
-  actions.on('yard.job', (a) => { yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
+  actions.on('yard.job', (a) => { if (a.n !== undefined) pickZone(game.sim.layout.net.stands[a.n]?.zone); yardUi.job = yardUi.job === a.n ? null : a.n ?? null; yardUi.src = null; renderPanel(true); });
   actions.on('yard.stack', (a) => {
     if (game.sim.scenario.stint?.role !== 'yard') return;
     const [bay, row] = (a.s ?? '').split('-').map(Number);
+    if (wholeBlock(game.sim) && game.sim.yard.zoneOfBay(bay) !== game.sim.rs[myRs()].zone) {
+      // A job picked in another zone can't use this stack; keep it only if it is this stack's zone.
+      const jz = yardUi.job !== null ? game.sim.layout.net.stands[yardUi.job]?.zone : undefined;
+      if (jz !== game.sim.yard.zoneOfBay(bay)) yardUi.job = null;
+      pickZone(game.sim.yard.zoneOfBay(bay));
+    }
     const o = yardTapStack(game.sim, yardUi, { bay, row });
     if (o) send({ type: 'RS_ORDER', rs: myRs(), order: o }); else renderPanel(true);
   });
@@ -28,6 +43,7 @@ export function registerYardActions({ send, sendChecked, renderPanel, renderInfo
   actions.on('yard.dig', (a) => {
     if (game.sim.scenario.stint?.role !== 'yard') return;
     const [bay, row] = (a.s ?? '').split('-').map(Number);
+    pickZone(game.sim.yard.zoneOfBay(bay));
     yardUi.job = null;
     yardUi.src = yardUi.src && yardUi.src.bay === bay && yardUi.src.row === row ? null : { bay, row };
     // The box's truck, when it's on the map: select it too (info card + highlight), so you can see how close it is.

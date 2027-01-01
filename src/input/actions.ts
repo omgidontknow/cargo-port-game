@@ -10,7 +10,7 @@ export type ActionId =
   | 'game.restart' | 'game.new' | 'save.export' | 'save.import'
   | 'overlay.toggle'
   | 'dev.toggleMenu' | 'dev.copyState' | 'dev.loadFixture' | 'dev.autoplay' | 'dev.light' | 'dev.plain' | 'dev.trucks' | 'dev.crane'
-  | 'stint.begin' | 'stint.again' | 'stint.continue' | 'stint.debrief' | 'debrief.whatif'
+  | 'stint.begin' | 'stint.again' | 'stint.variant' | 'stint.continue' | 'stint.debrief' | 'debrief.whatif'
   | 'codex.open' | 'codex.close'
   | 'gate.select' | 'gate.fix' | 'gate.fixApply' | 'gate.fixCancel' | 'gate.admit' | 'gate.trouble' | 'gate.refuse' | 'gate.review' | 'gate.reviewClose' | 'gate.answer'
   | 'yard.job' | 'yard.stack' | 'yard.clear' | 'yard.undo' | 'yard.slots' | 'yard.trace' | 'yard.dig' | 'yard.cancel' | 'yard.up' | 'yard.down' | 'yard.qsel' | 'yard.rs' | 'yard.give' | 'yard.place'

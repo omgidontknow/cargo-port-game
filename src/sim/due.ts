@@ -86,7 +86,7 @@ export function dueOut(sim: Sim, c: Container, loads: Loads = nextLoads(sim)): D
 }
 
 /** Boxes in a zone that are due now or soon but have boxes on top: housekeeping candidates, most urgent first. */
-export function buriedDue(sim: Sim, zone: number): { c: Container; bay: number; row: number; tier: number; above: number; due: Due }[] {
+export function buriedDue(sim: Sim, zone: number | number[]): { c: Container; bay: number; row: number; tier: number; above: number; due: Due }[] {
   const loads = nextLoads(sim);
   // A class is covered when enough boxes of it are on top somewhere for the next few loads: then the buried ones can wait.
   const need = new Map<WeightClass, number>();
@@ -99,7 +99,7 @@ export function buriedDue(sim: Sim, zone: number): { c: Container; bay: number; 
   }
   const covered = (c: Container) => c.flow !== 'IMP' && c.boundWi < 0 && (free.get(c.wclass) ?? 0) >= (need.get(c.wclass) ?? 0);
   const out: { c: Container; bay: number; row: number; tier: number; above: number; due: Due }[] = [];
-  for (const bay of sim.yard.baysInZone(zone)) for (let row = 0; row < sim.yard.g.rows; row++) {
+  for (const bay of (Array.isArray(zone) ? zone : [zone]).flatMap((z) => sim.yard.baysInZone(z))) for (let row = 0; row < sim.yard.g.rows; row++) {
     const st = sim.yard.stacks[bay][row];
     for (let tier = 0; tier < st.length - 1; tier++) {
       const c = sim.containers.get(st[tier])!;

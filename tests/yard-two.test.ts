@@ -39,20 +39,24 @@ describe('#88 Act I · 3b, both machines yours', () => {
   }, 120000);
 });
 
-describe('Act I · 3c, both machines yours, half a block each', () => {
-  it('the good bot drives both machines in their own halves; the debrief counts both zones', () => {
-    const g = new GameLoop('yard-halves-stint', 1); const bot = makeBot('good', 1);
+describe('Act I · 3c, four machines yours: one TP each, or in pairs', () => {
+  for (const [id, zones, tps] of [
+    ['yard-four-stint', [0, 1, 2, 3], [['TP4'], ['TP3'], ['TP2'], ['TP1']]],
+    ['yard-halves-stint', [0, 0, 1, 1], [['TP3', 'TP4'], ['TP1', 'TP2']]],
+  ] as const) it(`${id}: the good bot drives all four in their own bays; the debrief counts every machine`, () => {
+    const g = new GameLoop(id, 1); const bot = makeBot('good', 1);
     const s = g.sim;
-    expect(s.rs.map((r) => r.zone)).toEqual([0, 1]);
-    const tps = (z: number) => s.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === z).map((st) => st.name).sort();
-    expect([tps(0), tps(1)]).toEqual([['TP3', 'TP4'], ['TP1', 'TP2']]); // as the brief says
+    expect(s.rs.map((r) => r.zone)).toEqual(zones);
+    const tpsOf = (z: number) => s.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === z).map((st) => st.name).sort();
+    expect([...new Set(zones)].map(tpsOf)).toEqual(tps); // as the brief says
+    expect(s.scenario.stint?.variants?.map((v) => v.id)).toEqual(['yard-four-stint', 'yard-halves-stint']);
     while (!s.stintEnded) { bot.step(s, (c) => g.command(c)); s.step(); if (Math.round(s.t * 10) % 50 === 0) { const e = checkInvariants(s); if (e.length) throw new Error(e.join('; ')); } }
     expect(s.rs.every((r) => r.manual)).toBe(true);
     for (const r of s.rs) expect(r.stats.takes + r.stats.gives).toBeGreaterThan(3);
     const rep = stintReport(s)!;
     expect(rep.score).toBeGreaterThan(40);
-    expect(rep.lines.some((l) => l.label === 'RS1') && rep.lines.some((l) => l.label === 'RS2')).toBe(true);
-  }, 120000);
+    for (const r of s.rs) expect(rep.lines.some((l) => l.label === r.name)).toBe(true);
+  }, 180000);
 });
 
 describe('#87 RS_PLACE: drag an order to a new place, or to the other machine', () => {
@@ -72,13 +76,13 @@ describe('#87 RS_PLACE: drag an order to a new place, or to the other machine', 
   it('refuses an order the other machine cannot do: its own half of the block (3c)', () => {
     const g = new GameLoop('yard-halves-stint', 1); const s = g.sim;
     while (!s.stintActive) s.step();
-    const [a, b] = s.rs;
+    const [a, , b] = s.rs;
     a.orders.push(shift(1, 2));
     const nb = b.orders.length;
-    g.command({ type: 'RS_PLACE', rs: 0, index: 0, to: 1, at: 0 }); s.step();
-    expect(a.orders.length).toBe(1);
+    g.command({ type: 'RS_PLACE', rs: 0, index: 0, to: 2, at: 0 }); s.step();
+    expect(a.orders.length + (a.current ? 1 : 0)).toBe(1); // still its own (it may have started it)
     expect(b.orders.length).toBe(nb);
-    expect(s.lastReject?.msg).toMatch(/outside RS2's bays/);
+    expect(s.lastReject?.msg).toMatch(/outside RS3's bays/);
   });
 });
 

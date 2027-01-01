@@ -35,11 +35,10 @@ export function traceText(tr: YardTrace, shiftStart = 0): string {
 
 interface Job { stand: number; name: string; vehicle: string; kind: 'drop' | 'collect'; box: string; ready: boolean; since: number; truck: boolean }
 
-export function yardJobs(sim: Sim, rsId: number): Job[] {
-  const r = sim.rs[rsId];
+export function yardJobs(sim: Sim, rsId: number, zones: number[] = [sim.rs[rsId].zone]): Job[] {
   const out: Job[] = [];
   for (const st of sim.layout.net.stands) {
-    if (st.kind !== 'yard' || st.zone !== r.zone) continue;
+    if (st.kind !== 'yard' || !zones.includes(st.zone ?? -1)) continue;
     const c = sim.clientAt(st.id);
     if (!c) continue;
     const drop = sim.clientDrop(c), want = sim.clientWants(c);
@@ -92,7 +91,22 @@ export function orderText(sim: Sim, o: RsOrder): string {
 /** #96: the machines whose orders change this machine's stacks: every machine in its zone (two in a shared zone). */
 function zoneRs(sim: Sim, rsId: number): RS[] {
   const r = sim.rs[rsId];
+  // 3c (owner, 2027-01-01): driving machines in several zones, the console shows them all. Orders only ever touch
+  // their own zone's stacks, so counting every machine's orders per stack is the same as counting the zone's.
+  if (wholeBlock(sim)) return [r, ...sim.rs.filter((m) => m !== r)];
   return [r, ...sim.rs.filter((m) => m !== r && m.zone === r.zone)];
+}
+/** 3c: the player drives every machine and they work different zones, so the console shows the whole block. */
+export function wholeBlock(sim: Sim): boolean {
+  return !!sim.scenario.stint?.rsAll && sim.rs.some((m) => m.zone !== sim.rs[0].zone);
+}
+/** The zones the console shows: the machine's own, or (3c) every machine's. */
+export function shownZones(sim: Sim, rsId: number): number[] {
+  return wholeBlock(sim) ? [...new Set(sim.rs.map((m) => m.zone))].sort((a, b) => a - b) : [sim.rs[rsId].zone];
+}
+/** The machine that takes orders for a zone: the one picked, if it works there, else the zone's first. */
+export function rsForZone(sim: Sim, picked: number, zone: number): number {
+  return sim.rs[picked]?.zone === zone ? picked : sim.rs.find((m) => m.zone === zone)?.id ?? picked;
 }
 /** Height a stack will have once the orders already queued (and the current ones) are done, by every machine in the zone. */
 function heightAfterQueue(sim: Sim, rsId: number, s: Spot): number {
@@ -161,14 +175,15 @@ export function yardRs(sim: Sim, ui: YardUi): number {
 /** M7 stations view: the console's parts, so the view can place each at its station (same HTML, same actions). */
 /** A dig-out job for the stations view: where, how deep, whose truck, and how far the digging has got (one control). */
 export interface DigItem { bay: number; row: number; pos: string; above: number; truck: number; imp: boolean; k: string; label: string; st: 'none' | 'now' | 'done' | 'part' | 'warn'; queued: number; left: number; on: boolean }
-export interface YardPieces { digs: DigItem[]; tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
+export interface YardPieces { /** the plan's bays, left to right */ bays: number[]; whole: boolean; digs: DigItem[]; tps: { name: string; stand: number; html: string; busy: boolean }[]; orders: string; plan: string; legend: string; loads: string; dues: string; traces: string; yq: string; slotsBtn: string }
 
 export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: number, pieces?: Partial<YardPieces>): string {
   // Watch view: any reach stacker, read only, and the map's highlights left alone.
   const rsId = watch ?? yardRs(sim, ui);
   if (watch !== undefined) hl = {} as Highlights;
   const r = sim.rs[rsId];
-  const jobs = yardJobs(sim, rsId);
+  const whole = watch === undefined && wholeBlock(sim), zonesShown = whole ? shownZones(sim, rsId) : [r.zone];
+  const jobs = yardJobs(sim, rsId, zonesShown);
   if (ui.job !== null && !jobs.some((j) => j.stand === ui.job)) ui.job = null;
   const job = jobs.find((j) => j.stand === ui.job) ?? null;
   const wanted = job?.kind === 'collect' ? sim.containers.get(job.box) : undefined;
@@ -197,7 +212,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   const thisShip = shipCall && shipCall.status !== 'gone' ? shipCall.id : -1;
   const t0 = sim.scenario.stint?.start ?? 0;
   const loads = nextLoads(sim);
-  const buried = buriedDue(sim, r.zone);
+  const buried = buriedDue(sim, zonesShown);
   const buriedIds = new Set(buried.map((b) => b.c.id));
   // BACKLOG #22: a load slot takes any export of its weight class for this ship, so say how many could go now (on top
   // of a stack) and how many are buried, per class the next loads want.
@@ -232,7 +247,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // still on this job's box ("▶ RS1 carrying it" once lifted off; "✓ RS1 loaded it" once set on the truck). Past the
   // vehicle, only the same box counts: the next vehicle at that TP is a different job (YM4: a job stays with its machine).
   const mates = sim.rs.filter((m) => m !== r && m.zone === r.zone);
-  const machines = [r, ...mates];
+  const machines = whole ? zone : [r, ...mates];
   const whoHas = (j: Job): string | null => {
     for (const m of machines) {
       const past = !!m.current && ((m.current.k === 'take' && m.phase >= 1) || (m.current.k === 'give' && m.phase >= 2));
@@ -312,16 +327,18 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       + `<span class="jb"><i class="b ${flowOf(j)} fl"></i>${kind}</span>`
       + `<span class="js ${st.cls}" title="${st.text}">${st.text}</span>`
       + `<span class="jw ${wait >= 600 ? 'hot' : wait >= 180 ? 'amb' : ''}">${wait >= 0 ? mins(wait) : 'on the way'}</span>`
-      + `<span class="jg">${tag ? `<span class="jobst ${cov!.startsWith('◐') ? 'part' : cov!.startsWith('⚠') ? 'warn2' : ''}" title="${tagTip ?? tag}">${tag}</span>` : ''}</span></div>`;
+      + `<span class="jg">${tag ? `<span class="jobst ${cov!.startsWith('◐') ? 'part' : cov!.startsWith('⚠') ? 'warn2' : / has it\|/.test(cov!) ? 'queued' : ''}" title="${tagTip ?? tag}">${tag}</span>` : ''}</span></div>`;
   };
-  const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && st.zone === r.zone).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const tps = sim.layout.net.stands.filter((st) => st.kind === 'yard' && zonesShown.includes(st.zone ?? -1)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const jobRows = tps.map((st) => {
     const here = tagged.filter(({ j }) => j.stand === st.id);
     return here.length ? here.map(jobRow).join('') : `<div class="job empty"><b class="jtp">${st.name}</b><span class="dim">empty</span></div>`;
   }).join('');
 
   // Plan view of the zone: rows 1..3 from the aisle, bays left to right (as in the world view).
-  const bays = sim.yard.baysInZone(r.zone);
+  const bays = zonesShown.flatMap((z) => sim.yard.baysInZone(z));
+  // 3c: a line between the machines' zones (their first bays, after the first zone).
+  const zoneStart = new Set(whole ? zonesShown.slice(1).map((z) => sim.yard.baysInZone(z)[0]) : []);
   const cells: string[] = [];
   for (let row = 0; row < sim.yard.g.rows; row++) {
     cells.push(`<span class="rl" title="Row ${row + 1}${row === 0 ? ': next to the aisle' : ''}"><small>Row</small>${row + 1}</span>`);
@@ -366,7 +383,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       const full = heightAfterQueue(sim, rsId, s) >= max;
       const sh = showSlots && !isSrc && !full ? slotHint(sim, inHand!, bay, row) : null;
       const foc = ui.focus && spotKey(ui.focus) === spotKey(s);
-      cells.push(`<button class="stk ${liftHere ? 'lift' : ''} ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
+      cells.push(`<button class="stk ${zoneStart.has(bay) ? 'zs' : ''} ${liftHere ? 'lift' : ''} ${isSrc ? 'src' : ''} ${full ? 'full' : ''} ${sh ?? ''} ${foc ? 'focus' : ''} ${qmove && ((qmove.from && spotKey(qmove.from) === spotKey(s)) || (qmove.to && spotKey(qmove.to) === spotKey(s))) ? 'qstk' : ''}" data-action="yard.stack:${bay}-${row}" title="${posOf(s)}${full ? ': full' : ''}${sh === 'good' ? ': good slot' : sh === 'risky' ? ': would bury a box' : ''}${tips.length ? '&#10;' + tips.join('&#10;') : ''}">${tiers.join('')}</button>`);
     }
   }
   if (pieces) pieces.tps = tps.map((st) => { const here = tagged.filter(({ j }) => j.stand === st.id); return { name: st.name, stand: st.id, busy: here.length > 0, html: here.map(jobRow).join('') }; });
@@ -410,7 +427,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
       + (mv ? '<span class="qh" aria-hidden="true" title="Drag to reorder, or to the other machine">⠿</span>' : '')
       + `<span class="qt" ${controls ? `role="button" tabindex="0" data-action="yard.qsel:${k(i)}"` : ''} ${tip(`${i + 1}. ${orderText(sim, o)}${who(o)}`, controls)}>${i + 1}. ${orderText(sim, o)}</span>${who(o)}`
       + (controls ? `<span class="qbtns">${n > 1 ? `<button class="qm" data-action="yard.up:${k(i)}" title="Do this one earlier" aria-label="Move order ${i + 1} up" ${i === 0 ? 'disabled' : ''}>▲</button><button class="qm" data-action="yard.down:${k(i)}" title="Do this one later" aria-label="Move order ${i + 1} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>` : ''}`
-        + (multiRs ? sim.rs.filter((t) => t !== m && t.manual).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${k(i)}_${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
+        + (multiRs ? sim.rs.filter((t) => t !== m && t.manual && (!wholeBlock(sim) || t.zone === m.zone)).map((t) => { const e = sim.rsPlaceError(m, i, t); return `<button class="qm qg" data-action="yard.give:${k(i)}_${t.id}" ${e ? `disabled title="${e}"` : `title="Give this order to ${t.name} (end of its queue)"`} aria-label="Give order ${i + 1} to ${t.name}">→${t.name}</button>`; }).join('') : '')
         + `<button class="qx" data-action="yard.cancel:${k(i)}" title="Cancel this order" aria-label="Cancel order ${i + 1}">✕</button></span>` : '')
       + '</li>');
     if (dragging && dragging.to === m.id && !dragging.err) rows.splice(dragging.at, 0, '<li class="qdrop" aria-hidden="true"></li>');
@@ -442,10 +459,16 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // The other machine's orders: editable too (#97); tap its name to send new orders there.
   const otherCard = (m: RS) => `<div class="card nowcard ro">${queueList(m, m.manual)}</div>`;
   const multi = multiRs;
+  // 3c: each machine's orders sit over its own bays (a pair splits its half), in the plan's columns.
+  const colOf = (m: RS): string => {
+    const zb = sim.yard.baysInZone(m.zone), pair = sim.rs.filter((x) => x.zone === m.zone).sort((a, b) => a.x - b.x || a.id - b.id);
+    const k = pair.indexOf(m), per = zb.length / pair.length, c0 = bays.indexOf(zb[0]) + Math.round(k * per);
+    return `--c0:${c0 + 2};--c1:${c0 + Math.round(per) + 2}`;
+  };
   const ordersHtml = multi
-    ? `<h3>${term('Orders', 'Orders')} <span class="dim">· both machines</span></h3>
-    ${plainLine(ui.plain, mates.length ? 'Two reach stackers share these bays. Tap a machine to give it orders; the other keeps working its own. They never work the same bay or the bays next to it at once, and neither can drive past one that is lifting: the one that comes second waits.' : 'You drive both reach stackers, each in its own half of the block with its own transfer points. Tap a machine to give it orders: the jobs and the bays are that machine\'s. The other keeps working its own.')}
-    <div class="rscols" role="group" aria-label="Give orders to">${[...sim.rs].sort((a, b) => a.x - b.x || a.id - b.id).map((m) => `<div class="rscol ${m === r ? 'on' : ''}"><button class="rsp ${m === r ? 'on' : ''}" data-action="yard.rs:${m.id}" aria-pressed="${m === r}" title="${m === r ? `Your orders go to ${m.name}` : `Give your orders to ${m.name}`}"><b>${m.name}</b>${m === r ? ' <span class="dim">· your orders go here</span>' : ' <span class="dim">· tap to give orders</span>'}</button>${m === r ? nowCard : otherCard(m)}</div>`).join('')}</div>${dragFx}`
+    ? `<h3>${term('Orders', 'Orders')} <span class="dim">· ${whole ? 'all machines' : 'both machines'}</span></h3>
+    ${plainLine(ui.plain, whole ? 'You drive every reach stacker. Each works its own bays (a pair shares its half) with its own transfer points. Tap a machine, a job or a stack to give that machine orders; the others keep working their own.' : mates.length ? 'Two reach stackers share these bays. Tap a machine to give it orders; the other keeps working its own. They never work the same bay or the bays next to it at once, and neither can drive past one that is lifting: the one that comes second waits.' : 'You drive both reach stackers, each in its own half of the block with its own transfer points. Tap a machine to give it orders: the jobs and the bays are that machine\'s. The other keeps working its own.')}
+    <div class="rscols ${whole ? 'whole' : ''}" role="group" aria-label="Give orders to"${whole ? ` style="--bays:${bays.length}"` : ''}>${[...sim.rs].sort((a, b) => a.x - b.x || a.id - b.id).map((m) => `<div class="rscol ${m === r ? 'on' : ''}"${whole ? ` style="${colOf(m)}"` : ''}><button class="rsp ${m === r ? 'on' : ''}" data-action="yard.rs:${m.id}" aria-pressed="${m === r}" title="${m === r ? `Your orders go to ${m.name}` : `Give your orders to ${m.name}`}"><b>${m.name}</b>${m === r ? ' <span class="dim">· your orders go here</span>' : ' <span class="dim">· tap to give orders</span>'}</button>${m === r ? nowCard : otherCard(m)}</div>`).join('')}</div>${dragFx}`
     : `<h3>${r.name} ${term('Orders', 'orders')}</h3>
     ${plainLine(ui.plain, 'Orders are the moves you have given the reach stacker, done top to bottom. The top one, with a lock, is under way and cannot be changed. Tap one to see it on the block plan; drag one by its handle to change the order.')}
     ${nowCard}${dragFx}`;
@@ -470,7 +493,7 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
     const st: DigItem['st'] = q.length && left <= 0 ? (q.some((d) => d.now) ? 'now' : 'done') : q.length ? (q.some((d) => d.now) ? 'now' : 'part') : left > b.above ? 'warn' : 'none';
     return { bay: b.bay, row: b.row, pos: posOf(b), above: b.above, truck: b.c.truckRef ?? -1, imp: b.c.flow === 'IMP', k: b.due.k, label: b.due.label, st, queued: q.length, left: Math.max(0, left), on: !!ui.src && ui.src.bay === b.bay && ui.src.row === b.row };
   });
-  if (pieces) Object.assign(pieces, { digs, orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
+  if (pieces) Object.assign(pieces, { bays, whole, digs, orders: ordersHtml, plan: planHtml, legend: legendHtml, loads: loadsHtml, dues: duesHtml, traces: `<div class="traces">${traceRows}</div>`, yq: yqHtml, slotsBtn });
   const out = `
     <h3>${term('RS', 'Reach stacker')} ${r.name}${watch !== undefined && !r.manual ? ' <span class="dim">(automatic)</span>' : ''}${mates.length ? ` <span class="dim">(shares the block with ${mates.map((m) => m.name).join(', ')})</span>` : ''} · Block ${sim.yard.blockOf(bays[0])} bays ${String(sim.yard.bayNo(bays[0])).padStart(2, '0')}-${String(sim.yard.bayNo(bays[bays.length - 1])).padStart(2, '0')}</h3>
     ${plainLine(ui.plain, 'You drive the reach stacker: a big wheeled machine that lifts containers with a long arm. Road trucks and the terminal\'s own tractors park at transfer points (TP1–TP4) beside your stacks and wait for you.')}

@@ -4,6 +4,12 @@ Append-only. Newest at the bottom. Format: date · decision · why · alternativ
 
 
 
+
+## 2027-01-01 · Act I · 3c: four reach stackers, one TP each or in pairs (owner)
+- **Choice:** 3c has four machines. "One TP each" (new id `yard-four-stint`, the default): a quarter of the block and one TP per machine. "In pairs" (`yard-halves-stint`): two machines per half, as 3b's pair. The brief has the switch; both are in the Act list. No fully shared mode (owner).
+- **View:** when you drive machines in more than one zone, the console and stations view show the whole block (16 bays, all TPs), each machine's orders over its own bays, a line between zones. A tap on a job, stack or dig-out in another zone picks that zone's machine, so there is no separate "pick a machine first" step.
+- **Gone:** the old 3c (two machines, half a block each). Its saves replay differently.
+- **Realism:** A-074.
 ## 2027-01-01 · Yard Acts run a series of ships (owner)
 - **Choice:** 3b and 3c run four ships back to back at one berth, 8/8 then 12/12 then 18/18 boxes (owner: the first ships smaller so the next comes sooner), over a 6 h shift at ×10. Trucks bring the next ships' exports all shift; a new ship tops up only what they have not brought.
 - **Why:** sorting "next ship" boxes and keeping trucks moving only matters when there is a next ship (owner).

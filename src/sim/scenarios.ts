@@ -32,6 +32,8 @@ export interface StintConfig {
   /** The player drives every reach stacker in the yard, not only `rs`: #88 two in one shared zone (YM1, Act I · 3b),
    *  or one in each half of the block (Act I · 3c). */
   rsAll?: boolean;
+  /** Other ways to play the same Act (3c: each machine tied to a TP, or in pairs): the brief offers a switch. */
+  variants?: { id: string; label: string }[];
   /** First shift: plain-English helper on, problems introduced one at a time (D6). */
   guided?: boolean;
   /** Quay stint: it ends when the ship's last box is done (`length` is only a cap). */

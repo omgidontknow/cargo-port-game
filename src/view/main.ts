@@ -416,6 +416,8 @@ actions.on('stint.begin', () => {
 });
 actions.on('stint.continue', () => { closeModal(); game.paused = false; syncButtons(); });
 actions.on('stint.again', () => { closeModal(); newGame(game.scenarioId, game.seed + 1); });
+// 3c: the brief's switch between ways of playing the same Act (another scenario, same seed; the shift hasn't started).
+actions.on('stint.variant', (a) => { if (!a.s || a.s === game.scenarioId) return; closeModal(); scenarioSel.value = a.s; newGame(a.s, game.seed); });
 actions.on('stint.debrief', () => showDebrief());
 actions.on('debrief.whatif', (a) => runWhatIf(a.n ?? -1));
 actions.on('codex.open', (a) => {

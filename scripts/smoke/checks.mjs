@@ -195,6 +195,60 @@ export const checks = {
     return fails;
   },
 
+  /** 3c (owner, 2027-01-01): four machines. The brief switches between one TP each and pairs; the stations view shows
+   *  the whole block with each machine's orders over its own bays; a job at another TP picks that TP's machine. */
+  async three_c({ page, base, shot }) {
+    const fails = [];
+    await page.goto(`${base}/?scenario=yard-four-stint&seed=1&new=1`);
+    await page.waitForSelector('[data-action="stint.variant:yard-halves-stint"]', { state: 'attached', timeout: 20000 }).catch(() => fails.push('no "In pairs" switch on the brief'));
+    await page.click('[data-action="stint.variant:yard-halves-stint"]').catch(() => {});
+    await page.waitForSelector('[data-action="stint.variant:yard-halves-stint"].on', { state: 'attached', timeout: 10000 }).catch(() => fails.push('the pairs switch did not load 3c in pairs'));
+    await page.click('[data-action="stint.variant:yard-four-stint"]').catch(() => {});
+    await page.waitForSelector('[data-action="stint.variant:yard-four-stint"].on', { state: 'attached', timeout: 10000 }).catch(() => fails.push('the one-TP-each switch did not come back'));
+    await page.click('[data-action="stint.begin"]');
+    await page.waitForSelector('[data-action="time.togglePause"]', { state: 'attached', timeout: 20000 });
+    if (!(await page.$('body.stations'))) await page.click('#stationsBtn').catch(() => fails.push('no Stations view button'));
+    await page.waitForSelector('body.stations #stations .sv-blk', { timeout: 10000 }).catch(() => fails.push('stations view did not open'));
+    if ((await page.$$('#stations .sv-tp')).length !== 4) fails.push('not 4 TP cards');
+    if ((await page.$$('#stations .plan .bayhead span:not(.rl)')).length !== 16) fails.push('the plan does not show all 16 bays');
+    if ((await page.$$('#stations .rscols.whole > .rscol')).length !== 4) fails.push('not 4 order queues');
+    // Desktop: each queue spans its own quarter of the plan.
+    const wide = await page.evaluate(() => innerWidth > 900);
+    if (wide) {
+      const bad = await page.$$eval('#stations .rscols.whole > .rscol', (qs) => {
+        const cols = [...document.querySelectorAll('#stations .plan .bayhead span:not(.rl)')];
+        return qs.map((q, i) => {
+          const a = q.getBoundingClientRect(), l = cols[i * 4].getBoundingClientRect(), r = cols[i * 4 + 3].getBoundingClientRect();
+          return Math.abs(a.left - l.left) > 4 || Math.abs(a.right - r.right) > 4 ? `queue ${i + 1}` : '';
+        }).filter(Boolean);
+      });
+      if (bad.length) fails.push(`order queues not over their bays: ${bad.join(', ')}`);
+    }
+    await speed(page, 30);
+    await page.waitForFunction(() => document.querySelectorAll('#stations .sv-tp .job.k-drop, #stations .sv-tp .job.k-collect').length >= 2, null, { timeout: 60000 }).catch(() => fails.push('no jobs at the TPs within 60 s'));
+    await pause(page);
+    // Tapping a job on a TP card picks that TP's machine.
+    const picked = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#stations .sv-tp')].reverse();
+      const card = cards.find((c) => c.querySelector('.job.k-drop, .job.k-collect'));
+      if (!card) return null;
+      const tp = card.querySelector('.sv-hd b')?.textContent;
+      card.querySelector('.job.k-drop, .job.k-collect')?.click();
+      return tp;
+    });
+    if (picked) {
+      await wait(300);
+      const want = { TP4: 'RS1', TP3: 'RS2', TP2: 'RS3', TP1: 'RS4' }[picked];
+      const on = await page.$eval('#stations .rsp.on b', (e) => e.textContent).catch(() => '');
+      if (on !== want) fails.push(`a job at ${picked} picked ${on || 'nothing'}, not ${want}`);
+    }
+    const over = await page.$$eval('#stations .sv-card', (e) => { document.body.classList.add('nodots'); const o = e.filter((x) => x.scrollWidth > x.clientWidth + 2).map((x) => x.className); document.body.classList.remove('nodots'); return o; });
+    if (over.length) fails.push(`cards overflow sideways: ${over.join(', ')}`);
+    await shot('three_c');
+    await page.click('#stationsBtn');
+    return fails;
+  },
+
   /** #87: drag an order to reorder it, and onto the other machine (Act I · 3b). */
   async drag({ page, base, shot }) {
     const fails = [];

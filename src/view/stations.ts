@@ -128,7 +128,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   p.tps.forEach((tp, i) => { const c = tpCard(tp); out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${c.html}</div>${c.rest}</div>`); });
   // The interchanges sit over the bay each TP stands by, lined up with the block plan's columns below (owner:
   // travel distance informs choices). `--c` = the bay column the TP stands by (the same rule as the reach stackers in the plan's aisle row).
-  const zone = sim.rs[sim.scenario.stint?.rs ?? 0]?.zone ?? 0, bays = sim.yard.baysInZone(zone), n = bays.length;
+  const zone = sim.rs[sim.scenario.stint?.rs ?? 0]?.zone ?? 0, bays = p.bays, n = bays.length;
   // Nearest bay, the same rule the aisle row uses for the reach stackers.
   const nearBay = (x: number) => bays.reduce((best, b, i) => (Math.abs(sim.yard.bayX(b) - x) < Math.abs(sim.yard.bayX(bays[best]) - x) ? i : best), 0);
   out.push(`<div class="sv-caps" aria-hidden="true" style="--n:${n}">${p.tps.map((tp) => `<i class="cap ${tp.busy ? 'on' : ''}" data-col="${nearBay(sim.layout.net.stands[tp.stand].x)}" style="--c:${nearBay(sim.layout.net.stands[tp.stand].x)}"><span>${tp.name}</span></i>`).join('')}</div>`);
@@ -138,7 +138,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // Owner: each reach stacker's queue spans the gap between its pair of TP markers (RS2 between TP4 and TP3, RS1
   // between TP2 and TP1), so the queue sits over the TPs it serves. Only for the two-machine, four-TP layout.
   const capCols = p.tps.map((tp) => nearBay(sim.layout.net.stands[tp.stand].x)).sort((a, b) => a - b);
-  const fit = sim.rs.filter((r) => r.zone === zone).length === 2 && capCols.length === 4;
+  const fit = !p.whole && sim.rs.filter((r) => r.zone === zone).length === 2 && capCols.length === 4;
   const ordStyle = fit ? ` style="--n:${n};--a0:${capCols[0]};--b0:${capCols[1]};--a1:${capCols[2]};--b1:${capCols[3]}"` : '';
   out.push(`<div class="sv-card sv-blk"><div class="sv-ord ${fit ? 'fit' : ''}"${ordStyle}>${p.orders}</div><div class="sv-hd"><b>Block plan</b></div>`
     + `<div class="sv-planw">${p.plan}${p.legend}</div>`
