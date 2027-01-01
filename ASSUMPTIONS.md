@@ -553,3 +553,7 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - **REAL**: truck appointment systems book visits into time slots, and planners watch the booked trucks per slot to prepare the yard before a rush. The booked bars are exactly the sim's bookings (A-032).
 - **SIMPLIFIED**: the visits not booked yet are an average: the Act's truck rate (and its waves), times the chance a visit due then has not been booked yet, with the booking lead spread evenly over its range (20–90 min in the yard Acts). Real planners would use the history of past days.
 - **SIMPLIFIED**: when the next ship comes after this one sails, her expected arrival is the crane forecast's last box, plus 20 min lashing and let-go, 12 min clearing the berth, and the Act's gap between ships (the sim's own timings). Before the crane's first move there is no forecast, so the card says "after this one".
+
+## A-076 The ship at the berth, side on (stations view)
+- **REAL**: the ship's bays, tiers, hatch covers and the cranes' positions and hoist heights are the sim's own (Feeder 500/700 geometry in `src/sim/vessel.ts`, crane motion in `src/sim/systems/cranes.ts`).
+- **SIMPLIFIED**: a bay's rows are folded into one column (a tier shows a box if any row holds one; blue if any is an import still to come off, amber for exports loaded); the hold is seen through the hull; no lashing gear or deck houses but the bridge; the waterline is drawn at a fixed draught.

@@ -162,6 +162,15 @@ export const checks = {
     await wait(300);
     const after = await page.$$eval('#stations .qlist .q', (e) => e.length);
     if (after <= before && !(await page.$('#stations .sv-tp .jobst'))) fails.push('ordering a drop from a TP card did nothing');
+    // Owner (2027-01-01), M11: the berth view is drawn (ship and crane), no taller than the other cards in its row.
+    const bv = await page.evaluate(() => { const b = document.querySelector('#stations .sv-berth'); if (!b) return null;
+      const hs = [...document.querySelectorAll('#stations .sv-top > .sv-card:not(.sv-berth)')].map((c) => c.getBoundingClientRect().height);
+      return { drawn: b.querySelectorAll('svg.bv rect').length, h: b.getBoundingClientRect().height, rowMax: Math.max(...hs), phone: innerWidth <= 900 }; });
+    if (!bv) fails.push('no berth view in the stations top row');
+    else {
+      if (bv.drawn < 10) fails.push(`berth view not drawn (${bv.drawn} shapes)`);
+      if (!bv.phone && bv.h > bv.rowMax + 1) fails.push(`berth view ${Math.round(bv.h)} px tall, taller than its row's cards (${Math.round(bv.rowMax)})`);
+    }
     // Owner (2027-01-01), M10: the In-gate card opens with the truck forecast, six half-hour bars, inside the card.
     const fc = await page.evaluate(() => { const f = document.querySelector('#stations .sv-gate .sv-fc'); if (!f) return null;
       const c = f.closest('.sv-card').getBoundingClientRect(), r = f.getBoundingClientRect();

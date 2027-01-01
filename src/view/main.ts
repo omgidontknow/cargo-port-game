@@ -16,6 +16,7 @@ import { COLORS, VehPose } from './world';
 import { inspectHtml, pickAt } from './inspect';
 import { radioHtml, tickerHtml } from './radio';
 import { stationsHtml } from './stations';
+import { berthSvg } from './berth';
 import type { YardPieces } from './yard';
 import { pulseHtml } from './pulse';
 import { Frame, incoming, laneNeeds, lanesHtml, lanesWanted, planWith, stripFrame } from './lanes';
@@ -719,6 +720,7 @@ function fail(msg: string): void {
 
 let last = performance.now();
 let panelT = 0;
+let berthCache = '';
 let saveT = 0;
 function frame(now: number): void {
   const realDt = Math.min(0.1, (now - last) / 1000);
@@ -730,6 +732,8 @@ function frame(now: number): void {
   renderer.draw(game.sim, prev, game.alpha, prevRs, prevCrane);
   panelT += realDt; saveT += realDt;
   if (panelT > 0.25) { panelT = 0; renderPanel(); }
+  // The berth picture in the stations view moves every frame (the rest of the view redraws with the panel).
+  if (stationsOn()) { const bv = document.querySelector<SVGSVGElement>('#stations svg.bv'); if (bv) { const h = berthSvg(game.sim, prevCrane, game.alpha); if (h !== berthCache || !bv.firstChild) { bv.innerHTML = h; berthCache = h; } } }
   if (saveT > 30) { saveT = 0; doAutosave(); }
   requestAnimationFrame(frame);
 }
