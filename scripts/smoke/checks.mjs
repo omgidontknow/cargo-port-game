@@ -227,6 +227,9 @@ export const checks = {
     // Desktop: each queue spans its own quarter of the plan.
     const wide = await page.evaluate(() => innerWidth > 900);
     if (wide) {
+      // Give the layout a moment to settle (a redraw can land mid-measure), then measure.
+      await page.waitForFunction(() => { const qs = [...document.querySelectorAll('#stations .rscols.whole > .rscol')], cols = [...document.querySelectorAll('#stations .plan .bayhead span:not(.rl)')];
+        return qs.length === 4 && qs.every((q, i) => Math.abs(q.getBoundingClientRect().left - cols[i * 4].getBoundingClientRect().left) <= 4); }, null, { timeout: 4000 }).catch(() => {});
       const bad = await page.$$eval('#stations .rscols.whole > .rscol', (qs) => {
         const cols = [...document.querySelectorAll('#stations .plan .bayhead span:not(.rl)')];
         return qs.map((q, i) => {
