@@ -1124,7 +1124,7 @@ body.stations main { background: #0d1317; }
 .sv-sts .sv-dot.bt { left: 28%; }
 @media (max-width: 900px) { .sv-ship { margin-bottom: 14px; align-self: start; } }
 /* Owner (2027-01-01), mockup M10: truck forecast at the top of the In-gate card, next 3 h in half-hour slots. */
-.sv-fc { margin: 2px 0 10px; }
+.sv-fc { margin: 12px 0 2px; padding-top: 10px; border-top: 1px solid var(--hair, #25313b); }
 .sv-fc .fct { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; margin-bottom: 4px; font-size: 12px; }
 .sv-fc .fct .lbl { color: var(--t2, #a9b7c2); } .sv-fc .fct b { color: var(--t1, #e4ebf0); }
 .sv-fc .fcbars { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; height: 62px; align-items: end; padding-top: 14px; }
