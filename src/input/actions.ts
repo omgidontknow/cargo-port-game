@@ -59,7 +59,7 @@ export function parseActionAttr(attr: string): { id: ActionId; args: ActionArgs 
 /** Default keyboard bindings. Key = KeyboardEvent.key. */
 export const KEY_BINDINGS: Record<string, string> = {
   ' ': 'time.togglePause',
-  '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:30', '4': 'time.speed:300',
+  '1': 'time.speed:1', '2': 'time.speed:5', '3': 'time.speed:10', '4': 'time.speed:30', '5': 'time.speed:300',
   '.': 'time.step', ',': 'time.minute',
   '+': 'view.zoom:1.25', '=': 'view.zoom:1.25', '-': 'view.zoom:0.8', '0': 'view.fit', '9': 'view.all', v: 'view.mode', V: 'view.mode', s: 'view.stations', S: 'view.stations',
   ArrowLeft: 'view.pan:-40', ArrowRight: 'view.pan:40',

@@ -9,7 +9,7 @@
 ## Dev menu: `?dev=1`
 - **Jump to rung**: list in `src/data/rungs.ts`. Rungs not built yet are stubs showing their phase.
 - **Preset scenarios**: JSON fixtures in `src/data/fixtures/`, each a save with `id` and `name`. Direct link: `?fixture=<id>`.
-- **Time**: pause, 1× / 4× / 16×, single step. The game bar keeps the design speeds ×1 / ×5 / ×30 / ×300.
+- **Time**: pause, 1× / 4× / 16×, single step. The game bar keeps the design speeds ×1 / ×5 / ×10 / ×30 / ×300 (keys 1–5).
 - **Grant cash / reputation**: stubs until the economy exists (Phases 6–7).
 - **Debug overlays**: paths, reservations, vehicle states.
 - **Copy state**: puts seed + save JSON on the clipboard, for bug reports. Paste it into a file and import it, or add it as a fixture.

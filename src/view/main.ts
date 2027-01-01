@@ -62,7 +62,8 @@ syncPlainBtn();
 if (pm) { const el = $('preview'); el.textContent = `PREVIEW: ${decodeURIComponent(pm[1])} · ${BUILD}`; el.hidden = false; }
 
 // ---- actions: every input (mouse, keyboard, touch) goes through here
-const SPEEDS = [1, 5, 30, 300];
+// ×10 too (owner playtest 2027-01-01): the long Acts start at ×10, and with no ×10 button none showed as on.
+const SPEEDS = [1, 5, 10, 30, 300];
 
 actions.on('time.togglePause', () => {
   game.paused = !game.paused;

@@ -92,14 +92,19 @@ export const checks = {
     if (!r.onTop) errs.push('the overlay canvas is not on top (taps and labels would be hidden)');
     return errs;
   },
-  /** Every scenario in the picker loads and runs a few seconds without a page error. */
+  /** Every scenario in the picker loads, starts with its speed button on, and runs a few seconds without a page error. */
   async acts({ page, base }) {
     await page.goto(`${base}/?new=1`);
     await page.waitForSelector('#scenario option', { state: 'attached' });
     const ids = await page.$$eval('#scenario option', (o) => o.map((x) => x.value).filter(Boolean));
     const fails = [];
     for (const id of ids) {
-      try { await open(page, base, id); await speed(page, 30); await wait(1500); }
+      try {
+        await open(page, base, id);
+        // Owner playtest (2027-01-01): the speed it starts at is one of the buttons, and that button shows as on.
+        if (!(await page.$('[data-action^="time.speed"].on'))) fails.push(`${id}: no speed button shows as on at the start`);
+        await speed(page, 30); await wait(1500);
+      }
       catch (e) { fails.push(`${id}: ${e.message.split('\n')[0]}`); }
     }
     return fails;
