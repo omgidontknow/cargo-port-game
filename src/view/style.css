@@ -978,10 +978,13 @@ body.stations #callPill, body.stations #toast { z-index: 30; }
 /* Line labels: their own element over the line (no svg), above it. */
 .sv-line.lbl { z-index: 0; }
 /* RS queues between their TP markers (same column maths as the markers: 33 px row labels, then n bays). */
+/* Wide screens only: on a phone the gaps between markers are too narrow for an order list. */
+@media (min-width: 901px) {
 .sv-ord.fit .rscols { --bw: calc((100% - 33px) / var(--n)); column-gap: 0;
   grid-template-columns: calc(33px + (var(--a0) + .5) * var(--bw)) calc((var(--b0) - var(--a0)) * var(--bw)) calc((var(--a1) - var(--b0)) * var(--bw)) calc((var(--b1) - var(--a1)) * var(--bw)) minmax(0, 1fr); }
 .sv-ord.fit .rscols > .rscol:nth-child(1) { grid-column: 2; } .sv-ord.fit .rscols > .rscol:nth-child(2) { grid-column: 4; }
-.sv-ord.fit .rscols > .rscol { min-width: 0; }
+}
+.sv-ord .rscols > .rscol { min-width: 0; }
 /* Owner: "drop" is not green (green is the "RSn on it" tag): a light grey lozenge and edge. */
 .jobs .job.k-drop { border-left-color: #b8c6d0; }
 .jobs .job.k-drop .jk { background: #cfd8de; color: #10161b; }

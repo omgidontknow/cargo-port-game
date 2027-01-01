@@ -84,6 +84,12 @@ export interface Scenario {
   reachStackers: 1 | 2 | 4;
   /** #88 (YARD_RULES YM1): two reach stackers share each zone (half as many zones), both working all its bays and TPs. */
   rsShare?: boolean;
+  /**
+   * Yard Acts with a series of ships (owner, 2027-01-01): the next ships' exports come in by truck during the shift.
+   * A new ship pre-stacks only the part of her load the trucks have not brought (it came before the shift), and the
+   * first ship also pre-stacks `preNext` of the second ship's load, so "next ship" boxes are in the yard from the start.
+   */
+  yardSeries?: { preNext: number; /** boxes off and on per ship, by call (owner: the first ships smaller, so the next comes sooner); later ships use discharge/load */ sizes?: [number, number][] };
   discharge: number;
   load: number;
   /** Number of vessel calls; Infinity = keep calling (soak). 0 with a schedule: the schedule's ships instead. */

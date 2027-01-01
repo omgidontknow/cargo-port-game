@@ -21,6 +21,7 @@ _Updated before every merge to `main`._
 - Earlier work: `docs/progress-archive.md`.
 
 ## In progress
+- Same branch, 2027-01-01: stations view v2 style (M8), quay-role mockup (M9), and Acts I · 3b/3c as a **series of ships** (test `yard-series`, A-073). Next: 3c with four reach stackers, each tied to a TP, or in pairs (owner).
 - Branch `claude/holding-area-107` (experiment, waits for "merge it"): #107 holding area rule (Ship first / First come) and Call forward (sim, test `b107-holding-rule`), and the optional **Stations view** for yard Acts (M7 v2 mockup built: `src/view/stations.ts`, smoke check `stations`). Still to do for #107: the rule in the normal console, truck wave tuning.
 - #6 PixiJS renderer: merged to main (owner, 2026-12-29). The site plan draws its art in WebGL under the Canvas overlay; labels restyled; light follows the clock (dev: Light button, `?light=`); `?gl=0` or no WebGL falls back to Canvas. Schematic view still Canvas.
 - Owner playtest of this week's changes: `docs/playtest/STEP_B.md`, "New since 16 Dec" (step C doesn't wait for it).

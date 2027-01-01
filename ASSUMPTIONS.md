@@ -538,3 +538,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - **REAL**: terminals park admitted trucks in a buffer inside the gate until the yard is ready for them, and ship work usually comes first (TTI 167830-1; National Academies ch. 10, as cited in BACKLOG #107).
 - **SIMPLIFIED**: two rules only. Ship first: a truck in the holding area waits while the ship's tractors that will soon want a TP (laden ones in the yard queue, empty load tractors on their way, discharge tractors under the crane) would take every free TP. First come: the next free TP. The default is First come (as before), so older runs do not change. Call forward sends one truck to the next free TP whatever the rule.
 - **INVENTED**: the stations view's figures are rolling windows chosen for display (crane moves/h and wait % over the last 15 min; trucks out over the last hour).
+
+## A-073 A series of ships in the yard Acts (3b, 3c)
+- **REAL**: export boxes arrive by truck in the days before their ship (the receiving window) and wait in the yard; the yard keeps each ship's boxes accessible for loading, and a box under another ship's box costs a rehandle.
+- **SIMPLIFIED**: one berth, ships back to back (the next arrives as the last one leaves). Each new ship pre-stacks, at random, only the part of her load the trucks have not brought (it came before the shift); the first ship also pre-stacks half of the second ship's load. No receiving cut-off.
+- **INVENTED**: ship sizes (8 off / 8 on, then 12/12, then 18/18), four ships, 10 trucks an hour with 60 % bringing exports, a 6 h shift at ×10, and the "ready for each ship" grade (1.5 points per buried box, up to 20) measured when her first move starts.

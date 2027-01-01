@@ -265,6 +265,15 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     { key: 'rehandles', label: 'Rehandles', max: 30 },
     { key: 'order', label: 'Yard left tidy', max: 20 },
   ];
+  // A series of ships: each ship's boxes ready (not under another box) when her work started (INVENTED weights, A-073).
+  if (sim.scenario.yardSeries) {
+    const ships = sim.seriesLog.filter((x) => x.t >= t0 && x.t <= t1);
+    const buried = ships.reduce((a, x) => a + x.buried, 0), total = ships.reduce((a, x) => a + x.total, 0);
+    lines.push({ label: 'Ships started in your shift', value: String(ships.length) });
+    for (const x of ships) lines.push({ label: `${sim.calls[x.call]?.name ?? 'Ship'}: her boxes buried when work started`, value: `${x.buried} of ${x.total}`, term: 'Blocked', note: 'with a box that is not hers on top' });
+    penalties.push({ what: `Ships' boxes buried when their work started (${buried} of ${total})`, points: Math.min(20, buried * 1.5), dim: 'ready' });
+    defs.push({ key: 'ready', label: 'Ready for each ship', max: 20 });
+  }
   // Biggest time losses: your vehicles that waited while you dug their box out, longest first.
   const losses = sim.traces.filter((x) => mine.some((m) => m.id === x.rs) && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);
   return finish('yard', s.title, minutes, sim.stintEnded, lines, penalties, defs, [], [], losses);

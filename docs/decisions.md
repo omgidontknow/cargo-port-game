@@ -3,6 +3,12 @@
 Append-only. Newest at the bottom. Format: date · decision · why · alternatives considered. Add new entries at the bottom of this file.
 
 
+
+## 2027-01-01 · Yard Acts run a series of ships (owner)
+- **Choice:** 3b and 3c run four ships back to back at one berth, 8/8 then 12/12 then 18/18 boxes (owner: the first ships smaller so the next comes sooner), over a 6 h shift at ×10. Trucks bring the next ships' exports all shift; a new ship tops up only what they have not brought.
+- **Why:** sorting "next ship" boxes and keeping trucks moving only matters when there is a next ship (owner).
+- **Grade:** new "Ready for each ship" dimension: each ship's boxes with another ship's (or an import) on top when her first move starts. A-073.
+- **Saves:** 3b saves from before this replay differently; the #112 test replays its fixture with 3b as it was.
 ## 2026-12-31 · Stations view v2: one art style (M8)
 - **Choice:** the stations view uses one set of tokens (surfaces #0d1317/#131a20/#1a232b/#21384a, text #e4ebf0/#a9b7c2/#71818e), one type scale (11 label caps, 12.5 body, 14 title, 30 figure, 44 hero) and one row part. Amber means quay side and exports, blue land side and imports, the same as boxes; vehicles take their line's colour. Status colours (good, warn, bad) are text, dots and sparklines only. The RS tag stays green (owner: a positive action).
 - **Box to lift:** selecting a collect job lights its bay number, dims every other box, rings the box white and hatches the boxes on top of it red. No callout (owner).

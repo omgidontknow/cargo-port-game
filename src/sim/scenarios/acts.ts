@@ -64,37 +64,42 @@ export const ACTS: Scenario[] = [
   },
   {
     id: 'yard-two-stint', group: 'act', name: 'Act I · 3b  Yard operator: two reach stackers',
-    blurb: 'Same feeder, same truck wave, but you drive both RS1 and RS2, and they share all of Block A. Who takes which job?',
-    tractors: 5, reachStackers: 2, rsShare: true, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    blurb: 'A series of ships, the first ones small. You drive both RS1 and RS2, and they share all of Block A: who takes which job, and are the next ship\'s boxes ready when she comes?',
+    // Owner (2027-01-01): a series of ships, the first ones small so the next comes soon; the next ships' exports
+    // come in by truck during the shift (INVENTED sizes, gap and truck rate, A-073).
+    tractors: 6, reachStackers: 2, rsShare: true, discharge: 18, load: 18, calls: 4, callGapMinutes: 0,
+    yardSeries: { preNext: 0.5, sizes: [[8, 8], [12, 12]] },
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
-    // The same wave as Act I · 3, a bit bigger: two machines can take more (INVENTED size and timing, A-031, A-067).
-    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    landside: { trucksPerHour: 10, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
     stint: {
-      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 6 * 3600, speed: 10, rs: 0, rsAll: true,
       brief: [
         'You drive both reach stackers, RS1 and RS2. They share all of Block A, bays 01-16, and its four transfer points.',
         'Every vehicle at a TP is a job either machine can do: pick RS1 or RS2 at the top of the console, then give it the job.',
         'They get in each other\'s way: two machines never work the same bay or the bays next to it at once, and neither can drive past one that is lifting. The one that comes second waits ("waits for RS2").',
         'Keep them apart: one on the crane\'s side, one on the trucks? Or both on whatever is oldest? There is more than one good answer.',
-        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
+        'Ships come one after another: a small feeder first, then bigger ones. Trucks bring the next ships\' export boxes all shift: stack them so each ship\'s boxes are on top and together when she comes, and keep the trucks moving.',
+        'The crane is king: a tractor waiting for you means the ship waits too.',
       ],
     },
   },
   {
     id: 'yard-halves-stint', group: 'act', name: 'Act I · 3c  Yard operator: two reach stackers, half a block each',
-    blurb: 'Same feeder, same truck wave as 3b, but each machine keeps to its own half of Block A, with its own transfer points. You drive both.',
+    blurb: 'The same series of ships as 3b, but each machine keeps to its own half of Block A, with its own transfer points. You drive both.',
     // As Act I · 3b, but the usual layout (one zone per machine): the owner's comparison (2026-12-28).
-    tractors: 5, reachStackers: 2, discharge: 48, load: 48, calls: 1, callGapMinutes: 60,
+    tractors: 6, reachStackers: 2, discharge: 18, load: 18, calls: 4, callGapMinutes: 0,
+    yardSeries: { preNext: 0.5, sizes: [[8, 8], [12, 12]] },
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
-    landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
+    landside: { trucksPerHour: 10, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
     stint: {
-      role: 'yard', title: 'Yard operator', start: 32 * 60, length: 60 * 60, speed: 5, rs: 0, rsAll: true,
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 6 * 3600, speed: 10, rs: 0, rsAll: true,
       brief: [
         'You drive both reach stackers. RS1 works Block A bays 01-08 with TP3 and TP4; RS2 works bays 09-16 with TP1 and TP2.',
         'Each half is its own: a vehicle at TP1 is a job for RS2 only. Pick RS1 or RS2 at the top of the console (or tap it on the map); the jobs and bays below are that machine\'s.',
         'The machines never meet, but they don\'t help each other either: one half can be swamped while the other stands idle.',
         'Compare with Act I · 3b, where both share the whole block. Which works the wave better?',
-        'The crane is king: a tractor waiting for you means the ship waits too. Listen to the radio for the truck wave.',
+        'Ships come one after another: a small feeder first, then bigger ones. Trucks bring the next ships\' export boxes all shift: stack them so each ship\'s boxes are on top and together when she comes, and keep the trucks moving.',
+        'The crane is king: a tractor waiting for you means the ship waits too.',
       ],
     },
   },

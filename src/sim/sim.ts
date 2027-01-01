@@ -466,6 +466,8 @@ export class Sim {
   /** Last command rejected (for the UI). */
   lastReject: { t: number; msg: string } | null = null;
   stintSnap: StintSnap | null = null;
+  /** Yard series: per ship, when her work started, how many of her exports in the yard had another box on top. */
+  seriesLog: { call: number; t: number; buried: number; total: number }[] = [];
   stintOverLogged = false;
   /** Causal traces for buried boxes (newest last, capped). */
   traces: YardTrace[] = [];
@@ -600,6 +602,7 @@ export class Sim {
       if (c && this.clientReady(c) && (this.clientDrop(c) || this.clientWants(c))) this.kpi.tpWait[st.zone] += DT;
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
+    if (this.scenario.yardSeries) for (const c of this.calls) if (c.tFirstMove >= 0 && !this.seriesLog.some((x) => x.call === c.id)) this.seriesLog.push({ call: c.id, t: this.t, ...this.buriedFor(c.id) });
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
     if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
     if (this.cardsOnAll) for (const b of this.berths) if (b.cranes.length && this.yours(b.id)) this.inBerth(b.id, () => cardsTick(this));
@@ -700,7 +703,8 @@ export class Sim {
     const bx = this.berths[berth].berthX;
     const nameBase = visit?.v.name ?? ((id === 0 && this.scenario.shipName) || VESSEL_NAMES[id % VESSEL_NAMES.length]);
     const line = visit?.v.line ?? LINES[id % LINES.length];
-    const nDis = visit?.v.discharge ?? sc.discharge, nLoad = visit?.v.load ?? sc.load;
+    const sized = sc.yardSeries?.sizes?.[id];
+    const nDis = visit?.v.discharge ?? sized?.[0] ?? sc.discharge, nLoad = visit?.v.load ?? sized?.[1] ?? sc.load;
     const big = sc.vessel === 'feeder700';
     // Feeder 700: each position stowed 20' or 40' (seeded; about 40% 20' positions, INVENTED share).
     let bays = emptyBays();
@@ -761,7 +765,14 @@ export class Sim {
     if (!sc.transhipLoop || firstHere) {
       // Outbound 20' boxes in proportion to the 20' bays they'll fill.
       const n20 = big ? Math.round(nLoad * worked.filter((b) => call.bays[b].size === 20).length / worked.length) : 0;
-      if (!sc.instantLandside) for (let i = 0; i < nLoad; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
+      // A yard series: the trucks have brought some of her load already; only the rest was stacked before the shift.
+      const have = sc.yardSeries ? [...this.containers.values()].filter((c) => c.outCall === id && c.flow === 'EXP').length : 0;
+      if (!sc.instantLandside) for (let i = have; i < nLoad; i++) this.placeInYardRandom(this.newContainer(sc.transhipLoop ? 'TS' : 'EXP', id, line, 'SALTHOLM', i < n20 ? 20 : 40));
+      if (sc.yardSeries && id === 0 && !sc.instantLandside && sc.calls > 1) {
+        const next = visit ? null : LINES[(id + 1) % LINES.length];
+        const load1 = sc.yardSeries.sizes?.[1]?.[1] ?? sc.load;
+        for (let i = 0; i < Math.round(load1 * sc.yardSeries.preNext); i++) this.placeInYardRandom(this.newContainer('EXP', 1, next ?? line, 'SALTHOLM'));
+      }
     }
     this.berths[berth].pending = null;
     call.statusSince = arriveAt;
@@ -775,6 +786,17 @@ export class Sim {
     // Act, else by the planner), and the cranes can be waiting at their first bays when she berths.
     // Approach 15 min + lashers 10 min (the lifecycle's times): work can start about 25 min after arrival.
     this.startWork(call, arriveAt + (already ? 0 : 25 * 60));
+  }
+
+  /** A ship's exports in the yard, and how many have a box on top that is not hers (it must be dug off first). */
+  buriedFor(call: number): { buried: number; total: number } {
+    let buried = 0, total = 0;
+    for (const bay of this.yard.stacks) for (const st of bay) st.forEach((id, i) => {
+      if (this.containers.get(id)?.outCall !== call) return;
+      total++;
+      if (st.slice(i + 1).some((up) => this.containers.get(up)?.outCall !== call)) buried++;
+    });
+    return { buried, total };
   }
 
   /** Share of a bay's boxes stowed in the hold: the scenario's west-to-east ramp, else the usual share. */
