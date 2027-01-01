@@ -1076,6 +1076,11 @@ body.stations main { background: #0d1317; }
 .variants .seg { display: inline-flex; } .variants .seg button { margin: 0; border-radius: 0; } .variants .seg button:first-child { border-radius: 6px 0 0 6px; } .variants .seg button:last-child { border-radius: 0 6px 6px 0; }
 .variants .seg button.on { background: #21384a; color: #e4ebf0; border-color: #56b4e9; }
 .plan .stk.zs { box-shadow: -3px 0 0 -1px #71818e; }
+/* Owner bug (2027-01-01): on a zone's first bay the divider shadow above replaced the ring, so a picked stack there showed nothing. Keep both. */
+.plan .stk.zs.qstk, .plan .stk.zs.src { box-shadow: -3px 0 0 -1px #71818e, 0 0 0 2px #f0e442 inset; }
+.plan .stk.zs.good { box-shadow: -3px 0 0 -1px #71818e, 0 0 0 2px #4caf7a inset; }
+.plan .stk.zs.risky { box-shadow: -3px 0 0 -1px #71818e, 0 0 0 2px #e0a030 inset; }
+.plan .stk.zs.focus { box-shadow: -3px 0 0 -1px #71818e, 0 0 0 2px #d55e00 inset; }
 /* Owner (2027-01-01): a job queued for a machine but not yet being worked: green outline, no fill (▶ on it stays filled). */
 #stations .jobst.queued { background: transparent; color: #3fbf8f; box-shadow: inset 0 0 0 1.5px #3fbf8f; }
 /* Owner (2027-01-01): the ships' own card, this ship beside the next. */

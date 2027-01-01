@@ -274,6 +274,18 @@ export const checks = {
     }
     const over = await page.$$eval('#stations .sv-card', (e) => { document.body.classList.add('nodots'); const o = e.filter((x) => x.scrollWidth > x.clientWidth + 2).map((x) => x.className); document.body.classList.remove('nodots'); return o; });
     if (over.length) fails.push(`cards overflow sideways: ${over.join(', ')}`);
+    // Owner bug: a stack picked on a zone's first bay (bay 13) showed no ring (the zone divider's shadow replaced it).
+    await page.evaluate(() => document.querySelector('#stations .sv-tp .job.on')?.click());
+    const zs = await page.$('#stations .plan .stk.zs[data-action="yard.stack:12-2"]');
+    if (!zs) fails.push('no zone-start stack at bay 13');
+    else {
+      await zs.scrollIntoViewIfNeeded(); await wait(200);
+      const bb = await zs.boundingBox();
+      await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await wait(300);
+      const ring = await page.$eval('#stations .plan [data-action="yard.stack:12-2"]', (e) => e.classList.contains('src') ? getComputedStyle(e).boxShadow : 'not picked').catch(() => 'gone');
+      if (!/240, 228, 66/.test(ring)) fails.push(`a picked stack on bay 13 shows no yellow ring (${ring})`);
+      await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await wait(300);
+    }
     await shot('three_c');
     await page.click('#stationsBtn');
     return fails;
