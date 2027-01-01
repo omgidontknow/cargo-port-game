@@ -183,7 +183,13 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // Owner (2027-01-01): trucks driving in from the gate are listed too (under the parked ones), so no truck in the
   // terminal is missing from the view.
   const drivingIn = hold.filter((k) => k.state === 'toHold').map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">driving in</span>${digsIn(k.id)}</div>`).join('');
-  const holdRows = hold.filter((k) => k.state === 'atHold').map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span>${digsIn(k.id)}`
+  // Owner (2027-01-01): a pick-up whose box needs no digging says so ("box on top"); a buried one shows its dig-out.
+  const onTop = (k: (typeof hold)[number]) => {
+    if (k.kind !== 'PICK' || digFor.has(k.id)) return false;
+    const c = sim.containers.get(k.box);
+    return !!c && c.loc.k === 'yard' && c.loc.tier === sim.yard.stacks[c.loc.bay][c.loc.row].length - 1;
+  };
+  const holdRows = hold.filter((k) => k.state === 'atHold').map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span>${onTop(k) ? '<span class="ok" title="Its box is on top of its stack: no digging needed">box on top</span>' : ''}${digsIn(k.id)}`
     + (k.called ? '<span class="ok end">✓ next free TP</span>' : sim.truckRule === 'ship' ? `<button class="small end" data-action="hold.call:${k.id}" title="Send this truck to the next free TP now, whatever the rule">Call ▸</button>` : '') + '</div>').join('');
   out.push(`<div class="sv-card sv-hold valve"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('Holding', 'Holding area')}</b><span class="dim">${parked} / ${holdCap}${hold.length > parked ? ` · ${hold.length - parked} driving in` : ''}</span></div>`
     + `<div class="seg" role="group" aria-label="When trucks leave the holding area"><button class="${sim.truckRule === 'ship' ? 'on' : ''}" data-action="hold.rule:ship" aria-pressed="${sim.truckRule === 'ship'}" title="Trucks wait here while the ship's tractors need the free TPs">Ship first</button><button class="${sim.truckRule === 'first' ? 'on' : ''}" data-action="hold.rule:first" aria-pressed="${sim.truckRule === 'first'}" title="Each truck takes the next free TP, first come first served">First come</button></div>`

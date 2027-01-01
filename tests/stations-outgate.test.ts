@@ -60,3 +60,24 @@ test('stations view: trucks driving in to holding and driving out are listed too
   }
   expect(seenIn && seenOut).toBe(true);
 }, 120000);
+
+// Owner (2027-01-01): in the Holding list, a pick-up whose box needs no digging reads "box on top".
+test('stations view: a holding pick-up with its box on top says "box on top"', () => {
+  const g = new GameLoop('yard-four-stint', 1); const s = g.sim; const bot = makeBot('good', 1);
+  const pieces = { bays: s.yard.baysInZone(0), whole: true, digs: [], tps: [], orders: '', plan: '', legend: '', loads: '', dues: '', traces: '', yq: '', slotsBtn: '' };
+  const top = (k: { box: string }) => { const c = s.containers.get(k.box); return !!c && c.loc.k === 'yard' && c.loc.tier === s.yard.stacks[c.loc.bay][c.loc.row].length - 1; };
+  let seen = 0, drops = 0;
+  for (let i = 0; i < 6 * 3600 * 4 && !s.stintEnded && seen < 3; i++) {
+    bot.step(s, (c) => g.command(c)); s.step();
+    if (i % 400) continue;
+    const held = s.landside!.trucks.filter((k) => k.state === 'atHold');
+    if (!held.length) continue;
+    const card = /sv-hold[\s\S]*?sv-trb/.exec(stationsHtml(s, pieces))?.[0] ?? '';
+    for (const k of held) {
+      const row = new RegExp(`${k.plate}</span>(.*?)</div>`).exec(card)?.[1] ?? '';
+      if (k.kind === 'PICK' && top(k)) { expect(row).toContain('box on top'); seen++; }
+      else { expect(row).not.toContain('box on top'); if (k.kind === 'DROP') drops++; }
+    }
+  }
+  expect(seen).toBeGreaterThan(0);
+});
