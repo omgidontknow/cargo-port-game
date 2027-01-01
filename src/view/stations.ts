@@ -111,7 +111,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const nxLoad = sc.yardSeries?.sizes?.[nextId]?.[1] ?? sc.load;
   const mine = (id: number) => sim.buriedFor(id);
   // Owner (2027-01-01): one line: how many of her boxes are in the yard, and how many of those have a box on top.
-  const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr" title="Her export boxes in the yard; in brackets, how many of them have another box on top (a dig-out before she can load them)"><span>her boxes in yard</span><b>${b.total}${of > 0 ? ` / ${of}` : ''} <em class="${b.buried ? 'warn' : 'ok'}">(${b.buried})</em></b></div>`; };
+  const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr" title="Her export boxes in the yard; in brackets, how many of them have another box on top (a dig-out before she can load them)"><span>her boxes in yard (buried)</span><b>${b.total}${of > 0 ? ` / ${of}` : ''} <em class="${b.buried ? 'warn' : 'ok'}">(${b.buried})</em></b></div>`; };
   // Expected arrival of the next ship when she comes in after this one sails (the Act's back-to-back calls): the
   // crane forecast's last box, then the 20 min lashing and let-go, 12 min off the berth, and the Act's gap (shipPlan.ts).
   const GO = 20 * 60, OFF = 12 * 60, gap = sc.callGapMinutes * 60;

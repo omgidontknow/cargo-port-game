@@ -1174,7 +1174,7 @@ body.stations main { background: #0d1317; }
 /* The crane card at its own width; spare room sits between it and the next ship. */
 .sv-top { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr) 290px; grid-template-areas: "berth sts . shipb"; }
 .sv-top > .sv-berth { grid-area: berth; display: flex; flex-direction: row; align-items: stretch; gap: 16px; width: auto; padding: 9px 12px; }
-.sv-top > .sv-berth .sv-shc { flex: none; width: 190px; min-width: 0; }
+.sv-top > .sv-berth .sv-shc { flex: none; width: 210px; min-width: 0; }
 .sv-berth .sv-bst { font-size: 12px; margin: -4px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sv-top > .sv-berth .bvw { flex: 0 1 auto; min-width: 0; height: 112px; width: auto; align-self: center; margin-top: 0; }
 @media (max-width: 900px) {
@@ -1183,3 +1183,5 @@ body.stations main { background: #0d1317; }
   .sv-top > .sv-berth .sv-shc { width: auto; }
   .sv-top > .sv-berth .bvw { width: 100%; height: auto; }
 }
+/* Owner (2027-01-01): the crane card's join dot sat on the loop's label; the label goes under the ship card, where nothing joins. */
+@media (min-width: 901px) { #stations .sv-line.amb .sv-ll { left: 24%; } }
