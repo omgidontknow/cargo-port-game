@@ -1169,3 +1169,16 @@ body.stations main { background: #0d1317; }
 }
 .sv-top > .sv-card { align-self: stretch !important; margin-bottom: 0; }
 .sv-top .sv-sts .sv-dot.bt { left: auto; right: 26px; transform: translate(50%, 50%); }
+
+/* Owner (2027-01-01): "This ship" and the berth picture in one card, left; the picture only as wide as the ship. */
+.sv-top { grid-template-columns: auto minmax(0, 1fr) 290px; grid-template-areas: "berth sts shipb"; }
+.sv-top > .sv-berth { grid-area: berth; display: flex; flex-direction: row; align-items: stretch; gap: 16px; width: auto; padding: 9px 12px; }
+.sv-top > .sv-berth .sv-shc { flex: none; width: 190px; min-width: 0; }
+.sv-berth .sv-bst { font-size: 12px; margin: -4px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-top > .sv-berth .bvw { flex: none; height: 112px; width: auto; align-self: center; margin-top: 0; }
+@media (max-width: 900px) {
+  .sv-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sts" "berth" "shipb"; }
+  .sv-top > .sv-berth { flex-direction: column; gap: 8px; }
+  .sv-top > .sv-berth .sv-shc { width: auto; }
+  .sv-top > .sv-berth .bvw { width: 100%; height: auto; }
+}

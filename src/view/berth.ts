@@ -28,7 +28,7 @@ export function berthWindow(sim: Sim): { x0: number; x1: number } {
   const b = sim.berths[call && call.status !== 'gone' ? call.berth : 0] ?? sim.berths[0];
   const loa = call?.loa ?? VESSEL_CLASS.loa;
   const bx = b?.berthX ?? call?.berthX ?? 0;
-  return { x0: bx - 14, x1: bx + loa + 14 };
+  return { x0: bx - 5, x1: bx + loa + 5 };
 }
 
 export function berthViewBox(sim: Sim): string {

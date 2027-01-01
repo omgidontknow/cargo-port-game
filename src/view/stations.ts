@@ -120,11 +120,14 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     : call.status === 'finishing' ? call.statusSince + GO + OFF + gap
     : (() => { const l = lastBox(plansNow(sim)); return Number.isFinite(l) ? Math.max(sim.t, l) + GO + OFF + gap : -1; })();
   const stat = !call ? '' : call.status === 'approaching' ? 'coming in' : call.status === 'departing' ? 'sailing' : call.status === 'gone' ? 'sailed' : call.status === 'alongside' ? 'alongside' : 'working';
-  out.push(`<div class="sv-card sv-ship cur"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
+  // Owner (2027-01-01): this ship's figures and the live side-on picture in one card (berth.ts draws the svg every
+  // frame from main.ts). The picture is as wide as the ship needs at the card's height: no empty quay either side.
+  const vb = berthViewBox(sim), [, , vbW, vbH] = vb.split(' ').map(Number);
+  const shipCard = `<div class="sv-card sv-ship cur sv-berth"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
     + (shipIn || call?.status === 'departing'
-      ? `<div class="sv-shn">${shipName}</div><div class="sv-shr"><span>moves</span><b>${done} / ${total}</b></div>${restows ? `<div class="sv-shr"><span>${term('Restow', 'restow')} moves left</span><b>${restows}</b></div>` : ''}${boxes(call!.id, 0)}`
-      : '<div class="dim sv-none">No ship alongside</div>')
-    + '</div></div>');
+      ? `<div class="sv-shn">${shipName}</div><div class="sv-bst dim">${berthStatus(sim)}</div><div class="sv-shr"><span>moves</span><b>${done} / ${total}</b></div>${restows ? `<div class="sv-shr"><span>${term('Restow', 'restow')} moves left</span><b>${restows}</b></div>` : ''}${boxes(call!.id, 0)}`
+      : `<div class="dim sv-none">No ship alongside</div><div class="sv-bst dim">${berthStatus(sim)}</div>`)
+    + `</div><div class="bvw" style="aspect-ratio:${vbW} / ${vbH}"><svg class="bv" viewBox="${vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The ship at the berth, side on: her bays, the cranes and what they carry"></svg></div></div>`;
   out.push(`<div class="sv-card sv-ship nx"><div class="sv-shc"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
     + (more ? `<div class="sv-shn">${nxName}</div>` : '')
     + (more && !nx?.anchored && estAt >= 0 ? `<div class="sv-shr sv-eta" title="${nextAt >= 0 ? 'Her booked arrival at the berth' : 'Estimate: when the crane forecast says this ship’s last box goes, plus lashing, let-go and the time to clear the berth'}"><span>${nextAt >= 0 ? 'arrives' : 'expected'}</span><b>${nextAt >= 0 ? '' : '~'}${hhmm(estAt)}</b></div>` : '')
@@ -132,7 +135,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + '</div></div>');
   // Owner (2027-01-01): the top row in one strip: this ship, the ship at the berth (live, side on), the crane, the
   // next ship. The berth picture is drawn every frame by main.ts (berth.ts); it fills the row's height, never more.
-  out.push(`<div class="sv-top">${out.splice(topAt).join('')}<div class="sv-card sv-berth"><div class="sv-hd"><b>At the berth</b><span class="dim">${berthStatus(sim)}</span></div><div class="bvw"><svg class="bv" viewBox="${berthViewBox(sim)}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The ship at the berth, side on: her bays, the cranes and what they carry"></svg></div></div></div>`);
+  out.push(`<div class="sv-top">${shipCard}${out.splice(topAt).join('')}</div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));

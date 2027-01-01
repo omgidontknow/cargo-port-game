@@ -417,3 +417,6 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 - **Decision**: the top row becomes one strip: This ship · At the berth · the crane card · Next ship. The berth card draws the ship side on from the sim every animation frame (`src/view/berth.ts`), cranes interpolated between ticks as on the map; the rest of the view still redraws 4× a second. The picture is absolutely placed, so it takes the height the other cards give the row and never more (smoke-checked). Phone: the crane card, then the berth view full width (118 px), then the two ship cards.
 - **Why**: owner asked for the vessel in berth, animated live, between the ship and STS cards, no taller than the row.
 - **Alternatives**: redraw with the panel (4 Hz: the crane would jump); a canvas (no benefit at this size; SVG scales crisply).
+
+## 2027-01-01: This ship card merged with the berth view
+Owner: too much empty space either side of the ship, and fold "This ship" into the picture's card. The figures sit on the left of one card, the picture on the right at a fixed height with its width from the ship's own aspect ratio (CSS `aspect-ratio` from the viewBox), so the card is only as wide as the ship. The berth window margin went from 14 m to 5 m each side. The crane card takes the rest of the row. Phone: the figures above the picture, full width.
