@@ -162,6 +162,12 @@ export const checks = {
     await wait(300);
     const after = await page.$$eval('#stations .qlist .q', (e) => e.length);
     if (after <= before && !(await page.$('#stations .sv-tp .jobst'))) fails.push('ordering a drop from a TP card did nothing');
+    // Owner (2027-01-01), M10: the In-gate card opens with the truck forecast, six half-hour bars, inside the card.
+    const fc = await page.evaluate(() => { const f = document.querySelector('#stations .sv-gate .sv-fc'); if (!f) return null;
+      const c = f.closest('.sv-card').getBoundingClientRect(), r = f.getBoundingClientRect();
+      return { bars: f.querySelectorAll('.fcb').length, inside: r.left >= c.left - 1 && r.right <= c.right + 1 }; });
+    if (!fc) fails.push('In-gate card has no truck forecast');
+    else { if (fc.bars !== 6) fails.push(`truck forecast has ${fc.bars} bars, want 6`); if (!fc.inside) fails.push('truck forecast spills out of the In-gate card'); }
     // Owner (2027-01-01): on desktop every TP card is one fixed height, busy or empty, so nothing moves.
     if (await page.evaluate(() => innerWidth >= 1400)) {
       const hs = await page.$$eval('#stations .sv-tp', (cs) => [...new Set(cs.map((c) => Math.round(c.getBoundingClientRect().height)))]);

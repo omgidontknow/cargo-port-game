@@ -1123,3 +1123,27 @@ body.stations main { background: #0d1317; }
 @media (max-width: 900px) { .sv-ship { width: auto; justify-self: stretch !important; } .sv-sts { justify-self: stretch; } }
 .sv-sts .sv-dot.bt { left: 28%; }
 @media (max-width: 900px) { .sv-ship { margin-bottom: 14px; align-self: start; } }
+/* Owner (2027-01-01), mockup M10: truck forecast at the top of the In-gate card, next 3 h in half-hour slots. */
+.sv-fc { margin: 2px 0 10px; }
+.sv-fc .fct { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; margin-bottom: 4px; font-size: 12px; }
+.sv-fc .fct .lbl { color: var(--t2, #a9b7c2); } .sv-fc .fct b { color: var(--t1, #e4ebf0); }
+.sv-fc .fcbars { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; height: 62px; align-items: end; padding-top: 14px; }
+.sv-fc .fcb { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: 100%; }
+.sv-fc .fcb i { display: block; border-radius: 2px; flex: none; }
+.sv-fc .fcb i.dr { background: #e69f00; } .sv-fc .fcb i.pk { background: #56b4e9; }
+.sv-fc .fcb i.ex, .sv-fc .fcleg i.ex { background: repeating-linear-gradient(135deg, #5c6b77 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px #5c6b77; }
+.sv-fc .fcb .n { position: absolute; top: -14px; left: 0; right: 0; text-align: center; font-size: 10.5px; font-weight: 700; color: var(--t2, #a9b7c2); font-variant-numeric: tabular-nums; }
+.sv-fc .fcb.busy .n { color: #f0e442; }
+.sv-fc .fcb.busy::after { content: ''; position: absolute; inset: -1px -2px -3px; border-radius: 4px; box-shadow: 0 0 0 1px #f0e44266; pointer-events: none; }
+.sv-fc .fcb.bur .n::after { content: ' ●'; color: #ff8fa3; font-size: 8px; vertical-align: 1px; }
+.sv-fc .fcl { position: absolute; top: 6px; bottom: -3px; width: 0; z-index: 1; }
+.sv-fc .fcl.firm { border-left: 1px dashed #9aa8b3aa; } .sv-fc .fcl.ship { border-left: 2px solid #e69f00; }
+.sv-fc .fcticks { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; font-size: 10.5px; color: var(--t3, #71818e); font-variant-numeric: tabular-nums; }
+.sv-fc .fcticks span:first-child { color: var(--t1, #e4ebf0); font-weight: 700; }
+.sv-fc .fcleg { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--t3, #71818e); margin-top: 5px; }
+.sv-fc .fcleg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.sv-fc .fcleg i.dr { background: #e69f00; } .sv-fc .fcleg i.pk { background: #56b4e9; }
+.sv-fc .fcleg i.fl { width: 0; height: 11px; border-left: 1px dashed #9aa8b3; border-radius: 0; } .sv-fc .fcleg i.sh { width: 2px; height: 11px; background: #e69f00; border-radius: 0; }
+.sv-fc .fch { font-size: 12px; color: var(--t2, #a9b7c2); background: var(--s2, #1a232b); border-radius: 6px; padding: 5px 8px; margin-top: 6px; }
+.sv-fc .fch b { color: #f0e442; } .sv-fc .fch em { font-style: normal; color: #ff8fa3; }
+.sv-fc .fch .nw { white-space: nowrap; }

@@ -548,3 +548,8 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 - **REAL**: terminals split a long block between machines so they don't collide, and a transfer point usually serves the machine working those bays.
 - **SIMPLIFIED**: two fixed layouts: each machine in its own quarter with one TP, or two machines sharing each half and its two TPs (the 3b rules: never the same or the next bay at once, no driving past one that is lifting). No machine crosses into another's bays. Four machines on 16 bays is more than a real block of this size would get; it is there to give the player a fleet to balance.
 - **INVENTED**: 8 tractors and 14 trucks an hour for 3c, chosen so four machines have work.
+
+## A-075 Truck forecast and the next ship's expected arrival (stations view)
+- **REAL**: truck appointment systems book visits into time slots, and planners watch the booked trucks per slot to prepare the yard before a rush. The booked bars are exactly the sim's bookings (A-032).
+- **SIMPLIFIED**: the visits not booked yet are an average: the Act's truck rate (and its waves), times the chance a visit due then has not been booked yet, with the booking lead spread evenly over its range (20–90 min in the yard Acts). Real planners would use the history of past days.
+- **SIMPLIFIED**: when the next ship comes after this one sails, her expected arrival is the crane forecast's last box, plus 20 min lashing and let-go, 12 min clearing the berth, and the Act's gap between ships (the sim's own timings). Before the crane's first move there is no forecast, so the card says "after this one".

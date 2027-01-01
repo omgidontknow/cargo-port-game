@@ -9,7 +9,9 @@ import { spark, rateAt } from './pulse';
 import { YARD_QUEUE_CAP, VESSEL_NAMES, type Sim } from '../sim/sim';
 import type { YardPieces, DigItem } from './yard';
 import { term, mins, hhmm } from './fmt';
-import { nextShip } from './lanes';
+import { nextShip, plansNow } from './lanes';
+import { lastBox } from '../sim/quay/forecast';
+import { truckCastHtml } from './truckcast';
 import { CRANE_TINT } from './cranes';
 
 // Owner: only trucks parked in the holding area are listed there (they are the ones a call forward can move); a truck
@@ -107,6 +109,13 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const nxLoad = sc.yardSeries?.sizes?.[nextId]?.[1] ?? sc.load;
   const mine = (id: number) => sim.buriedFor(id);
   const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr"><span>her boxes in yard</span><b>${b.total}${of > 0 ? ` / ${of}` : ''}</b></div><div class="sv-shr"><span>with a box on top</span><b class="${b.buried ? 'warn' : 'ok'}">${b.buried}</b></div>`; };
+  // Expected arrival of the next ship when she comes in after this one sails (the Act's back-to-back calls): the
+  // crane forecast's last box, then the 20 min lashing and let-go, 12 min off the berth, and the Act's gap (shipPlan.ts).
+  const GO = 20 * 60, OFF = 12 * 60, gap = sc.callGapMinutes * 60;
+  const estAt = nextAt >= 0 || !more || !call ? nextAt
+    : call.status === 'departing' ? call.statusSince + OFF + gap
+    : call.status === 'finishing' ? call.statusSince + GO + OFF + gap
+    : (() => { const l = lastBox(plansNow(sim)); return Number.isFinite(l) ? Math.max(sim.t, l) + GO + OFF + gap : -1; })();
   const stat = !call ? '' : call.status === 'approaching' ? 'coming in' : call.status === 'departing' ? 'sailing' : call.status === 'gone' ? 'sailed' : call.status === 'alongside' ? 'alongside' : 'working';
   out.push(`<div class="sv-card sv-ship cur"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'none alongside'}</span></div>`
     + (shipIn || call?.status === 'departing'
@@ -114,6 +123,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
       : '<div class="dim sv-none">No ship alongside</div>')
     + '</div></div>');
   out.push(`<div class="sv-card sv-ship nx"><div class="sv-shc"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
+    + (more && !nx?.anchored && estAt >= 0 ? `<div class="sv-shr sv-eta" title="${nextAt >= 0 ? 'Her booked arrival at the berth' : 'Estimate: when the crane forecast says this ship’s last box goes, plus lashing, let-go and the time to clear the berth'}"><span>${nextAt >= 0 ? 'arrives' : 'expected'}</span><b>${nextAt >= 0 ? '' : '~'}${hhmm(estAt)}</b></div>` : '')
     + (more ? `<div class="sv-shn">${nxName}</div>${boxes(nextId, nxLoad)}` : '<div class="dim sv-none">No more ships this shift</div>')
     + '</div></div>');
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
@@ -172,7 +182,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + `<div class="seg" role="group" aria-label="When trucks leave the holding area"><button class="${sim.truckRule === 'ship' ? 'on' : ''}" data-action="hold.rule:ship" aria-pressed="${sim.truckRule === 'ship'}" title="Trucks wait here while the ship's tractors need the free TPs">Ship first</button><button class="${sim.truckRule === 'first' ? 'on' : ''}" data-action="hold.rule:first" aria-pressed="${sim.truckRule === 'first'}" title="Each truck takes the next free TP, first come first served">First come</button></div>`
     + `<div class="note ${held ? 'warn' : ''}">${sim.truckRule === 'ship' ? (held ? `holding trucks: ${sim.tractorsWantingTp()} tractor${sim.tractorsWantingTp() === 1 ? '' : 's'} want the ${sim.freeYardTps()} free TP${sim.freeYardTps() === 1 ? '' : 's'}` : 'trucks may go: a TP is spare') : 'each truck takes the next free TP'}</div>${holdRows}${drivingIn}</div>`);
   out.push(`<div class="sv-card sv-trb mini"><i class="sv-dot l"></i><div class="sv-hd"><b>${term('Trouble', 'Trouble window')}</b><span class="dim">${trouble.length}</span></div>${trouble.length ? trouble.map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'atTrouble' ? 'at the window' : 'waiting'}</span></div>${digsOf(k.id)}`).join('') : '<div class="note dim">nobody</div>'}</div>`);
-  out.push(`<div class="sv-card sv-gate"><i class="sv-dot l"></i><div class="sv-hd"><b>In-gate</b><span class="dim">${atGate.length} at the lanes</span></div><div class="sv-kp sm"><b class="${lvl(road.length, 6, 12)}">${road.length}</b><span>waiting to come in${h && h.outside ? `<br>${h.outside} still on the public road` : ''}</span></div>${sp(spark(last.map((x) => x.queue), 8, 3), 'Trucks waiting to come in, last 30 minutes')}`
+  out.push(`<div class="sv-card sv-gate"><i class="sv-dot l"></i><div class="sv-hd"><b>In-gate</b><span class="dim">${atGate.length} at the lanes</span></div>${truckCastHtml(sim, hhmm, estAt, nxName)}<div class="sv-kp sm"><b class="${lvl(road.length, 6, 12)}">${road.length}</b><span>waiting to come in${h && h.outside ? `<br>${h.outside} still on the public road` : ''}</span></div>${sp(spark(last.map((x) => x.queue), 8, 3), 'Trucks waiting to come in, last 30 minutes')}`
     + trucks.filter((k) => k.state === 'waitHold' || k.state === 'toGate' || k.state === 'atGate' || (ROAD_STATES.has(k.state) && digFor.has(k.id)))
       .map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'waitHold' ? 'no room in holding' : ROAD_STATES.has(k.state) ? 'queuing' : 'at the gate'}</span>${digsIn(k.id)}</div>`).join('')
     + (notHere.length ? `<div class="sv-digs"><span class="lbl">booked, not here yet</span>${notHere.map((d) => `<div class="sv-dig">${digBtn(d, d.label.replace(/^truck /, ''))}</div>`).join('')}</div>` : '')

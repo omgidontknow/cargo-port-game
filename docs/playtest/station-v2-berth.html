@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<!-- M11 · Stations view v2: a live side-on view of the ship at the berth, between the "This ship" card and the STS
+     card. Mockup (not the game): animated with a made-up work list; the real one would read the sim (crane position,
+     spreader state, each bay's stacks, moves done). Looking from the water: bow to the west (left), stern east. -->
+<html lang="en"><head><meta charset="utf-8"><title>M11 · Stations v2 · ship at the berth, live</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1600px; }
+.cap-h { font: 700 18px var(--ui); margin: 24px 26px 2px; } .cap-p { color: var(--t3); margin: 0 26px 14px; font-size: 13px; max-width: 1300px; }
+.row1 { display: grid; grid-template-columns: 300px 1fr 330px 300px; gap: 14px; padding: 0 26px; align-items: start; }
+.card { background: var(--s1); border-radius: var(--r-card); padding: 12px 14px; }
+.hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; } .hd .r { margin-left: auto; color: var(--t3); font-size: 12px; }
+.nm { font: 700 14px var(--ui); margin-bottom: 6px; }
+.kv { display: flex; justify-content: space-between; color: var(--t2); margin: 2px 0; } .kv b { color: var(--t1); font-variant-numeric: tabular-nums; } .kv b.warn { color: var(--warn); } .kv b.ok { color: var(--good); }
+.sts .top { display: flex; align-items: center; gap: 12px; } .sts .nmx { font: 700 12px var(--ui); letter-spacing: .1em; } .sts .big { font: 700 44px/1 var(--ui); }
+.sts .u { color: var(--t3); } .sts .u em { font-style: normal; color: var(--good); display: block; }
+.loads { margin-top: 10px; color: var(--t2); } .loads i { display: inline-block; font: 700 11px/18px var(--ui); width: 18px; text-align: center; border-radius: 3px; background: var(--quay); color: #1b1300; margin-left: 3px; font-style: normal; }
+.berth { padding: 8px 10px 6px; }
+.berth .hd .lbl { color: var(--t2); }
+svg { display: block; width: 100%; height: auto; }
+.leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--t3); margin-top: 4px; }
+.leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.notes { padding: 14px 26px 30px; color: var(--t2); font-size: 13px; max-width: 1300px; } .notes li { margin: 4px 0; } .notes b { color: var(--t1); }
+.phone { margin: 0 26px; width: 362px; }
+</style></head><body>
+<div class="cap-h">M11 · The ship at the berth, live (side on)</div>
+<div class="cap-p">Top row of the stations view at 1600 px: this ship, the live berth view, the crane, the next ship. The view is animated here with a made-up work list; in the game it would move with the sim: the crane travels to its next bay, the spreader drops into the bay, lifts a box out (discharge) or lowers one in (load), and the bay's stack and the moves figure change as each box goes.</div>
+
+<div class="row1">
+  <div class="card"><div class="hd"><span class="lbl">This ship</span><span class="r">working</span></div><div class="nm">MV Ardent Tern</div>
+    <div class="kv"><span>moves</span><b id="mv">0 / 16</b></div><div class="kv"><span>restow moves left</span><b>0</b></div><div class="kv"><span>her boxes in yard</span><b id="iy">6</b></div><div class="kv"><span>with a box on top</span><b class="warn">1</b></div></div>
+
+  <div class="card berth"><div class="hd"><span class="lbl">At the berth · Berth 1</span><span class="r" id="st">STS1 over bay 05 · discharging</span></div>
+    <svg id="v" viewBox="0 0 620 200" role="img" aria-label="Side view of the ship at the berth, with the crane over its working bay"></svg>
+    <div class="leg"><span><i style="background:#56b4e9"></i>import (off)</span><span><i style="background:#e69f00"></i>export (on)</span><span><i style="background:#4b5863"></i>stays on board</span><span><i style="box-shadow:inset 0 0 0 1.5px #e69f00"></i>working bay</span><span><i style="background:repeating-linear-gradient(135deg,#3a4651 0 2px,transparent 2px 4px)"></i>bay done</span></div>
+  </div>
+
+  <div class="card sts"><div class="top"><span class="nmx">STS1</span><span class="big" id="rt">22</span><span class="u">moves/h<em>waited 4 % (15 min)</em></span></div>
+    <div class="loads">Crane's next loads: <i>H</i><i>M</i><i>M</i><i>L</i></div></div>
+
+  <div class="card"><div class="hd"><span class="lbl">Next ship</span><span class="r">after this one</span></div><div class="nm">MV Saltholm Trader</div>
+    <div class="kv"><span>expected</span><b>~03:40</b></div><div class="kv"><span>her boxes in yard</span><b>6 / 12</b></div><div class="kv"><span>with a box on top</span><b class="ok">0</b></div></div>
+</div>
+
+<div class="cap-h" style="font-size:15px">Phone: the view takes the full width under the crane card</div>
+<div class="card berth phone"><div class="hd"><span class="lbl">At the berth</span><span class="r" id="st2">STS1 · bay 05</span></div><svg id="v2" viewBox="0 0 620 200"></svg></div>
+
+<ul class="notes">
+  <li><b>What moves:</b> the crane gantries along the rail to its next bay; the trolley's spreader drops into the bay and comes up with an import (blue, off to the quay) or lowers an export (amber) onto the stack. The hatch-cover step and restows could show the same way.</li>
+  <li><b>Honest to the sim:</b> each bay's stack heights, the crane's bay, the spreader's phase (lowering, lifting, waiting for a tractor) and done bays all come from the sim; nothing is drawn that the sim doesn't know. A crane waiting for a tractor hangs its empty spreader with a small amber "waiting" tag.</li>
+  <li><b>Several cranes:</b> each gets its own tint (as on the Vessel tile) and its pill over the rail; they never pass each other (the rail rules).</li>
+  <li><b>Tap:</b> a bay shows its moves left; the crane shows its next loads (same as the STS card).</li>
+  <li><b>Realism:</b> the view is SIMPLIFIED (boxes drawn per bay as one stack, no hold/deck split, no lashing).</li>
+</ul>
+
+<script>
+// Made-up work list for the mockup: 8 bays, each with deck tiers of [kind] (i = import off, e = export on, s = stays).
+const BAYS = 8, W = 620, X0 = 70, BW = 52, DECK = 118, TH = 11;
+const bays = [
+  ['s', 's', 'i'], ['s', 'i', 'i'], ['s', 's'], ['s', 'i'], ['s', 'i', 'i', 'i'], ['s', 's', 'i'], ['s'], ['s', 'i'],
+].map((st) => st.slice());
+const loads = [[], [], ['e'], [], ['e', 'e'], ['e'], ['e', 'e'], []];
+const COL = { i: '#56b4e9', e: '#e69f00', s: '#4b5863' };
+let craneBay = 4, craneX = X0 + 4 * BW + BW / 2, movesDone = 0, total = bays.flat().filter((k) => k === 'i').length + loads.flat().length;
+let phase = 'down', hy = 20, carry = null, done = new Set(), t0 = 0, wait = 0;
+const spreaderTop = 18;
+function stackTop(b) { return DECK - bays[b].length * TH; }
+function nextBay() {
+  for (let d = 0; d < BAYS; d++) for (const b of [craneBay + d, craneBay - d]) if (b >= 0 && b < BAYS && (bays[b].includes('i') || loads[b].length)) return b;
+  return -1;
+}
+function step(dt) {
+  const tx = X0 + craneBay * BW + BW / 2;
+  if (Math.abs(craneX - tx) > 0.5) { craneX += Math.sign(tx - craneX) * Math.min(Math.abs(tx - craneX), dt * 40); return; }
+  const b = craneBay, v = dt * 70;
+  if (wait > 0) { wait -= dt; return; }
+  if (phase === 'down') {
+    const discharging = bays[b].includes('i') && bays[b][bays[b].length - 1] === 'i';
+    const target = carry ? stackTop(b) - TH : stackTop(b);
+    if (!carry && !discharging && loads[b].length) { carry = 'e'; hy = spreaderTop; phase = 'down'; wait = 0.6; return; }
+    hy = Math.min(target, hy + v);
+    if (hy >= target) {
+      if (carry) { bays[b].push(carry); loads[b].shift(); carry = null; movesDone++; }
+      else if (discharging) { carry = bays[b].pop(); }
+      phase = 'up'; wait = 0.35;
+    }
+  } else if (phase === 'up') {
+    hy = Math.max(spreaderTop, hy - v);
+    if (hy <= spreaderTop) {
+      if (carry === 'i') { carry = null; movesDone++; wait = 1.0; } // off to the tractor on the quay
+      const more = bays[b].includes('i') || loads[b].length;
+      if (!more) { done.add(b); const n = nextBay(); if (n < 0) { reset(); return; } craneBay = n; }
+      phase = 'down';
+    }
+  }
+}
+function reset() {
+  bays.splice(0, BAYS, ...[['s','s','i'],['s','i','i'],['s','s'],['s','i'],['s','i','i','i'],['s','s','i'],['s'],['s','i']]);
+  loads.splice(0, BAYS, [], [], ['e'], [], ['e','e'], ['e'], ['e','e'], []);
+  movesDone = 0; done.clear(); craneBay = 4; carry = null; phase = 'down'; hy = spreaderTop; wait = 1.5;
+}
+function draw(svg, tsec) {
+  const o = [];
+  // water
+  o.push(`<rect x="0" y="150" width="${W}" height="50" fill="#0f2230"/>`);
+  for (let k = 0; k < 3; k++) { const y = 158 + k * 12, ph = tsec * (0.6 + k * 0.2); let d = `M0 ${y}`; for (let x = 0; x <= W; x += 20) d += ` Q${x + 10} ${y + Math.sin(ph + x / 40) * 2 - 2} ${x + 20} ${y}`; o.push(`<path d="${d}" stroke="#1d3a4f" stroke-width="1.2" fill="none"/>`); }
+  // quay behind: apron line and rail
+  o.push(`<rect x="0" y="96" width="${W}" height="6" fill="#1b252d"/><rect x="0" y="40" width="${W}" height="2" fill="#2b3742"/>`);
+  // hull (bow west, stern east), waterline
+  const hx0 = X0 - 40, hx1 = X0 + BAYS * BW + 50;
+  o.push(`<path d="M${hx0} ${DECK} L${hx1} ${DECK} L${hx1 - 8} 166 L${hx0 + 40} 166 Q${hx0 + 6} 160 ${hx0} ${DECK} Z" fill="#2a3540" stroke="#3c4a55"/>`);
+  o.push(`<rect x="${hx0 + 30}" y="150" width="${hx1 - hx0 - 40}" height="3" fill="#8a3b33" opacity=".8"/>`);
+  o.push(`<text x="${hx0 + 14}" y="142" fill="#71818e" font-size="9" font-weight="700" font-family="Inter,system-ui">BOW</text>`);
+  // accommodation aft
+  const ax = X0 + BAYS * BW + 4;
+  o.push(`<rect x="${ax}" y="${DECK - 46}" width="34" height="46" rx="2" fill="#d9dee2"/><rect x="${ax - 4}" y="${DECK - 52}" width="42" height="8" rx="2" fill="#c3cad0"/>`);
+  for (let r = 0; r < 3; r++) o.push(`<rect x="${ax + 5}" y="${DECK - 40 + r * 12}" width="24" height="3" fill="#4b5863"/>`);
+  o.push(`<rect x="${ax + 22}" y="${DECK - 64}" width="8" height="12" fill="#2a3540"/>`);
+  // bays: stacks on deck, done hatching, labels
+  for (let b = 0; b < BAYS; b++) {
+    const x = X0 + b * BW;
+    if (done.has(b)) o.push(`<rect x="${x + 3}" y="${DECK + 3}" width="${BW - 6}" height="14" fill="url(#hatch)"/>`);
+    o.push(`<text x="${x + BW / 2}" y="${DECK + 28}" fill="${b === craneBay ? '#e4ebf0' : '#71818e'}" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Inter,system-ui">${String(b * 2 + 1).padStart(2, '0')}</text>`);
+    bays[b].forEach((k, tier) => o.push(`<rect x="${x + 4}" y="${DECK - (tier + 1) * TH + 1}" width="${BW - 8}" height="${TH - 1.5}" rx="1.5" fill="${COL[k]}"/>`));
+    const left = loads[b].length + bays[b].filter((k) => k === 'i').length;
+    if (left && b !== craneBay) o.push(`<text x="${x + BW / 2}" y="${stackTop(b) - 4}" fill="#a9b7c2" font-size="9" text-anchor="middle" font-family="Inter,system-ui">${left}</text>`);
+  }
+  o.push(`<rect x="${X0 + craneBay * BW + 1}" y="${DECK - 70}" width="${BW - 2}" height="${70 + 20}" rx="4" fill="none" stroke="#e69f00" stroke-width="1.4" opacity=".55"/>`);
+  // crane: portal legs on the quay, top girder, trolley, ropes, spreader (and its box)
+  const cx = craneX;
+  o.push(`<path d="M${cx - 30} 100 L${cx - 24} 8 M${cx + 30} 100 L${cx + 24} 8" stroke="#e69f00" stroke-width="4" stroke-linecap="round"/>`);
+  o.push(`<rect x="${cx - 34}" y="4" width="68" height="8" rx="2" fill="#e69f00"/><rect x="${cx - 24}" y="30" width="48" height="3" fill="#b07a0a"/>`);
+  o.push(`<rect x="${cx - 8}" y="12" width="16" height="6" rx="1" fill="#f5c35c"/>`);
+  o.push(`<path d="M${cx - 6} 18 L${cx - 6} ${hy} M${cx + 6} 18 L${cx + 6} ${hy}" stroke="#c9d2d9" stroke-width="1"/>`);
+  o.push(`<rect x="${cx - BW / 2 + 4}" y="${hy - 2}" width="${BW - 8}" height="3" rx="1" fill="#e4ebf0"/>`);
+  if (carry) o.push(`<rect x="${cx - BW / 2 + 4}" y="${hy + 1}" width="${BW - 8}" height="${TH - 1.5}" rx="1.5" fill="${COL[carry]}"/>`);
+  o.push(`<g font-family="Inter,system-ui" font-weight="700"><rect x="${cx - 22}" y="-9" width="44" height="0"/><text x="${cx}" y="26" font-size="0"></text></g>`);
+  // crane pill
+  o.push(`<rect x="${cx - 20}" y="${DECK + 34}" width="40" height="16" rx="8" fill="#0d1317" stroke="#e4ebf0" stroke-width="1.8"/><text x="${cx}" y="${DECK + 45.5}" fill="#e4ebf0" font-size="9.5" font-weight="700" text-anchor="middle" font-family="Inter,system-ui">STS1</text>`);
+  svg.innerHTML = `<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="5" fill="#3a4651"/></pattern></defs>` + o.join('');
+}
+const v = document.getElementById('v'), v2 = document.getElementById('v2');
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  step(dt); const ts = now / 1000; draw(v, ts); draw(v2, ts);
+  document.getElementById('mv').textContent = `${movesDone} / ${total}`;
+  const disc = carry === 'i' || (!carry && bays[craneBay].includes('i'));
+  const txt = `bay ${String(craneBay * 2 + 1).padStart(2, '0')} · ${carry === 'e' || (!disc && loads[craneBay].length) ? 'loading' : 'discharging'}`;
+  document.getElementById('st').textContent = `STS1 over ${txt}`; document.getElementById('st2').textContent = `STS1 · ${txt}`;
+  requestAnimationFrame(frame);
+}
+hy = spreaderTop; requestAnimationFrame(frame);
+</script>
+</body></html>
