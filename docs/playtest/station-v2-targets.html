@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!-- M12 · Stations view v2: ship targets (BACKLOG #116). Mockup only: fixed made-up numbers. Shows the This ship and
+     Next ship cards with the targets the yard operator moves, the phase line at the start and end of a call, the
+     moments that give weight to a target met or missed (sail-away banner, first-move check, past-ship chips, going
+     late), and the debrief rows. -->
+<html lang="en"><head><meta charset="utf-8"><title>M12 · Stations v2 · ship targets</title>
+<link rel="stylesheet" href="station-v2.css">
+<style>
+body { width: 1600px; padding-bottom: 30px; }
+.cap-h { font: 700 18px var(--ui); margin: 24px 26px 2px; } .cap-s { font: 700 14px var(--ui); margin: 22px 26px 8px; color: var(--t1); }
+.cap-p { color: var(--t3); margin: 0 26px 14px; font-size: 13px; max-width: 1300px; }
+.card { background: var(--s1); border-radius: var(--r-card); padding: 12px 14px; position: relative; }
+.hd { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; } .hd .r { margin-left: auto; color: var(--t3); font-size: 12px; }
+.nm { font: 700 14px var(--ui); margin-bottom: 2px; } .sub { color: var(--t3); font-size: 12px; margin-bottom: 6px; }
+.kv { display: flex; justify-content: space-between; gap: 10px; color: var(--t2); line-height: 1.75; } .kv b { color: var(--t1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kv b em { font-style: normal; font-weight: 600; } .ok { color: var(--good) !important; } .warn { color: var(--warn) !important; } .bad { color: var(--bad) !important; }
+.kv .tg { color: var(--t3); font-weight: 500; }
+.row1 { display: grid; grid-template-columns: auto auto 1fr 300px; gap: 14px; padding: 0 26px; align-items: stretch; }
+.ship { display: flex; gap: 16px; }
+.ship .figs { width: 250px; flex: none; }
+.pic { width: 560px; height: 150px; flex: none; align-self: center; }
+.sts { width: 300px; } .sts .top { display: flex; align-items: center; gap: 12px; } .sts .nmx { font: 700 12px var(--ui); letter-spacing: .1em; } .sts .big { font: 700 44px/1 var(--ui); }
+.sts .u { color: var(--t3); } .sts .u em { font-style: normal; color: var(--good); display: block; }
+/* Progress against plan: done (solid), where she should be by now (tick), forecast to target (the rest). */
+.prog { position: relative; height: 8px; border-radius: 4px; background: #25313b; margin: 6px 0 2px; overflow: visible; }
+.prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--quay); }
+.prog b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--t1); border-radius: 1px; }
+.prog-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--t3); }
+/* Phase line: the fixed steps of a call. Done steps filled, the current one ringed, with its countdown. */
+.ph { display: flex; align-items: center; gap: 0; margin: 6px 0 4px; }
+.ph span { display: flex; flex-direction: column; align-items: center; font-size: 10.5px; color: var(--t3); flex: 1; position: relative; text-align: center; line-height: 1.2; }
+.ph span::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #25313b; box-shadow: inset 0 0 0 1.5px #3c4a55; margin-bottom: 4px; z-index: 1; }
+.ph span::after { content: ''; position: absolute; top: 4px; left: 50%; right: -50%; height: 2px; background: #25313b; }
+.ph span:last-child::after { display: none; }
+.ph span.d::before { background: var(--quay); box-shadow: none; } .ph span.d::after { background: var(--quay-dim); } .ph span.d { color: var(--t2); }
+.ph span.c::before { background: var(--s1); box-shadow: 0 0 0 3px #e69f0055, inset 0 0 0 2px var(--quay); } .ph span.c { color: var(--t1); font-weight: 700; }
+.hint { margin-top: 6px; font-size: 12px; color: var(--t2); background: #1d2a1f; border-radius: 6px; padding: 5px 8px; box-shadow: inset 3px 0 0 var(--good); }
+.hint b { color: var(--t1); }
+.ffw { float: right; font: 700 11px var(--ui); color: var(--t1); background: var(--s3); border-radius: 999px; padding: 2px 9px; margin-top: -1px; }
+/* Past ships this shift: a chip per ship, green met / red missed, the minutes early or late. */
+.past { display: flex; gap: 5px; margin-top: 6px; align-items: center; flex-wrap: wrap; } .past .lb { color: var(--t3); font-size: 11px; margin-right: 2px; }
+.chip { font: 700 10.5px/18px var(--ui); padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+.chip.ok { background: #143326; color: #6fdca0 !important; box-shadow: inset 0 0 0 1px #2b8a57; } .chip.bad { background: #3a1a17; color: #ff9d92 !important; box-shadow: inset 0 0 0 1px #8a3b33; }
+.late { box-shadow: inset 0 0 0 1.5px #f0e44299; } .late .hd .r { color: var(--warn); }
+.cd { font-variant-numeric: tabular-nums; }
+/* Sail-away banner: slides in over the top row for ~6 s, never blocks, tap for the ship's line in the debrief. */
+.banner { display: flex; align-items: center; gap: 16px; margin: 0 26px; padding: 12px 18px; border-radius: 12px; background: linear-gradient(90deg, #173026, #131a20 70%); box-shadow: inset 0 0 0 1.5px #2b8a57, 0 10px 30px #0008; }
+.banner.miss { background: linear-gradient(90deg, #35201c, #131a20 70%); box-shadow: inset 0 0 0 1.5px #8a3b33, 0 10px 30px #0008; }
+.banner .big { font: 800 22px var(--ui); } .banner .t { color: var(--t2); } .banner .res { display: flex; gap: 8px; margin-left: auto; }
+.res span { font: 700 12px/24px var(--ui); padding: 0 10px; border-radius: 999px; background: var(--s2); } .res .y { color: #6fdca0; box-shadow: inset 0 0 0 1px #2b8a57; } .res .n { color: #ff9d92; box-shadow: inset 0 0 0 1px #8a3b33; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 300px); gap: 14px; padding: 0 26px; }
+.grid4 .cap { color: var(--t3); font-size: 11.5px; margin: 6px 2px 0; }
+.toast { display: inline-flex; gap: 10px; align-items: center; margin: 0 26px; padding: 8px 14px; border-radius: 999px; background: var(--s2); box-shadow: inset 0 0 0 1.5px #8a3b33; }
+.deb { margin: 0 26px; width: 900px; border-collapse: collapse; } .deb th, .deb td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--hair); font-variant-numeric: tabular-nums; }
+.deb th { color: var(--t3); font: 700 11px var(--ui); letter-spacing: .08em; text-transform: uppercase; }
+.notes { padding: 6px 26px 0; color: var(--t2); font-size: 13px; max-width: 1300px; } .notes li { margin: 4px 0; } .notes b { color: var(--t1); }
+.phone { margin: 0 26px; width: 362px; }
+</style></head><body>
+<div class="cap-h">M12 · Ship targets: what to aim for, and when you hit or miss it</div>
+<div class="cap-p">BACKLOG #116. Top row of the stations view at 1600 px with the targets the yard operator moves: the ship's sail target against the forecast, the crane rate against target, minutes the crane waited for the yard, and the next ship's "ready by her first move". Below: the phase line for the dead time at the start and end of a call, the moments that make a met or missed target land, and the debrief. Numbers are made up.</div>
+
+<div class="row1">
+  <div class="card ship">
+    <div class="figs">
+      <div class="hd"><span class="lbl">This ship</span><span class="r">working</span></div>
+      <div class="nm">MV Ardent Tern</div><div class="sub">STS1 · bay 06 · discharging</div>
+      <div class="kv"><span>sails</span><b>~03:22 <span class="tg">target 03:30</span> <em class="ok">8 min early</em></b></div>
+      <div class="kv"><span>crane rate</span><b>27/h <span class="tg">target 25</span></b></div>
+      <div class="kv"><span>crane waited for yard</span><b class="warn">3 min</b></div>
+      <div class="prog"><i style="width:44%"></i><b style="left:40%"></b></div>
+      <div class="prog-l"><span>7 / 16 moves</span><span class="ok">1 move ahead of plan</span></div>
+      <div class="kv"><span>her boxes in yard (buried)</span><b>6 <em class="warn">(1)</em></b></div>
+    </div>
+    <svg class="pic" viewBox="0 0 280 75" role="img" aria-label="Berth picture (as in the game)">
+      <rect x="0" y="40" width="280" height="2" fill="#1f2a33"/><rect x="0" y="52" width="280" height="30" fill="#0f2433" opacity=".9"/>
+      <path d="M22 40H250L248 66H40Q26 62 22 40Z" fill="#2e3c48" stroke="#4a5a67" stroke-width=".5"/>
+      <rect x="40" y="42" width="180" height="22" fill="#141c23" stroke="#4a5a67" stroke-width=".4"/>
+      <g fill="#56b4e9"><rect x="46" y="57" width="26" height="5" rx=".6"/><rect x="76" y="57" width="26" height="5" rx=".6"/><rect x="136" y="57" width="26" height="5" rx=".6"/></g>
+      <g fill="#4b5863"><rect x="166" y="51" width="26" height="5" rx=".6"/><rect x="166" y="57" width="26" height="5" rx=".6"/><rect x="196" y="57" width="26" height="5" rx=".6"/><rect x="166" y="34" width="26" height="5" rx=".6"/><rect x="196" y="34" width="26" height="5" rx=".6"/></g>
+      <rect x="228" y="20" width="14" height="20" rx="1" fill="#d9dee2"/>
+      <g stroke="#e69f00" stroke-width="1.6"><path d="M92 41L95 8M124 41L121 8"/></g><rect x="86" y="4" width="44" height="4" rx="1" fill="#e69f00"/>
+      <rect x="104" y="22" width="26" height="1" fill="#e4ebf0"/><rect x="104" y="23.5" width="26" height="5" rx=".6" fill="#56b4e9"/>
+      <rect x="98" y="30" width="34" height="38" rx="1.5" fill="none" stroke="#e69f00" stroke-width=".5" opacity=".7"/>
+    </svg>
+  </div>
+  <div class="card sts"><div class="top"><span class="nmx">STS1</span><span class="big">27</span><span class="u">moves/h<em>waited 3 % (15 min)</em></span></div>
+    <div style="margin-top:12px;color:var(--t2)">Crane's next loads: <span style="color:var(--quay);font-weight:700">H M M L</span></div>
+    <div style="margin-top:8px;color:var(--t3)">Nothing the crane needs is buried</div></div>
+  <div></div>
+  <div class="card">
+    <div class="hd"><span class="lbl">Next ship</span><span class="r">after this one</span></div>
+    <div class="nm">MV Saltholm Trader</div>
+    <div class="kv"><span>expected</span><b>~04:10</b></div>
+    <div class="kv"><span>her first move</span><b class="cd">~04:35 <span class="tg">in 1 h 48</span></b></div>
+    <div class="kv"><span>her boxes in yard (buried)</span><b>9 / 12 <em class="warn">(2)</em></b></div>
+    <div class="kv"><span>ready by her first move</span><b class="warn">2 to dig out</b></div>
+    <div class="past"><span class="lb">sailed this shift</span><span class="chip ok">Grey Plover · 6 early</span><span class="chip bad">Kittiwake · 14 late</span></div>
+  </div>
+</div>
+
+<div class="cap-s">The start and end of a call: a phase line instead of dead time</div>
+<div class="grid4">
+  <div><div class="card"><div class="hd"><span class="lbl">This ship</span><span class="r">coming in</span></div><div class="nm">MV Saltholm Trader</div>
+    <div class="ph"><span class="d">pilot on board</span><span class="c">all fast<br><b class="cd">4 min</b></span><span>lashing gang</span><span>first move</span></div>
+    <div class="kv"><span>first move</span><b>~04:35</b></div>
+    <div class="hint">Use the time: <b>2 of her boxes</b> are buried. Dig them out now.<span class="ffw">Skip ▸▸</span></div></div>
+    <div class="cap">Arriving (REAL steps: pilot, mooring, lashers; ~25 min to the first move).</div></div>
+  <div><div class="card"><div class="hd"><span class="lbl">This ship</span><span class="r">working</span></div><div class="nm">MV Ardent Tern</div>
+    <div class="kv"><span>sails</span><b>~03:22 <span class="tg">target 03:30</span> <em class="ok">on time</em></b></div>
+    <div class="prog"><i style="width:44%"></i><b style="left:40%"></b></div><div class="prog-l"><span>7 / 16</span><span class="ok">ahead</span></div></div>
+    <div class="cap">Working, on time: green, quiet.</div></div>
+  <div><div class="card late"><div class="hd"><span class="lbl">This ship</span><span class="r">going late</span></div><div class="nm">MV Ardent Tern</div>
+    <div class="kv"><span>sails</span><b>~03:41 <span class="tg">target 03:30</span> <em class="warn">11 min late</em></b></div>
+    <div class="kv"><span>crane waited for yard</span><b class="bad">9 min</b></div>
+    <div class="prog"><i style="width:38%;background:var(--warn)"></i><b style="left:46%"></b></div><div class="prog-l"><span>6 / 16</span><span class="warn">2 moves behind</span></div></div>
+    <div class="cap">Going late: amber ring and a radio call ("Ardent Tern forecast 11 min past her window").</div></div>
+  <div><div class="card"><div class="hd"><span class="lbl">This ship</span><span class="r">finishing</span></div><div class="nm">MV Ardent Tern</div>
+    <div class="ph"><span class="d">last box<br>03:18</span><span class="c">lashing checked<br><b class="cd">12 min</b></span><span>let go</span><span>clear</span></div>
+    <div class="kv"><span>sails</span><b>~03:38 <span class="tg">target 03:30</span> <em class="ok">✓ last box on time</em></b></div>
+    <div class="hint">Next: <b>MV Saltholm Trader</b> ~04:10. Her boxes: 2 to dig out.</div></div>
+    <div class="cap">Leaving (REAL: lashing checks, let-go, clear the berth; 20 + 12 min).</div></div>
+</div>
+
+<div class="cap-s">The moments: a target met or missed lands when it happens</div>
+<div class="banner"><span class="big">MV Ardent Tern sailed</span><span class="t">03:34 · 7 / 7 bays · 16 moves</span>
+  <div class="res"><span class="y">✓ last box 12 min early</span><span class="y">✓ crane 27/h (target 25)</span><span class="n">✗ crane waited for yard 3 min</span></div></div>
+<div class="cap-p" style="margin-top:6px">Sail-away banner: slides in over the top row for 6 s, never pauses or blocks; tap it for her line in the debrief. Green edge when the window was met, red when missed.</div>
+<div class="banner miss"><span class="big">MV Kittiwake sailed</span><span class="t">05:12 · 14 min past her window</span>
+  <div class="res"><span class="n">✗ last box 14 min late</span><span class="n">✗ crane 19/h (target 25)</span><span class="n">✗ crane waited for yard 11 min</span></div></div>
+<div style="height:12px"></div>
+<div class="toast"><b>MV Saltholm Trader: work started</b><span class="bad">✗ 2 of 12 of her boxes buried</span><span style="color:var(--t3)">each costs the crane a wait</span></div>
+<div class="cap-p" style="margin-top:6px">First-move check on the next ship (the "Ready for each ship" grade, said when it counts instead of only in the debrief). Green with ✓ when none are buried.</div>
+
+<div class="cap-s">The debrief: one line per ship, the same ✓ / ✗</div>
+<table class="deb"><tr><th>Ship</th><th>Last box vs window</th><th>Crane rate</th><th>Crane waited for yard</th><th>Ready at first move</th></tr>
+  <tr><td>MV Grey Plover</td><td class="ok">✓ 6 min early</td><td class="ok">✓ 26/h</td><td class="ok">✓ 1 min</td><td class="ok">✓ 0 buried</td></tr>
+  <tr><td>MV Kittiwake</td><td class="bad">✗ 14 min late</td><td class="bad">✗ 19/h</td><td class="bad">✗ 11 min</td><td class="bad">✗ 3 buried</td></tr>
+  <tr><td>MV Ardent Tern</td><td class="ok">✓ 12 min early</td><td class="ok">✓ 27/h</td><td class="warn">3 min</td><td class="ok">✓ 0 buried</td></tr></table>
+
+<div class="cap-s">Phone: the ship card's figures above the picture, the targets first</div>
+<div class="card phone"><div class="hd"><span class="lbl">This ship</span><span class="r">working</span></div><div class="nm">MV Ardent Tern</div>
+  <div class="kv"><span>sails</span><b>~03:22 <span class="tg">target 03:30</span> <em class="ok">8 early</em></b></div>
+  <div class="kv"><span>crane rate</span><b>27/h <span class="tg">target 25</span></b></div>
+  <div class="prog"><i style="width:44%"></i><b style="left:40%"></b></div><div class="prog-l"><span>7 / 16 moves</span><span class="ok">1 ahead</span></div>
+  <div class="past"><span class="chip ok">Grey Plover · 6 early</span><span class="chip bad">Kittiwake · 14 late</span></div></div>
+
+<ul class="notes">
+  <li><b>Targets:</b> the sail target is the ship's berth window (REAL in kind: the line and terminal agree a window; INVENTED numbers, set from measured runs as in Act I · 4). Crane target 25/h: typical STS gross rates are often quoted at 25–30 moves/h (unverified, to source).</li>
+  <li><b>What the player moves:</b> "crane waited for yard" (tractors waiting at your TPs, boxes buried) and "ready by her first move" are yours; the sail time follows from them.</li>
+  <li><b>Scoring (to decide):</b> a new "Ships on time" grade in 3b/3c (weight 20?), or display only.</li>
+  <li><b>Dead time:</b> the phase steps are REAL (pilot, mooring, lashers; lashing checks, let-go); the berth picture would also show tugs, mooring lines and the gangway. "Skip ▸▸" runs at ×30 until something needs you.</li>
+</ul>
+</body></html>

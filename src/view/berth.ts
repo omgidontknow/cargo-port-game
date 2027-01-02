@@ -75,7 +75,14 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
       for (let t = 1; t < call.holdTiers; t++) o.push(`<path d="M${f1(cx0)} ${z(slotBaseZ(false, t))}H${f1(cx1)}" stroke="#1f2a33" stroke-width=".15"/>`);
     }
     // Bays: the hold (in the cutaway) and the deck tiers; the working bays outlined.
-    const work = new Set(cranes.map((c) => (c.wi >= 0 ? sim.wis[c.wi] : undefined)).filter((wi) => wi && wi.call === call.id && wi.status !== 'DONE').map((wi) => wi!.bay));
+    // The bay each crane is working: its move in hand, else its next one, so the outline stays put between moves
+    // (it used to blink off whenever the crane was between boxes).
+    const bayOf = (c: (typeof cranes)[number]) => {
+      if (c.wi >= 0) return sim.wis[c.wi];
+      for (let i = Math.max(0, c.seqIdx); i < c.seq.length; i++) { const wi = sim.wis[c.seq[i]]; if (wi && wi.status !== 'DONE') return wi; }
+      return undefined;
+    };
+    const work = new Set(cranes.map(bayOf).filter((wi) => wi && wi.call === call.id && wi.status !== 'DONE').map((wi) => wi!.bay));
     call.bays.forEach((bay, bi) => {
       const len = bay.size === 20 ? 6.1 : 12.2, bx = x0 + bay.dx - len / 2 + 0.3, bw = len - 0.6;
       const col = (stacks: string[][], tier: number) => {

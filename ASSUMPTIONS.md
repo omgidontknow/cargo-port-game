@@ -557,3 +557,6 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 ## A-076 The ship at the berth, side on (stations view) Drawn as a cutaway (hull side open over the holds, water a light tint over the hull) so the boxes below deck show: a drawing convention, not what you would see from the water.
 - **REAL**: the ship's bays, tiers, hatch covers and the cranes' positions and hoist heights are the sim's own (Feeder 500/700 geometry in `src/sim/vessel.ts`, crane motion in `src/sim/systems/cranes.ts`).
 - **SIMPLIFIED**: a bay's rows are folded into one column (a tier shows a box if any row holds one; blue if any is an import still to come off, amber for exports loaded); the hold is seen through the hull; no lashing gear or deck houses but the bridge; the waterline is drawn at a fixed draught.
+
+## A-077 Drop-off exports capped at each ship's load (yard series Acts)
+REAL in kind: a shipper's box is booked on a named ship, and the terminal only takes it in for a ship whose load it fits. SIMPLIFIED: no rolled or overbooked boxes; once the next ship's load is in the yard, drop-offs are booked on the ship after (owner, 2027-01-02). Ships of a scheduled Act keep the old rule (no cap).

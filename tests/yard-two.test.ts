@@ -158,7 +158,7 @@ describe('#108 planned exports say this ship or next ship', () => {
       const html = yardConsoleHtml(s, ui as never, {} as never);
       if (want === 'nx') expect(html).toMatch(/class="b plan exp nx /);
       else expect(html).toMatch(/class="b plan exp (?!nx)/);
-      expect(html).toContain(want === 'nx' ? '(export, next ship): planned' : '(export, this ship): planned');
+      expect(html).toContain(want === 'nx' ? '(export, later ship): planned' : '(export, this ship): planned');
       seen[want] = true;
     }
     expect(seen.nx && seen.ts).toBe(true);

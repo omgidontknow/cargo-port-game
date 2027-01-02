@@ -206,7 +206,7 @@ export class Landside {
     let ocr: Truck['ocr'] = null;
     let cam: CamConditions | null = null;
     if (kind === 'DROP') {
-      const c = sim.newContainer('EXP', sim.calls.length, line, 'SALTHOLM');
+      const c = sim.newContainer('EXP', sim.exportShipForDrop(), line, 'SALTHOLM');
       c.seal = this.seal(code);
       c.loc = { k: 'truck', id };
       box = c.id; load = c.id;

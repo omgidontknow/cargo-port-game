@@ -689,6 +689,19 @@ export class Sim {
     throw new Error('yard full while seeding');
   }
 
+  /** Owner (2027-01-02): the ship a truck's export is for. A terminal takes only the boxes booked on a ship, so once
+   *  the next ship has her whole load here (in the yard or on a truck), drop-offs are for the ship after her, and so
+   *  on. REAL in kind (receiving against the ship's booking list); SIMPLIFIED: no rolled or overbooked boxes. A series
+   *  ship's load is her size; a schedule's ships keep the old rule (no cap), as their ids follow arrival order. */
+  exportShipForDrop(): number {
+    const sc = this.scenario, have = new Map<number, number>();
+    for (const c of this.containers.values()) if (c.flow === 'EXP' && c.loc.k !== 'gone' && c.outCall >= this.calls.length) have.set(c.outCall, (have.get(c.outCall) ?? 0) + 1);
+    const loadOf = (id: number) => sc.yardSeries?.sizes?.[id]?.[1] ?? (sc.schedule ? Infinity : sc.load);
+    let id = this.calls.length;
+    while ((have.get(id) ?? 0) >= loadOf(id)) id++;
+    return id;
+  }
+
   seedYard(): void {
     for (let i = 0; i < this.scenario.backgroundImports; i++) this.placeInYardRandom(this.newContainer('IMP', -1, this.rngGen.pick(LINES), 'COLDHARBOUR'));
   }

@@ -420,3 +420,6 @@ Older entries are in `docs/decisions/` (one file per period; titles below, searc
 
 ## 2027-01-01: This ship card merged with the berth view
 Owner: too much empty space either side of the ship, and fold "This ship" into the picture's card. The figures sit on the left of one card, the picture on the right at a fixed height with its width from the ship's own aspect ratio (CSS `aspect-ratio` from the viewBox), so the card is only as wide as the ship. The berth window margin went from 14 m to 5 m each side. The crane card takes the rest of the row. Phone: the figures above the picture, full width.
+
+## 2027-01-02: Drop-off exports capped at the next ship's load
+The Next ship card showed 15 / 12: drop-off trucks booked every export on the next ship, with no cap. Now a drop-off goes to the first ship whose load (her size in a yard series) isn't yet in the yard, so later ships get early deliveries (owner: "cap drop-offs at her load but allow deliveries for later scheduled ships"). The yard labels say "export, later ship". The crane's working-bay outline now holds between moves (it used the crane's current job only, which is empty between moves, so it flickered). M12 mocks up ship targets (#116) before any build.
