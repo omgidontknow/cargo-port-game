@@ -264,4 +264,65 @@ export const ACTS: Scenario[] = [
       ],
     },
   },
+  {
+    id: 'quay-busy', group: 'act', name: 'Act I · 9  Quay controller: a busy neighbour',
+    blurb: 'Two cranes on your ship at berth 1, four next door at berth 2, where one ship sails and the next comes in while you work. You need a third crane: when do you take STS3, and what does it cost berth 2?',
+    // Owner (2027-01-02): new quay scenarios, several cranes, ships overlapping in time at neighbouring berths. Six
+    // cranes, three a berth. Berth 2's Halsey Point sails part-way through your night; the Grey Plover arrives early
+    // and waits at anchor till the berth is clear (INVENTED set-up, A-080).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 80, load: 80, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 6, berthCranes: [2, 4], craneReturn: true, tractorMode: 'pooled', holdShare: [0.7, 0.4],
+    schedule: [
+      { name: 'MV Saltholm Trader', line: 'Tidewater Feeders', berth: 0, eta: 0, sailBy: 270 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -120, alongside: -120, sailBy: 160, discharge: 30, load: 30 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 200, arrive: 165, sailBy: 430, discharge: 55, load: 55 },
+    ],
+    cards: true, playerSplit: true, lateBox: { after: 80 * 60, minutes: 40 },
+    randomBreaks: { perHour: 0.03, min: 15, max: 35 },
+    stint: {
+      role: 'quay', title: 'Quay controller', start: 5 * 60, length: 9 * 3600, speed: 30, endsWithShip: true, labourBudget: 70,
+      brief: [
+        'Tonight Coldharbour has both berths working. Yours is berth 1: the MV Saltholm Trader for Tidewater, 80 boxes off and 80 on, last box by 04:10. STS1 and STS2 are yours.',
+        'Berth 2 has four cranes, STS3 to STS6, and two ships tonight. The MV Halsey Point berthed at 22:00 and has 60 moves left, last box by 02:20. Once she sails, the MV Grey Plover comes in: due 03:20, last box by 06:50.',
+        'Two cranes will not get the Saltholm Trader out on time. STS3, the crane next to you, can come over (Call STS3 over on its lane): now, which slows the Halsey Point, or once her bays are done, which is free but later for you.',
+        'When the Grey Plover is in, berth 2 will ask for its crane back. Give it back, or keep it and let her start short. The clock waits while you plan your split.',
+        'The supervisor still calls you for the usual things: a late export box, a breakdown. No answer in time: the safe default.',
+        'Graded on your ship in her window, labour, service to the line, calls answered, and berth 2: how late your choices made its ships.',
+      ],
+    },
+  },
+  {
+    id: 'mgr-busy', group: 'act', name: 'Act I · 10  Shift manager: back to back',
+    blurb: 'Five ships through two berths in one night, six cranes and five gangs. Ships come early and late and queue at anchor: the next one is always waiting on the one before.',
+    // Owner (2027-01-02): ships overlapping in time. Two alongside at the start, three more due, ETAs moved by noise,
+    // so the berths' turnarounds overlap and a ship can wait at anchor (INVENTED set-up, A-080).
+    terminal: 'coldharbour-2b',
+    tractors: 16, fleets: [8, 8], reachStackers: 4, discharge: 60, load: 60, calls: 0, callGapMinutes: 60,
+    transhipLoop: false, instantLandside: false, backgroundImports: 10,
+    landside: { trucksPerHour: 6, exportShare: 0.5, problemMix: 'normal', bookAhead: [20, 90] },
+    cranes: 6, berthCranes: [3, 3], tractorMode: 'pooled', holdShare: [0.7, 0.4], etaNoise: 25,
+    seat: 'manager', cards: true, gangs: [4, 5], parked: [2, 5],
+    randomBreaks: { perHour: 0.02, min: 15, max: 35 },
+    schedule: [
+      { name: 'MV Ardent Tern', line: 'Northwind Lines', berth: 0, eta: -60, alongside: -60, sailBy: 190, discharge: 45, load: 45 },
+      { name: 'MV Halsey Point', line: 'Kestrel Shipping', berth: 1, eta: -90, alongside: -90, sailBy: 160, discharge: 35, load: 35 },
+      { name: 'MV Grey Plover', line: 'Kestrel Shipping', berth: 1, eta: 150, sailBy: 400, discharge: 50, load: 50 },
+      { name: 'MV Kittiwake Bay', line: 'Tidewater Feeders', berth: 0, eta: 160, sailBy: 430, discharge: 60, load: 60 },
+      { name: 'MV Norrland Star', line: 'Northwind Lines', berth: 1, eta: 360, sailBy: 600, discharge: 40, load: 40 },
+    ],
+    stint: {
+      role: 'quay', title: 'Shift manager', start: 5 * 60, length: 11 * 3600, speed: 30, endsWithShip: true, labourBudget: 90,
+      brief: [
+        'A busy night on both berths: five ships, six cranes. Four gangs are ordered till the 04:00 shift change, five after it. STS3 and STS6 start without gangs.',
+        'Berth 1: the MV Ardent Tern for Northwind, 45 off and 45 on, last box by 02:50. Then the MV Kittiwake Bay for Tidewater, due 02:40, 60 off and 60 on, last box by 06:50.',
+        'Berth 2: the MV Halsey Point for Kestrel, 35 off and 35 on, last box by 02:20. Then the MV Grey Plover, due 02:30, 50 off and 50 on, last box by 06:20. Then the MV Norrland Star for Northwind, due 06:00, 40 off and 40 on, last box by 09:40.',
+        'Ships don\'t keep to their ETAs. A ship that comes in while her berth is still busy waits at anchor, and her window keeps running: every minute a berth runs over is a minute off the next ship.',
+        'Send a gang from one crane to another, call one out on overtime, hand an end crane across, lend tractors, or step in at a berth to run it yourself. A call that comes to you shows what each answer does to both ships. No answer: nothing changes.',
+        'Graded on every ship against her window, labour (overtime counts ×1.5), boxes left behind and calls answered.',
+      ],
+    },
+  },
 ];

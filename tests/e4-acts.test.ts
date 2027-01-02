@@ -14,7 +14,7 @@ const npc = (id: string): Scenario => ({ ...scenarioById(id), seat: undefined, c
 
 test('the two shift-manager Acts follow Act I · 6, in the manager seat', () => {
   const acts = SCENARIOS.filter((s) => s.group === 'act').map((s) => s.id);
-  expect(acts.slice(-3)).toEqual(['quay-two', 'mgr-short', 'mgr-night']);
+  expect(acts.slice(-5, -2)).toEqual(['quay-two', 'mgr-short', 'mgr-night']); // then Acts I · 9 and I · 10
   for (const id of ['mgr-short', 'mgr-night']) {
     const s = scenarioById(id);
     expect(s.seat).toBe('manager');

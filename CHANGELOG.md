@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Two new quay Acts: **I · 9 Quay controller: a busy neighbour** (borrow STS3 from berth 2 while it turns one ship round for the next) and **I · 10 Shift manager: back to back** (five ships through two berths in a night, four gangs, ships early and late queuing at anchor).
 - Yard series Acts (3b, 3c): a smaller ship (Feeder 300) with fuller bays, 3-4 tiers worked above and below deck, a later port's boxes left on board, and bigger loads (3b 20 then 30 each way; 3c 24 then 40). Berth windows at 19 moves/h (3b) and 25 (3c); the shifts run 7 h. Job tags now read the same whichever machine is selected when two machines hold orders for one job.
 - Stations view: ship targets (#116). This ship shows her sail forecast against her berth window, crane rate against target, crane waits for the yard and progress against plan; a phase line with a Skip button while she comes in or leaves; a sail-away banner with ✓/✗; the Next ship card shows her first move, whether her boxes are ready, and the ships that sailed. Acts 3b/3c score "Ships on time".
 - Yard: drop-off exports are capped at the next ship's load; extra deliveries go on a later ship ("export, later ship"). The crane's bay outline no longer flickers between moves.
