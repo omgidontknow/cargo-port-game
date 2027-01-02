@@ -248,11 +248,16 @@ export function yardConsoleHtml(sim: Sim, ui: YardUi, hl: Highlights, watch?: nu
   // vehicle, only the same box counts: the next vehicle at that TP is a different job (YM4: a job stays with its machine).
   const mates = sim.rs.filter((m) => m !== r && m.zone === r.zone);
   const machines = whole ? zone : [r, ...mates];
-  const whoHas = (j: Job): string | null => {
-    for (const m of machines) {
+  // When two machines both hold orders for one job (one digging it out, the other queued to take it), the one at
+  // work on it wins, then the machine order: never which machine is selected (#102: the tag is the same from both).
+  const stable = [...machines].sort((a, b) => sim.rs.indexOf(a) - sim.rs.indexOf(b));
+  const whoHas = (j: Job): string | null => whoHasPass(j, true) ?? whoHasPass(j, false);
+  const whoHasPass = (j: Job, nowOnly: boolean): string | null => {
+    for (const m of stable) {
       const past = !!m.current && ((m.current.k === 'take' && m.phase >= 1) || (m.current.k === 'give' && m.phase >= 2));
       const all = [...(m.program && m.current ? [{ o: m.current, now: true }] : []), ...m.orders.map((o) => ({ o, now: false }))];
       for (const h of all) {
+        if (nowOnly !== h.now) continue;
         if (!((h.o.k === 'take' && j.kind === 'drop' && h.o.stand === j.stand) || (h.o.k === 'give' && j.kind === 'collect' && h.o.stand === j.stand) || (h.o.k === 'shift' && h.o.for === j.stand))) continue;
         const where = h.o.k === 'take' ? `to ${posOf(h.o.to)}` : h.o.k === 'give' ? `from ${posOf((h.o as { from: Spot }).from)}` : 'digging it out';
         if (h.now && past) {

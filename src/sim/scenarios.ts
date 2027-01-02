@@ -128,7 +128,7 @@ export interface Scenario {
   /** E2: with a gang pool, the manager NPC moves gangs (default on; off for tests of the pool alone). */
   npcManager?: boolean;
   /** Ship class: Feeder 500 (default; seven 40' positions) or Feeder 700 (~170 m, ten positions, mixed 20'/40'). */
-  vessel?: 'feeder500' | 'feeder700';
+  vessel?: 'feeder500' | 'feeder700' | 'feeder300';
   /** The first ship's name, when the brief names her (default: from the name list). */
   shipName?: string;
   /** The terminal it is played on (step D, D1: a TerminalDesc id in src/sim/terminal.ts); default Coldharbour as played since Phase 0. */

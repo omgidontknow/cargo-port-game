@@ -10,7 +10,7 @@ import { YardBlock } from './yard';
 import { StdTimes } from './quay/stdtimes';
 import { CHECK_EVERY, hhmm, supervise, SplitWhy } from './quay/supervisor';
 import { cardsTick, type Card } from './quay/cards';
-import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS, OUTER_TRACK } from './vessel';
+import { bayPos, baysAt, boxFeet, emptyBays, FEEDER_700, FEEDER_300, smallBays, fillAbove, fillOrder, LoadSlot, mixedBays, positions, posLabel, positionWorkSequence, VESSEL_CLASS, OUTER_TRACK } from './vessel';
 import type { Container, GateAction, GateCase, GateReason, LogEvent, Tractor, Truck, VesselCall, WeightClass, WI, YardTrace } from './types';
 import { Landside, TRUCK_ID0 } from './landside';
 import { blockedBoxes } from './stint';
@@ -728,7 +728,7 @@ export class Sim {
     const line = visit?.v.line ?? LINES[id % LINES.length];
     const sized = sc.yardSeries?.sizes?.[id];
     const nDis = visit?.v.discharge ?? sized?.[0] ?? sc.discharge, nLoad = visit?.v.load ?? sized?.[1] ?? sc.load;
-    const big = sc.vessel === 'feeder700';
+    const big = sc.vessel === 'feeder700'; const small = sc.vessel === 'feeder300';
     // Feeder 700: each position stowed 20' or 40' (seeded; about 40% 20' positions, INVENTED share).
     let bays = emptyBays();
     if (big) {
@@ -746,6 +746,7 @@ export class Sim {
       berth, eta: visit ? visit.v.eta * 60 : arriveAt, tArrived: visit ? visit.arrived : arriveAt, tApproach: arriveAt, tLetGo: -1, sailBy: visit ? visit.v.sailBy * 60 : -1,
     };
     if (visit?.v.tide) call.tide = { rule: visit.v.tide.sailShort, misses: 0, short: 0, decided: -1 };
+    if (small) Object.assign(call, { bays: smallBays(), holdRows: FEEDER_300.holdRows, deckRows: FEEDER_300.deckRows, holdTiers: FEEDER_300.holdTiers, deckTiers: FEEDER_300.deckTiers, loa: FEEDER_300.loa, beam: FEEDER_300.beam });
     if (id !== this.calls.length) throw new Error(`call ${id} out of order`);
     this.calls.push(call);
     this.berths[berth].call = id;
@@ -760,9 +761,13 @@ export class Sim {
     const perBay = distribute(nDis, worked.length);
     worked.forEach((b, i) => {
       const n = perBay[i];
-      const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), call.holdRows.length * call.holdTiers);
+      // Feeder 300 (owner 2027-01-02): the bottom hold tier of a worked bay is cargo for a later port, under hers
+      // (REAL practice: the first port's boxes on top). It stays on board; the hatch still comes off over it.
+      if (small) for (let r = 0; r < call.holdRows.length; r++) this.putOnShip(call, b, r, 0, false, 'TS', -2, 'BRENNMARK');
+      const room = call.holdRows.length * call.holdTiers - (small ? call.holdRows.length : 0);
+      const nHold = Math.min(Math.ceil(n * this.holdShare(call, b, 0.6)), room);
       const nDeck = Math.min(n - nHold, call.deckRows.length * call.deckTiers);
-      for (const p of fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
+      for (const p of small ? fillAbove(call.bays[b].hold.map((st) => st.length), call.holdTiers, nHold) : fillOrder(call.holdRows.length, call.holdTiers, nHold)) this.putOnShip(call, b, p.row, p.tier, false, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
       for (const p of fillOrder(call.deckRows.length, call.deckTiers, nDeck)) this.putOnShip(call, b, p.row, p.tier, true, sc.transhipLoop ? 'TS' : 'IMP', sc.transhipLoop ? loopOut : -1);
     });
     // The restow surprise: boxes for a later port on top of one worked bay's deck stacks, not in the bay list.
@@ -780,8 +785,8 @@ export class Sim {
     }
     // Remain-on-board cargo for later ports (never touched here).
     for (const b of call.bays.map((_, i) => i).filter((i) => !worked.includes(i))) {
-      for (const p of fillOrder(call.holdRows.length, call.holdTiers, 10)) this.putOnShip(call, b, p.row, p.tier, false, 'TS', -2, 'BRENNMARK');
-      for (const p of fillOrder(call.deckRows.length, call.deckTiers, 7)) this.putOnShip(call, b, p.row, p.tier, true, 'TS', -2, 'BRENNMARK');
+      for (const p of fillOrder(call.holdRows.length, call.holdTiers, small ? 12 : 10)) this.putOnShip(call, b, p.row, p.tier, false, 'TS', -2, 'BRENNMARK');
+      for (const p of fillOrder(call.deckRows.length, call.deckTiers, small ? 10 : 7)) this.putOnShip(call, b, p.row, p.tier, true, 'TS', -2, 'BRENNMARK');
     }
     // Outbound boxes: exports pre-stacked in the yard (they arrived by truck over the previous days), or
     // transhipment boxes left by the previous call.
@@ -832,7 +837,8 @@ export class Sim {
   }
 
   /** Bays with cargo to work this call (Feeder 500 with one crane: the first four; otherwise all of them). */
-  workedBays(call: VesselCall): number[] { return this.scenario.vessel === 'feeder700' || this.quayCranes.length > 1 ? call.bays.map((_, i) => i) : [0, 1, 2, 3]; }
+  workedBays(call: VesselCall): number[] { if (this.scenario.vessel === 'feeder300' && this.quayCranes.length === 1) return [1, 2, 3]; // Feeder 300: her three middle bays, full later-port bays either end
+    return this.scenario.vessel === 'feeder700' || this.quayCranes.length > 1 ? call.bays.map((_, i) => i) : [0, 1, 2, 3]; }
 
   putOnShip(call: VesselCall, bay: number, row: number, tier: number, deck: boolean, flow: Container['flow'], outCall: number, pod = 'COLDHARBOUR'): void {
     const c = this.newContainer(flow, outCall, call.line, pod, call.bays[bay].size);
@@ -866,8 +872,11 @@ export class Sim {
     const slots: LoadSlot[] = [];
     worked.forEach((b, i) => {
       const boxes = byBay[i];
-      const nHold = Math.min(Math.ceil(boxes.length * this.holdShare(call, b, 0.65)), call.holdRows.length * call.holdTiers);
-      const hold = fillOrder(call.holdRows.length, call.holdTiers, nHold);
+      // What stays on board in each hold row (at the bottom: a later port's cargo) is under the load (Feeder 300).
+      const stay = call.bays[b].hold.map((st) => st.filter((id) => { const c = this.containers.get(id); return !!c && c.pod !== 'COLDHARBOUR' && c.outCall === -2; }).length);
+      const room = call.holdRows.length * call.holdTiers - stay.reduce((x, y) => x + y, 0);
+      const nHold = Math.min(Math.ceil(boxes.length * this.holdShare(call, b, 0.65)), room);
+      const hold = fillAbove(stay, call.holdTiers, nHold);
       const deck = fillOrder(call.deckRows.length, call.deckTiers, boxes.length - nHold);
       let k = 0;
       for (const p of hold) slots.push({ bay: b, row: p.row, tier: p.tier, deck: false, category: boxes[k++].wclass });
@@ -1009,7 +1018,7 @@ export class Sim {
     const posList = positions(call).filter((q) => workedPos.has(q));
     // Instructions per bay position (ids in position order, west to east).
     const rob = new Set(this.restow?.boxes ?? []);
-    const byPos = posList.map((p) => positionWorkSequence(call, p, loads).filter((w) => !(w.kind === 'DSCH' && w.container && rob.has(w.container))).map((w) => {
+    const byPos = posList.map((p) => positionWorkSequence(call, p, loads, (id) => { const c = this.containers.get(id); return !!c && c.outCall === -2 && c.pod !== 'COLDHARBOUR'; }).filter((w) => !(w.kind === 'DSCH' && w.container && rob.has(w.container))).map((w) => {
       const wi: WI = { ...w, id: this.wis.length, call: call.id, crane: -1, seq: -1, order: -1 };
       wi.from = wi.kind === 'DSCH' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'LOAD' ? '(yard)' : wi.kind === 'HATCH_OFF' ? `hatch ${posLabel(call, call.bays[wi.bay].pos)}` : 'apron';
       wi.to = wi.kind === 'LOAD' ? bayPos(call, wi.bay, wi.row, wi.tier, wi.deck) : wi.kind === 'DSCH' ? '(yard)' : wi.kind === 'HATCH_OFF' ? 'apron' : `hatch ${posLabel(call, call.bays[wi.bay].pos)}`;

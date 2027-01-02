@@ -54,7 +54,8 @@ describe('Act I · 3c, four machines yours: one TP each, or in pairs', () => {
     expect(s.rs.every((r) => r.manual)).toBe(true);
     for (const r of s.rs) expect(r.stats.takes + r.stats.gives).toBeGreaterThan(3);
     const rep = stintReport(s)!;
-    expect(rep.score).toBeGreaterThan(40);
+    // Feeder 300 (2027-01-02): bigger loads bury more next-ship boxes for the bot (Ready 10-40), so its score fell from 40+ to 31-39.
+    expect(rep.score).toBeGreaterThan(25);
     for (const r of s.rs) expect(rep.lines.some((l) => l.label === r.name)).toBe(true);
   }, 180000);
 });

@@ -67,19 +67,19 @@ export const ACTS: Scenario[] = [
     blurb: 'A series of ships, the first ones small. You drive both RS1 and RS2, and they share all of Block A: who takes which job, and are the next ship\'s boxes ready when she comes?',
     // Owner (2027-01-01): a series of ships, the first ones small so the next comes soon; the next ships' exports
     // come in by truck during the shift (INVENTED sizes, gap and truck rate, A-073).
-    tractors: 6, reachStackers: 2, rsShare: true, discharge: 18, load: 18, calls: 4, callGapMinutes: 0,
-    yardSeries: { preNext: 0.5, sizes: [[8, 8], [12, 12]] },
+    tractors: 6, reachStackers: 2, rsShare: true, discharge: 36, load: 36, calls: 4, callGapMinutes: 0, vessel: 'feeder300',
+    yardSeries: { preNext: 0.5, rate: 19, sizes: [[20, 20], [30, 30]] },
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
     landside: { trucksPerHour: 10, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
     stint: {
-      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 6 * 3600, speed: 10, rs: 0, rsAll: true,
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 7 * 3600, speed: 10, rs: 0, rsAll: true,
       brief: [
         'You drive both reach stackers, RS1 and RS2. They share all of Block A, bays 01-16, and its four transfer points.',
         'Every vehicle at a TP is a job either machine can do: pick RS1 or RS2 at the top of the console, then give it the job.',
         'They get in each other\'s way: two machines never work the same bay or the bays next to it at once, and neither can drive past one that is lifting. The one that comes second waits ("waits for RS2").',
         'Keep them apart: one on the crane\'s side, one on the trucks? Or both on whatever is oldest? There is more than one good answer.',
         'Ships come one after another: a small feeder first, then bigger ones. Trucks bring the next ships\' export boxes all shift: stack them so each ship\'s boxes are on top and together when she comes, and keep the trucks moving.',
-        'Each ship has a berth window: her last box by a set time (her moves at 22 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
+        'Each ship has a berth window: her last box by a set time (her moves at 19 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
       ],
     },
@@ -89,12 +89,12 @@ export const ACTS: Scenario[] = [
     blurb: 'The same series of ships as 3b, with four machines: each keeps to its own quarter of Block A and its own transfer point. You drive all four.',
     // Owner (2027-01-01): 3c with four machines, each tied (optionally) to one TP; the other way is in pairs, below
     // (SIMPLIFIED: real blocks often have one machine per block; A-074).
-    tractors: 8, reachStackers: 4, discharge: 18, load: 18, calls: 4, callGapMinutes: 0,
-    yardSeries: { preNext: 0.5, sizes: [[8, 8], [12, 12]] },
+    tractors: 8, reachStackers: 4, discharge: 48, load: 48, calls: 4, callGapMinutes: 0, vessel: 'feeder300',
+    yardSeries: { preNext: 0.5, rate: 25, sizes: [[24, 24], [40, 40]] },
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
     landside: { trucksPerHour: 14, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
     stint: {
-      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 6 * 3600, speed: 10, rs: 0, rsAll: true,
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 7 * 3600, speed: 10, rs: 0, rsAll: true,
       variants: [{ id: 'yard-four-stint', label: 'One TP each' }, { id: 'yard-halves-stint', label: 'In pairs' }],
       brief: [
         'You drive four reach stackers, each in its own quarter of Block A (four bays) with its own transfer point: RS1 at TP4, RS2 at TP3, RS3 at TP2, RS4 at TP1.',
@@ -102,7 +102,7 @@ export const ACTS: Scenario[] = [
         'The machines never meet, but they don\'t help each other: one quarter can be swamped while the next stands idle. Use the quiet ones to dig out what is due.',
         'Or work them in pairs: two machines share each half of the block and its two TPs (the switch above Start).',
         'Ships come one after another: a small feeder first, then bigger ones. Trucks bring the next ships\' export boxes all shift: stack them so each ship\'s boxes are on top and together when she comes, and keep the trucks moving.',
-        'Each ship has a berth window: her last box by a set time (her moves at 22 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
+        'Each ship has a berth window: her last box by a set time (her moves at 25 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
       ],
     },
@@ -111,12 +111,12 @@ export const ACTS: Scenario[] = [
     id: 'yard-halves-stint', group: 'act', name: 'Act I · 3c  Yard operator: four reach stackers in pairs',
     blurb: 'The same series of ships as 3b, with four machines in two pairs: each pair shares half of Block A and its two transfer points. You drive all four.',
     // As 3c above, but two machines per half (rsShare): each pair shares its half as 3b's pair shares the block.
-    tractors: 8, reachStackers: 4, rsShare: true, discharge: 18, load: 18, calls: 4, callGapMinutes: 0,
-    yardSeries: { preNext: 0.5, sizes: [[8, 8], [12, 12]] },
+    tractors: 8, reachStackers: 4, rsShare: true, discharge: 48, load: 48, calls: 4, callGapMinutes: 0, vessel: 'feeder300',
+    yardSeries: { preNext: 0.5, rate: 25, sizes: [[24, 24], [40, 40]] },
     transhipLoop: false, instantLandside: false, backgroundImports: 30,
     landside: { trucksPerHour: 14, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
     stint: {
-      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 6 * 3600, speed: 10, rs: 0, rsAll: true,
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 7 * 3600, speed: 10, rs: 0, rsAll: true,
       variants: [{ id: 'yard-four-stint', label: 'One TP each' }, { id: 'yard-halves-stint', label: 'In pairs' }],
       brief: [
         'You drive four reach stackers in two pairs. RS1 and RS2 share bays 01-08 with TP3 and TP4; RS3 and RS4 share bays 09-16 with TP1 and TP2.',
@@ -124,7 +124,7 @@ export const ACTS: Scenario[] = [
         'Machines of a pair get in each other\'s way, as in 3b: never the same bay or the bays next to it at once, and neither drives past one that is lifting.',
         'Or give each machine its own TP (the switch above Start).',
         'Ships come one after another: a small feeder first, then bigger ones. Trucks bring the next ships\' export boxes all shift: stack them so each ship\'s boxes are on top and together when she comes, and keep the trucks moving.',
-        'Each ship has a berth window: her last box by a set time (her moves at 22 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
+        'Each ship has a berth window: her last box by a set time (her moves at 25 an hour, from her first move). The This ship card shows her forecast against it, and every ship on time counts in your score.',
         'The crane is king: a tractor waiting for you means the ship waits too.',
       ],
     },

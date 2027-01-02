@@ -8,7 +8,7 @@ import { scenarioById } from '../src/sim/scenarios';
 // The owner's save was made before Act I · 3b became a series of ships (2027-01-01): replay it with 3b as it was then.
 function withOld3b<T>(f: () => T): T {
   const sc = scenarioById('yard-two-stint') as any, keep = { ...sc, landside: sc.landside, stint: sc.stint };
-  Object.assign(sc, { tractors: 5, discharge: 48, load: 48, calls: 1, callGapMinutes: 60, yardSeries: undefined,
+  Object.assign(sc, { tractors: 5, discharge: 48, load: 48, calls: 1, callGapMinutes: 60, yardSeries: undefined, vessel: undefined,
     landside: { trucksPerHour: 16, exportShare: 0.5, problemMix: 'normal', peaks: [{ from: 52 * 60, to: 67 * 60, mult: 3 }], bookAhead: [20, 90] },
     stint: { ...sc.stint, start: 32 * 60, length: 60 * 60, speed: 5 } });
   try { return f(); } finally { Object.assign(sc, keep); }
@@ -20,8 +20,10 @@ const ordered = (l: ReturnType<typeof buriedDue>) => {
   for (let i = 1; i < l.length; i++) {
     const a = l[i - 1].due, b = l[i].due;
     if (a.k !== 'now' || b.k !== 'now') continue;
-    expect(a.stage! <= b.stage!).toBe(true);
-    if (a.stage === b.stage) expect(a.since! <= b.since!).toBe(true);
+    // A box the crane needs (no truck, so no stage) comes after the trucks here now, as due.ts sorts it.
+    const sa = a.stage ?? 9, sb = b.stage ?? 9;
+    expect(sa <= sb).toBe(true);
+    if (sa === sb) expect((a.since ?? 0) <= (b.since ?? 0)).toBe(true);
   }
 };
 

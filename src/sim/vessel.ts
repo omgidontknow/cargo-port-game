@@ -56,6 +56,24 @@ export function bayPos(call: VesselCall, bay: number, row: number, tierIdx: numb
  * Which positions carry 20' boxes is decided per call (seeded).
  */
 export const FEEDER_700 = { name: 'Feeder 700', loa: 170, beam: 22.5, positions: 10 };
+/**
+ * Owner (2027-01-02): a smaller feeder for the yard series, fuller bays. About 100 m and 16 m beam, five 40' bays,
+ * three rows and four tiers in the hold, five rows and three tiers on deck (~140 FEU). Proportions of a ~300 TEU
+ * feeder (approximate, unverified; A-079).
+ */
+export const FEEDER_300 = { name: 'Feeder 300', loa: 100, beam: 16, bayNos: [2, 6, 10, 14, 18], holdRows: [2, 0, 1], deckRows: [4, 2, 0, 1, 3], holdTiers: 4, deckTiers: 3 };
+export function smallBays(): VesselBay[] {
+  return FEEDER_300.bayNos.map((bayNo, i) => ({
+    bayNo, pos: i, size: 40 as const, dx: VESSEL_CLASS.bayDx0 + i * VESSEL_CLASS.bayPitch,
+    hold: FEEDER_300.holdRows.map(() => []), deck: FEEDER_300.deckRows.map(() => []), hatch: 'closed' as const,
+  }));
+}
+/** fillOrder on top of what each row already holds (`base`: boxes per row that stay on board): level by level. */
+export function fillAbove(base: number[], tiers: number, count: number): { row: number; tier: number }[] {
+  const out: { row: number; tier: number }[] = [];
+  for (let t = 0; t < tiers && out.length < count; t++) for (let r = 0; r < base.length && out.length < count; r++) if (t >= base[r]) out.push({ row: r, tier: t });
+  return out;
+}
 
 /** Feeder 500: seven positions, all 40' (bays 02, 06 … 26). */
 export function emptyBays(): VesselBay[] {
@@ -130,10 +148,10 @@ export interface LoadSlot { bay: number; row: number; tier: number; deck: boolea
  * phase under their shared hatch cover (REAL: the hatch spans the 40' position). For a 40' position this is exactly
  * `bayWorkSequence`.
  */
-export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
+export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadSlot[], stays: (id: string) => boolean = () => false): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
   const bays = baysAt(call, pos);
-  if (bays.length === 1) return bayWorkSequence(call, bays[0], loads);
-  const parts = bays.map((b) => bayWorkSequence(call, b, loads));
+  if (bays.length === 1) return bayWorkSequence(call, bays[0], loads, stays);
+  const parts = bays.map((b) => bayWorkSequence(call, b, loads, stays));
   // Phases in order: deck discharge, hatch off, hold discharge, hold load, hatch on, deck load.
   const phase = (w: Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>): number =>
     w.kind === 'DSCH' ? (w.deck ? 0 : 2) : w.kind === 'HATCH_OFF' ? 1 : w.kind === 'HATCH_ON' ? 4 : w.kind === 'LOAD' ? (w.deck ? 5 : 3) : 6;
@@ -150,19 +168,22 @@ export function positionWorkSequence(call: VesselCall, pos: number, loads: LoadS
   return out;
 }
 
-export function bayWorkSequence(call: VesselCall, bay: number, loads: LoadSlot[]): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
+/** `stays`: a hold box that stays on board (a later port's, under hers: Feeder 300); it and all under it are left. */
+export function bayWorkSequence(call: VesselCall, bay: number, loads: LoadSlot[], stays: (id: string) => boolean = () => false): Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] {
   const b = call.bays[bay];
   const out: Omit<WI, 'id' | 'seq' | 'order' | 'call' | 'crane'>[] = [];
   const base = { status: 'PLANNED' as const, tractor: -1, rs: -1, from: '', to: '', tDone: -1, category: null };
   const dsch = (section: string[][], deck: boolean) => {
     const maxH = Math.max(0, ...section.map((s) => s.length));
+    // The lowest tier discharged in each row: above the top box that stays (hold only).
+    const low = section.map((s) => { if (deck) return 0; let k = 0; s.forEach((id, i) => { if (stays(id)) k = i + 1; }); return k; });
     for (let t = maxH - 1; t >= 0; t--) for (let r = 0; r < section.length; r++) {
-      if (section[r].length > t) out.push({ ...base, kind: 'DSCH', bay, row: r, tier: t, deck, container: section[r][t] });
+      if (section[r].length > t && t >= low[r]) out.push({ ...base, kind: 'DSCH', bay, row: r, tier: t, deck, container: section[r][t] });
     }
   };
   const holdLoads = loads.filter((l) => l.bay === bay && !l.deck);
   const deckLoads = loads.filter((l) => l.bay === bay && l.deck);
-  const holdWork = b.hold.some((s) => s.length > 0) || holdLoads.length > 0;
+  const holdWork = b.hold.some((s) => s.some((id) => !stays(id))) || holdLoads.length > 0;
   dsch(b.deck, true);
   if (holdWork) out.push({ ...base, kind: 'HATCH_OFF', bay, row: -1, tier: -1, deck: true, container: null });
   dsch(b.hold, false);
