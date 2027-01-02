@@ -19,3 +19,12 @@ test.each(['yard-two-stint', 'yard-four-stint'])('%s: drop-offs never exceed the
   expect(worst).toBeLessThanOrEqual(0);
   process.stderr.write(`${id}: boxes for later ships peaked at ${later}\n`);
 });
+
+// Regression (CI hang 2027-01-02): the gate Acts' ships load nothing (load 0); booking a drop-off there looped for
+// ever looking for a ship with room. A drop-off there books on the next ship, as before the cap.
+test.each(['gate-first', 'gate-stint'])('%s: a drop-off truck books without hanging (no ship loads anything)', (id) => {
+  const g = new GameLoop(id, 1); const s = g.sim;
+  expect(s.exportShipForDrop()).toBe(s.calls.length);
+  for (let i = 0; i < 3600 * 4; i++) s.step();
+  expect(s.t).toBeGreaterThan(3500);
+});

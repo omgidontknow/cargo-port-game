@@ -705,8 +705,10 @@ export class Sim {
     const sc = this.scenario, have = new Map<number, number>();
     for (const c of this.containers.values()) if (c.flow === 'EXP' && c.loc.k !== 'gone' && c.outCall >= this.calls.length) have.set(c.outCall, (have.get(c.outCall) ?? 0) + 1);
     const loadOf = (id: number) => sc.yardSeries?.sizes?.[id]?.[1] ?? (sc.schedule ? Infinity : sc.load);
+    // A ship that loads nothing (a discharge-only Act) takes no bookings: the old rule, the next ship (no cap). Bounded.
     let id = this.calls.length;
-    while ((have.get(id) ?? 0) >= loadOf(id)) id++;
+    if (!(loadOf(id) > 0)) return id;
+    for (let k = 0; k < 50 && (have.get(id) ?? 0) >= loadOf(id) && loadOf(id + 1) > 0; k++) id++;
     return id;
   }
 
