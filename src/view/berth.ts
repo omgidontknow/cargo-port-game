@@ -10,7 +10,7 @@ import { VESSEL_CLASS, slotBaseZ } from '../sim/vessel';
 import { Z_CLEAR } from '../sim/systems/constants';
 import { CRANE_TINT } from './cranes';
 
-const T = VESSEL_CLASS.tierH, KEEL = -13.5, WATER = -7.5, TOP = 29, BOT = -10;
+const T = VESSEL_CLASS.tierH, KEEL = -13.5, WATER = -7.5, TOP = 29, BOT = -15;
 const COL = { imp: '#56b4e9', exp: '#e69f00', stay: '#4b5863' };
 const f1 = (n: number) => (Math.round(n * 10) / 10).toString();
 
@@ -66,7 +66,15 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
     // Hull: raked bow to the west, square stern; boot topping at the waterline.
     o.push(`<path d="M${f1(x0 + 1)} ${z(2.6)}L${f1(x1)} ${z(2.6)}L${f1(x1 - 1.5)} ${z(KEEL)}L${f1(x0 + 12)} ${z(KEEL)}Q${f1(x0 + 3)} ${z(KEEL + 2)} ${f1(x0 + 1)} ${z(2.6)}Z" fill="#2e3c48" stroke="#4a5a67" stroke-width=".35"/>`);
     o.push(`<rect x="${f1(x0 + 6)}" y="${z(WATER + 0.5)}" width="${f1(call.loa - 8)}" height="1" fill="#8a3b33" opacity=".75"/>`);
-    // Bays: the hold (seen through the hull, dimmer) and the deck tiers; the working bays outlined.
+    // Owner (2027-01-01): a cutaway. The hull side is opened over the cargo holds, so the boxes below deck show.
+    if (call.bays.length) {
+      const fb = call.bays[0], lb = call.bays[call.bays.length - 1];
+      const cx0 = x0 + fb.dx - (fb.size === 20 ? 3.05 : 6.1) - 0.5, cx1 = x0 + lb.dx + (lb.size === 20 ? 3.05 : 6.1) + 0.5;
+      const top = VESSEL_CLASS.hatchTopZ, bot = VESSEL_CLASS.holdBottomZ - 0.4;
+      o.push(`<rect x="${f1(cx0)}" y="${z(top)}" width="${f1(cx1 - cx0)}" height="${f1(top - bot)}" fill="#141c23" stroke="#4a5a67" stroke-width=".3"/>`);
+      for (let t = 1; t < call.holdTiers; t++) o.push(`<path d="M${f1(cx0)} ${z(slotBaseZ(false, t))}H${f1(cx1)}" stroke="#1f2a33" stroke-width=".15"/>`);
+    }
+    // Bays: the hold (in the cutaway) and the deck tiers; the working bays outlined.
     const work = new Set(cranes.map((c) => (c.wi >= 0 ? sim.wis[c.wi] : undefined)).filter((wi) => wi && wi.call === call.id && wi.status !== 'DONE').map((wi) => wi!.bay));
     call.bays.forEach((bay, bi) => {
       const len = bay.size === 20 ? 6.1 : 12.2, bx = x0 + bay.dx - len / 2 + 0.3, bw = len - 0.6;
@@ -75,7 +83,7 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
         for (const st of stacks) { const id = st[tier]; if (!id) continue; const k = boxColour(sim.containers.get(id)); if (k === COL.imp) return k; if (!c || k === COL.exp) c = k; }
         return c;
       };
-      for (let t = 0; t < call.holdTiers; t++) { const c = col(bay.hold, t); if (c) o.push(`<rect x="${f1(bx)}" y="${z(slotBaseZ(false, t) + T - 0.15)}" width="${f1(bw)}" height="${f1(T - 0.3)}" rx=".3" fill="${c}" opacity=".55"/>`); }
+      for (let t = 0; t < call.holdTiers; t++) { const c = col(bay.hold, t); if (c) o.push(`<rect x="${f1(bx)}" y="${z(slotBaseZ(false, t) + T - 0.15)}" width="${f1(bw)}" height="${f1(T - 0.3)}" rx=".3" fill="${c}"/>`); }
       if (bay.hatch === 'closed') o.push(`<rect x="${f1(bx - 0.2)}" y="${z(VESSEL_CLASS.hatchTopZ)}" width="${f1(bw + 0.4)}" height=".6" fill="#8fa0ad"/>`);
       for (let t = 0; t < call.deckTiers; t++) { const c = col(bay.deck, t); if (c) o.push(`<rect x="${f1(bx)}" y="${z(slotBaseZ(true, t) + T - 0.15)}" width="${f1(bw)}" height="${f1(T - 0.3)}" rx=".3" fill="${c}"/>`); }
       if (work.has(bi)) o.push(`<rect x="${f1(bx - 0.6)}" y="${z(slotBaseZ(true, call.deckTiers) + 1)}" width="${f1(bw + 1.2)}" height="${f1(slotBaseZ(true, call.deckTiers) + 1 - KEEL - 1)}" rx=".8" fill="none" stroke="#e69f00" stroke-width=".35" opacity=".7"/>`);
@@ -87,9 +95,23 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
     o.push(`<rect x="${f1(ax + 6)}" y="${z(19)}" width="2.4" height="3.4" fill="#2a3540"/>`);
   }
   for (const s of sp) if (!s.landside) o.push(s.html);
-  // The water over the hull's lower part: she floats.
-  o.push(`<rect x="${L}" y="${z(WATER)}" width="${R - L}" height="30" fill="#0f2433" opacity=".88"/><path d="M${L} ${z(WATER)}H${R}" stroke="#2c5a78" stroke-width=".3"/>`);
-  for (let k = 0; k < 2; k++) { const y = -WATER + 0.9 + k * 1.1, ph = sim.t / 9 + k; let d = `M${L} ${f1(y)}`; for (let x = L; x < R; x += 8) d += `q4 ${f1(Math.sin(ph + x / 13) * 0.4 - 0.4)} 8 0`; o.push(`<path d="${d}" stroke="#1f4560" stroke-width=".3" fill="none"/>`); }
+  // The water over the hull's lower part: she floats. Away from the ship it is solid; over the hull only a tint, so
+  // the cutaway's lower boxes still show.
+  const hx0 = call && call.status !== 'gone' ? call.x : R, hx1 = call && call.status !== 'gone' ? call.x + call.loa : R;
+  o.push(`<rect x="${L}" y="${z(WATER)}" width="${f1(hx0 - L)}" height="30" fill="#0f2433" opacity=".88"/><rect x="${f1(hx1)}" y="${z(WATER)}" width="${f1(R - hx1)}" height="30" fill="#0f2433" opacity=".88"/>`);
+  if (hx1 > hx0) o.push(`<rect x="${f1(hx0)}" y="${z(WATER)}" width="${f1(hx1 - hx0)}" height="${f1(WATER - KEEL)}" fill="#0f2433" opacity=".28"/><rect x="${f1(hx0)}" y="${z(KEEL)}" width="${f1(hx1 - hx0)}" height="30" fill="#0f2433" opacity=".88"/>`);
+  // The waterline and the waves stop at the hull, so they don't draw over the boxes in the cutaway.
+  o.push(`<path d="M${L} ${z(WATER)}H${f1(hx0)}M${f1(hx1)} ${z(WATER)}H${R}" stroke="#2c5a78" stroke-width=".3"/>`);
+  for (let k = 0; k < 2; k++) {
+    const y = -WATER + 0.9 + k * 1.1, ph = sim.t / 9 + k; let d = '', pen = false;
+    for (let x = L; x < R; x += 8) {
+      const out = x + 8 <= hx0 || x >= hx1;
+      if (out && !pen) d += `M${x} ${f1(y)}`;
+      if (out) d += `q4 ${f1(Math.sin(ph + x / 13) * 0.4 - 0.4)} 8 0`;
+      pen = out;
+    }
+    o.push(`<path d="${d}" stroke="#1f4560" stroke-width=".3" fill="none"/>`);
+  }
   // Cranes: legs on the quay, the girder, the machinery house, the trolley over the spreader, its name.
   for (const c of cranes) {
     const p = pose(c), tint = CRANE_TINT[c.id % CRANE_TINT.length], top = Z_CLEAR + 7;
