@@ -4,6 +4,7 @@ import type { Container, GateDecision, YardTrace } from './types';
 import { labourPaid, SHIFT_HOURS, OVERTIME_RATE } from './quay/labour';
 import { COST_KINDS } from './ledger';
 import { lastBox } from './quay/forecast';
+import { shipRate } from './systems/constants';
 import { berthOutlook } from './quay/cards';
 
 /**
@@ -222,6 +223,23 @@ function gateReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
   return finish('gate', sim.scenario.stint!.title, minutes, sim.stintEnded, lines, penalties, defs, mistakes, wrong.map((d) => d.truck));
 }
 
+/** #116: each series ship whose last box fell in [t0, t1] (or still working at t1, on the forecast): against her window. */
+export interface ShipResult { call: number; name: string; last: number; deadline: number; late: number; rate: number; waitYard: number; forecast: boolean }
+export function shipResults(sim: Sim, t0: number, t1: number): ShipResult[] {
+  const out: ShipResult[] = [];
+  for (const c of sim.calls) {
+    if (c.deadline < 0 || c.tFirstMove < 0) continue;
+    const done = c.tLastMove >= 0 && c.status !== 'working';
+    if (done && (c.tLastMove < t0 || c.tLastMove > t1)) continue;
+    if (!done && (c.status !== 'working' || sim.t < t1 - 1)) continue;
+    const last = done ? c.tLastMove : sim.inBerth(c.berth, () => lastBox(sim.forecastNow()));
+    if (!Number.isFinite(last)) continue;
+    const hrs = ((done ? c.tLastMove : sim.t) - c.tFirstMove) / 3600;
+    out.push({ call: c.id, name: c.name, last, deadline: c.deadline, late: last - c.deadline, rate: hrs > 0 ? c.moves / hrs : 0, waitYard: c.waitYard ?? 0, forecast: !done });
+  }
+  return out;
+}
+
 function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintReport {
   const s = sim.scenario.stint!;
   const r = sim.rs[s.rs ?? 0];
@@ -270,9 +288,18 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
     const ships = sim.seriesLog.filter((x) => x.t >= t0 && x.t <= t1);
     const buried = ships.reduce((a, x) => a + x.buried, 0), total = ships.reduce((a, x) => a + x.total, 0);
     lines.push({ label: 'Ships started in your shift', value: String(ships.length) });
-    for (const x of ships) lines.push({ label: `${sim.calls[x.call]?.name ?? 'Ship'}: her boxes buried when work started`, value: `${x.buried} of ${x.total}`, term: 'Blocked', note: 'with a box that is not hers on top' });
+    // #116 (owner 2027-01-02): one line per ship with the same ✓ / ✗ as her sail-away banner.
+    const sails = shipResults(sim, t0, t1);
+    for (const x of ships) if (!sails.some((r) => r.call === x.call)) lines.push({ label: `${sim.calls[x.call]?.name ?? 'Ship'}: her boxes buried when work started`, value: `${x.buried} of ${x.total}`, term: 'Blocked', note: 'with a box that is not hers on top' });
+    for (const r of sails) {
+      const x = ships.find((y) => y.call === r.call);
+      lines.push({ label: r.name, value: `${r.late <= 0 ? '✓' : '✗'} last box ${signedMin(r.late)}${r.forecast ? ' (forecast)' : ''} · ${r.rate >= shipRate(sim.scenario) ? '✓' : '✗'} crane ${Math.round(r.rate)}/h · waited for yard ${Math.round(r.waitYard / 60)} min${x ? ` · ${x.buried ? '✗' : '✓'} ${x.buried} of ${x.total} buried at first move` : ''}`, term: 'BerthWindow', note: `window ${fmtT(r.deadline)}` });
+    }
+    const lateMin = sails.reduce((a, r) => a + Math.max(0, r.late) / 60, 0);
     penalties.push({ what: `Ships' boxes buried when their work started (${buried} of ${total})`, points: Math.min(20, buried * 1.5), dim: 'ready' });
+    penalties.push({ what: `Ships past their window (${sails.filter((r) => r.late > 0).length} of ${sails.length}, ${Math.round(lateMin)} min in all)`, points: Math.min(20, lateMin * 0.5), dim: 'sail' });
     defs.push({ key: 'ready', label: 'Ready for each ship', max: 20 });
+    defs.push({ key: 'sail', label: 'Ships on time', max: 20 });
   }
   // Biggest time losses: your vehicles that waited while you dug their box out, longest first.
   const losses = sim.traces.filter((x) => mine.some((m) => m.id === x.rs) && x.t >= t0 && x.t <= t1).sort((a, b) => b.wait - a.wait || a.t - b.t).slice(0, 3);

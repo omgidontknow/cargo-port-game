@@ -116,6 +116,10 @@ export interface VesselCall {
   statusSince: number;
   /** Berth window: the last box by this sim time (-1 none). Clock time rounded up to 5 min. */
   deadline: number;
+  /** #116: seconds her cranes waited for the yard (a TP, or the hand-over) while working her. */
+  waitYard?: number;
+  /** #116: the planner's radio call that she is going late has been made. */
+  lateWarned?: boolean;
   /**
    * The visit (step D, D2): her berth, planned arrival (ETA), when she actually arrived off the port, when her lines
    * were let go, and when she should sail by (the berth window's end; -1 none). Before D2 a ship arrived straight at

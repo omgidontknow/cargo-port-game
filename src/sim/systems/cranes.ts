@@ -99,7 +99,7 @@ export class CraneSystem {
       if (!cr.yielding) { cr.wiWait += r.waited; if (cr.railWait && r.reason !== YARD_WAIT) cr.wiRail += r.waited; }
       if (cr.yielding || r.reason === CLOSE_UP) { /* moving aside, or closing up in a convoy: not a wait of the ship's */ }
       // YARD_RULES Q7 (reporting only): a load whose tractor waits for a TP or the hand-over is a wait for the yard.
-      else if (r.reason === YARD_WAIT || (!cr.railWait && r.reason?.startsWith('waiting for tractor') && (this.loadWait(cr) === 'noTP' || this.loadWait(cr) === 'handover'))) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; this.noteWait(cr, 'yard', r.waited); }
+      else if (r.reason === YARD_WAIT || (!cr.railWait && r.reason?.startsWith('waiting for tractor') && (this.loadWait(cr) === 'noTP' || this.loadWait(cr) === 'handover'))) { this.kpi.craneWaitYard += r.waited; cr.stats.waitYard += r.waited; this.noteWait(cr, 'yard', r.waited); const vc = this.calls[this.berths[cr.berth]?.call ?? -1]; if (vc) vc.waitYard = (vc.waitYard ?? 0) + r.waited; }
       else if (cr.railWait) { this.kpi.craneWaitRail += r.waited; cr.stats.waitRail += r.waited; this.noteWait(cr, 'rail', r.waited); }
       else { this.kpi.craneWaitTractor += r.waited; cr.stats.waitTractor += r.waited; this.noteWait(cr, 'tractor', r.waited); }
     } else this.lastProgressT = this.t;

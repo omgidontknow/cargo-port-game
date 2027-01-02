@@ -72,7 +72,17 @@ actions.on('time.togglePause', () => {
   if (!game.paused && callRestore) { game.speed = callRestore; callRestore = null; }
   syncButtons();
 });
-actions.on('time.speed', (a) => { game.speed = a.n ?? 5; game.paused = false; callRestore = null; syncButtons(); });
+actions.on('time.speed', (a) => { skip = null; game.speed = a.n ?? 5; game.paused = false; callRestore = null; syncButtons(); });
+// #116 Skip (stations view): ×30 until the active ship's next stage (coming in, working, finishing), then the speed
+// you had. Any call that pauses the game, or a speed you pick, ends it.
+let skip: { key: string; speed: number } | null = null;
+const stageKey = () => { const c = game.sim.calls[game.sim.activeCall]; const st = c?.status ?? 'none'; return `${c?.id ?? -1}:${st === 'alongside' ? 'approaching' : st === 'departing' || st === 'gone' ? 'finishing' : st}`; };
+actions.on('time.skip', () => { skip = { key: stageKey(), speed: game.speed }; game.speed = Math.max(30, game.speed); game.paused = false; callRestore = null; syncButtons(); });
+function skipTick(): void {
+  if (!skip) return;
+  if (game.paused || game.speed < 30) { skip = null; return; }
+  if (stageKey() !== skip.key) { game.speed = skip.speed; skip = null; syncButtons(); }
+}
 actions.on('time.step', () => { game.paused = true; syncButtons(); stepSim(1); renderPanel(); });
 actions.on('time.minute', () => { game.paused = true; syncButtons(); stepSim(Math.round(60 / game.sim.dt)); renderPanel(); });
 actions.on('view.zoom', (a) => renderer.zoomAt(a.n ?? 1, a.x, a.y));
@@ -733,6 +743,7 @@ function frame(now: number): void {
   panelT += realDt; saveT += realDt;
   if (panelT > 0.25) { panelT = 0; renderPanel(); }
   // The berth picture in the stations view moves every frame (the rest of the view redraws with the panel).
+  skipTick();
   if (stationsOn()) { const bv = document.querySelector<SVGSVGElement>('#stations svg.bv'); if (bv) { const h = berthSvg(game.sim, prevCrane, game.alpha); if (h !== berthCache || !bv.firstChild) { bv.innerHTML = h; berthCache = h; } } }
   if (saveT > 30) { saveT = 0; doAutosave(); }
   requestAnimationFrame(frame);

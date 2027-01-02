@@ -145,6 +145,10 @@ export const checks = {
     await page.click('#stationsBtn').catch(() => fails.push('no Stations view button'));
     await page.waitForSelector('body.stations #stations .sv-blk', { timeout: 10000 }).catch(() => fails.push('stations view did not open'));
     if (await page.$eval('#mapArea', (e) => e.offsetParent !== null).catch(() => false)) fails.push('the map still shows under the stations view');
+    // #116 (owner 2027-01-02): the This ship card keeps one height through her stages; note it now, check it later.
+    const shipH = () => page.evaluate(() => Math.round(document.querySelector('#stations .sv-top > .sv-berth')?.getBoundingClientRect().height ?? -1));
+    const shipStage = () => page.evaluate(() => document.querySelector('#stations .sv-berth .sv-hd .dim')?.textContent ?? '');
+    const h0 = await shipH(), st0 = await shipStage();
     for (const k of ['sv-sts', 'sv-pool', 'sv-yq', 'sv-hold', 'sv-trb', 'sv-gate', 'sv-out', 'sv-caps']) if (!(await page.$(`#stations .${k}`))) fails.push(`no .${k} station`);
     if ((await page.$$('#stations .sv-tp')).length !== 4) fails.push('not 4 TP cards');
     if (await page.$('#stations .sv-radio')) fails.push('the radio feed is still in the stations view');
@@ -171,6 +175,12 @@ export const checks = {
       if (bv.drawn < 10) fails.push(`berth view not drawn (${bv.drawn} shapes)`);
       if (!bv.phone && bv.h > bv.rowMax + 1) fails.push(`berth view ${Math.round(bv.h)} px tall, taller than its row's cards (${Math.round(bv.rowMax)})`);
     }
+    // #116: her targets (or her stage's phase line) are on the card, and its height has not moved.
+    const h1 = await shipH(), st1 = await shipStage();
+    const tg = await page.evaluate(() => { const c = document.querySelector('#stations .sv-berth .sv-shc'); return c ? { sails: /sails|first move|last box/.test(c.textContent), over: c.scrollHeight > c.clientHeight + 1 } : null; });
+    if (!tg?.sails) fails.push('This ship card shows no target or stage (sails / first move / last box)');
+    if (tg?.over) fails.push('This ship card\'s figures overflow the card');
+    if (!bv?.phone && h0 !== h1) fails.push(`This ship card changed height ${h0} → ${h1} px (${st0} → ${st1})`);
     // Owner (2027-01-01), M10: the In-gate card opens with the truck forecast, six half-hour bars, inside the card.
     const fc = await page.evaluate(() => { const f = document.querySelector('#stations .sv-gate .sv-fc'); if (!f) return null;
       const c = f.closest('.sv-card').getBoundingClientRect(), r = f.getBoundingClientRect();

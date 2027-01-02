@@ -95,6 +95,14 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
       for (let t = 0; t < call.deckTiers; t++) { const c = col(bay.deck, t); if (c) o.push(`<rect x="${f1(bx)}" y="${z(slotBaseZ(true, t) + T - 0.15)}" width="${f1(bw)}" height="${f1(T - 0.3)}" rx=".3" fill="${c}"/>`); }
       if (work.has(bi)) o.push(`<rect x="${f1(bx - 0.6)}" y="${z(slotBaseZ(true, call.deckTiers) + 1)}" width="${f1(bw + 1.2)}" height="${f1(slotBaseZ(true, call.deckTiers) + 1 - KEEL - 1)}" rx=".8" fill="none" stroke="#e69f00" stroke-width=".35" opacity=".7"/>`);
     });
+    // #116: mooring lines while she is made fast (head and stern lines to the quay's bollards), the gangway by the bridge.
+    const fast = call.status === 'alongside' || call.status === 'working' || call.status === 'finishing';
+    if (fast) {
+      const ln = (sx: number, qx: number) => `<path d="M${f1(sx)} ${z(2.4)}Q${f1((sx + qx) / 2)} ${z(0.2)} ${f1(qx)} ${z(0.9)}" stroke="#c9b48a" stroke-width=".22" fill="none"/><rect x="${f1(qx - 0.5)}" y="${z(1.5)}" width="1" height=".9" rx=".2" fill="#6b7782"/>`;
+      o.push(ln(x0 + 4, x0 - 3) + ln(x0 + 9, x0 - 1) + ln(x1 - 2, x1 + 4) + ln(x1 - 6, x1 + 2));
+      const gx = Math.min(bridge, x1 - 12) - 3;
+      o.push(`<path d="M${f1(gx)} ${z(2.6)}L${f1(gx - 5)} ${z(0.5)}" stroke="#a9b7c2" stroke-width=".35"/>`);
+    }
     // Bridge and funnel aft.
     const ax = Math.min(bridge, x1 - 12);
     o.push(`<rect x="${f1(ax)}" y="${z(14)}" width="9" height="11.4" rx=".5" fill="#d9dee2"/><rect x="${f1(ax - 1.2)}" y="${z(15.6)}" width="11.4" height="1.8" rx=".4" fill="#c3cad0"/>`);
@@ -118,6 +126,14 @@ export function berthSvg(sim: Sim, prev: { x: number; y: number; z: number }[] =
       pen = out;
     }
     o.push(`<path d="${d}" stroke="#1f4560" stroke-width=".3" fill="none"/>`);
+  }
+  // #116: tugs on the water side while she comes in or leaves, pushing at her bow and stern.
+  if (call && (call.status === 'approaching' || call.status === 'departing')) {
+    for (const tx of [call.x + 10, call.x + call.loa - 22]) {
+      o.push(`<path d="M${f1(tx)} ${z(WATER + 1.6)}H${f1(tx + 11)}L${f1(tx + 10)} ${z(WATER - 1.4)}H${f1(tx + 1.6)}Z" fill="#c0392b" stroke="#7d241b" stroke-width=".2"/>`);
+      o.push(`<rect x="${f1(tx + 3)}" y="${z(WATER + 4)}" width="4.6" height="2.4" rx=".4" fill="#e4ebf0"/><rect x="${f1(tx + 3.6)}" y="${z(WATER + 3.5)}" width="3.4" height=".7" fill="#4b5863"/>`);
+      o.push(`<rect x="${f1(tx + 0.4)}" y="${z(WATER + 2.2)}" width="10.2" height=".6" rx=".3" fill="#2a3540"/>`);
+    }
   }
   // Cranes: legs on the quay, the girder, the machinery house, the trolley over the spreader, its name.
   for (const c of cranes) {

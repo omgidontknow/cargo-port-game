@@ -17,7 +17,7 @@ import { blockedBoxes } from './stint';
 import type { Scenario, ShipVisit } from './scenarios';
 import { Radio } from './radio';
 import { canWork, type RailConfig, type RailMove, type RailOrder } from './quay/rail';
-import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, distribute, DUE_SOON_COST } from './systems/constants';
+import { V, DT, RAIL_CFG, Z_CLEAR, RS_CARRY_Z, CRANE_GAP, REFORECAST_EVERY, distribute, DUE_SOON_COST, SHIP_ALLOW, shipRate } from './systems/constants';
 import { ShipPlanSystem } from './systems/shipPlan';
 import { CraneSystem } from './systems/cranes';
 import { TractorSystem } from './systems/tractors';
@@ -25,6 +25,7 @@ import { TransferSystem } from './systems/transfer';
 import { ReachStackerSystem } from './systems/reachStackers';
 import { CommandSystem } from './systems/commands';
 import { tideDeadline } from './quay/tide';
+import { lastBox } from './quay/forecast';
 import { managerTick, newMgr, type MgrState } from './quay/manager';
 import { GangPool, poolTick, startPool } from './quay/gangs';
 export { MAINT_FAIL_ODDS } from './systems/constants';
@@ -603,6 +604,13 @@ export class Sim {
     }
     for (const v of this.traffic.vehicles) if (v.v > 0) this.lastProgressT = this.t;
     if (this.scenario.yardSeries) for (const c of this.calls) if (c.tFirstMove >= 0 && !this.seriesLog.some((x) => x.call === c.id)) this.seriesLog.push({ call: c.id, t: this.t, ...this.buriedFor(c.id) });
+    // #116: the planner calls once when a series ship's forecast last box goes more than 5 min past her window.
+    if (this.scenario.yardSeries && this.tick % 300 === 0) for (const b of this.berths) {
+      const c = this.calls[b.call];
+      if (!c || c.status !== 'working' || c.deadline < 0 || c.lateWarned) continue;
+      const fc = this.inBerth(b.id, () => lastBox(this.forecastNow()));
+      if (Number.isFinite(fc) && fc > c.deadline + 5 * 60) { c.lateWarned = true; this.radio.announce('Planner', `${c.name} is going late: forecast last box ${hhmm(fc)}, ${Math.round((fc - c.deadline) / 60)} min past her window (${hhmm(c.deadline)}). Keep her tractors moving.`, 'warn', null); }
+    }
     // The planner re-forecasts every few minutes (and on a breakdown, repair or join: see supervise).
     if (this.t - this.planTimesAt >= REFORECAST_EVERY) this.refreshPlanTimes();
     if (this.cardsOnAll) for (const b of this.berths) if (b.cranes.length && this.yours(b.id)) this.inBerth(b.id, () => cardsTick(this));
@@ -1065,6 +1073,8 @@ export class Sim {
     if (this.scenario.lashHold && this.cur === 0) this.lashAt = base + this.scenario.lashHold.after;
     const by = this.scenario.lastBoxBy;
     if (by) call.deadline = Math.ceil((base + by * 60) / 300) * 300;
+    // #116: a series ship's berth window: her moves at the target crane rate from her first move, plus SHIP_ALLOW (INVENTED, A-078).
+    else if (this.scenario.yardSeries) call.deadline = Math.ceil((base + SHIP_ALLOW + (byPos.flat().filter((w) => w.kind === 'DSCH' || w.kind === 'LOAD').length / shipRate(this.scenario)) * 3600) / 300) * 300;
     // D2: a scheduled ship's last box is due 20 min before she should sail (the lashers' and pilot's time, as in her lifecycle).
     if (call.sailBy >= 0) call.deadline = call.tide ? tideDeadline(call.sailBy) : Math.ceil((call.sailBy - 20 * 60) / 300) * 300;
     this.log('edi', `MOVINS/COPRAR received for ${call.name}: ${byPos.flat().filter((w) => w.kind === 'DSCH').length} discharge, ${byPos.flat().filter((w) => w.kind === 'LOAD').length} load. Sequence built.`);

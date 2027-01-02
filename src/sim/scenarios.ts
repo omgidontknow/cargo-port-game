@@ -91,7 +91,7 @@ export interface Scenario {
    * A new ship pre-stacks only the part of her load the trucks have not brought (it came before the shift), and the
    * first ship also pre-stacks `preNext` of the second ship's load, so "next ship" boxes are in the yard from the start.
    */
-  yardSeries?: { preNext: number; /** boxes off and on per ship, by call (owner: the first ships smaller, so the next comes sooner); later ships use discharge/load */ sizes?: [number, number][] };
+  yardSeries?: { preNext: number; /** #116: the crane rate (moves/h) her berth window is set from (default 22) */ rate?: number; /** boxes off and on per ship, by call (owner: the first ships smaller, so the next comes sooner); later ships use discharge/load */ sizes?: [number, number][] };
   discharge: number;
   load: number;
   /** Number of vessel calls; Infinity = keep calling (soak). 0 with a schedule: the schedule's ships instead. */

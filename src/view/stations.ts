@@ -14,6 +14,7 @@ import { lastBox } from '../sim/quay/forecast';
 import { truckCastHtml } from './truckcast';
 import { berthStatus, berthViewBox } from './berth';
 import { CRANE_TINT } from './cranes';
+import { thisShipFigures, pastChips, momentsHtml, inMin } from './shipcards';
 
 // Owner: only trucks parked in the holding area are listed there (they are the ones a call forward can move); a truck
 // waiting at the gate for room in holding is listed at the gate, one driving across is counted as driving in.
@@ -41,7 +42,6 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const pool = sim.tractors.filter((t) => t.leg === 'inPool' || t.leg === 'toPool');
   const cr = sim.quayCranes.filter((c) => c.seq.length);
   const call = sim.calls[sim.activeCall];
-  const shipName = call?.name ?? '';
   // Owner: once the ship has sailed, the crane card says so and when the next one is due (her announced ETA, or the
   // berth's next arrival in the endless Acts), not the name of the ship that left.
   const shipIn = !!call && call.status !== 'gone' && call.status !== 'departing';
@@ -50,7 +50,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   // Same count as the Vessel tile: the ship's tractor moves (call.moves of the planned ones). Restows (box off the deck
   // to the apron and back, no tractor) are counted apart, so 96 / 96 does not read as 96 / 104 while they are done.
   const done = call?.moves ?? 0, total = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
-  const restows = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order < 0 && sim.wis[id].status !== 'DONE').length, 0);
+  const restows = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].kind.startsWith('RESTOW') && sim.wis[id].status !== 'DONE').length, 0);
   const lvl = (v: number, warn: number, bad: number) => (v < 0 ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'ok');
   const held = sim.truckRule === 'ship' && sim.heldForShip();
   // Dig-out jobs (housekeeping) sit at the station where the box's truck is now: a TP card, Holding, the trouble
@@ -119,23 +119,27 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     : call.status === 'departing' ? call.statusSince + OFF + gap
     : call.status === 'finishing' ? call.statusSince + GO + OFF + gap
     : (() => { const l = lastBox(plansNow(sim)); return Number.isFinite(l) ? Math.max(sim.t, l) + GO + OFF + gap : -1; })();
-  const stat = !call ? '' : call.status === 'approaching' ? 'coming in' : call.status === 'departing' ? 'sailing' : call.status === 'gone' ? 'sailed' : call.status === 'alongside' ? 'alongside' : 'working';
+  // #116 (owner 2027-01-02, M12): this ship's targets, or her stage's phase line; the card keeps one height.
+  const FIRST = 25 * 60;
+  const nxBuried = more ? mine(nextId).buried : 0;
+  const ts = thisShipFigures(sim, { done, total, restows, boxes: call ? boxes(call.id, 0) : '', nextName: nxName, nextAt: estAt, nextBuried: nxBuried, more, bst: shipIn ? berthStatus(sim) : '' });
   // Owner (2027-01-01): this ship's figures and the live side-on picture in one card (berth.ts draws the svg every
   // frame from main.ts). The picture is as wide as the ship needs at the card's height: no empty quay either side.
   const vb = berthViewBox(sim), [, , vbW, vbH] = vb.split(' ').map(Number);
-  const shipCard = `<div class="sv-card sv-ship cur sv-berth"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim">${shipIn ? stat : call?.status === 'departing' ? 'sailing' : 'berth empty'}</span></div>`
-    + (shipIn || call?.status === 'departing'
-      ? `<div class="sv-shn">${shipName}</div><div class="sv-bst dim">${berthStatus(sim)}</div><div class="sv-shr"><span>moves</span><b>${done} / ${total}</b></div>${restows ? `<div class="sv-shr"><span>${term('Restow', 'restow')} moves left</span><b>${restows}</b></div>` : ''}${boxes(call!.id, 0)}`
-      : `<div class="dim sv-none">No ship alongside</div>${call && call.status === 'approaching' ? `<div class="sv-bst dim">${berthStatus(sim)}</div>` : ''}`)
+  const shipCard = `<div class="sv-card sv-ship cur sv-berth${ts.late ? ' late' : ''}"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim ${ts.late ? 'warn' : ''}">${ts.stat}</span></div>`
+    + ts.html
     + `</div><div class="bvw" style="aspect-ratio:${vbW} / ${vbH}"><svg class="bv" viewBox="${vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The ship at the berth, side on: her bays, the cranes and what they carry"></svg></div></div>`;
+  const firstAt = nx?.anchored ? -1 : estAt >= 0 ? estAt + FIRST : -1;
   out.push(`<div class="sv-card sv-ship nx"><div class="sv-shc"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
     + (more ? `<div class="sv-shn">${nxName}</div>` : '')
     + (more && !nx?.anchored && estAt >= 0 ? `<div class="sv-shr sv-eta" title="${nextAt >= 0 ? 'Her booked arrival at the berth' : 'Estimate: when the crane forecast says this ship’s last box goes, plus lashing, let-go and the time to clear the berth'}"><span>${nextAt >= 0 ? 'arrives' : 'expected'}</span><b>${nextAt >= 0 ? '' : '~'}${hhmm(estAt)}</b></div>` : '')
-    + (more ? `${boxes(nextId, nxLoad)}` : '<div class="dim sv-none">No more ships this shift</div>')
+    + (more && firstAt >= 0 ? `<div class="sv-shr" title="Her first move: ${mins(FIRST)} after she arrives (tugs and mooring, then the lashers). Her boxes should be on top by then."><span>her first move</span><b>~${hhmm(firstAt)} <i>in ${inMin(firstAt - sim.t)}</i></b></div>` : '')
+    + (more ? `${boxes(nextId, nxLoad)}<div class="sv-shr" title="Her boxes with another box on top: each one is a dig-out, and a wait for the crane if it is not done before her first move"><span>ready by her first move</span><b class="${nxBuried ? 'warn' : 'ok'}">${nxBuried ? `${nxBuried} to dig out` : '✓ all on top'}</b></div>` : '<div class="dim sv-none">No more ships this shift</div>')
+    + pastChips(sim)
     + '</div></div>');
   // Owner (2027-01-01): the top row in one strip: this ship, the ship at the berth (live, side on), the crane, the
   // next ship. The berth picture is drawn every frame by main.ts (berth.ts); it fills the row's height, never more.
-  out.push(`<div class="sv-top">${shipCard}${out.splice(topAt).join('')}</div>`);
+  out.push(`<div class="sv-top">${momentsHtml(sim)}${shipCard}${out.splice(topAt).join('')}</div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));

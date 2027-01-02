@@ -72,3 +72,8 @@ export const LASH_MIN_AHEAD = 10 * 60;
 export const LASH_LEAD = 3 * 60;
 /** Odds that a crane called off unfinished maintenance breaks down later in the night (INVENTED, A-058). */
 export const MAINT_FAIL_ODDS = 0.4;
+
+/** #116: time in a series ship's window for her hatch covers and the crane's moves between bays (INVENTED, A-078). */
+export const SHIP_ALLOW = 10 * 60;
+/** #116: the crane rate (moves/h) a series ship's berth window is set from (INVENTED, A-078). */
+export const shipRate = (sc: { yardSeries?: { rate?: number } }): number => sc.yardSeries?.rate ?? 22;

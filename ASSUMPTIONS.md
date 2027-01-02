@@ -560,3 +560,6 @@ INVENTED (a game device): real controllers get no replay of the night. The wait 
 
 ## A-077 Drop-off exports capped at each ship's load (yard series Acts)
 REAL in kind: a shipper's box is booked on a named ship, and the terminal only takes it in for a ship whose load it fits. SIMPLIFIED: no rolled or overbooked boxes; once the next ship's load is in the yard, drop-offs are booked on the ship after (owner, 2027-01-02). Ships of a scheduled Act keep the old rule (no cap).
+
+## A-078 Ship targets in the yard series (#116)
+REAL in kind: a ship has a berth window agreed with her line, and the terminal is judged on making it. INVENTED: each series ship's window is her moves at 22 moves/h from her first move, plus 10 min for hatch covers and bay moves, rounded up to 5 min; measured runs with a good yard do about 22-25 moves/h here, so a good yard makes it with a few minutes to spare. Typical real STS gross rates are often quoted at 25-30 moves/h (unverified); the sim's single crane with hatch covers is slower. The planner's "going late" call comes once, when the forecast is 5+ min past the window. "Ships on time" is scored in 3b/3c (weight 20, half a point a minute late; INVENTED). The phase steps (pilot, all fast, lashers, first move; lashing checks, let go, clear) are REAL; their times (15, 10, 20, 12 min) are INVENTED as in step A.
