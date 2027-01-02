@@ -34,14 +34,16 @@ export function rateOf(sim: Sim, call: VesselCall): number {
 function phases(steps: string[], at: number, left: string): string {
   return `<div class="sv-ph">${steps.map((s, i) => `<span class="${i < at ? 'd' : i === at ? 'c' : ''}">${s}${i === at && left ? `<br><b>${left}</b>` : ''}</span>`).join('')}</div>`;
 }
-const skip = '<button class="sv-skip" data-action="time.skip" title="Run at ×30 until the ship’s next stage starts (any call still stops it)">Skip ▸▸</button>';
+const SKIP = '<button class="sv-skip" data-action="time.skip" title="Run at ×30 until the ship’s next stage starts (any call still stops it)">Skip ▸▸</button>';
 
 export interface ThisShip { html: string; late: boolean; stat: string }
 /**
  * The This ship figures (left of the berth picture). Each state keeps to the same lines, and the card's height is
  * fixed in CSS (owner: the card must not change height as she goes through her stages).
  */
-export function thisShipFigures(sim: Sim, o: { done: number; total: number; restows: number; boxes: string; nextName: string; nextAt: number; nextBuried: number; more: boolean; bst: string }): ThisShip {
+export function thisShipFigures(sim: Sim, o: { done: number; total: number; restows: number; boxes: string; nextName: string; nextAt: number; nextBuried: number; more: boolean; bst: string; noSkip?: boolean }): ThisShip {
+  // Two berths (Act I · 3d): no Skip, the other ship is working.
+  const skip = o.noSkip ? '' : SKIP;
   const call = sim.calls[sim.activeCall];
   const nextHint = o.more ? `<div class="sv-hint">Next: <b>${o.nextName}</b>${o.nextAt >= 0 ? ` ~${hhmm(o.nextAt)}` : ''}. ${o.nextBuried ? `Her boxes: <b>${o.nextBuried} to dig out</b>.` : 'Her boxes are all on top.'}${skip}</div>` : '<div class="sv-hint">No more ships this shift.</div>';
   if (!call || call.status === 'gone') return { html: `<div class="dim sv-none">No ship alongside</div>${nextHint}`, late: false, stat: 'berth empty' };

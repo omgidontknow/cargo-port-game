@@ -40,17 +40,8 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   const outHour = [...(land?.done ?? []), ...trucks].filter((k) => k.tOut > 0 && sim.t - k.tOut <= 3600).length;
   const holdCap = sim.layout.net.stands.filter((s) => s.kind === 'hold').length;
   const pool = sim.tractors.filter((t) => t.leg === 'inPool' || t.leg === 'toPool');
-  const cr = sim.quayCranes.filter((c) => c.seq.length);
-  const call = sim.calls[sim.activeCall];
-  // Owner: once the ship has sailed, the crane card says so and when the next one is due (her announced ETA, or the
-  // berth's next arrival in the endless Acts), not the name of the ship that left.
-  const shipIn = !!call && call.status !== 'gone' && call.status !== 'departing';
-  const nx = nextShip(sim), pend = sim.berths[call?.berth ?? 0]?.pending;
-  const nextAt = nx ? nx.at : pend ? pend.arriveAt : -1;
-  // Same count as the Vessel tile: the ship's tractor moves (call.moves of the planned ones). Restows (box off the deck
-  // to the apron and back, no tractor) are counted apart, so 96 / 96 does not read as 96 / 104 while they are done.
-  const done = call?.moves ?? 0, total = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
-  const restows = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].kind.startsWith('RESTOW') && sim.wis[id].status !== 'DONE').length, 0);
+  const multi = (sim.scenario.callBerths?.length ?? 0) > 0;
+  const cr = (multi ? sim.cranes : sim.quayCranes).filter((c) => c.seq.length);
   const lvl = (v: number, warn: number, bad: number) => (v < 0 ? '' : v >= bad ? 'bad' : v >= warn ? 'warn' : 'ok');
   const held = sim.truckRule === 'ship' && sim.heldForShip();
   // Dig-out jobs (housekeeping) sit at the station where the box's truck is now: a TP card, Holding, the trouble
@@ -103,43 +94,70 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
   out.push(`<div class="sv-card sv-sts hero"><i class="sv-dot bt"></i><div class="sv-kp"><b class="nm">${cr.length > 1 ? `${cr.length} cranes` : cr[0]?.name ?? 'STS'}</b><b class="big">${rate >= 0 ? Math.round(rate) : '–'}</b><span>moves/h<br><em class="${lvl(waitPct, 10, 25)}">${waitPct >= 0 ? `waited ${Math.round(waitPct)} % (15 min)` : 'no wait figure yet'}</em></span>`
     + '</div>'
     + sp(spark(last.map((_, i) => rateAt(hs, off + i)), 30), 'Crane moves an hour, last 30 minutes') + `${perCrane}${p.loads}<div class="sv-digs crane" title="Boxes the crane needs soon that are buried: dig them out before it asks">${forCrane.length ? `<div class="sv-dig">${digBtn(forCrane[0])}${forCrane.length > 1 ? `<span class="dim">+${forCrane.length - 1} more</span>` : ''}</div>` : '<div class="dim sv-none">Nothing the crane needs is buried</div>'}</div></div>`);
-  // Owner (2027-01-01): the ships in their own card. This ship: where she is and how far her work has got; the
-  // next: when she comes, and how many of her export boxes are in the yard and how many have another box on top.
-  const sc = sim.scenario, nextId = pend && pend.id >= 0 ? pend.id : sim.calls.length;
-  const more = !!nx || !!pend || sim.calls.length < sc.calls;
-  const nxName = (nx?.name ?? (sim.calls[nextId]?.name || VESSEL_NAMES[nextId % VESSEL_NAMES.length]));
-  const nxLoad = sc.yardSeries?.sizes?.[nextId]?.[1] ?? sc.load;
-  const mine = (id: number) => sim.buriedFor(id);
-  // Owner (2027-01-01): one line: how many of her boxes are in the yard, and how many of those have a box on top.
-  const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr" title="Her export boxes in the yard; in brackets, how many of them have another box on top (a dig-out before she can load them)"><span>her boxes in yard (buried)</span><b>${b.total}${of > 0 ? ` / ${of}` : ''} <em class="${b.buried ? 'warn' : 'ok'}">(${b.buried})</em></b></div>`; };
-  // Expected arrival of the next ship when she comes in after this one sails (the Act's back-to-back calls): the
-  // crane forecast's last box, then the 20 min lashing and let-go, 12 min off the berth, and the Act's gap (shipPlan.ts).
-  const GO = 20 * 60, OFF = 12 * 60, gap = sc.callGapMinutes * 60;
-  const estAt = nextAt >= 0 || !more || !call ? nextAt
-    : call.status === 'departing' ? call.statusSince + OFF + gap
-    : call.status === 'finishing' ? call.statusSince + GO + OFF + gap
-    : (() => { const l = lastBox(plansNow(sim)); return Number.isFinite(l) ? Math.max(sim.t, l) + GO + OFF + gap : -1; })();
-  // #116 (owner 2027-01-02, M12): this ship's targets, or her stage's phase line; the card keeps one height.
-  const FIRST = 25 * 60;
-  const nxBuried = more ? mine(nextId).buried : 0;
-  const ts = thisShipFigures(sim, { done, total, restows, boxes: call ? boxes(call.id, 0) : '', nextName: nxName, nextAt: estAt, nextBuried: nxBuried, more, bst: shipIn ? berthStatus(sim) : '' });
-  // Owner (2027-01-01): this ship's figures and the live side-on picture in one card (berth.ts draws the svg every
-  // frame from main.ts). The picture is as wide as the ship needs at the card's height: no empty quay either side.
-  const vb = berthViewBox(sim), [, , vbW, vbH] = vb.split(' ').map(Number);
-  const shipCard = `<div class="sv-card sv-ship cur sv-berth${ts.late ? ' late' : ''}"><div class="sv-shc"><div class="sv-hd"><b>This ship</b><span class="dim ${ts.late ? 'warn' : ''}">${ts.stat}</span></div>`
-    + ts.html
-    + `</div><div class="bvw" style="aspect-ratio:${vbW} / ${vbH}"><svg class="bv" viewBox="${vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The ship at the berth, side on: her bays, the cranes and what they carry"></svg></div></div>`;
-  const firstAt = nx?.anchored ? -1 : estAt >= 0 ? estAt + FIRST : -1;
-  out.push(`<div class="sv-card sv-ship nx"><div class="sv-shc"><div class="sv-hd"><b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span></div>`
-    + (more ? `<div class="sv-shn">${nxName}</div>` : '')
-    + (more && !nx?.anchored && estAt >= 0 ? `<div class="sv-shr sv-eta" title="${nextAt >= 0 ? 'Her booked arrival at the berth' : 'Estimate: when the crane forecast says this ship’s last box goes, plus lashing, let-go and the time to clear the berth'}"><span>${nextAt >= 0 ? 'arrives' : 'expected'}</span><b>${nextAt >= 0 ? '' : '~'}${hhmm(estAt)}</b></div>` : '')
-    + (more && firstAt >= 0 ? `<div class="sv-shr" title="Her first move: ${mins(FIRST)} after she arrives (tugs and mooring, then the lashers). Her boxes should be on top by then."><span>her first move</span><b>~${hhmm(firstAt)} <i>in ${inMin(firstAt - sim.t)}</i></b></div>` : '')
-    + (more ? `${boxes(nextId, nxLoad)}<div class="sv-shr" title="Her boxes with another box on top: each one is a dig-out, and a wait for the crane if it is not done before her first move"><span>ready by her first move</span><b class="${nxBuried ? 'warn' : 'ok'}">${nxBuried ? `${nxBuried} to dig out` : '✓ all on top'}</b></div>` : '<div class="dim sv-none">No more ships this shift</div>')
+  // Act I · 3d (owner 2027-01-02): a yard fed from two berths shows a ship card per berth. Each card is drawn with the
+  // sim's berth context set to its berth (inBerth sets it and puts it back; nothing in the sim changes).
+  const berthCards = (nid = -1): { ship: string; next: string; nextHd: string; estAt: number; nxName: string } => {
+    const cr = sim.quayCranes.filter((c) => c.seq.length);
+    const call = sim.calls[sim.activeCall];
+    const shipIn = !!call && call.status !== 'gone' && call.status !== 'departing';
+    const nx = nextShip(sim), pend = sim.berths[call?.berth ?? sim.cur]?.pending;
+    const nextAt = nx ? nx.at : pend ? pend.arriveAt : -1;
+    const done = call?.moves ?? 0, total = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].order >= 0).length, 0);
+    const restows = cr.reduce((a, c) => a + c.seq.filter((id) => sim.wis[id].kind.startsWith('RESTOW') && sim.wis[id].status !== 'DONE').length, 0);
+    // Owner (2027-01-01): the ships in their own card. This ship: where she is and how far her work has got; the
+    // next: when she comes, and how many of her export boxes are in the yard and how many have another box on top.
+    const sc = sim.scenario, nextId = pend && pend.id >= 0 ? pend.id : nid >= 0 ? nid : sim.calls.length;
+    const more = !!nx || !!pend || sim.calls.length < sc.calls;
+    const nxName = (nx?.name ?? (sim.calls[nextId]?.name || VESSEL_NAMES[nextId % VESSEL_NAMES.length]));
+    const nxLoad = sc.yardSeries?.sizes?.[nextId]?.[1] ?? sc.load;
+    const mine = (id: number) => sim.buriedFor(id);
+    // Owner (2027-01-01): one line: how many of her boxes are in the yard, and how many of those have a box on top.
+    const boxes = (id: number, of: number) => { const b = mine(id); return `<div class="sv-shr" title="Her export boxes in the yard; in brackets, how many of them have another box on top (a dig-out before she can load them)"><span>her boxes in yard (buried)</span><b>${b.total}${of > 0 ? ` / ${of}` : ''} <em class="${b.buried ? 'warn' : 'ok'}">(${b.buried})</em></b></div>`; };
+    // Expected arrival of the next ship when she comes in after this one sails (the Act's back-to-back calls): the
+    // crane forecast's last box, then the 20 min lashing and let-go, 12 min off the berth, and the Act's gap (shipPlan.ts).
+    const GO = 20 * 60, OFF = 12 * 60, gap = sc.callGapMinutes * 60;
+    const estAt = nextAt >= 0 || !more || !call ? nextAt
+      : call.status === 'departing' ? call.statusSince + OFF + gap
+      : call.status === 'finishing' ? call.statusSince + GO + OFF + gap
+      : (() => { const l = lastBox(plansNow(sim)); return Number.isFinite(l) ? Math.max(sim.t, l) + GO + OFF + gap : -1; })();
+    // #116 (owner 2027-01-02, M12): this ship's targets, or her stage's phase line; the card keeps one height.
+    const FIRST = 25 * 60;
+    const nxBuried = more ? mine(nextId).buried : 0;
+    const ts = thisShipFigures(sim, { done, total, restows, boxes: call ? boxes(call.id, 0) : '', nextName: nxName, nextAt: estAt, nextBuried: nxBuried, more, bst: shipIn ? berthStatus(sim) : '', noSkip: multi });
+    // Owner (2027-01-01): this ship's figures and the live side-on picture in one card (berth.ts draws the svg every
+    // frame from main.ts). The picture is as wide as the ship needs at the card's height: no empty quay either side.
+    const vb = berthViewBox(sim), [, , vbW, vbH] = vb.split(' ').map(Number);
+    const shipCard = `<div class="sv-card sv-ship cur sv-berth b${sim.cur + 1}${ts.late ? ' late' : ''}"><div class="sv-shc"><div class="sv-hd"><b>${multi ? sim.berths[sim.cur].name : 'This ship'}</b><span class="dim ${ts.late ? 'warn' : ''}">${ts.stat}</span></div>`
+      + ts.html
+      + `</div><div class="bvw" style="aspect-ratio:${vbW} / ${vbH}"><svg class="bv" data-berth="${sim.cur}" viewBox="${vb}" preserveAspectRatio="xMidYMax meet" role="img" aria-label="The ship at the berth, side on: her bays, the cranes and what they carry"></svg></div></div>`;
+    const firstAt = nx?.anchored ? -1 : estAt >= 0 ? estAt + FIRST : -1;
+    const nextHd = `<b>Next ship</b><span class="dim ${nextAt >= 0 && nextAt - sim.t < 15 * 60 ? 'warn' : ''}">${!more ? 'none this shift' : nx?.anchored ? 'at anchor' : nextAt >= 0 ? `due ${hhmm(nextAt)}` : 'after this one'}</span>`;
+    const next = (more ? `<div class="sv-shn">${nxName}</div>` : '')
+      + (more && !nx?.anchored && estAt >= 0 ? `<div class="sv-shr sv-eta" title="${nextAt >= 0 ? 'Her booked arrival at the berth' : 'Estimate: when the crane forecast says this ship’s last box goes, plus lashing, let-go and the time to clear the berth'}"><span>${nextAt >= 0 ? 'arrives' : 'expected'}</span><b>${nextAt >= 0 ? '' : '~'}${hhmm(estAt)}</b></div>` : '')
+      + (more && firstAt >= 0 ? `<div class="sv-shr" title="Her first move: ${mins(FIRST)} after she arrives (tugs and mooring, then the lashers). Her boxes should be on top by then."><span>her first move</span><b>~${hhmm(firstAt)} <i>in ${inMin(firstAt - sim.t)}</i></b></div>` : '')
+      + (more ? `${boxes(nextId, nxLoad)}<div class="sv-shr" title="Her boxes with another box on top: each one is a dig-out, and a wait for the crane if it is not done before her first move"><span>ready by her first move</span><b class="${nxBuried ? 'warn' : 'ok'}">${nxBuried ? `${nxBuried} to dig out` : '✓ all on top'}</b></div>` : '<div class="dim sv-none">No more ships this shift</div>');
+    return { ship: shipCard, next, nextHd, estAt, nxName };
+    };
+
+  const bs = multi ? sim.berths.filter((x) => x.cranes.length).map((x) => x.id) : [sim.cur];
+  // Two berths: the next new ship id goes to whichever berth frees first (the sim numbers ships as they arrive), so
+  // each berth's next ship is told apart by the order of their expected arrivals.
+  let cards = bs.map((b) => sim.inBerth(b, () => berthCards()));
+  if (multi) {
+    const waiting = bs.map((b, i) => ({ i, at: cards[i].estAt, pend: sim.berths[b].pending })).filter((x) => !(x.pend && x.pend.id >= 0))
+      .sort((a, b) => (a.at < 0 ? Infinity : a.at) - (b.at < 0 ? Infinity : b.at));
+    const ids = new Map(waiting.map((x, k) => [x.i, sim.calls.length + k]));
+    cards = bs.map((b, i) => sim.inBerth(b, () => berthCards(ids.get(i) ?? -1)));
+  }
+  const shipCard = cards.map((c) => c.ship).join('');
+  out.push(`<div class="sv-card sv-ship nx${multi ? ' multi' : ''}"><div class="sv-shc">${multi
+    ? `<div class="sv-hd"><b>Next ships</b></div>${cards.map((c, i) => `<div class="sv-nxb"><div class="sv-hd sm"><b>${sim.berths[bs[i]].name}</b>${c.nextHd.replace('<b>Next ship</b>', '')}</div>${c.next}</div>`).join('')}`
+    : `<div class="sv-hd">${cards[0].nextHd}</div>${cards[0].next}`}`
     + pastChips(sim)
     + '</div></div>');
   // Owner (2027-01-01): the top row in one strip: this ship, the ship at the berth (live, side on), the crane, the
   // next ship. The berth picture is drawn every frame by main.ts (berth.ts); it fills the row's height, never more.
-  out.push(`<div class="sv-top">${momentsHtml(sim)}${shipCard}${out.splice(topAt).join('')}</div>`);
+  out.push(`<div class="sv-top${multi ? ' multi' : ''}">${momentsHtml(sim)}${shipCard}${out.splice(topAt).join('')}</div>`);
   out.push(`<div class="sv-card sv-pool"><i class="sv-dot r"></i><div class="sv-hd"><b>${term('Pool', 'Tractor pool')}</b></div><div class="sv-kp sm"><b>${pool.length}</b><span>${pool.length ? pool.map((t) => t.name).join(', ') : 'none parked'}</span></div></div>`);
   // Expected at the yard: tractors heading there from the crane (laden to a booked TP, laden with none yet, or empty for a box).
   const toYard = sim.tractors.filter((t) => t.leg === 'toQueue' || t.leg === 'toYard' || (t.leg === 'toDrop' && t.stand >= 0 && sim.layout.net.stands[t.stand].kind === 'yard'));
@@ -163,7 +181,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     }
     return { html, rest: '' };
   };
-  p.tps.forEach((tp, i) => { const c = tpCard(tp); out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${c.html}</div>${c.rest}</div>`); });
+  p.tps.forEach((tp, i) => { const c = tpCard(tp); out.push(`<div class="sv-card sv-tp ${tp.busy ? '' : 'idle'}${p.tps.length > 4 ? ' x8' : ''}" style="grid-area:tp${i}"><div class="sv-hd"><b>${tp.name}</b></div><div class="jobs">${c.html}</div>${c.rest}</div>`); });
   // The interchanges sit over the bay each TP stands by, lined up with the block plan's columns below (owner:
   // travel distance informs choices). `--c` = the bay column the TP stands by (the same rule as the reach stackers in the plan's aisle row).
   const zone = sim.rs[sim.scenario.stint?.rs ?? 0]?.zone ?? 0, bays = p.bays, n = bays.length;
@@ -206,7 +224,7 @@ export function stationsHtml(sim: Sim, p: YardPieces): string {
     + trucks.filter((k) => k.state === 'waitHold' || k.state === 'toGate' || k.state === 'atGate' || (ROAD_STATES.has(k.state) && digFor.has(k.id)))
       .map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'waitHold' ? 'no room in holding' : ROAD_STATES.has(k.state) ? 'queuing' : 'at the gate'}</span>${digsIn(k.id)}</div>`).join('')
     + (notHere.length ? `<div class="sv-digs"><span class="lbl">booked, not here yet</span>${notHere.map((d) => `<div class="sv-dig">${digBtn(d, d.label.replace(/^truck /, ''))}</div>`).join('')}</div>` : '')
-    + `<div class="sv-road">${road.slice(0, 14).map((k) => `<i class="${k.kind === 'PICK' ? 'pk' : 'dr'}" title="${k.plate}: ${k.kind === 'PICK' ? 'collecting an import' : 'bringing an export'}"></i>`).join('')}${road.length > 14 ? `<span class="dim">+${road.length - 14}</span>` : ''}</div>${truckCastHtml(sim, hhmm, estAt, nxName)}</div>`);
+    + `<div class="sv-road">${road.slice(0, 14).map((k) => `<i class="${k.kind === 'PICK' ? 'pk' : 'dr'}" title="${k.plate}: ${k.kind === 'PICK' ? 'collecting an import' : 'bringing an export'}"></i>`).join('')}${road.length > 14 ? `<span class="dim">+${road.length - 14}</span>` : ''}</div>${truckCastHtml(sim, hhmm, cards[0].estAt, cards[0].nxName)}</div>`);
   out.push(`<div class="sv-card sv-out"><i class="sv-dot r"></i><div class="sv-hd"><b>Out-gate</b></div><div class="sv-kp sm"><b>${outHour}</b><span>out in the last hour${h && h.turn >= 0 ? `<br>turn time ${mins(h.turn * 60)}` : ''}</span></div>${sp(spark(last.map((x) => x.turn), 60, 30), 'Turn time (in-gate to out-gate), minutes, last 30 minutes')}`
     + trucks.filter((k) => k.state === 'toOutGate' || k.state === 'atOutGate').map((k) => `<div class="sv-trk"><span class="vb trk">${k.plate}</span><span class="dim">${k.state === 'atOutGate' ? 'at the out-gate' : 'driving out'}</span></div>`).join('') + '</div>');
   return out.join('');

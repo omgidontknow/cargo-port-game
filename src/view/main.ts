@@ -730,7 +730,7 @@ function fail(msg: string): void {
 
 let last = performance.now();
 let panelT = 0;
-let berthCache = '';
+const berthCache: string[] = [];
 let saveT = 0;
 function frame(now: number): void {
   const realDt = Math.min(0.1, (now - last) / 1000);
@@ -744,7 +744,12 @@ function frame(now: number): void {
   if (panelT > 0.25) { panelT = 0; renderPanel(); }
   // The berth picture in the stations view moves every frame (the rest of the view redraws with the panel).
   skipTick();
-  if (stationsOn()) { const bv = document.querySelector<SVGSVGElement>('#stations svg.bv'); if (bv) { const h = berthSvg(game.sim, prevCrane, game.alpha); if (h !== berthCache || !bv.firstChild) { bv.innerHTML = h; berthCache = h; } } }
+  // One picture per berth (Act I · 3d shows both); each is drawn with the sim's berth context set to its berth.
+  if (stationsOn()) for (const bv of document.querySelectorAll<SVGSVGElement>('#stations svg.bv')) {
+    const b = Number(bv.dataset.berth ?? 0), sim = game.sim;
+    const h = sim.inBerth(b, () => berthSvg(sim, prevCrane, game.alpha));
+    if (h !== berthCache[b] || !bv.firstChild) { bv.innerHTML = h; berthCache[b] = h; }
+  }
   if (saveT > 30) { saveT = 0; doAutosave(); }
   requestAnimationFrame(frame);
 }

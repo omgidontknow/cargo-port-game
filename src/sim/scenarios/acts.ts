@@ -130,6 +130,29 @@ export const ACTS: Scenario[] = [
     },
   },
   {
+    id: 'yard-twin-stint', group: 'act', name: 'Act I · 3d  Yard operator: two berths',
+    blurb: 'Two berths working at once, a crane on each ship, and four reach stackers across two blocks. Their ships overlap: whose boxes first?',
+    // Owner (2027-01-02): yard scenarios with more ships and cranes, ships overlapping in time at neighbouring berths.
+    terminal: 'coldharbour-2b',
+    // reachStackers is per block on the two-block yard: 2 → four machines, one per half block, two TPs each.
+    tractors: 12, fleets: [6, 6], reachStackers: 2, discharge: 48, load: 48, calls: 6, callGapMinutes: 0, vessel: 'feeder300',
+    cranes: 2, berthCranes: [1, 1], callBerths: [1], tractorMode: 'pooled',
+    yardSeries: { preNext: 0.5, rate: 22, sizes: [[20, 20], [20, 20], [30, 30], [30, 30]] },
+    transhipLoop: false, instantLandside: false, backgroundImports: 40,
+    landside: { trucksPerHour: 14, exportShare: 0.6, problemMix: 'normal', bookAhead: [20, 90] },
+    stint: {
+      role: 'yard', title: 'Yard operator', start: 20 * 60, length: 7 * 3600, speed: 10, rs: 0, rsAll: true,
+      brief: [
+        'Tonight both berths are working, a crane on each ship, and the yard feeds them both. Block A sits behind berth 1 and Block B behind berth 2, but either ship\'s boxes can be in either block.',
+        'You drive four reach stackers, two in each block, each in its own half with its own two transfer points: RS1 and RS2 in Block A, RS3 and RS4 in Block B.',
+        'The ships overlap: one comes in while the other is still working, so both cranes want boxes at once. A tractor waiting at your TP holds up its crane, whichever berth it came from.',
+        'Trucks bring the next ships\' export boxes all shift. Stack each ship\'s boxes on top and together before she comes in: the Next ships card shows each berth\'s next ship and how many of her boxes are buried.',
+        'Each ship has a berth window: her last box by a set time (her moves at 22 an hour, from her first move). Each berth\'s card shows its ship\'s forecast against it, and every ship on time counts in your score.',
+        'The crane is king, and tonight there are two.',
+      ],
+    },
+  },
+  {
     id: 'quay-feeder', group: 'act', name: 'Act I · 4  Quay controller: first split',
     blurb: 'The MV Wren, a small feeder, comes alongside at berth 1 just after midnight. Two cranes, under an hour of work: plan the split and watch it play out.',
     // The owner's first quay level (2026-12-22, QUAY_LADDER Q1): a short ship, so the split's effect shows fast.

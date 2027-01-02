@@ -1236,3 +1236,31 @@ body.stations main { background: #0d1317; }
   .sv-top > .sv-berth .bvw { height: auto; }
   .sv-banner .res { margin-left: 0; }
 }
+
+/* Act I · 3d: a yard fed from two berths. The two ship cards on the top row, the crane and the next ships under them. */
+.sv-top.multi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "berth berth2" "sts shipb"; }
+.sv-top.multi > .sv-berth.b2 { grid-area: berth2; }
+.sv-top.multi > .sv-berth { justify-content: space-between; }
+.sv-top.multi > .sv-berth .bvw { flex: 1 1 auto; max-width: 340px; }
+#stations .sv-ship.nx.multi .sv-nxb + .sv-nxb { margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffffff14; }
+#stations .sv-ship.nx.multi .sv-hd.sm b { font-size: 12px; letter-spacing: .06em; }
+@media (max-width: 900px) {
+  .sv-top.multi { grid-template-columns: minmax(0, 1fr); grid-template-areas: "sts" "berth" "berth2" "shipb"; }
+}
+/* Two blocks, eight TPs (3d): a second TP row, TP8–TP5 over TP4–TP1 (the markers' order, left to right). */
+.stv:has(> .sv-tp.x8) { grid-template-areas:
+    "top  top  top  top  top  top"
+    "pool tp0  tp1  tp2  tp3  yq"
+    ".    tp4  tp5  tp6  tp7  ."
+    ".    caps caps caps caps ."
+    "out  blk  blk  blk  blk  hold"
+    "out  blk  blk  blk  blk  trb"
+    "out  blk  blk  blk  blk  gate"; }
+.stv:has(> .sv-tp.x8) .sv-line.amb { grid-row: 2 / 5; }
+.stv:has(> .sv-tp.x8) .sv-line.blu { grid-row: 4 / 8; }
+@media (max-width: 900px) {
+  .stv:has(> .sv-tp.x8) { grid-template-areas: "radio radio" "top top" "pool yq" "tp0 tp1" "tp2 tp3" "tp4 tp5" "tp6 tp7" "caps caps" "blk blk" "hold hold" "trb trb" "gate gate" "out out"; }
+  .stv:has(> .sv-tp.x8) .sv-line.amb { grid-row: 4 / 10; }
+  .stv:has(> .sv-tp.x8) .sv-line.blu { grid-row: 9 / 15; }
+}
+

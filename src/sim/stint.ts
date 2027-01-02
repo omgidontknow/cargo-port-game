@@ -271,11 +271,13 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
       lines.push({ label: `${m.name}`, value: `${n} moves · idle ${mm(idle)} · waited for the other ${mm(way)}`, note: 'idle: no order to work; waited: the other machine in the way' });
     }
   }
+  // Counts scale with the work: two cranes feeding the yard (Act I · 3d) bring twice the boxes. One crane: as before.
+  const per = Math.max(1, sim.cranes.length);
   const penalties: Penalty[] = [
-    { what: `Rehandles (${shifts})`, points: Math.min(30, shifts * 1.5), dim: 'rehandles' },
+    { what: `Rehandles (${shifts})`, points: Math.min(30, (shifts / per) * 1.5), dim: 'rehandles' },
     { what: `Vehicles waited ${mm(avgWait)} per move (target under 4 min)`, points: Math.min(30, Math.max(0, (avgWait - 240) / 60) * 3), dim: 'wait' },
     { what: `Low productivity (${perH.toFixed(1)} moves/h; target ${12 * mine.length}+)`, points: Math.min(30, Math.max(0, 12 * mine.length - perH) * 3 / mine.length), dim: 'moves' },
-    { what: `More blocked boxes than you started with (+${Math.max(0, blockedDelta)})`, points: Math.min(20, Math.max(0, blockedDelta) * 1), dim: 'order' },
+    { what: `More blocked boxes than you started with (+${Math.max(0, blockedDelta)})`, points: Math.min(20, Math.max(0, blockedDelta) / per), dim: 'order' },
   ];
   const defs: DimDef[] = [
     { key: 'moves', label: 'Productivity (moves/h)', max: 30 },
@@ -296,7 +298,7 @@ function yardReport(sim: Sim, t0: number, t1: number, minutes: number): StintRep
       lines.push({ label: r.name, value: `${r.late <= 0 ? '✓' : '✗'} last box ${signedMin(r.late)}${r.forecast ? ' (forecast)' : ''} · ${r.rate >= shipRate(sim.scenario) ? '✓' : '✗'} crane ${Math.round(r.rate)}/h · waited for yard ${Math.round(r.waitYard / 60)} min${x ? ` · ${x.buried ? '✗' : '✓'} ${x.buried} of ${x.total} buried at first move` : ''}`, term: 'BerthWindow', note: `window ${fmtT(r.deadline)}` });
     }
     const lateMin = sails.reduce((a, r) => a + Math.max(0, r.late) / 60, 0);
-    penalties.push({ what: `Ships' boxes buried when their work started (${buried} of ${total})`, points: Math.min(20, buried * 1.5), dim: 'ready' });
+    penalties.push({ what: `Ships' boxes buried when their work started (${buried} of ${total})`, points: Math.min(20, (buried / per) * 1.5), dim: 'ready' });
     penalties.push({ what: `Ships past their window (${sails.filter((r) => r.late > 0).length} of ${sails.length}, ${Math.round(lateMin)} min in all)`, points: Math.min(20, lateMin * 0.5), dim: 'sail' });
     defs.push({ key: 'ready', label: 'Ready for each ship', max: 20 });
     defs.push({ key: 'sail', label: 'Ships on time', max: 20 });

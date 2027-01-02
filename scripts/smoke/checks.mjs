@@ -232,6 +232,42 @@ export const checks = {
     return fails;
   },
 
+  /** 3d (owner, 2027-01-02): two berths feed the yard. The stations view shows a card per berth, each with its own
+   *  live picture, and the Next ships card a section per berth; the strip fits the screen. */
+  async twin({ page, base, shot }) {
+    const fails = [];
+    await open(page, base, 'yard-twin-stint');
+    await page.click('#stationsBtn').catch(() => fails.push('no Stations view button'));
+    await page.waitForSelector('body.stations #stations .sv-blk', { timeout: 10000 }).catch(() => fails.push('stations view did not open'));
+    await speed(page, 300);
+    // Both ships alongside: berth 2's first ship comes 20 min after berth 1's.
+    await page.waitForFunction(() => /^0?0:(4|5)\d|^0?1:/.test(document.querySelector('#clock, .clock')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => fails.push('the clock did not reach 00:40'));
+    await pause(page);
+    await page.waitForTimeout(400);
+    const info = await page.evaluate(() => {
+      const top = document.querySelector('#stations .sv-top');
+      const cards = [...document.querySelectorAll('#stations .sv-top > .sv-berth')];
+      return {
+        multi: !!top?.classList.contains('multi'),
+        names: cards.map((c) => c.querySelector('.sv-hd b')?.textContent ?? ''),
+        drawn: cards.map((c) => !!c.querySelector('svg.bv')?.firstChild),
+        nx: document.querySelectorAll('#stations .sv-ship.nx .sv-nxb').length,
+        skip: !!document.querySelector('#stations .sv-skip'),
+        over: top ? top.scrollWidth > top.clientWidth + 1 : true,
+        tps: document.querySelectorAll('#stations .sv-tp').length,
+      };
+    });
+    if (!info.multi) fails.push('the top strip is not in its two-berth layout');
+    if (info.names.join('|') !== 'Berth 1|Berth 2') fails.push(`berth cards: ${info.names.join('|') || 'none'}`);
+    if (info.drawn.some((d) => !d)) fails.push('a berth picture is not drawn');
+    if (info.nx !== 2) fails.push(`Next ships has ${info.nx} sections, not 2`);
+    if (info.skip) fails.push('Skip shows with two berths working');
+    if (info.over) fails.push('the top strip overflows');
+    if (info.tps !== 8) fails.push(`${info.tps} TP cards, not 8`);
+    await shot('twin');
+    return fails;
+  },
+
   /** 3c (owner, 2027-01-01): four machines. The brief switches between one TP each and pairs; the stations view shows
    *  the whole block with each machine's orders over its own bays; a job at another TP picks that TP's machine. */
   async three_c({ page, base, shot }) {
